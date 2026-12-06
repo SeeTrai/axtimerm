@@ -32,7 +32,19 @@ async function setup(t) {
   app.get('/clubs/:clubId/settings', requirePermission('club.manage'), (_req, res) =>
     res.json({ ok: true }),
   );
-  app.get('/events/:eventId/cones', requirePermission('cones.enter'), (_req, res) =>
+  // Stand-in events: 7 and 8 belong to club A, 9 to club B.
+  app.get(
+    '/events/:eventId/cones',
+    requirePermission('cones.enter', {
+      resolve: (req) => {
+        const eventId = Number(req.params.eventId);
+        return { clubId: eventId === 9 ? clubB.id : clubA.id, eventId };
+      },
+    }),
+    (_req, res) => res.json({ ok: true }),
+  );
+  // An event route that forgot to resolve the club.
+  app.get('/events/:eventId/unscoped', requirePermission('cones.enter'), (_req, res) =>
     res.json({ ok: true }),
   );
   app.get(
@@ -156,4 +168,43 @@ test('requirePermission with resolve finds the club from the record', async (t) 
   assert.equal((await get(`/users/${mine.id}`, cookie)).status, 200);
   assert.equal((await get(`/users/${theirs.id}`, cookie)).status, 403);
   assert.equal((await get('/users/9999', cookie)).status, 404);
+});
+
+test('requirePermission keeps a normal user to their own club’s events', async (t) => {
+  const { db, clubA, cookieFor, get } = await setup(t);
+  const tk = aUser(db, { clubId: clubA.id, role: 'time_keeper' });
+  const cookie = cookieFor({ userId: tk.id, role: 'time_keeper', clubId: clubA.id });
+  assert.equal((await get('/events/7/cones', cookie)).status, 200);
+  assert.equal((await get('/events/9/cones', cookie)).status, 403, 'another club’s event');
+  assert.equal(
+    (await get('/events/7/unscoped', cookie)).status,
+    500,
+    'an event route without its club fails closed',
+  );
+});
+
+test('a user session follows the user’s current role and club', async (t) => {
+  const { db, clubA, clubB, cookieFor, get } = await setup(t);
+  const user = aUser(db, { clubId: clubA.id, role: 'club_admin' });
+  const cookie = cookieFor({ userId: user.id, role: 'club_admin', clubId: clubA.id });
+  assert.equal((await get(`/clubs/${clubA.id}/settings`, cookie)).status, 200);
+
+  db.prepare('UPDATE users SET role = ? WHERE id = ?').run('registrar', user.id);
+  assert.equal((await get(`/clubs/${clubA.id}/settings`, cookie)).status, 403, 'demoted');
+
+  db.prepare('UPDATE users SET role = ?, club_id = ? WHERE id = ?').run(
+    'club_admin',
+    clubB.id,
+    user.id,
+  );
+  assert.equal((await get(`/clubs/${clubA.id}/settings`, cookie)).status, 403, 'moved away');
+  assert.equal((await get(`/clubs/${clubB.id}/settings`, cookie)).status, 200);
+});
+
+test('a club admin can’t pass a check on the owner’s own account', async (t) => {
+  const { db, clubA, cookieFor, get } = await setup(t);
+  const owner = aUser(db, { clubId: null, role: 'owner' });
+  const admin = aUser(db, { clubId: clubA.id, role: 'club_admin' });
+  const cookie = cookieFor({ userId: admin.id, role: 'club_admin', clubId: clubA.id });
+  assert.equal((await get(`/users/${owner.id}`, cookie)).status, 403);
 });
