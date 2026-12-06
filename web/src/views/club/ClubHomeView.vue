@@ -17,6 +17,9 @@ const club = computed(() => clubs.byShort(String(route.params.clubShort)));
 // On a one-club install `/` comes straight here, so this is where the owner finds "Add a club".
 const canAddClub = computed(() => auth.can('clubs.create'));
 const canManage = computed(() => (club.value ? auth.can('club.manage', { clubId: club.value.id }) : false));
+const canManageMembers = computed(() =>
+  club.value ? auth.can('members.manage', { clubId: club.value.id }) : false,
+);
 
 onMounted(async () => {
   await clubs.load().catch(() => {});
@@ -25,7 +28,6 @@ onMounted(async () => {
 
 const SECTIONS = [
   { title: 'Events', icon: CalendarDays, text: 'Event schedule, registration and results.', phase: 3 },
-  { title: 'Members', icon: Users, text: 'Drivers, car numbers and member records.', phase: 2 },
   { title: 'Leaderboard', icon: Trophy, text: 'Season points standings.', phase: 7 },
 ];
 </script>
@@ -47,24 +49,31 @@ const SECTIONS = [
         </li>
       </ul>
 
-      <template v-if="canManage">
+      <template v-if="canManage || canManageMembers">
         <h2>Club admin</h2>
         <ul class="sections">
-          <li>
+          <li v-if="canManageMembers">
+            <RouterLink class="card section link" :to="`/c/${club.shortName}/admin/members`">
+              <Users :size="22" aria-hidden="true" />
+              <h3>Members</h3>
+              <p class="muted">Drivers, car numbers, contact details and cars.</p>
+            </RouterLink>
+          </li>
+          <li v-if="canManage">
             <RouterLink class="card section link" :to="`/c/${club.shortName}/admin/seasons`">
               <ListOrdered :size="22" aria-hidden="true" />
               <h3>Seasons and classes</h3>
               <p class="muted">Classes, PAX indexes and points tables.</p>
             </RouterLink>
           </li>
-          <li>
+          <li v-if="canManage">
             <RouterLink class="card section link" :to="`/c/${club.shortName}/admin/users`">
               <UserCog :size="22" aria-hidden="true" />
               <h3>Users</h3>
               <p class="muted">Logins and roles for event day.</p>
             </RouterLink>
           </li>
-          <li>
+          <li v-if="canManage">
             <RouterLink class="card section link" :to="`/c/${club.shortName}/admin/settings`">
               <Settings :size="22" aria-hidden="true" />
               <h3>Club settings</h3>

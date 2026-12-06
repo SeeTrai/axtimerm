@@ -103,13 +103,13 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/club/:clubname/leaderboard/recalc/:year?` | GET | P7 | ☐ |
 | `/club/:clubname/login` | GET/POST | P1.2 | ☑ |
 | `/club/:clubname/manageseasons` | GET | P2.2 | ☑ |
-| `/club/:clubname/member/:mid` | GET/POST | P2 (members) | ☐ |
+| `/club/:clubname/member/:mid` | GET/POST | P2.5 | ☑ |
 | `/club/:clubname/memberimport` | GET/POST | P2 (members) | ☐ |
-| `/club/:clubname/membermerge/:mid` | GET | P2 (members) | ☐ |
-| `/club/:clubname/members` | GET | P2 (members) | ☐ |
+| `/club/:clubname/membermerge/:mid` | GET | P2.5 | ☑ |
+| `/club/:clubname/members` | GET | P2.5 | ☑ |
 | `/club/:clubname/msrimport` | GET | P11 | ☐ |
 | `/club/:clubname/newevent` | GET | P3 (events) | ☐ |
-| `/club/:clubname/newmember` | GET | P2 (members) | ☐ |
+| `/club/:clubname/newmember` | GET | P2.5 | ☑ |
 | `/club/:clubname/newseason` | GET | P2.2 | ☑ |
 | `/club/:clubname/restore` | GET | P8.5 | ☐ |
 | `/club/:clubname/restore/cloud` | GET | Drop (cloud backup) | ☐ |

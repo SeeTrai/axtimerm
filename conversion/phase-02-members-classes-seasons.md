@@ -83,6 +83,8 @@
 - Member page: details, cars (add, edit, remove), contact info, history (events attended, filled in by Phase 3+), and a "merge with…" action that shows a side-by-side preview.
 - New member form, also usable as a dialog from registration in Phase 3.
 
+**As built:** pages at `/c/:club/admin/members` and `/c/:club/admin/members/:id`, for `members.manage` (club admins, event admins, registrars). The fields are one component, `views/club/member/MemberForm.vue`, used by the New member dialog and the member page, so P3 registration can reuse it. Form conversions live in `web/src/memberForm.js` (tested with Node). The merge preview runs the same `planMerge` as the server, so what it shows is what will be saved; the Merge button only shows for `club.manage`, which the API requires. The car number check warns but doesn't block, since a club may let two members share a number. Event history is an empty state until Phase 3.
+
 ### P2.6 — Member import (CSV and AXware)
 **Tasks**
 - `domain/importers/csv.js`: a small RFC 4180 CSV parser (quoted fields, embedded commas and newlines, BOM, `,` `;` or tab separator detection). This replaces rm's `parseCSVLine`, which didn't handle all of these.

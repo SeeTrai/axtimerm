@@ -79,6 +79,18 @@ export const routes = [
     meta: { layout: 'admin', title: 'Season', permission: 'club.manage' },
   },
   {
+    path: '/c/:clubShort/admin/members',
+    name: 'club-members',
+    component: () => import('./views/club/MembersView.vue'),
+    meta: { layout: 'admin', title: 'Members', permission: 'members.manage' },
+  },
+  {
+    path: '/c/:clubShort/admin/members/:id(\\d+)',
+    name: 'club-member',
+    component: () => import('./views/club/MemberView.vue'),
+    meta: { layout: 'admin', title: 'Member', permission: 'members.manage' },
+  },
+  {
     path: '/c/:clubShort/admin/users',
     name: 'club-users',
     component: () => import('./views/club/UsersView.vue'),
@@ -141,7 +153,7 @@ router.beforeEach(async (to) => {
 });
 
 let firstNavigation = true;
-router.afterEach((to, _from, failure) => {
+router.afterEach((to, from, failure) => {
   if (failure) return;
   const title = /** @type {string | undefined} */ (to.meta.title);
   document.title = title && title !== 'AXti.me RM' ? `${title} · AXti.me RM` : 'AXti.me RM';
@@ -151,6 +163,9 @@ router.afterEach((to, _from, failure) => {
     firstNavigation = false;
     return;
   }
+  // A change to the query alone (search as you type, paging) stays on the same page: leave focus
+  // where it is, or typing in a search box would stop after the first pause.
+  if (to.path === from.path) return;
   requestAnimationFrame(() => document.getElementById('main')?.focus({ preventScroll: true }));
 });
 

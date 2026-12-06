@@ -1,0 +1,132 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import { ADMIN, CLUB } from './accounts.js';
+import { expect, test } from './fixtures.js';
+
+/** @param {import('@playwright/test').Page} page */
+async function logInAsAdmin(page) {
+  await page.goto('/login');
+  await page.getByLabel('Username').fill(ADMIN.username);
+  await page.getByLabel('Password').fill(ADMIN.password);
+  await page.getByRole('button', { name: 'Log in' }).click();
+  await expect(page.getByRole('button', { name: 'Log out' })).toBeVisible();
+}
+
+/**
+ * Add a member through the New member dialog and wait for their page.
+ * @param {import('@playwright/test').Page} page
+ * @param {{ first: string, last: string, email?: string, phone?: string }} who
+ */
+async function addMember(page, { first, last, email, phone }) {
+  await page.getByRole('button', { name: 'New member' }).click();
+  const dialog = page.getByRole('dialog', { name: 'New member' });
+  await dialog.getByLabel('First name').fill(first);
+  await dialog.getByLabel('Last name').fill(last);
+  if (email) await dialog.getByLabel('Email').fill(email);
+  if (phone) {
+    await dialog.getByRole('button', { name: 'Add phone' }).click();
+    await dialog.getByLabel('Phone 1 number').fill(phone);
+  }
+  return dialog;
+}
+
+test('add, find, merge, export and delete members', async ({ page, outsideRequests }, testInfo) => {
+  // Both device projects share one install, so each uses its own made-up surname.
+  const last = testInfo.project.name === 'phone' ? 'Phonetester' : 'Desktester';
+  await logInAsAdmin(page);
+  await page.getByRole('link', { name: /^Members/ }).click();
+  await expect(page).toHaveURL(`/c/${CLUB.shortName}/admin/members`);
+  await expect(page.getByRole('heading', { name: 'Members', level: 1 })).toBeVisible();
+
+  // A full record: number, address, car. A bad car year is caught before saving.
+  const dialog = await addMember(page, { first: 'Avery', last, phone: '555-0100' });
+  await dialog.getByLabel('Car number').fill('42');
+  await dialog.getByRole('button', { name: 'Add address' }).click();
+  await dialog.getByLabel('Address 1 street').fill('1 Test Lane');
+  await dialog.getByLabel('Address 1 city').fill('Exampleville');
+  await dialog.getByRole('button', { name: 'Add car' }).click();
+  await dialog.getByLabel('Car 1 year').fill('19');
+  await dialog.getByLabel('Car 1 model').fill('Roadster');
+  await dialog.getByRole('button', { name: 'Add member' }).click();
+  await expect(dialog.getByText('Enter a year from 1900 to 2100')).toBeVisible();
+  await dialog.getByLabel('Car 1 year').fill('2019');
+  await dialog.getByRole('button', { name: 'Add member' }).click();
+  await expect(page.getByRole('heading', { name: `Avery ${last}`, level: 1 })).toBeVisible();
+  await expect(page.getByLabel('Address 1 city')).toHaveValue('Exampleville');
+  const keepUrl = page.url();
+
+  // A duplicate with an email the first record lacks.
+  await page.getByRole('link', { name: 'All members' }).first().click();
+  await (await addMember(page, { first: 'Avry', last, email: 'avery@example.test' }))
+    .getByRole('button', { name: 'Add member' })
+    .click();
+  await expect(page.getByRole('heading', { name: `Avry ${last}`, level: 1 })).toBeVisible();
+
+  // Instant search finds both.
+  await page.getByRole('link', { name: 'All members' }).first().click();
+  await page.getByLabel('Search members').fill(last.slice(0, 6).toLowerCase());
+  await expect(page).toHaveURL(new RegExp(`q=${last.slice(0, 6).toLowerCase()}`));
+  await expect(page.getByTestId('members').getByRole('row')).toHaveCount(3);
+
+  // Merge with a side-by-side preview.
+  await page.goto(keepUrl);
+  await page.getByRole('button', { name: 'Merge with…' }).click();
+  const merge = page.getByRole('dialog', { name: `Merge into Avery ${last}` });
+  await merge.getByLabel(`Avry ${last}`).check();
+  const preview = merge.getByTestId('merge-preview');
+  await expect(preview.getByRole('columnheader', { name: 'After merge' })).toBeVisible();
+  await expect(preview.getByRole('row', { name: /Email/ })).toContainText('avery@example.test');
+  await merge.getByRole('button', { name: 'Merge member' }).click();
+  await expect(page.getByTestId('toasts')).toContainText('Merged 1 member');
+  await expect(page.getByLabel('Email')).toHaveValue('avery@example.test');
+  await expect(page.getByLabel('Car 1 model')).toHaveValue('Roadster');
+
+  // Edit and save; the page doesn't scroll sideways.
+  await page.getByLabel('Membership expires').fill('2030-01-31');
+  await page.getByLabel('Club member').check();
+  await page.getByRole('button', { name: 'Save member' }).click();
+  await expect(page.getByTestId('toasts')).toContainText('Saved');
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+
+  // The export link downloads a CSV with the member in it.
+  await page.getByRole('link', { name: 'All members' }).first().click();
+  const href = await page.getByRole('link', { name: 'Export CSV' }).getAttribute('href');
+  const csv = await page.request.get(String(href));
+  expect(csv.headers()['content-type']).toContain('text/csv');
+  expect(await csv.text()).toContain(`Avery,${last},,yes,2030-01-31,42`);
+
+  await page.goto(keepUrl);
+  await page.getByRole('button', { name: 'Delete' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete member' }).click();
+  await expect(page).toHaveURL(`/c/${CLUB.shortName}/admin/members`);
+  await expect(page.getByTestId('toasts')).toContainText(`Deleted Avery ${last}`);
+  expect(outsideRequests).toEqual([]);
+});
+
+test('search keeps focus while typing and follows Back and Forward', async ({ page }) => {
+  await logInAsAdmin(page);
+  const listPath = `/c/${CLUB.shortName}/admin/members`;
+  await page.goto(`${listPath}?q=first`);
+  const search = page.getByLabel('Search members');
+  await expect(search).toHaveValue('first');
+
+  // Typing past the debounce pause doesn't lose focus.
+  await search.fill('');
+  await search.pressSequentially('ab');
+  await expect(page).toHaveURL(/q=ab/);
+  await expect(search).toBeFocused();
+  await search.pressSequentially('c');
+  await expect(page).toHaveURL(/q=abc/);
+
+  // A new history entry with another search, then Back: the box follows the address.
+  await page.evaluate((path) => {
+    const app = /** @type {any} */ (document.querySelector('#app'))?.__vue_app__;
+    return app.config.globalProperties.$router.push(`${path}?q=second`);
+  }, listPath);
+  await expect(search).toHaveValue('second');
+  await page.goBack();
+  await expect(page).toHaveURL(/q=abc/);
+  await expect(search).toHaveValue('abc');
+});
