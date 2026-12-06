@@ -1,0 +1,319 @@
+{
+  "id": "scca-2026",
+  "name": "SCCA national classes 2026",
+  "source": "SCCA 2026 Solo PAX/RTP index",
+  "classes": [
+    {
+      "name": "SS",
+      "description": "Super Street",
+      "category": "Street",
+      "paxIndexE4": 8400
+    },
+    {
+      "name": "AS",
+      "description": "A Street",
+      "category": "Street",
+      "paxIndexE4": 8300
+    },
+    {
+      "name": "BS",
+      "description": "B Street",
+      "category": "Street",
+      "paxIndexE4": 8230
+    },
+    {
+      "name": "CS",
+      "description": "C Street",
+      "category": "Street",
+      "paxIndexE4": 8140
+    },
+    {
+      "name": "DS",
+      "description": "D Street",
+      "category": "Street",
+      "paxIndexE4": 8110
+    },
+    {
+      "name": "ES",
+      "description": "E Street",
+      "category": "Street",
+      "paxIndexE4": 7880
+    },
+    {
+      "name": "FS",
+      "description": "F Street",
+      "category": "Street",
+      "paxIndexE4": 8170
+    },
+    {
+      "name": "GS",
+      "description": "G Street",
+      "category": "Street",
+      "paxIndexE4": 8090
+    },
+    {
+      "name": "HS",
+      "description": "H Street",
+      "category": "Street",
+      "paxIndexE4": 7800
+    },
+    {
+      "name": "SST",
+      "description": "Super Street Touring",
+      "category": "Street Touring",
+      "paxIndexE4": 8380
+    },
+    {
+      "name": "AST",
+      "description": "A Street Touring",
+      "category": "Street Touring",
+      "paxIndexE4": 8360
+    },
+    {
+      "name": "BST",
+      "description": "B Street Touring",
+      "category": "Street Touring",
+      "paxIndexE4": 8350
+    },
+    {
+      "name": "CST",
+      "description": "C Street Touring",
+      "category": "Street Touring",
+      "paxIndexE4": 8290
+    },
+    {
+      "name": "DST",
+      "description": "D Street Touring",
+      "category": "Street Touring",
+      "paxIndexE4": 8200
+    },
+    {
+      "name": "EST",
+      "description": "E Street Touring",
+      "category": "Street Touring",
+      "paxIndexE4": 8150
+    },
+    {
+      "name": "GST",
+      "description": "G Street Touring",
+      "category": "Street Touring",
+      "paxIndexE4": 8120
+    },
+    {
+      "name": "SSC",
+      "description": "Solo Spec Coupe",
+      "category": "Spec",
+      "paxIndexE4": 8080
+    },
+    {
+      "name": "CSM",
+      "description": "Club Spec Mustang",
+      "category": "Spec",
+      "paxIndexE4": 7940
+    },
+    {
+      "name": "CSX",
+      "description": "Club Spec MX-5",
+      "category": "Spec",
+      "paxIndexE4": 8030
+    },
+    {
+      "name": "SSP",
+      "description": "Super Street Prepared",
+      "category": "Street Prepared",
+      "paxIndexE4": 8600
+    },
+    {
+      "name": "ASP",
+      "description": "A Street Prepared",
+      "category": "Street Prepared",
+      "paxIndexE4": 8520
+    },
+    {
+      "name": "BSP",
+      "description": "B Street Prepared",
+      "category": "Street Prepared",
+      "paxIndexE4": 8560
+    },
+    {
+      "name": "CSP",
+      "description": "C Street Prepared",
+      "category": "Street Prepared",
+      "paxIndexE4": 8580
+    },
+    {
+      "name": "DSP",
+      "description": "D Street Prepared",
+      "category": "Street Prepared",
+      "paxIndexE4": 8540
+    },
+    {
+      "name": "ESP",
+      "description": "E Street Prepared",
+      "category": "Street Prepared",
+      "paxIndexE4": 8420
+    },
+    {
+      "name": "FSP",
+      "description": "F Street Prepared",
+      "category": "Street Prepared",
+      "paxIndexE4": 8330
+    },
+    {
+      "name": "SSM",
+      "description": "Super Street Modified",
+      "category": "Street Modified",
+      "paxIndexE4": 8780
+    },
+    {
+      "name": "SM",
+      "description": "Street Modified",
+      "category": "Street Modified",
+      "paxIndexE4": 8700
+    },
+    {
+      "name": "SMF",
+      "description": "Street Modified FWD",
+      "category": "Street Modified",
+      "paxIndexE4": 8570
+    },
+    {
+      "name": "XP",
+      "description": "X Prepared",
+      "category": "Prepared",
+      "paxIndexE4": 8920
+    },
+    {
+      "name": "BP",
+      "description": "B Prepared",
+      "category": "Prepared",
+      "paxIndexE4": 8750
+    },
+    {
+      "name": "CP",
+      "description": "C Prepared",
+      "category": "Prepared",
+      "paxIndexE4": 8620
+    },
+    {
+      "name": "DP",
+      "description": "D Prepared",
+      "category": "Prepared",
+      "paxIndexE4": 8630
+    },
+    {
+      "name": "EP",
+      "description": "E Prepared",
+      "category": "Prepared",
+      "paxIndexE4": 8550
+    },
+    {
+      "name": "FP",
+      "description": "F Prepared",
+      "category": "Prepared",
+      "paxIndexE4": 8770
+    },
+    {
+      "name": "AM",
+      "description": "A Modified",
+      "category": "Modified",
+      "paxIndexE4": 10000
+    },
+    {
+      "name": "BM",
+      "description": "B Modified",
+      "category": "Modified",
+      "paxIndexE4": 9660
+    },
+    {
+      "name": "CM",
+      "description": "C Modified",
+      "category": "Modified",
+      "paxIndexE4": 8960
+    },
+    {
+      "name": "DM",
+      "description": "D Modified",
+      "category": "Modified",
+      "paxIndexE4": 9060
+    },
+    {
+      "name": "EM",
+      "description": "E Modified",
+      "category": "Modified",
+      "paxIndexE4": 9160
+    },
+    {
+      "name": "FM",
+      "description": "F Modified",
+      "category": "Modified",
+      "paxIndexE4": 9170
+    },
+    {
+      "name": "KM",
+      "description": "Kart Modified",
+      "category": "Modified",
+      "paxIndexE4": 9360
+    },
+    {
+      "name": "FSAE",
+      "description": "Formula SAE",
+      "category": "Modified",
+      "paxIndexE4": 9650
+    },
+    {
+      "name": "CAMC",
+      "description": "CAM Classic",
+      "category": "Classic American Muscle",
+      "paxIndexE4": 8280
+    },
+    {
+      "name": "CAMS",
+      "description": "CAM Sport",
+      "category": "Classic American Muscle",
+      "paxIndexE4": 8470
+    },
+    {
+      "name": "CAMT",
+      "description": "CAM Traditional",
+      "category": "Classic American Muscle",
+      "paxIndexE4": 8190
+    },
+    {
+      "name": "XA",
+      "description": "Xtreme Street A",
+      "category": "Xtreme Street",
+      "paxIndexE4": 8610
+    },
+    {
+      "name": "XB",
+      "description": "Xtreme Street B",
+      "category": "Xtreme Street",
+      "paxIndexE4": 8590
+    },
+    {
+      "name": "XU",
+      "description": "Xtreme Street Unlimited",
+      "category": "Xtreme Street",
+      "paxIndexE4": 8720
+    },
+    {
+      "name": "EVX",
+      "description": "Electric Vehicle X",
+      "category": "Electric",
+      "paxIndexE4": 8390
+    },
+    {
+      "name": "HCR",
+      "description": "Heritage Classic Race Tire",
+      "category": "Heritage",
+      "paxIndexE4": 8130
+    },
+    {
+      "name": "HCS",
+      "description": "Heritage Classic Street Tire",
+      "category": "Heritage",
+      "paxIndexE4": 7890
+    }
+  ]
+}

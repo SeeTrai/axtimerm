@@ -27,6 +27,8 @@
 
 **Tests:** season copy duplicates classes and points tables; class validation; unique `(club, year)`.
 
+**As built:** presets load through `domain/classes/presets.js` (JSON import), and `validateClasses` returns `{ index, field, message }` problems so the API can point at the bad row. There is no separate reorder call: `replaceAll` stores the list in the order given. Class names are unique ignoring case.
+
 ### P2.2 — Seasons and classes API and UI
 **API**
 | Method | Route | Permission |
@@ -94,7 +96,7 @@
 - [ ] Importers tested against real sample files from Chris.
 - [ ] Feature inventory rows for members, seasons, classes and imports ticked.
 
-## Open questions
-1. Which class list should the first preset be (SCCA national for the current year, or Chris's club's list)?
-2. Do clubs still use AXware exports? If not, P2.3 and the AXware member aliases can be dropped.
-3. Member contact details (addresses, phones, newsletter flags) were in rm's model but barely used. Keep them, or keep only email? **Recommendation: email plus one free-text notes field; addresses only if a club needs them.**
+## Decisions (Chris, 2026-12-06)
+1. **First preset:** SCCA national classes for the current year. `scca-2026.json` holds the 52 national classes with the 2026 SCCA index. Ladies classes aren't in the preset; clubs add the ones they run.
+2. **AXware:** on the back burner. P2.3 and the AXware member header aliases in P2.6 wait until a club asks for them.
+3. **Member contact details:** keep addresses and phones as well as email. They live in `members.contact_json` (see P2.4).

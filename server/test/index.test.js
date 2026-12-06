@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
-import { MigrationError, migrate } from '../src/db/migrate.js';
+import { listMigrations, MigrationError, migrate } from '../src/db/migrate.js';
 import { openDatabase } from '../src/db/sqlite.js';
 import { lanUrls, startServer } from '../src/index.js';
 import { startTestServer } from './helpers/server.js';
@@ -16,7 +16,10 @@ test('startServer boots, answers health checks and stops cleanly', async (t) => 
   assert.equal(res.status, 200);
   const health = /** @type {any} */ (await res.json());
   assert.equal(health.status, 'ok');
-  assert.deepEqual(health.db, { path: path.join(dataDir, 'axtime.db'), schemaVersion: 2 });
+  assert.deepEqual(health.db, {
+    path: path.join(dataDir, 'axtime.db'),
+    schemaVersion: listMigrations().at(-1)?.version,
+  });
   assert.ok(existsSync(path.join(dataDir, 'axtime.config.json')));
   assert.ok(existsSync(path.join(dataDir, 'logs', 'axtime.log')));
 
