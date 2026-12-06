@@ -107,3 +107,54 @@ test('async callbacks are refused and rolled back', (t) => {
   );
   assert.deepEqual(names(db), []);
 });
+
+test('an async callback that writes after await is refused before it runs', async (t) => {
+  const db = dbWithTable(t);
+  let started = false;
+  assert.throws(
+    () =>
+      db.transaction(async () => {
+        started = true;
+        await Promise.resolve();
+        db.prepare('INSERT INTO t (name) VALUES (?)').run('late');
+      }),
+    /must be synchronous/,
+  );
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(started, false);
+  assert.deepEqual(names(db), []);
+});
+
+test('a plain function returning a rejected promise is refused without an unhandled rejection', async (t) => {
+  const db = dbWithTable(t);
+  let unhandled = 0;
+  const onUnhandled = () => unhandled++;
+  process.on('unhandledRejection', onUnhandled);
+  t.after(() => process.off('unhandledRejection', onUnhandled));
+  assert.throws(
+    () => db.transaction(() => Promise.reject(new Error('nope'))),
+    /must be synchronous/,
+  );
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(unhandled, 0);
+});
+
+test('a failing COMMIT rethrows the real error and leaves the connection usable', (t) => {
+  const db = testDb(t, { migrated: false });
+  db.exec(`CREATE TABLE parent (id INTEGER PRIMARY KEY);
+    CREATE TABLE child (id INTEGER PRIMARY KEY,
+      parent_id INTEGER REFERENCES parent(id) DEFERRABLE INITIALLY DEFERRED)`);
+  // A deferred foreign key is only checked at COMMIT.
+  assert.throws(
+    () => db.transaction(() => db.prepare('INSERT INTO child (parent_id) VALUES (99)').run()),
+    /FOREIGN KEY constraint failed/,
+  );
+  assert.equal(db.raw.isTransaction, false);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM child').get()?.n, 0);
+
+  db.transaction(() => {
+    db.prepare('INSERT INTO parent (id) VALUES (1)').run();
+    db.prepare('INSERT INTO child (parent_id) VALUES (1)').run();
+  });
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM child').get()?.n, 1);
+});
