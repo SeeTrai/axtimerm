@@ -22,8 +22,9 @@ const status = ref('reconnecting');
 const serverVersion = ref(null);
 
 function update() {
-  if (socket.connected) status.value = 'connected';
-  else if (typeof navigator !== 'undefined' && navigator.onLine === false) status.value = 'offline';
+  // The browser's offline event can arrive before socket.io notices the drop, so check it first.
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) status.value = 'offline';
+  else if (socket.connected) status.value = 'connected';
   else status.value = 'reconnecting';
 }
 
