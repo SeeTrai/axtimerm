@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
 import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { hashPassword } from '../../src/auth/password.js';
+import { eventsRepo } from '../../src/db/repos/events.js';
 import {
   aClub,
   aMember,
@@ -54,7 +56,18 @@ async function setup(t) {
   };
   const audits = (/** @type {string} */ action) =>
     db.prepare('SELECT COUNT(*) AS n FROM audit_log WHERE action = ?').get(action)?.n;
-  return { url, db, dataDir, club, other, season, otherSeason, loginAs, audits };
+  return {
+    url,
+    db,
+    dataDir,
+    club,
+    other,
+    season,
+    otherSeason,
+    loginAs,
+    audits,
+    server: running.server,
+  };
 }
 
 test('creating an event: defaults from season and club, validation, permissions', async (t) => {
@@ -197,6 +210,21 @@ test('run groups are replaced whole; the running group is cleared if removed', a
   assert.equal((await admin.get(`/events/${event.id}`)).body.event.currentRunGroupId, null);
   assert.equal(audits('event.run_groups.replace'), 1);
   assert.equal((await admin.put(path_, { runGroups: [] })).status, 400);
+  // One id twice would save only one of the two groups.
+  const [novice] = saved.body.items;
+  const twice = await admin.put(path_, {
+    runGroups: [
+      { id: novice.id, name: 'Novice', color: '#123456' },
+      { id: novice.id, name: 'Pro', color: '#654321' },
+    ],
+  });
+  assert.equal(twice.status, 400);
+  assert.deepEqual(
+    (await admin.get(`/events/${event.id}`)).body.event.runGroups.map(
+      (/** @type {any} */ g) => g.name,
+    ),
+    ['Novice'],
+  );
 });
 
 test('going live: one live event per install', async (t) => {
@@ -287,7 +315,11 @@ test('course map: upload checks the file’s bytes, serves it back, and is remov
   // A new map replaces the old file.
   assert.equal((await upload(PDF)).status, 201);
   const folder = path.join(dataDir, 'uploads', 'events', String(event.id));
-  assert.deepEqual(readdirSync(folder), ['course-map.pdf']);
+  // The new file gets a new name; the old one is removed only after the new one is saved.
+  assert.deepEqual(
+    readdirSync(folder).map((name) => name.replace(/-[0-9a-f-]{36}/, '')),
+    ['course-map.pdf'],
+  );
   assert.equal(
     (await fetch(`${url}/api/v1/events/${event.id}/course-map`)).headers.get('content-type'),
     'application/pdf',
@@ -301,6 +333,43 @@ test('course map: upload checks the file’s bytes, serves it back, and is remov
   assert.equal((await upload(PNG)).status, 201);
   assert.equal((await admin.del(`/events/${event.id}?confirm=Mapped`)).status, 204);
   assert.equal(existsSync(folder), false, 'deleting the event deletes its files');
+});
+
+test('course map: permission is checked again after the upload body arrives', async (t) => {
+  const { url, db, club, other, season, otherSeason, loginAs, server } = await setup(t);
+  const event = anEvent(db, { clubId: club.id, seasonId: season.id }, { name: 'Gone' });
+  const admin = await loginAs('admin');
+  // A slow upload: the first bytes go now, the rest after the event is replaced.
+  /** @type {ReadableStreamDefaultController<Uint8Array> | undefined} */
+  let sender;
+  const stream = new ReadableStream({
+    start(controller) {
+      sender = controller;
+    },
+  });
+  const arrived = once(server, 'request');
+  const pending = fetch(`${url}/api/v1/events/${event.id}/course-map`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/octet-stream',
+      'x-axtime-upload': '1',
+      cookie: String(admin.cookie),
+    },
+    body: stream,
+    // Node's fetch needs this for a streamed body.
+    duplex: 'half',
+  });
+  sender?.enqueue(PNG.subarray(0, 4));
+  // The request is in and its permission check has run; the handler waits for the rest.
+  await arrived;
+  for (let i = 0; i < 5; i += 1) await new Promise((resolve) => setImmediate(resolve));
+  eventsRepo(db).remove(event.id);
+  const taken = anEvent(db, { clubId: other.id, seasonId: otherSeason.id }, { name: 'Other' });
+  assert.equal(taken.id, event.id, 'the id is reused');
+  sender?.enqueue(PNG.subarray(4));
+  sender?.close();
+  assert.equal((await pending).status, 403);
+  assert.equal(eventsRepo(db).courseMapPath(taken.id), null);
 });
 
 test('seasons with events and members with entries are protected; merge moves entries', async (t) => {
