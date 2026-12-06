@@ -162,3 +162,71 @@ test('change password: needs login, checks the current one, logs out other sessi
     200,
   );
 });
+
+test('the owner and a club user can share a username; the password decides', async (t) => {
+  const { url, db, keeper } = await setup(t);
+  const ownerHash = await hashPassword('the owner’s own password', TEST_HASH_PARAMS);
+  aUser(db, { clubId: null, username: 'timing', role: 'owner', passwordHash: ownerHash });
+  const asKeeper = await apiClient(url).post('/auth/login', {
+    username: 'timing',
+    password: PASSWORD,
+  });
+  assert.equal(asKeeper.status, 200);
+  assert.equal(asKeeper.body.user.id, keeper.id);
+  const asOwner = await apiClient(url).post('/auth/login', {
+    username: 'timing',
+    password: 'the owner’s own password',
+  });
+  assert.equal(asOwner.status, 200);
+  assert.equal(asOwner.body.role, 'owner');
+});
+
+test('parallel guesses can’t get past the failure limit', async (t) => {
+  const { url } = await setup(t);
+  const tries = await Promise.all(
+    Array.from({ length: 12 }, () =>
+      apiClient(url).post('/auth/login', { username: 'timing', password: 'wrong password!' }),
+    ),
+  );
+  const checked = tries.filter((r) => r.status === 401).length;
+  assert.ok(checked <= 5, `${checked} passwords were checked`);
+  assert.equal(checked + tries.filter((r) => r.status === 429).length, 12);
+});
+
+test('a login racing a password change never brings the old password back', async (t) => {
+  const { url, db, keeper } = await setup(t);
+  const users = usersRepo(db);
+  let password = PASSWORD;
+  for (let round = 0; round < 3; round++) {
+    // A weak stored hash makes the login rehash, which is the slow step that used to race.
+    users.setPasswordHash(keeper.id, await hashPassword(password, TEST_HASH_PARAMS));
+    const laptop = apiClient(url);
+    assert.equal((await laptop.post('/auth/login', { username: 'timing', password })).status, 200);
+    users.setPasswordHash(keeper.id, await hashPassword(password, TEST_HASH_PARAMS));
+    const next = `new password number ${round}`;
+    const [, change] = await Promise.all([
+      apiClient(url).post('/auth/login', { username: 'timing', password }),
+      laptop.post('/auth/password', { currentPassword: password, newPassword: next }),
+    ]);
+    if (change.status === 200) password = next;
+    else assert.equal(change.status, 409);
+    const check = await apiClient(url).post('/auth/login', { username: 'timing', password });
+    assert.equal(check.status, 200, `round ${round}: the winning password works`);
+  }
+});
+
+test('two password changes at once: one wins, the other is told to log in again', async (t) => {
+  const { url } = await setup(t);
+  const laptop = apiClient(url);
+  const phone = apiClient(url);
+  await laptop.post('/auth/login', { username: 'timing', password: PASSWORD });
+  await phone.post('/auth/login', { username: 'timing', password: PASSWORD });
+  const results = await Promise.all([
+    laptop.post('/auth/password', { currentPassword: PASSWORD, newPassword: 'laptop password!' }),
+    phone.post('/auth/password', { currentPassword: PASSWORD, newPassword: 'phone password!!' }),
+  ]);
+  assert.deepEqual(results.map((r) => r.status).sort(), [200, 409]);
+  const winner = results[0].status === 200 ? 'laptop password!' : 'phone password!!';
+  const check = await apiClient(url).post('/auth/login', { username: 'timing', password: winner });
+  assert.equal(check.status, 200);
+});
