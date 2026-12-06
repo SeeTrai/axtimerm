@@ -1,0 +1,88 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Design tokens. Components use these variables, never raw colors or sizes. */
+
+:root {
+  color-scheme: light dark;
+
+  /* Type: system fonts only, so nothing is downloaded (offline rule). */
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --font-size-1: 0.875rem;
+  --font-size-2: 1rem;
+  --font-size-3: 1.25rem;
+  --font-size-4: 1.5rem;
+  --font-size-5: 2rem;
+  --font-size-6: 3rem;
+  --line-height: 1.5;
+
+  /* Spacing scale (4 px steps at the default root size). */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+
+  --radius-1: 4px;
+  --radius-2: 8px;
+  --tap-target: 44px;
+
+  /* Light theme (default; high contrast for outdoor screens). */
+  --color-bg: #f6f7f9;
+  --color-surface: #ffffff;
+  --color-text: #15181d;
+  --color-text-muted: #59606b;
+  --color-border: #d5d9e0;
+  --color-accent: #c2410c;
+  --color-accent-text: #ffffff;
+  --color-focus: #1d4ed8;
+  --color-ok: #15803d;
+  --color-warn: #a16207;
+  --color-danger: #b91c1c;
+
+  /* Run-group colors. Always show the group name too; color is never the only signal. */
+  --run-group-red: #dc2626;
+  --run-group-blue: #2563eb;
+  --run-group-green: #16a34a;
+  --run-group-yellow: #eab308;
+  --run-group-orange: #ea580c;
+  --run-group-purple: #9333ea;
+  --run-group-white: #f8fafc;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --color-bg: #0f1115;
+    --color-surface: #181b21;
+    --color-text: #eef0f3;
+    --color-text-muted: #a3aab5;
+    --color-border: #2c313a;
+    --color-accent: #fb923c;
+    --color-accent-text: #15181d;
+    --color-focus: #93c5fd;
+    --color-ok: #4ade80;
+    --color-warn: #facc15;
+    --color-danger: #f87171;
+  }
+}
+
+/* Manual toggle: data-theme on <html> wins over the system setting. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-bg: #0f1115;
+  --color-surface: #181b21;
+  --color-text: #eef0f3;
+  --color-text-muted: #a3aab5;
+  --color-border: #2c313a;
+  --color-accent: #fb923c;
+  --color-accent-text: #15181d;
+  --color-focus: #93c5fd;
+  --color-ok: #4ade80;
+  --color-warn: #facc15;
+  --color-danger: #f87171;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}

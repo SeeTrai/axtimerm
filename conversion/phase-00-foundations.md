@@ -58,7 +58,7 @@
 - `styles/tokens.css` (colors, spacing, typography, the seven run-group colors), `base.css` (modern reset, system font stack, so no web fonts are needed), `utilities.css`.
 - `api/client.js`: `get/post/patch/del` wrappers, JSON errors become thrown `ApiError` with `code`.
 - Home page showing health info from `/api/v1/health`.
-- `lucide-vue-next` for icons.
+- `lucide-vue-next` for icons. *As built: `@lucide/vue`, because `lucide-vue-next` is deprecated in its favour. Layouts live in `web/src/layouts/`. The Playwright smoke test runs at desktop and phone (Pixel 7) sizes.*
 - Build check script `scripts/check-offline.js`: fail if `web/dist` contains `http://` or `https://` URLs other than an allowlist (for example the SVG XML namespace).
 
 **Acceptance:** `npm run build && npm start` serves the app with no requests to outside hosts (verified in Playwright by failing on any non-localhost request).

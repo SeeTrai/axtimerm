@@ -80,7 +80,7 @@ axtimerm/
 - Vue 3 `<script setup>` single-file components in plain JavaScript. Vue Router with lazy-loaded route chunks, so public screens stay small. Pinia stores per area.
 - Layouts: `PublicLayout` (results, displays; no chrome, big type), `OperatorLayout` (event-day screens; large touch targets, works one-handed on a phone), `AdminLayout` (club setup; desktop-first, responsive).
 - Plain CSS with design tokens in `styles/tokens.css` (colors, spacing, type scale, run-group colors). Light and dark themes via `prefers-color-scheme` plus a manual toggle (outdoor screens often need high-contrast light mode).
-- Icons: `lucide-vue-next` (tree-shaken SVG components, bundled locally).
+- Icons: `@lucide/vue` (the successor to the deprecated `lucide-vue-next`; tree-shaken SVG components, bundled locally).
 - Every network call goes through `web/src/api/client.js`, which handles JSON, errors, and redirect-to-login on 401.
 - Accessibility basics: real buttons and labels, focus states, color is never the only signal (run groups show the name as well as the color).
 - **Offline rule:** no `http(s)://` URLs to outside hosts in the built app. CI greps `web/dist` for external URLs and fails if any are found.
