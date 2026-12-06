@@ -2,7 +2,7 @@
 import { HttpError } from '../api/errors.js';
 import { usersRepo } from '../db/repos/users.js';
 import { can } from './permissions.js';
-import { SESSION_COOKIE, sessionStore } from './sessions.js';
+import { SESSION_COOKIE, sessionCookie, sessionStore } from './sessions.js';
 
 /**
  * What a request knows about who sent it.
@@ -54,10 +54,11 @@ export function readCookie(header, name) {
 export function loadSession(db) {
   const sessions = sessionStore(db);
   const users = usersRepo(db);
-  return (req, _res, next) => {
+  return (req, res, next) => {
     /** @type {Auth | null} */
     let auth = null;
-    const session = sessions.load(readCookie(req.headers.cookie, SESSION_COOKIE));
+    const token = readCookie(req.headers.cookie, SESSION_COOKIE);
+    const session = sessions.load(token);
     if (session) {
       const user = session.userId == null ? null : users.getById(session.userId);
       if (session.userId != null && (!user || user.disabled)) {
@@ -74,6 +75,11 @@ export function loadSession(db) {
           eventId: session.eventId,
         };
       }
+    }
+    // The cookie slides with the session, or an active user would lose it 14 days after logging
+    // in. Routes that set their own cookie (login, logout) replace this header.
+    if (auth && session?.renewed && token) {
+      res.setHeader('Set-Cookie', sessionCookie(token, session.expiresAt - db.clock()));
     }
     /** @type {any} */ (req).auth = auth;
     next();
