@@ -37,10 +37,14 @@ const runGroups = ref([]);
 const savedGroups = ref('[]');
 const groupsDirty = computed(() => JSON.stringify(runGroups.value) !== savedGroups.value);
 
+// The settings form and the run group editor are saved separately, so each is only reset from
+// the server after its own save (or a fresh load); the other keeps its unsaved draft.
 /** @param {import('../../api/events.js').Event} value */
-function show(value) {
-  event.value = value;
+function showSettings(value) {
   Object.assign(form, toEventForm(value));
+}
+/** @param {import('../../api/events.js').Event} value */
+function showGroups(value) {
   runGroups.value = toRunGroupRows(value.runGroups ?? []);
   savedGroups.value = JSON.stringify(runGroups.value);
 }
@@ -54,7 +58,9 @@ async function load() {
     const { event: found } = await eventsApi.getEvent(Number(route.params.id));
     if (found.clubId !== club.value?.id) return;
     seasons.value = (await seasonsApi.listSeasons(found.clubId)).items;
-    show(found);
+    event.value = found;
+    showSettings(found);
+    showGroups(found);
   } catch (err) {
     if (!(err instanceof ApiError && err.status === 404)) {
       error.value = err instanceof Error ? err.message : String(err);
@@ -94,7 +100,9 @@ async function saveSettings() {
   busy.value = true;
   formError.value = '';
   try {
-    show((await eventsApi.updateEvent(current.id, changes)).event);
+    const saved = (await eventsApi.updateEvent(current.id, changes)).event;
+    event.value = saved;
+    showSettings(saved);
     toasts.success('Event saved');
   } catch (err) {
     showError(err);
@@ -110,7 +118,9 @@ async function saveGroups() {
   fields.value = {};
   try {
     const { items } = await eventsApi.replaceRunGroups(current.id, runGroups.value);
-    show({ ...current, runGroups: items });
+    const saved = { ...(event.value ?? current), runGroups: items };
+    event.value = saved;
+    showGroups(saved);
     toasts.success('Run groups saved');
   } catch (err) {
     showError(err);
@@ -135,7 +145,8 @@ async function chooseMap(e) {
   }
   busy.value = true;
   try {
-    show((await eventsApi.uploadCourseMap(current.id, file)).event);
+    const { hasCourseMap } = (await eventsApi.uploadCourseMap(current.id, file)).event;
+    if (event.value) event.value = { ...event.value, hasCourseMap };
     toasts.success('Course map saved');
   } catch (err) {
     mapError.value =
@@ -157,7 +168,7 @@ async function removeMap() {
   if (!ok) return;
   try {
     await eventsApi.deleteCourseMap(current.id);
-    show({ ...current, hasCourseMap: false });
+    if (event.value) event.value = { ...event.value, hasCourseMap: false };
     toasts.success('Course map removed');
   } catch (err) {
     toasts.error(err);
