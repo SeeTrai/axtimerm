@@ -45,7 +45,8 @@ test('parseCsv handles the RFC 4180 cases', () => {
     ['blank lines dropped', 'a\n\n\nb\n', [['a'], ['b']]],
     ['byte order mark', '﻿a,b', [['a', 'b']]],
     ['quote inside an unquoted cell', 'a"b,c', [['a"b', 'c']]],
-    ['text after a closing quote', '"a"b,c', [['ab', 'c']]],
+    // Malformed: Papa Parse keeps the text in one cell rather than guessing where it ends.
+    ['text after a closing quote', '"a"b,c', [['a"b,c']]],
     ['unclosed quote runs to the end', '"a,b\nc', [['a,b\nc']]],
     ['empty input', '', []],
   ];

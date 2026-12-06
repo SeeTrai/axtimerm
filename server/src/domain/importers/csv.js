@@ -1,89 +1,46 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-// A small RFC 4180 CSV reader: quoted fields with embedded separators, quotes ("") and line
-// breaks, any line ending, a leading byte order mark, and comma, semicolon or tab separators.
-// rm split the file into lines first, so a quoted line break broke the row (phase-02 P2.6).
+// Reading CSV files is a solved problem, so this uses Papa Parse (MIT, no dependencies; see
+// conventions §2) and only adds what our imports need: comma, semicolon or tab separators,
+// a leading byte order mark, and dropping empty lines. Pure: no I/O.
 
-const SEPARATORS = /** @type {const} */ ([',', ';', '\t']);
+import Papa from 'papaparse';
+
+/** @typedef {',' | ';' | '\t'} Separator */
+
+const SEPARATORS = /** @type {Separator[]} */ ([',', ';', '\t']);
+
+/** Blank lines before the header would hide its separator from the detection. */
+const LEADING_BLANK_LINES = /^(?:[ ]*(?:\r\n|\r|\n))+/;
 
 /**
- * Guess the separator from the first non-blank line: the one that appears most often outside quotes.
- * Ties go to comma, then semicolon.
+ * Guess the separator from the first lines (Papa Parse's detection, limited to ours). Comma when
+ * nothing else fits.
  * @param {string} text
- * @returns {',' | ';' | '\t'}
+ * @returns {Separator}
  */
 export function detectSeparator(text) {
-  /** @type {Record<string, number>} */
-  const counts = { ',': 0, ';': 0, '\t': 0 };
-  let quoted = false;
-  // Blank lines before the header are dropped by the parser, so skip them here too.
-  for (const char of text.replace(/^(?:[ ]*(?:\r\n|\r|\n))+/, '')) {
-    if (char === '"') quoted = !quoted;
-    else if (!quoted && (char === '\n' || char === '\r')) break;
-    else if (!quoted && char in counts) counts[char] += 1;
-  }
-  /** @type {',' | ';' | '\t'} */
-  let best = SEPARATORS[0];
-  for (const sep of SEPARATORS) if (counts[sep] > counts[best]) best = sep;
-  return best;
+  const sample = text.replace(LEADING_BLANK_LINES, '');
+  const { meta } = Papa.parse(sample, {
+    preview: 10,
+    delimitersToGuess: SEPARATORS,
+    skipEmptyLines: true,
+  });
+  const found = /** @type {Separator} */ (meta.delimiter);
+  return SEPARATORS.includes(found) ? found : ',';
 }
 
 /**
- * Parse CSV text into rows of cells. Completely empty lines are dropped. A quote inside an
- * unquoted cell is kept as text, as spreadsheets do.
+ * Parse CSV text into rows of cells (RFC 4180: quoted separators, "" for a quote, quoted line
+ * breaks, any line ending). Completely empty lines are dropped.
  * @param {string} text
- * @param {{ separator?: ',' | ';' | '\t' }} [options] Detected when not given.
- * @returns {{ rows: string[][], separator: ',' | ';' | '\t' }}
+ * @param {{ separator?: Separator }} [options] Detected when not given.
+ * @returns {{ rows: string[][], separator: Separator }}
  */
 export function parseCsv(text, { separator } = {}) {
-  const input = text.startsWith('﻿') ? text.slice(1) : text;
+  const input = (text.startsWith('﻿') ? text.slice(1) : text).replace(LEADING_BLANK_LINES, '');
   const sep = separator ?? detectSeparator(input);
-  /** @type {string[][]} */
-  const rows = [];
-  /** @type {string[]} */
-  let row = [];
-  let cell = '';
-  let quoted = false;
-  let i = 0;
-
-  const endCell = () => {
-    row.push(cell);
-    cell = '';
-  };
-  const endRow = () => {
-    endCell();
-    if (row.length > 1 || row[0] !== '') rows.push(row);
-    row = [];
-  };
-
-  while (i < input.length) {
-    const char = input[i];
-    if (quoted) {
-      if (char === '"') {
-        if (input[i + 1] === '"') {
-          cell += '"';
-          i += 2;
-          continue;
-        }
-        quoted = false;
-      } else {
-        cell += char;
-      }
-      i += 1;
-      continue;
-    }
-    if (char === '"' && cell === '') {
-      quoted = true;
-    } else if (char === sep) {
-      endCell();
-    } else if (char === '\r' || char === '\n') {
-      endRow();
-      if (char === '\r' && input[i + 1] === '\n') i += 1;
-    } else {
-      cell += char;
-    }
-    i += 1;
-  }
-  if (cell !== '' || row.length > 0) endRow();
-  return { rows, separator: sep };
+  if (input === '') return { rows: [], separator: sep };
+  const { data } = Papa.parse(input, { delimiter: sep, skipEmptyLines: true });
+  return { rows: /** @type {string[][]} */ (data), separator: sep };
 }
