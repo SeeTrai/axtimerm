@@ -3,8 +3,10 @@ import vue from '@vitejs/plugin-vue';
 import { defineConfig } from 'vite';
 
 // In dev, Vite serves the app and forwards API and socket traffic to the Node server.
-const serverPort = process.env.AXTIME_PORT || '3000';
-const target = `http://localhost:${serverPort}`;
+// scripts/dev.js works out the server's address from its config and passes it in; running Vite
+// on its own falls back to AXTIME_PORT or the default port.
+const target =
+  process.env.AXTIME_DEV_PROXY_TARGET || `http://localhost:${process.env.AXTIME_PORT || '3000'}`;
 
 export default defineConfig({
   plugins: [vue()],
