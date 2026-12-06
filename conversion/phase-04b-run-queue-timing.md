@@ -89,7 +89,14 @@ Starts that haven't finished yet (cars on course), split times, and the last fin
 **Tests:** permission and validation for each route; an API write produces the expected socket messages on a connected test client.
 
 ### P4B.4 — Car Queuer screen
-Phone-first. Big number pad to type a car number → shows the matching driver(s) → tap to queue. "Unknown car" button. The live queue below, with drag to reorder and swipe to remove. Run group and session shown at the top. (rm had three car queuer variants; this replaces all of them. Ask Chris which behaviours from `carqueuer2/3` matter.)
+Phone-first. Big number pad to type a car number → shows the matching driver(s) → tap to queue. "Unknown car" button. The live queue below, with drag to reorder and swipe to remove. Run group and session shown at the top. (rm had three car queuer variants; this replaces all of them.)
+
+Also from rm's `carqueuer3` (Chris confirmed as features on 2026-12-06, parity CQ-02 to CQ-09):
+- **Auto-add:** when the typed number matches exactly one driver not already queued, queue them at once (with a short undo toast).
+- **Name search:** an `abc` toggle switches to a letter pad that searches name, first name, last name and class from 2 letters.
+- **Insertion point:** "Start line", "Last in line" or between any two cars; the chosen point is where new cars go (`afterRunId` in P4B.3).
+- **Hardware keyboard:** digits and letters type, Backspace/Delete edit, Enter adds, Esc closes, arrow keys move the insertion point.
+- Drivers already in the queue are left out of search results.
 
 ### P4B.5 — Time Keeper console
 Laptop-first, the main event-day screen:
@@ -105,7 +112,7 @@ Phone-first, works in the sun (high contrast, large buttons). Shows cars in the 
 - Multiple cone counters at different stations can work at once.
 
 ### P4B.7 — Manual timer
-A phone or laptop page with a big Start and Stop button pair, or "Finish" only for finish-only timing, that posts times to the live event. Keeps a local list of what was sent and the server's ack, and warns if no car was queued. This makes the app usable with a stopwatch-style setup and is how Phase 4B gets demoed before hardware exists.
+A phone or laptop page with a big Start and Stop button pair, or "Finish" only for finish-only timing, that posts times to the live event. Like rm, it also has **Split**, **Reset finish**, **Reset start** and **Clear all**, and shows a running timer for every car on course (Chris confirmed on 2026-12-06, parity MT-02 to MT-04); resets use the same timing operations as the hardware buttons. Keeps a local list of what was sent and the server's ack, and warns if no car was queued. This makes the app usable with a stopwatch-style setup and is how Phase 4B gets demoed before hardware exists.
 
 ### P4B.8 — Run list, run detail, raw times and audit
 - All runs page (public, filter by driver, class, run group), run detail page, raw timer events page (Time Keeper), and the audit report (Event Admin), replacing `runs`, `run`, `times`, `eventtimes`, `audit`, `audit_report`.

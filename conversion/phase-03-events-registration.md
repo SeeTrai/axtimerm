@@ -62,6 +62,7 @@
 **Rules:** car number unique within the event, or within class when "unique number per class" is on; class must exist in the event's season; a member can only be registered once per event.
 
 **UI:** registration page: search members as you type, a quick "new driver" form, a table of registered drivers with inline edit (class, number, run group, paid), and filters (unpaid, not checked in, by run group). Works on a tablet at the registration table.
+- The form also sets the **rookie** flag (`is_rookie`) and an optional **worker role** for the driver (none, or one of the event's roles); the worker role feeds the worker check-in screen (P3.7). Chris confirmed both as features on 2026-12-06 (parity RG-04, RG-05).
 
 **Realtime:** the `reg` stream as above, with `seq` and resync.
 
@@ -82,6 +83,7 @@
 ### P3.6 — Driver check-in and tech inspection
 **UI (OperatorLayout, phone-first)**
 - Driver check-in: big search box (name or number), one-tap toggle for checked in and paid, with filters for "not yet".
+- Tapping a driver opens a check-in sheet to fix what changed since registration: car number (same uniqueness check as P3.3), car (pick a saved car or enter year, make, model, color), class, run group, and worker role and station (showing who is already on each station, from P3.7). "Save & check in" and "Save & print label" (P3.8). Uses `PATCH /api/v1/participants/:id` and the worker check-in API. Chris confirmed this as a feature on 2026-12-06 (parity DC-03, DC-04, DC-05).
 - Tech inspection: search by car number, one-tap "teched", with an optional note.
 - Both subscribe to `reg` and show changes from other phones within a second.
 

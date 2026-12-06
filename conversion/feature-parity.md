@@ -55,14 +55,14 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 | ID | Feature | RM 3 | Status |
 |---|---|---|---|
 | CQ-01 | Big number pad; matches as you type | P4B.4 | Planned |
-| CQ-02 | Auto-add when exactly one driver matches the number | P4B.4 | Gap: plan says "shows matching drivers → tap"; decide whether to keep auto-add |
-| CQ-03 | Letter pad to search by name, first, last or class (2+ letters) | P4B.4 | Gap |
-| CQ-04 | Drivers already queued are hidden from results | P4B.4 | Partial: not stated in the plan |
+| CQ-02 | Auto-add when exactly one driver matches the number | P4B.4 | Planned (added 2026-12-06) |
+| CQ-03 | Letter pad to search by name, first, last or class (2+ letters) | P4B.4 | Planned (added 2026-12-06) |
+| CQ-04 | Drivers already queued are hidden from results | P4B.4 | Planned (added 2026-12-06) |
 | CQ-05 | Result cards show run group color/label, number, class, name, car | P4B.4 | Planned |
 | CQ-06 | Add unknown / missing driver (placeholder fixed later by swap) | P4B.1, P4B.4 | Planned |
-| CQ-07 | Choose insertion point: start line, last in line, or between cars | P4B.3 (`afterRunId`), P4B.4 | Partial: API supports it; UI not described |
+| CQ-07 | Choose insertion point: start line, last in line, or between cars | P4B.3 (`afterRunId`), P4B.4 | Planned (added 2026-12-06) |
 | CQ-08 | Queue rows with up, down, remove (remove confirms), driver run number | P4B.4 | Changed: drag to reorder, swipe to remove |
-| CQ-09 | Hardware keyboard: digits, Backspace/Delete, Enter, Esc, arrow keys move insertion point | P4B.4 | Gap |
+| CQ-09 | Hardware keyboard: digits, Backspace/Delete, Enter, Esc, arrow keys move insertion point | P4B.4 | Planned (added 2026-12-06) |
 | CQ-10 | Reconnect prompt | P0.5, P4B.4 | Planned |
 | CQ-11 | Help text (queue at most 3 cars) | P4B.4 | Planned |
 | CQ-12 | Three layouts (`carqueuer1/2/3`) | P4B.4 | Changed: one screen (P4B open question 1) |
@@ -81,9 +81,9 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 | ID | Feature | RM 3 | Status |
 |---|---|---|---|
 | MT-01 | Start / Finish posting to the live event | P4B.7 | Planned |
-| MT-02 | Split button | P4B.7 | Gap: plan has start/stop or finish only |
-| MT-03 | Reset finish / reset start buttons | P4B.7 | Gap |
-| MT-04 | Clear all; running timers for every car on course | P4B.7 | Partial |
+| MT-02 | Split button | P4B.7 | Planned (added 2026-12-06) |
+| MT-03 | Reset finish / reset start buttons | P4B.7 | Planned (added 2026-12-06) |
+| MT-04 | Clear all; running timers for every car on course | P4B.7 | Planned (added 2026-12-06) |
 | MT-05 | Warn when no car is queued; show server acks | P4B.7 | Planned (new) |
 
 ## Registration (`eventregistration.jade`, `eventregistration.js`)
@@ -92,8 +92,8 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 | RG-01 | Lookup member and register | P3.3 | Planned |
 | RG-02 | New driver form: first/last, member #, email, car # , saved car or year/make/model/color, PAX class, class, run group | P3.3 | Planned |
 | RG-03 | Paid and Check in flags on the form | P3.3 | Planned (P3 open question 3: keep "paid"?) |
-| RG-04 | Rookie flag | P3.3 (`is_rookie` column) | Partial: column exists, not in the P3.3 UI list |
-| RG-05 | Worker role on the form ("No role, just having fun" or an event role) | P3.7 | Gap: P3.7 assigns workers on the worker screen only |
+| RG-04 | Rookie flag | P3.3 | Planned (added 2026-12-06) |
+| RG-05 | Worker role on the form ("No role, just having fun" or an event role) | P3.3, P3.7 | Planned (added 2026-12-06) |
 | RG-06 | Apply class change to existing runs | P3.3 + P4B rescore | Changed: always rescored once Phase 4 exists |
 | RG-07 | Save and print label | P3.8 | Partial: labels planned; one-click from the form not stated |
 | RG-08 | Delete registration (confirm) | P3.3 | Planned (blocked once runs exist unless forced) |
@@ -116,9 +116,9 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 |---|---|---|---|
 | DC-01 | Searchable list, checked-in drivers marked | P3.6 | Planned |
 | DC-02 | Check in with one tap | P3.6 | Planned |
-| DC-03 | Change car number, car, PAX class, class, run group at check-in | P3.6 | Gap: plan has toggles only (checked in, paid) |
-| DC-04 | Assign worker role and station at check-in, seeing who's already on each station | P3.6 / P3.7 | Gap |
-| DC-05 | Save & print label | P3.8 | Partial |
+| DC-03 | Change car number, car, PAX class, class, run group at check-in | P3.6 | Planned (added 2026-12-06) |
+| DC-04 | Assign worker role and station at check-in, seeing who's already on each station | P3.6, P3.7 | Planned (added 2026-12-06) |
+| DC-05 | Save & print label | P3.6, P3.8 | Planned (added 2026-12-06) |
 
 ## Tech Inspector (`techinspector.jade`)
 | ID | Feature | RM 3 | Status |
@@ -266,10 +266,7 @@ These are rm behaviours that look like features in screenshots but are bugs. RM 
 
 rm features with no chunk, or only part of one. Each needs a yes/no from Chris; when decided, add it to the phase plan or mark it Dropped above.
 
-1. **Car Queuer**: auto-add on a single exact match (CQ-02), letter pad name search (CQ-03), insertion point UI (CQ-07), hardware keyboard (CQ-09). Belongs in P4B.4.
-2. **Driver Check-in editing** (DC-03, DC-04): change number, car, class, run group, and assign worker role/station at check-in. Belongs in P3.6 / P3.7.
-3. **Worker role on the registration form** (RG-05). Belongs in P3.3 / P3.7.
-4. **Manual Timer** split and reset buttons (MT-02, MT-03). Belongs in P4B.7.
-5. **Rookie flag in the UI and export** (RG-04, EA-14). Belongs in P3.3 / P6.6.
-6. **Leaderboard TSV export** (PR-14). Probably drop (CSV opens in Excel).
-7. **Timer display theme toggle** (PR-12). Belongs in P6.4.
+1. **Leaderboard TSV export** (PR-14). Probably drop (CSV opens in Excel).
+2. **Timer display theme toggle** (PR-12). Would belong in P6.4.
+
+Decided on 2026-12-06 (Chris: "yes, those should be features"), now in the phase plans: Car Queuer auto-add, name search, insertion point and keyboard (P4B.4); Driver Check-in edits with worker role and station (P3.6); worker role and rookie flag on the registration form (P3.3); Manual Timer split and resets (P4B.7); rookie and per-run columns in the CSV export (P6.6).
