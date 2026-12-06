@@ -194,7 +194,10 @@ async function resetUserPassword(user) {
   if (!ok) return;
   try {
     const { temporaryPassword } = await usersApi.resetPassword(user.id);
-    replace({ ...user, mustChangePassword: true });
+    // Only this flag: the row may have been edited while the reset was running.
+    users.value = users.value.map((u) =>
+      u.id === user.id ? { ...u, mustChangePassword: true } : u,
+    );
     reveal(user.username, temporaryPassword);
   } catch (err) {
     toasts.error(err);
@@ -228,7 +231,7 @@ async function removeUser(user) {
         <RouterLink to="/help/roles">Roles explained</RouterLink>
       </template>
       <template v-if="club" #actions>
-        <button class="btn btn-primary" type="button" @click="startAdd">
+        <button class="btn btn-primary" type="button" :disabled="loading" @click="startAdd">
           <UserPlus :size="18" aria-hidden="true" /> Add user
         </button>
       </template>
