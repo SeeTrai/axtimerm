@@ -208,3 +208,32 @@ test('a club admin can’t pass a check on the owner’s own account', async (t)
   const cookie = cookieFor({ userId: admin.id, role: 'club_admin', clubId: clubA.id });
   assert.equal((await get(`/users/${owner.id}`, cookie)).status, 403);
 });
+
+test('a user session that slides forward sends a fresh cookie; a worker session doesn’t', async (t) => {
+  const { db, clubA, cookieFor, get } = await setup(t);
+  const user = aUser(db, { clubId: clubA.id, role: 'registrar' });
+  const userCookie = cookieFor({ userId: user.id, role: 'registrar', clubId: clubA.id });
+  const workerCookie = cookieFor({
+    userId: null,
+    workerPinId: 1,
+    role: 'cone_counter',
+    clubId: clubA.id,
+    eventId: 7,
+    expiresAt: db.clock() + 60 * 60 * 1000,
+  });
+  // Pretend both were last used long ago, so this request renews them.
+  db.prepare('UPDATE sessions SET last_seen_at = 0').run();
+
+  const fresh = await get('/whoami', userCookie);
+  const cookie = fresh.headers.get('set-cookie') ?? '';
+  assert.match(cookie, new RegExp(`^${userCookie.replace('+', '\\+')};`));
+  const maxAge = Number(/Max-Age=(\d+)/.exec(cookie)?.[1]);
+  assert.ok(maxAge > 13 * 24 * 60 * 60, `Max-Age ${maxAge}`);
+
+  assert.equal((await get('/whoami', workerCookie)).headers.get('set-cookie'), null);
+  assert.equal(
+    (await get('/whoami', userCookie)).headers.get('set-cookie'),
+    null,
+    'not on every request, only when it slides',
+  );
+});
