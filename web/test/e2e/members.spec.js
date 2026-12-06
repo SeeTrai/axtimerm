@@ -150,6 +150,7 @@ test('import members from a spreadsheet: preview, remap, apply', async ({
   await expect(page.getByLabel('Car 1 make')).toHaveValue('Testmake');
   await expect(page.getByLabel('Email')).toHaveValue('casey@example.test');
   expect(outsideRequests).toEqual([]);
+});
 
 test('search keeps focus while typing and follows Back and Forward', async ({ page }) => {
   await logInAsAdmin(page);
