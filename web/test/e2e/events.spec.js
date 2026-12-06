@@ -88,8 +88,11 @@ test('create an event, run its day settings, set it up and delete it', async ({
   await expect(page.getByLabel('Run group 7 name')).toHaveValue('Teal');
   await page.getByRole('button', { name: 'Add run group' }).click();
   await page.getByLabel('Run group 8 name').fill('Novice');
+  // An unsaved settings draft survives saving another section.
+  await page.getByLabel('Location').fill('Draft Lot');
   await page.getByRole('button', { name: 'Save run groups' }).click();
   await expect(page.getByTestId('toasts')).toContainText('Run groups saved');
+  await expect(page.getByLabel('Location')).toHaveValue('Draft Lot');
   await page.getByLabel('Upload course map').setInputFiles({
     name: 'map.png',
     mimeType: 'image/png',
