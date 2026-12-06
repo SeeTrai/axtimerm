@@ -59,4 +59,5 @@ test('lanUrls lists localhost and every external IPv4 address', () => {
     'http://10.0.0.5:3000',
   ]);
   assert.deepEqual(lanUrls('127.0.0.1', 3000, interfaces), ['http://127.0.0.1:3000']);
+  assert.deepEqual(lanUrls('::1', 3000, interfaces), ['http://[::1]:3000']);
 });
