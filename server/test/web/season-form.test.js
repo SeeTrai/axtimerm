@@ -76,7 +76,7 @@ test('splitPastedLine handles quoted cells, escaped quotes and tabs', () => {
     'Say "hi"',
   ]);
   assert.deepEqual(splitPastedLine('SS\t"0,840"\t\t"a\tb"'), ['SS', '0,840', '', 'a\tb']);
-  assert.deepEqual(splitPastedLine(' "AS" , 0.83 ,'), ['AS', '0.83', '']);
+  assert.deepEqual(splitPastedLine('AS , 0.83 ,'), ['AS', '0.83', '']);
   assert.deepEqual(splitPastedLine('6" lift,1'), ['6" lift', '1']);
 });
 

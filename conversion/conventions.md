@@ -42,7 +42,8 @@ axtimerm/
 - No default exports, except Vue single-file components.
 - Every source file starts with an SPDX header: `// SPDX-License-Identifier: GPL-3.0-only`.
 - The project is GPL-3.0-only: dependencies must have GPL-3.0-compatible licenses. CI checks this with a license checker in Phase 0 (P0.6).
-- Keep dependencies few. A new runtime dependency needs a line in the PR saying why, its install size, and whether it has native code. Native code beyond `serialport` needs an ADR.
+- Use a well-maintained, GPL-3.0-compatible library for solved problems (CSV, dates, uploads, parsing formats) instead of writing our own. Write our own only when the library would be heavier than the feature. Example: CSV reading and writing use Papa Parse.
+- A new runtime dependency needs a line in the PR saying why, its license, install size, maintenance status, and whether it has native code. Native code beyond `serialport` needs an ADR.
 
 ## 3. Time and numbers (important for scoring)
 - **All times are stored and computed as integer milliseconds** (`raw_ms`, `total_ms`, `pax_ms`). rm used floating-point seconds and mixed `Math.floor` and `Math.round`, which led to off-by-one-thousandth differences (see [rm-findings.md](rm-findings.md)).
