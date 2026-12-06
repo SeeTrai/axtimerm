@@ -22,7 +22,7 @@ Breaking any of these will get a PR rejected. Check your diff against this list 
 6. **Every API write route has validation (valibot schema) and a permission check (`requirePermission(...)`), and tests for both** (a valid request, an invalid body → 400, a user without permission → 403).
 7. **State changes go through the HTTP API, never through socket messages from clients.** Sockets only push updates from server to clients.
 8. **Domain code is pure.** Files in `server/src/domain/` do no I/O, don't read the clock (take a `now` or `clock` argument), don't use randomness, and don't mutate their inputs.
-9. **No new runtime dependency without justification** in the PR (purpose, install size, maintenance status, native code yes/no, license). The project is **GPL-3.0-only**, so dependencies must be GPL-3.0-compatible (MIT, BSD, ISC, Apache-2.0, LGPL, GPL-3.0); never GPL-2.0-only, SSPL or proprietary. No new native modules besides `serialport` without an ADR. Prefer Node built-ins (`node:sqlite`, `node:test`, `node:crypto`, `fetch`).
+9. **Use solid libraries for solved problems, and justify each new runtime dependency** in the PR (purpose, install size, maintenance status, native code yes/no, license). Prefer a Node built-in (`node:sqlite`, `node:test`, `node:crypto`, `fetch`), then a well-maintained library (e.g. Papa Parse for CSV), over hand-written code; write our own only when the library would be heavier than the feature (conventions §2). The project is **GPL-3.0-only**, so dependencies must be GPL-3.0-compatible (MIT, BSD, ISC, Apache-2.0, LGPL, GPL-3.0); never GPL-2.0-only, SSPL or proprietary. No new native modules besides `serialport` without an ADR.
 10. **No secrets or real personal data** in code, tests, fixtures, logs or screenshots. Use the test data builders and anonymized fixtures.
 11. **Don't change scoring rules silently.** Anything that changes how times, ranks or points are computed must update the golden tests and explain the change in the PR. These results decide real championships.
 
@@ -89,7 +89,7 @@ Gotchas: Biome 2 also formats Markdown, so `biome.json` excludes `*.md` to keep 
 - The plan is ambiguous or contradicts itself, or the chunk seems to need a decision listed under the phase's "Open questions".
 - You'd need to break one of the non-negotiables (section 2).
 - A scoring, ranking or points result changes and you're not sure the change is intended.
-- You'd need a new dependency, a native module, or an online service.
+- You'd need a native module or an online service.
 - Tests fail for reasons unrelated to your change.
 
 ## 6. Domain glossary
