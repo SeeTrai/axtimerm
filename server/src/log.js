@@ -26,6 +26,8 @@ const LEVEL_ORDER = { debug: 10, info: 20, warn: 30, error: 40 };
  * @param {number} [options.maxBytes] Rotate when the file would grow past this size.
  * @param {number} [options.keep] How many rotated files to keep.
  * @param {{ write: (line: string) => unknown } | null} [options.stdout] Null disables console output.
+ * @param {{ write: (line: string) => unknown } | null} [options.stderr] Where to report that the
+ *   log file failed (disk full, rotation error). Defaults to process.stderr.
  * @param {() => number} [options.clock] Returns epoch ms.
  * @returns {Logger}
  */
@@ -35,6 +37,7 @@ export function createLogger({
   maxBytes = 5 * 1024 * 1024,
   keep = 3,
   stdout = process.stdout,
+  stderr = process.stderr,
   clock = Date.now,
 } = {}) {
   const threshold = LEVEL_ORDER[level] ?? LEVEL_ORDER.info;
@@ -62,6 +65,18 @@ export function createLogger({
     size = 0;
   }
 
+  /** Stop writing to the file after a failure and say so once on stderr. @param {unknown} err */
+  function disableFile(err) {
+    try {
+      if (fd !== -1) closeSync(fd);
+    } catch {
+      // Already closed by a failed rotation.
+    }
+    fd = -1;
+    const reason = err instanceof Error ? err.message : String(err);
+    stderr?.write(`Log file ${file} disabled after an error: ${reason}\n`);
+  }
+
   /**
    * @param {'debug'|'info'|'warn'|'error'} lvl
    * @param {string} msg
@@ -74,10 +89,16 @@ export function createLogger({
     const line = `${time} ${lvl.toUpperCase().padEnd(5)} ${msg}${extra}\n`;
     stdout?.write(line);
     if (fd !== -1) {
-      const bytes = Buffer.byteLength(line);
-      if (size > 0 && size + bytes > maxBytes) rotate();
-      writeSync(fd, line);
-      size += bytes;
+      // Logging must never take the server down: this can run from response callbacks outside
+      // Express's error handling, so a full disk or failed rotation would otherwise crash it.
+      try {
+        const bytes = Buffer.byteLength(line);
+        if (size > 0 && size + bytes > maxBytes) rotate();
+        writeSync(fd, line);
+        size += bytes;
+      } catch (err) {
+        disableFile(err);
+      }
     }
   }
 
