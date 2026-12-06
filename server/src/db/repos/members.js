@@ -142,7 +142,8 @@ export function membersRepo(db) {
      * @returns {{ items: Member[], total: number }}
      */
     search(clubId, { q = '', limit = 50, offset = 0 } = {}) {
-      const terms = q.trim().split(/\s+/).filter(Boolean).slice(0, 5);
+      // Every word counts; repeats add nothing. The API caps q at 100 characters, so this stays small.
+      const terms = [...new Set(q.trim().split(/\s+/).filter(Boolean))];
       const where = ['club_id = ?'];
       /** @type {(string | number)[]} */
       const params = [clubId];
