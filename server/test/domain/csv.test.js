@@ -12,10 +12,11 @@ test('csvCell quotes and defuses where needed', () => {
     ['a,b', '"a,b"'],
     ['say "hi"', '"say ""hi"""'],
     ['two\nlines', '"two\nlines"'],
-    ['=SUM(A1)', "'=SUM(A1)"],
-    ['+1', "'+1"],
-    ['-1', "'-1"],
-    ['@cmd', "'@cmd"],
+    // Defused cells are also quoted (Papa Parse); spreadsheets read them the same.
+    ['=SUM(A1)', `"'=SUM(A1)"`],
+    ['+1', `"'+1"`],
+    ['-1', `"'-1"`],
+    ['@cmd', `"'@cmd"`],
     ['=a,b', `"'=a,b"`],
   ];
   for (const [input, expected] of cases) assert.equal(csvCell(input), expected, String(input));
