@@ -49,19 +49,29 @@ export async function request(method, path, body, { signal, fetch: doFetch = fet
   if (body !== undefined) init.body = JSON.stringify(body);
 
   let res;
+  /** @type {string} */
+  let text;
   try {
     res = await doFetch(`/api/v1${path}`, init);
+    // Read the body inside the try: the connection can drop after the headers arrive.
+    text = await res.text();
   } catch (err) {
-    if (err instanceof DOMException && err.name === 'AbortError') throw err;
-    throw new ApiError(
-      0,
-      'network',
-      'Cannot reach the AXti.me server. Check the Wi-Fi connection.',
-    );
+    if (isAbort(err)) throw err;
+    throw networkError();
   }
 
   const isJson = res.headers.get('content-type')?.includes('application/json');
-  const data = isJson ? await res.json().catch(() => null) : null;
+  let data = null;
+  if (isJson && text !== '') {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      // A successful reply we can't read must not look like success with no data.
+      if (res.ok) {
+        throw new ApiError(res.status, 'internal', 'The server sent a reply that cannot be read.');
+      }
+    }
+  }
   if (res.ok) return res.status === 204 ? null : data;
 
   if (res.status === 401) onUnauthorized();
@@ -72,6 +82,15 @@ export async function request(method, path, body, { signal, fetch: doFetch = fet
     error?.message ?? `Request failed (${res.status})`,
     error?.fields,
   );
+}
+
+/** @param {unknown} err */
+function isAbort(err) {
+  return err instanceof DOMException && err.name === 'AbortError';
+}
+
+function networkError() {
+  return new ApiError(0, 'network', 'Cannot reach the AXti.me server. Check the Wi-Fi connection.');
 }
 
 /** @param {string} path @param {{ signal?: AbortSignal }} [options] */
