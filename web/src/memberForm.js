@@ -84,22 +84,41 @@ const isBlank = (row) => Object.values(row).every((value) => value.trim() === ''
 
 /**
  * Form values → the API body, plus field errors keyed like the API's (`cars.0.year`) so one error
- * display handles both. Rows left completely empty are dropped.
+ * display handles both. Rows left completely empty are dropped, which shifts the API's indexes, so
+ * `formFields` maps the API's field errors back to the rows the person sees.
  * @param {MemberForm} form
- * @returns {{ body: object, errors: Record<string, string> }}
+ * @returns {{ body: object, errors: Record<string, string>, formFields: (fields: Record<string, string>) => Record<string, string> }}
  */
 export function fromMemberForm(form) {
   /** @type {Record<string, string>} */
   const errors = {};
-  // Errors use the row's place in the form, so they point at the row the person sees.
-  const cars = form.cars.flatMap((car, index) => {
-    if (isBlank({ ...car })) return [];
+  /**
+   * Keeps the rows that aren't blank, and remembers each kept row's place in the form.
+   * @template {Record<string, string>} T
+   * @param {T[]} rows
+   * @returns {{ kept: T[], formIndex: number[] }}
+   */
+  const keep = (rows) => {
+    /** @type {number[]} */
+    const formIndex = [];
+    const kept = rows.filter((row, i) => {
+      if (isBlank({ ...row })) return false;
+      formIndex.push(i);
+      return true;
+    });
+    return { kept, formIndex };
+  };
+  const carRows = keep(form.cars);
+  const phones = keep(form.contact.phones);
+  const addresses = keep(form.contact.addresses);
+  const cars = carRows.kept.map((car, i) => {
     const yearText = car.year.trim();
     const year = yearText === '' ? null : Number(yearText);
     if (year !== null && !(/^\d{4}$/.test(yearText) && year >= 1900 && year <= 2100)) {
-      errors[`cars.${index}.year`] = 'Enter a year from 1900 to 2100';
+      // Errors use the row's place in the form, so they point at the row the person sees.
+      errors[`cars.${carRows.formIndex[i]}.year`] = 'Enter a year from 1900 to 2100';
     }
-    return [{ ...car, year: year !== null && Number.isInteger(year) ? year : null }];
+    return { ...car, year: year !== null && Number.isInteger(year) ? year : null };
   });
   const body = {
     firstName: form.firstName,
@@ -112,14 +131,28 @@ export function fromMemberForm(form) {
     membershipExpiresOn: form.membershipExpiresOn === '' ? null : form.membershipExpiresOn,
     region: form.region,
     msrId: form.msrId,
-    contact: {
-      addresses: form.contact.addresses.filter((a) => !isBlank({ ...a })),
-      phones: form.contact.phones.filter((p) => !isBlank({ ...p })),
-      notes: form.contact.notes,
-    },
+    contact: { addresses: addresses.kept, phones: phones.kept, notes: form.contact.notes },
     cars,
   };
-  return { body, errors };
+  /** @type {Record<string, number[]>} */
+  const maps = {
+    cars: carRows.formIndex,
+    'contact.phones': phones.formIndex,
+    'contact.addresses': addresses.formIndex,
+  };
+  /** @param {Record<string, string>} fields */
+  const formFields = (fields) =>
+    Object.fromEntries(
+      Object.entries(fields).map(([key, message]) => {
+        const match = /^(cars|contact\.phones|contact\.addresses)\.(\d+)(\..*)?$/.exec(key);
+        const formIndex = match ? maps[match[1]][Number(match[2])] : undefined;
+        return [
+          match && formIndex !== undefined ? `${match[1]}.${formIndex}${match[3] ?? ''}` : key,
+          message,
+        ];
+      }),
+    );
+  return { body, errors, formFields };
 }
 
 /**

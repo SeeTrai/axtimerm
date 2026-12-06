@@ -192,7 +192,7 @@ router.beforeEach(async (to) => {
 });
 
 let firstNavigation = true;
-router.afterEach((to, _from, failure) => {
+router.afterEach((to, from, failure) => {
   if (failure) return;
   const title = /** @type {string | undefined} */ (to.meta.title);
   document.title = title && title !== 'AXti.me RM' ? `${title} · AXti.me RM` : 'AXti.me RM';
@@ -202,6 +202,9 @@ router.afterEach((to, _from, failure) => {
     firstNavigation = false;
     return;
   }
+  // A change to the query alone (search as you type, paging) stays on the same page: leave focus
+  // where it is, or typing in a search box would stop after the first pause.
+  if (to.path === from.path) return;
   requestAnimationFrame(() => document.getElementById('main')?.focus({ preventScroll: true }));
 });
 
