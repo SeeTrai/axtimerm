@@ -10,20 +10,41 @@
  * @param {number} [options.maxFailures]
  * @param {number} [options.baseLockMs]
  * @param {number} [options.maxLockMs]
+ * @param {number} [options.maxEntries] Keys kept at most.
  */
 export function createLoginThrottle({
   clock = Date.now,
   maxFailures = 5,
   baseLockMs = 30_000,
   maxLockMs = 15 * 60_000,
+  maxEntries = 10_000,
 } = {}) {
-  /** @type {Map<string, { failures: number, lockouts: number, lockedUntil: number, lastAt: number }>} */
+  /**
+   * Keyed by IP + username, oldest activity first: every update deletes and re-inserts its key,
+   * so Map order is least recently used first.
+   * @type {Map<string, { failures: number, lockouts: number, lockedUntil: number, lastAt: number }>}
+   */
   const entries = new Map();
+  let lastPrune = -Infinity;
 
   function prune() {
-    // Drop keys idle for longer than the longest lock, so the map can't grow without bound.
-    const cutoff = clock() - maxLockMs * 2;
-    for (const [key, entry] of entries) if (entry.lastAt < cutoff) entries.delete(key);
+    const now = clock();
+    // Keys idle for longer than the longest lock no longer matter. Oldest come first, so stop at
+    // the first recent one; at most once a minute, so a burst can't make every failure a scan.
+    if (now - lastPrune >= 60_000) {
+      lastPrune = now;
+      const cutoff = now - maxLockMs * 2;
+      for (const [key, entry] of entries) {
+        if (entry.lastAt >= cutoff) break;
+        entries.delete(key);
+      }
+    }
+    // Hard cap: a flood of distinct usernames evicts the least recently used keys.
+    while (entries.size >= maxEntries) {
+      const oldest = entries.keys().next().value;
+      if (oldest === undefined) break;
+      entries.delete(oldest);
+    }
   }
 
   return {
@@ -42,9 +63,10 @@ export function createLoginThrottle({
 
     /** @param {string} key */
     fail(key) {
-      if (entries.size > 10_000) prune();
       const now = clock();
       const entry = entries.get(key) ?? { failures: 0, lockouts: 0, lockedUntil: 0, lastAt: now };
+      entries.delete(key);
+      prune();
       entry.failures++;
       entry.lastAt = now;
       if (entry.failures >= maxFailures) {

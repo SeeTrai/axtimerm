@@ -39,3 +39,29 @@ test('a success resets the count, and keys are independent', () => {
   assert.equal(throttle.check('a').allowed, true);
   now += 1;
 });
+
+test('the throttle keeps a bounded number of keys, dropping the least recently used', () => {
+  let now = 0;
+  const throttle = createLoginThrottle({ clock: () => now, maxFailures: 2, maxEntries: 3 });
+  throttle.fail('a');
+  throttle.fail('a'); // locked
+  for (const key of ['b', 'c']) throttle.fail(key);
+  throttle.fail('c');
+  assert.equal(throttle.check('a').allowed, false);
+  now += 1;
+  throttle.fail('d'); // evicts 'a', the least recently used
+  assert.equal(throttle.check('a').allowed, true);
+  assert.equal(throttle.check('c').allowed, false, 'c is still locked');
+});
+
+test('idle keys are pruned', () => {
+  let now = 0;
+  const throttle = createLoginThrottle({ clock: () => now, maxFailures: 1, maxLockMs: 1000 });
+  throttle.fail('old');
+  assert.equal(throttle.check('old').allowed, false);
+  now += 70_000;
+  throttle.fail('new');
+  // 'old' was idle for longer than twice the longest lock, so it is gone, not just unlocked.
+  now -= 69_500;
+  assert.equal(throttle.check('old').allowed, true);
+});
