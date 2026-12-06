@@ -94,7 +94,8 @@ test('deleting asks first and confirms with a toast', async ({ page }, testInfo)
   await logInAsAdmin(page);
   const { items } = await (await page.request.get('/api/v1/clubs')).json();
   const club = items.find((/** @type {any} */ c) => c.shortName === CLUB.shortName);
-  const username = `temp-${testInfo.project.name}`;
+  // As long as a username can be, so the toast has to wrap it.
+  const username = `temp-${testInfo.project.name}-`.padEnd(40, 'x');
   const created = await page.request.post(`/api/v1/clubs/${club.id}/users`, {
     data: { username, role: 'registrar' },
   });
@@ -109,6 +110,17 @@ test('deleting asks first and confirms with a toast', async ({ page }, testInfo)
   await expect(dialog).toBeHidden();
   await expect(row).toBeVisible();
 
+  // Leaving the page cancels the question; it must not delete anything later.
+  await row.getByRole('button', { name: 'Delete' }).click();
+  await expect(dialog).toBeVisible();
+  await page.evaluate(() => {
+    const app = /** @type {any} */ (document.querySelector('#app'))?.__vue_app__;
+    return app.config.globalProperties.$router.push('/help/roles');
+  });
+  await expect(dialog).toBeHidden();
+  await page.goto(`/c/${CLUB.shortName}/admin/users`);
+  await expect(row).toBeVisible();
+
   await row.getByRole('button', { name: 'Delete' }).click();
   await page
     .getByRole('dialog', { name: 'Delete user?' })
@@ -116,6 +128,13 @@ test('deleting asks first and confirms with a toast', async ({ page }, testInfo)
     .click();
   await expect(row).toHaveCount(0);
   await expect(page.getByTestId('toasts')).toContainText(`Deleted ${username}`);
+  const dismiss = page
+    .getByTestId('toasts')
+    .getByRole('button', { name: /Dismiss/ })
+    .first();
+  const box = await dismiss.boundingBox();
+  const width = page.viewportSize()?.width ?? 0;
+  expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(width);
 });
 
 test('pages fit phone, tablet and desktop widths without sideways scrolling', async ({

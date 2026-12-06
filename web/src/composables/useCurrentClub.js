@@ -13,10 +13,11 @@ export function useCurrentClub() {
   const auth = useAuthStore();
   const clubs = useClubsStore();
 
-  // Logging in or out can change which clubs and permissions apply.
+  // Logging in or out (including finishing setup, which creates the first club) can change which
+  // clubs exist and apply, so a change refetches instead of reusing the cached list.
   watch(
     () => auth.loggedIn,
-    () => clubs.load().catch(() => {}),
+    (_now, before) => clubs.load({ force: before !== undefined }).catch(() => {}),
     { immediate: true },
   );
 
