@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+// Every network call from the web app goes through here (conventions §7).
+
+/** An error response from the API: `{ error: { code, message, fields? } }`. */
+export class ApiError extends Error {
+  name = 'ApiError';
+
+  /**
+   * @param {number} status HTTP status, or 0 when the server couldn't be reached.
+   * @param {string} code One of the API error codes, or 'network'.
+   * @param {string} message
+   * @param {Record<string, string>} [fields] Per-field validation messages.
+   */
+  constructor(status, code, message, fields) {
+    super(message);
+    this.status = status;
+    this.code = code;
+    this.fields = fields;
+  }
+}
+
+/** Called on a 401; Phase 1 sets this to redirect to the login page. */
+let onUnauthorized = () => {};
+
+/** @param {() => void} handler */
+export function setUnauthorizedHandler(handler) {
+  onUnauthorized = handler;
+}
+
+/**
+ * @param {string} method
+ * @param {string} path Relative to /api/v1, for example '/health'.
+ * @param {unknown} [body]
+ * @param {{ signal?: AbortSignal, fetch?: typeof fetch }} [options]
+ * @returns {Promise<any>}
+ */
+export async function request(method, path, body, { signal, fetch: doFetch = fetch } = {}) {
+  /** @type {RequestInit} */
+  const init = {
+    method,
+    signal,
+    credentials: 'same-origin',
+    headers: { accept: 'application/json' },
+  };
+  if (body !== undefined) {
+    init.headers = { ...init.headers, 'content-type': 'application/json' };
+    init.body = JSON.stringify(body);
+  }
+
+  let res;
+  try {
+    res = await doFetch(`/api/v1${path}`, init);
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') throw err;
+    throw new ApiError(
+      0,
+      'network',
+      'Cannot reach the AXti.me server. Check the Wi-Fi connection.',
+    );
+  }
+
+  const isJson = res.headers.get('content-type')?.includes('application/json');
+  const data = isJson ? await res.json().catch(() => null) : null;
+  if (res.ok) return res.status === 204 ? null : data;
+
+  if (res.status === 401) onUnauthorized();
+  const error = data?.error;
+  throw new ApiError(
+    res.status,
+    error?.code ?? 'internal',
+    error?.message ?? `Request failed (${res.status})`,
+    error?.fields,
+  );
+}
+
+/** @param {string} path @param {{ signal?: AbortSignal }} [options] */
+export const get = (path, options) => request('GET', path, undefined, options);
+/** @param {string} path @param {unknown} [body] @param {{ signal?: AbortSignal }} [options] */
+export const post = (path, body, options) => request('POST', path, body, options);
+/** @param {string} path @param {unknown} [body] @param {{ signal?: AbortSignal }} [options] */
+export const patch = (path, body, options) => request('PATCH', path, body, options);
+/** @param {string} path @param {{ signal?: AbortSignal }} [options] */
+export const del = (path, options) => request('DELETE', path, undefined, options);
