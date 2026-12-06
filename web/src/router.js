@@ -116,9 +116,13 @@ router.beforeEach(async (to) => {
     if (!auth.loggedIn) return { name: 'login', query: { next: to.fullPath } };
     if (permission && !auth.can(permission)) return { name: 'forbidden' };
   }
-  // A temporary password must be replaced before anything else that needs a login.
-  const needsLogin = to.meta.requiresAuth || permission;
-  if (auth.me.user?.mustChangePassword && needsLogin && to.name !== 'change-password') {
+  // A temporary password must be replaced before anything else that needs a login or a
+  // permission.
+  if (
+    auth.me.user?.mustChangePassword &&
+    (to.meta.requiresAuth || permission) &&
+    to.name !== 'change-password'
+  ) {
     return { name: 'change-password', query: { next: to.fullPath } };
   }
   return true;
