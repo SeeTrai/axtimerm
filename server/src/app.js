@@ -77,7 +77,7 @@ export function createApp({
     const start = performance.now();
     res.on('finish', () => {
       const ms = Math.round(performance.now() - start);
-      log.debug(`${req.method} ${req.originalUrl} ${res.statusCode} ${ms}ms`);
+      log.debug(`${req.method} ${logPath(req)} ${res.statusCode} ${ms}ms`);
     });
     next();
   });
@@ -117,7 +117,7 @@ export function createApp({
     (err, req, res, next) => {
       const { status, body } = toErrorResponse(err);
       if (status >= 500) {
-        log.error(`${req.method} ${req.originalUrl} failed`, { err });
+        log.error(`${req.method} ${logPath(req)} failed`, { err });
       }
       if (res.headersSent) {
         // Part of the body is already out. Express's default handler then destroys the socket,
@@ -200,4 +200,15 @@ export function toErrorResponse(err) {
     return { status: err.status, body: errorBody('validation', 'Bad request') };
   }
   return { status: 500, body: errorBody('internal', 'Something went wrong on the server') };
+}
+
+/**
+ * The request path for logs, without its query string: searches put names and emails there, and
+ * logs must not hold personal data (AGENTS.md §10).
+ * @param {import('express').Request} req
+ * @returns {string}
+ */
+export function logPath(req) {
+  const [path, query] = req.originalUrl.split('?', 2);
+  return query === undefined ? path : `${path}?…`;
 }
