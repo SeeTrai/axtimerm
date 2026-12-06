@@ -36,6 +36,11 @@ export const RunGroupsSchema = v.pipe(
     (groups) => new Set(groups.map((g) => g.name.toLowerCase())).size === groups.length,
     'Each run group needs its own name',
   ),
+  // Two entries with one id would update the same row twice and lose one of them.
+  v.check((groups) => {
+    const ids = groups.map((g) => g.id).filter((id) => id !== undefined);
+    return new Set(ids).size === ids.length;
+  }, 'Each run group can appear only once'),
 );
 
 const Settings = {
