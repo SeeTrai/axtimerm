@@ -16,11 +16,12 @@ const EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.ts', '.vue', '.css', '.sql'
  * @returns {string[]}
  */
 export function filesMissingHeader(root) {
-  const files = execFileSync('git', ['ls-files', '-co', '--exclude-standard'], {
+  // -z: without it git quotes and escapes non-ASCII names, which would hide them from the check.
+  const files = execFileSync('git', ['ls-files', '-z', '-co', '--exclude-standard'], {
     cwd: root,
     encoding: 'utf8',
   })
-    .split('\n')
+    .split('\0')
     .filter((file) => file && EXTENSIONS.has(path.extname(file)));
   return files.filter((file) => {
     let head;
