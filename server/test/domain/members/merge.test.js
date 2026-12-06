@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { emptyContact, planMerge } from '../../../src/domain/members/merge.js';
+import { emptyContact, mergeLimitProblems, planMerge } from '../../../src/domain/members/merge.js';
 
 /** @param {Partial<import('../../../src/domain/members/merge.js').MergeableMember>} overrides */
 const member = (overrides) => ({
@@ -98,4 +98,27 @@ test('cars, addresses and phones are combined without repeats; totals add up', (
   assert.deepEqual([keep, dup], before, 'inputs are not changed');
   plan.cars[0].model = 'changed';
   assert.equal(keep.cars[0].model, 'Roadster', 'the plan does not share objects with inputs');
+});
+
+test('mergeLimitProblems lists what goes over the edit limits', () => {
+  const plan = (/** @type {number} */ phones, /** @type {number} */ cars, notes = '') => ({
+    contact: {
+      addresses: [],
+      phones: Array.from({ length: phones }, (_, i) => ({ label: '', number: String(i) })),
+      notes,
+    },
+    cars: Array.from({ length: cars }, () => ({
+      year: null,
+      make: '',
+      model: '',
+      color: '',
+      description: '',
+    })),
+  });
+  assert.deepEqual(mergeLimitProblems(plan(5, 20, 'x'.repeat(2000))), []);
+  assert.deepEqual(mergeLimitProblems(plan(6, 21, 'x'.repeat(2001))), [
+    '6 phone numbers (at most 5)',
+    '21 cars (at most 20)',
+    '2001 characters of notes (at most 2000)',
+  ]);
 });

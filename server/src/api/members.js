@@ -8,7 +8,7 @@ import { membersRepo } from '../db/repos/members.js';
 import { formatCsv } from '../domain/csv.js';
 import { parseCsv } from '../domain/importers/csv.js';
 import { autoMap, IMPORT_FIELDS, planImport, rowChanges } from '../domain/importers/memberCsv.js';
-import { planMerge } from '../domain/members/merge.js';
+import { mergeLimitProblems, planMerge } from '../domain/members/merge.js';
 import { HttpError } from './errors.js';
 import {
   CreateMemberSchema,
@@ -210,6 +210,13 @@ export function membersRouter({ db }) {
       const keep = ofClub(body.keepId);
       const duplicates = mergeIds.map(ofClub);
       const plan = planMerge(keep, duplicates);
+      const problems = mergeLimitProblems(plan);
+      if (problems.length > 0) {
+        throw new HttpError(
+          'conflict',
+          `The merged member would have ${problems.join(', ')}. Remove some from the records first.`,
+        );
+      }
       // Phase 3 adds participants; their member_id must be re-pointed to keep.id here then.
       for (const duplicate of duplicates) members.remove(duplicate.id);
       const merged = members.update(keep.id, plan);

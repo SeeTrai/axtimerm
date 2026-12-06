@@ -193,6 +193,23 @@ test('merge combines duplicates into one member in a single transaction', async 
   assert.equal(audits('member.merge'), 1);
 });
 
+test('merge is refused when the result would break the edit limits, so it stays editable', async (t) => {
+  const { db, club, loginAs, audits } = await setup(t);
+  const phones = (/** @type {number} */ from) =>
+    Array.from({ length: 4 }, (_, i) => ({ label: '', number: `555-01${from + i}` }));
+  const keep = aMember(db, club.id, { contact: { addresses: [], phones: phones(10), notes: '' } });
+  const dup = aMember(db, club.id, { contact: { addresses: [], phones: phones(20), notes: '' } });
+  const admin = await loginAs('admin');
+  const res = await admin.post(`/clubs/${club.id}/members/merge`, {
+    keepId: keep.id,
+    mergeIds: [dup.id],
+  });
+  assert.equal(res.status, 409);
+  assert.match(res.body.error.message, /8 phone numbers \(at most 5\)/);
+  assert.equal((await admin.get(`/members/${dup.id}`)).status, 200);
+  assert.equal(audits('member.merge'), 0);
+});
+
 test('export.csv lists the club’s members for members.manage only', async (t) => {
   const { url, db, club, loginAs, audits } = await setup(t);
   aMember(db, club.id, {
