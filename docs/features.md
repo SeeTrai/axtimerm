@@ -408,4 +408,5 @@ RM 3 is a rebuild of RM on current technology. It aims to keep every feature abo
 - **No automatic upgrades.** RM 3 tells you when a new version is out; you install it yourself.
 - **Cloud backup is gone.** Backups are local files (with automatic daily backups), which you can copy anywhere.
 - **Online results come later.** Posting results online returns with a new live results service. Until then, RM 3 can export a single self-contained HTML results page to email or put on your website.
+- **Themes for outdoor use.** Every screen can switch between themes, including a high-contrast one for phones, tablets and laptops in direct sun. The switch is one tap away on every screen and each device remembers its choice. (RM 2.3 only had a dark/light switch on the timer display.)
 - **Debug timer removed.** Hardware is tested with recorded timing files instead.

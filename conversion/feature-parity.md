@@ -159,11 +159,16 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 | PR-09 | All runs list (public) | `runs.jade` | P4B.8 | Planned |
 | PR-10 | On course: running clock, splits, cones; recent finishes; at the start line | `event_oncourse.jade` | P6.4 | Planned |
 | PR-11 | Chrono display: 4 timer boxes + recent runs | `event_chrono.jade` | P6.4 | Planned |
-| PR-12 | Timer display with dark/light theme | `event_timerdisplay.jade` | P6.4 | Partial: theme toggle not stated |
+| PR-12 | Timer display with dark/light theme | `event_timerdisplay.jade` | P6.4 + app-wide themes (UI-01) | Planned (added 2026-12-06) |
 | PR-13 | Event leaderboard: class and PAX standings as of event, prev rank, total, with drops; switch events | `event_leaderboard.jade` | P6.5, P7.3 | Planned |
 | PR-14 | Leaderboard export: HTML, CSV, TSV | `/event/leaderboard/:id/export/:board/:type` | P7.3 | Partial: CSV and printable planned; TSV not |
 | PR-15 | Course map viewer | `event_home.jade` | P6.5 | Planned |
 | PR-16 | "My driver" star, PWA, offline cache | — | P6.1, P6.7 | Planned (new) |
+
+## App-wide
+| ID | Feature | rm source | RM 3 | Status |
+|---|---|---|---|---|
+| UI-01 | Switchable themes on every screen (light, dark, high-contrast for direct sun), one tap away, remembered per device | `event_timerdisplay.jade` (timer display only) | Design tokens (P0.4) + theme switcher in the shell | Planned (Chris, 2026-12-06: most events are outdoors, many roles use phones, tablets and laptops in the open sun) |
 
 ## Event administration
 | ID | Feature | rm source | RM 3 | Status |
@@ -267,6 +272,5 @@ These are rm behaviours that look like features in screenshots but are bugs. RM 
 rm features with no chunk, or only part of one. Each needs a yes/no from Chris; when decided, add it to the phase plan or mark it Dropped above.
 
 1. **Leaderboard TSV export** (PR-14). Probably drop (CSV opens in Excel).
-2. **Timer display theme toggle** (PR-12). Would belong in P6.4.
 
-Decided on 2026-12-06 (Chris: "yes, those should be features"), now in the phase plans: Car Queuer auto-add, name search, insertion point and keyboard (P4B.4); Driver Check-in edits with worker role and station (P3.6); worker role and rookie flag on the registration form (P3.3); Manual Timer split and resets (P4B.7); rookie and per-run columns in the CSV export (P6.6).
+Decided on 2026-12-06 (Chris: "yes, those should be features"), now in the phase plans: Car Queuer auto-add, name search, insertion point and keyboard (P4B.4); Driver Check-in edits with worker role and station (P3.6); worker role and rookie flag on the registration form (P3.3); Manual Timer split and resets (P4B.7); rookie and per-run columns in the CSV export (P6.6); app-wide switchable themes for outdoor use (UI-01, which covers the timer display toggle).
