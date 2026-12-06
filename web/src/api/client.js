@@ -20,7 +20,7 @@ export class ApiError extends Error {
   }
 }
 
-/** Called on a 401; Phase 1 sets this to redirect to the login page. */
+/** Called on a 401; main.js sets it to end the session and return to the login page. */
 let onUnauthorized = () => {};
 
 /** @param {() => void} handler */

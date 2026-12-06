@@ -16,7 +16,11 @@ export const useAuthStore = defineStore('auth', () => {
 
   const loggedIn = computed(() => Boolean(me.value.role));
 
-  /** Load setup status and the session once; later calls reuse the first answer. */
+  /**
+   * Load setup status and the session once; later calls reuse the answer. A failed load isn't
+   * kept, so the next navigation tries again (a fresh install must still reach setup once the
+   * Wi-Fi is back).
+   */
   function ensureLoaded() {
     loading ??= (async () => {
       try {
@@ -26,14 +30,20 @@ export const useAuthStore = defineStore('auth', () => {
         ]);
         needsSetup.value = status.needsSetup;
         me.value = current;
-      } catch {
-        // Server unreachable: treat as logged out; pages show their own connection errors.
-        me.value = { user: null };
-      } finally {
         loaded.value = true;
+      } catch {
+        // Server unreachable: treat as logged out for now; pages show their own connection errors.
+        me.value = { user: null };
+        loading = null;
       }
     })();
     return loading;
+  }
+
+  /** The server said this session is gone (expired, or logged out from elsewhere). */
+  function sessionEnded() {
+    me.value = { user: null };
+    reconnectSocket();
   }
 
   /** @param {Parameters<typeof authApi.login>[0]} credentials */
@@ -78,6 +88,7 @@ export const useAuthStore = defineStore('auth', () => {
     loaded,
     loggedIn,
     ensureLoaded,
+    sessionEnded,
     login,
     logout,
     setup,
