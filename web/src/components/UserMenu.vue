@@ -1,34 +1,11 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <script setup>
-import { LogIn, LogOut, UserRound, Users } from '@lucide/vue';
-import { computed, watch } from 'vue';
+import { LogIn, LogOut, UserRound } from '@lucide/vue';
 import { useRouter } from 'vue-router';
 import { useAuthStore } from '../stores/auth.js';
-import { useClubsStore } from '../stores/clubs.js';
 
 const auth = useAuthStore();
-const clubs = useClubsStore();
 const router = useRouter();
-
-// Until the P1.5 navigation exists, admins reach the Users page from here. The owner has no club
-// of their own, so the link only shows for them when the install has exactly one club.
-const usersLink = computed(() => {
-  if (!auth.can('club.manage')) return null;
-  const club =
-    auth.me.clubId != null
-      ? clubs.byId(auth.me.clubId)
-      : clubs.items.length === 1
-        ? clubs.items[0]
-        : null;
-  return club ? `/c/${club.shortName}/admin/users` : null;
-});
-watch(
-  () => auth.loggedIn,
-  (loggedIn) => {
-    if (loggedIn) clubs.load({ force: true }).catch(() => {});
-  },
-  { immediate: true },
-);
 
 async function logout() {
   await auth.logout();
@@ -39,19 +16,16 @@ async function logout() {
 <template>
   <div class="user-menu">
     <template v-if="auth.loggedIn">
-      <RouterLink v-if="usersLink" :to="usersLink" class="user-name">
-        <Users :size="16" aria-hidden="true" /> Users
-      </RouterLink>
       <RouterLink to="/account/password" class="user-name" data-testid="user-name">
         <UserRound :size="16" aria-hidden="true" />
-        {{ auth.me.user?.displayName || auth.me.user?.username }}
+        <span class="label">{{ auth.me.user?.displayName || auth.me.user?.username }}</span>
       </RouterLink>
       <button class="btn-link" type="button" @click="logout">
-        <LogOut :size="16" aria-hidden="true" /> Log out
+        <LogOut :size="16" aria-hidden="true" /> <span class="label">Log out</span>
       </button>
     </template>
     <RouterLink v-else-if="!auth.needsSetup" to="/login" class="user-name">
-      <LogIn :size="16" aria-hidden="true" /> Log in
+      <LogIn :size="16" aria-hidden="true" /> <span>Log in</span>
     </RouterLink>
   </div>
 </template>
@@ -72,5 +46,22 @@ async function logout() {
 .user-name {
   color: var(--color-text);
   text-decoration: none;
+}
+/* Phones: icons only; the text stays for screen readers. */
+@media (max-width: 40rem) {
+  .label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .user-name,
+  .btn-link {
+    min-width: var(--tap-target);
+    min-height: var(--tap-target);
+    justify-content: center;
+  }
 }
 </style>

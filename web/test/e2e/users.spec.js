@@ -20,7 +20,8 @@ test('the admin adds a Time Keeper who then sees only Time Keeper pages', async 
   const username = `keeper-${testInfo.project.name}`;
 
   await logIn(page, ADMIN.username, ADMIN.password);
-  await page.getByRole('link', { name: 'Users', exact: true }).click();
+  // The club home's admin card; inside admin pages the club navigation has a Users link too.
+  await page.getByRole('link', { name: /^Users/ }).click();
   await expect(page).toHaveURL(`/c/${CLUB.shortName}/admin/users`);
   await expect(page.getByRole('heading', { name: 'Users', level: 1 })).toBeVisible();
 
@@ -50,8 +51,10 @@ test('the admin adds a Time Keeper who then sees only Time Keeper pages', async 
   await keeper.getByRole('button', { name: 'Change password' }).click();
   await expect(keeper.getByTestId('user-name')).toHaveText('Timing Table');
 
-  // No Users link, and the page itself is refused.
-  await expect(keeper.getByRole('link', { name: 'Users', exact: true })).toHaveCount(0);
+  // No Users link on the club home, and the page itself is refused.
+  await keeper.goto(`/c/${CLUB.shortName}`);
+  await expect(keeper.getByRole('heading', { name: CLUB.name, level: 1 })).toBeVisible();
+  await expect(keeper.getByRole('link', { name: /^Users/ })).toHaveCount(0);
   await keeper.goto(`/c/${CLUB.shortName}/admin/users`);
   await expect(keeper.getByRole('heading', { name: 'Not allowed' })).toBeVisible();
   await other.close();

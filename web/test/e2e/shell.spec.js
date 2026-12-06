@@ -1,0 +1,108 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import { ADMIN, CLUB } from './accounts.js';
+import { expect, test } from './fixtures.js';
+
+/** @param {import('@playwright/test').Page} page */
+async function logInAsAdmin(page) {
+  await page.goto('/login');
+  await page.getByLabel('Username').fill(ADMIN.username);
+  await page.getByLabel('Password').fill(ADMIN.password);
+  await page.getByRole('button', { name: 'Log in' }).click();
+  await expect(page.getByRole('button', { name: 'Log out' })).toBeVisible();
+}
+
+test('the header shows the club name and the theme choice sticks', async ({ page }) => {
+  await page.goto('/about');
+  await expect(page.getByTestId('header-club')).toHaveText(CLUB.name);
+
+  const toggle = page.getByTestId('theme-toggle');
+  const html = page.locator('html');
+  await expect(toggle).toHaveAttribute('data-theme-choice', 'system');
+  await expect(html).not.toHaveAttribute('data-theme', /.+/);
+  await toggle.click();
+  await expect(html).toHaveAttribute('data-theme', 'light');
+  await toggle.click();
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+  await expect(toggle).toHaveAccessibleName('Theme: dark');
+
+  await page.reload();
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+  await toggle.click();
+  await expect(html).not.toHaveAttribute('data-theme', /.+/);
+});
+
+test('keyboard users can skip to the content', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === 'phone', 'no keyboard on the phone profile');
+  await page.goto('/about');
+  await page.keyboard.press('Tab');
+  const skip = page.getByRole('link', { name: 'Skip to content' });
+  await expect(skip).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#main')).toBeFocused();
+});
+
+test('admin pages have club navigation; titles follow the page', async ({ page }) => {
+  await logInAsAdmin(page);
+  await page.goto(`/c/${CLUB.shortName}/admin/users`);
+  const nav = page.getByRole('navigation', { name: 'Club' });
+  await expect(nav.getByRole('link', { name: 'Users' })).toHaveAttribute('aria-current', 'page');
+  await expect(page).toHaveTitle('Users · AXti.me RM');
+  await nav.getByRole('link', { name: 'Settings' }).click();
+  await expect(page).toHaveURL(`/c/${CLUB.shortName}/admin/settings`);
+  await expect(page.getByRole('heading', { name: 'Club settings', level: 1 })).toBeVisible();
+  await expect(page).toHaveTitle('Club settings · AXti.me RM');
+});
+
+test('deleting asks first and confirms with a toast', async ({ page }, testInfo) => {
+  await logInAsAdmin(page);
+  const { items } = await (await page.request.get('/api/v1/clubs')).json();
+  const club = items.find((/** @type {any} */ c) => c.shortName === CLUB.shortName);
+  const username = `temp-${testInfo.project.name}`;
+  const created = await page.request.post(`/api/v1/clubs/${club.id}/users`, {
+    data: { username, role: 'registrar' },
+  });
+  expect(created.status()).toBe(201);
+
+  await page.goto(`/c/${CLUB.shortName}/admin/users`);
+  const row = page.locator(`tr[data-username="${username}"]`);
+  await row.getByRole('button', { name: 'Delete' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Delete user?' });
+  await expect(dialog).toContainText(username);
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(row).toBeVisible();
+
+  await row.getByRole('button', { name: 'Delete' }).click();
+  await page
+    .getByRole('dialog', { name: 'Delete user?' })
+    .getByRole('button', { name: 'Delete' })
+    .click();
+  await expect(row).toHaveCount(0);
+  await expect(page.getByTestId('toasts')).toContainText(`Deleted ${username}`);
+});
+
+test('pages fit phone, tablet and desktop widths without sideways scrolling', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name === 'phone', 'the desktop project covers every width');
+  await logInAsAdmin(page);
+  const paths = [
+    `/c/${CLUB.shortName}`,
+    `/c/${CLUB.shortName}/admin/users`,
+    `/c/${CLUB.shortName}/admin/settings`,
+    '/help/roles',
+    '/about',
+    '/account/password',
+  ];
+  for (const width of [375, 768, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const path of paths) {
+      await page.goto(path);
+      await expect(page.locator('#main h1')).toBeVisible();
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflow, `${path} at ${width}px`).toBeLessThanOrEqual(0);
+    }
+  }
+});

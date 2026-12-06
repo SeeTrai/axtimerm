@@ -27,6 +27,7 @@
   --radius-1: 4px;
   --radius-2: 8px;
   --tap-target: 44px;
+  --bottom-nav-height: 56px;
 
   /* Light theme (default; high contrast for outdoor screens). */
   --color-bg: #f6f7f9;

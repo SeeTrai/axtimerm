@@ -28,7 +28,7 @@ test('club settings save the cone penalty and number rule', async ({ page, outsi
   await penalty.fill('1.5');
   await page.getByLabel(/unique within a class/).check();
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible();
+  await expect(page.getByTestId('toasts')).toContainText('Club settings saved');
 
   await page.reload();
   await expect(penalty).toHaveValue('1.5');
@@ -64,5 +64,5 @@ test('renaming a club’s short name moves its pages', async ({ page }) => {
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page).toHaveURL('/c/second-renamed/admin/settings');
   await page.goto('/c/second-club');
-  await expect(page.getByText('There is no club at this address.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'No club here' })).toBeVisible();
 });

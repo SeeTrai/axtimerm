@@ -4,6 +4,7 @@
 import { CalendarDays, ListOrdered, Settings, Trophy, UserCog, Users } from '@lucide/vue';
 import { computed, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
+import EmptyState from '../../components/EmptyState.vue';
 import { useAuthStore } from '../../stores/auth.js';
 import { useClubsStore } from '../../stores/clubs.js';
 
@@ -30,9 +31,9 @@ const SECTIONS = [
 
 <template>
   <section class="stack">
-    <p v-if="loaded && !club" class="alert" role="alert">
-      There is no club at this address. <RouterLink to="/">Choose a club</RouterLink>
-    </p>
+    <EmptyState v-if="loaded && !club" title="No club here" text="There is no club at this address.">
+      <RouterLink class="btn" to="/">Choose a club</RouterLink>
+    </EmptyState>
     <template v-else-if="club">
       <h1>{{ club.name }}</h1>
 

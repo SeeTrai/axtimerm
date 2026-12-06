@@ -111,15 +111,25 @@ router.beforeEach(async (to) => {
     if (permission && !auth.can(permission)) return { name: 'forbidden' };
   }
   // A temporary password must be replaced before anything else that needs a login.
-  if (auth.me.user?.mustChangePassword && to.meta.requiresAuth && to.name !== 'change-password') {
+  const needsLogin = to.meta.requiresAuth || permission;
+  if (auth.me.user?.mustChangePassword && needsLogin && to.name !== 'change-password') {
     return { name: 'change-password', query: { next: to.fullPath } };
   }
   return true;
 });
 
-router.afterEach((to) => {
+let firstNavigation = true;
+router.afterEach((to, _from, failure) => {
+  if (failure) return;
   const title = /** @type {string | undefined} */ (to.meta.title);
   document.title = title && title !== 'AXti.me RM' ? `${title} · AXti.me RM` : 'AXti.me RM';
+  // After a client-side navigation, move focus to the new page so keyboard and screen reader
+  // users start at its content (a full page load already starts at the top).
+  if (firstNavigation) {
+    firstNavigation = false;
+    return;
+  }
+  requestAnimationFrame(() => document.getElementById('main')?.focus({ preventScroll: true }));
 });
 
 /**

@@ -2,6 +2,7 @@
 <!-- Shown at / when the install has two or more clubs (one club redirects straight to it). -->
 <script setup>
 import { onMounted, ref } from 'vue';
+import EmptyState from '../components/EmptyState.vue';
 import { useAuthStore } from '../stores/auth.js';
 import { useClubsStore } from '../stores/clubs.js';
 
@@ -28,7 +29,7 @@ onMounted(async () => {
         <RouterLink class="card club" :to="`/c/${club.shortName}`">{{ club.name }}</RouterLink>
       </li>
     </ul>
-    <p v-if="!error && clubs.items.length === 0" class="muted">No clubs yet.</p>
+    <EmptyState v-if="!error && clubs.items.length === 0" title="No clubs yet" />
     <p v-if="auth.can('clubs.create')">
       <RouterLink class="btn" to="/clubs/new">Add a club</RouterLink>
     </p>

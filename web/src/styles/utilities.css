@@ -54,6 +54,30 @@
   color: var(--color-accent-text);
 }
 
+.btn-danger {
+  border-color: var(--color-danger);
+  background: var(--color-danger);
+  color: var(--color-accent-text);
+}
+
+/* A square button with only an icon; always give it an aria-label. */
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--tap-target);
+  min-height: var(--tap-target);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-1);
+  background: none;
+  color: var(--color-text);
+}
+
+.icon-btn:hover {
+  background: var(--color-bg);
+}
+
 .btn:disabled {
   opacity: 0.6;
   cursor: not-allowed;

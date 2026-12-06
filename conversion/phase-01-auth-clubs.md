@@ -125,12 +125,14 @@ Club pages live under `/c/:clubShort/...` in the SPA, and the API under `/api/v1
 
 **Acceptance:** looks right at 375 px (phone), 768 px (tablet) and desktop; keyboard navigable.
 
+*As built:* the club navigation is defined once in `web/src/navigation.js` (label, path, icon, permission); later phases add their sections there. `ClubNav` renders it as a sidebar from 64rem up, and below that as a scrolling tab strip (admin layout) or a fixed bottom tab bar (operator layout). The header shows the club from the URL, else the user's club, else the only club. Theme choice lives in `web/src/theme.js` (`localStorage` key `axt-theme`). Toasts (`useToastsStore`) and the confirm dialog (`useConfirmStore().ask()` returns a promise) are mounted once in `App.vue`. Playwright checks that the main pages don't scroll sideways at 375, 768 and 1280 px, the skip link, the theme toggle and the confirm/toast flow.
+
 ---
 
 ## Done when
-- [ ] Fresh install → setup → users → role-limited logins all work, covered by Playwright.
-- [ ] Every API route in this phase has permission-denied tests.
-- [ ] Feature inventory rows for setup, login, users, settings and club chooser ticked.
+- [x] Fresh install → setup → users → role-limited logins all work, covered by Playwright.
+- [x] Every API route in this phase has permission-denied tests.
+- [x] Feature inventory rows for setup, login, users, settings and club chooser ticked.
 
 ## Open questions
 1. Keep multiple clubs per install visible in the UI from day one, or hide the chooser until a second club is created? **Recommendation: hide until a second club exists.**

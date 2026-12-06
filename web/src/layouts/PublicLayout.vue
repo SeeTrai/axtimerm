@@ -2,12 +2,14 @@
 <!-- Results and displays: minimal chrome, big type. -->
 <script setup>
 import AppHeader from '../components/AppHeader.vue';
+import SkipLink from '../components/SkipLink.vue';
 </script>
 
 <template>
   <div class="layout layout-public">
+    <SkipLink />
     <AppHeader />
-    <main class="layout-main">
+    <main id="main" class="layout-main" tabindex="-1">
       <slot />
     </main>
   </div>

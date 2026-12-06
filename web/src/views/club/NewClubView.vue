@@ -6,6 +6,7 @@ import { ApiError } from '../../api/client.js';
 import { createClub } from '../../api/clubs.js';
 import { fromClubForm, toClubForm } from '../../clubForm.js';
 import ClubForm from '../../components/ClubForm.vue';
+import PageHeader from '../../components/PageHeader.vue';
 import { useClubsStore } from '../../stores/clubs.js';
 
 const router = useRouter();
@@ -37,11 +38,10 @@ async function save() {
 
 <template>
   <section class="stack">
-    <h1>Add a club</h1>
-    <p class="muted">
-      One install can host several clubs. Each club has its own members, seasons, events and users.
-      After adding it, add a Club Admin from the club’s Users page.
-    </p>
+    <PageHeader
+      title="Add a club"
+      description="One install can host several clubs. Each has its own members, seasons, events and users. After adding it, add a Club Admin from the club’s Users page."
+    />
     <p v-if="error" class="alert" role="alert">{{ error }}</p>
     <ClubForm v-model="form" :fields="fields" :busy="busy" submit-label="Add club" @submit="save">
       <template #actions>
