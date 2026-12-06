@@ -19,7 +19,7 @@
 | Linux arm64 (Pi 4/5) | `axtime-<ver>-linux-arm64.tar.gz` | Tested on Raspberry Pi OS (64-bit) |
 | Any | `axtime-<ver>-source.tar.gz` | For `npm start` users |
 
-Built by `scripts/build-sea.js`: esbuild bundles the server to one file → `web/dist` added as SEA assets → `node --build-sea` (or `postject` on older Node) → per-platform executable. Built natively on each platform in a GitHub Actions release workflow (cross-building native bindings is fragile). Checksums (`SHA256SUMS`) published with each release.
+Built by `scripts/build-sea.js` (grown from `scripts/spike/build-sea.js`, see [ADR 001](adr/001-packaging.md)): stage `server/src`, `web/dist` and the target's production `node_modules` → ZIP → `node --build-sea` with `useVfs` and `vfsArchive` → strip (Linux) or ad-hoc/Developer ID sign (macOS). No esbuild step: the executable runs the same files as `npm start`. `serialport` loads from inside the executable ([ADR 002](adr/002-serialport-in-sea.md)), so the Windows zip needs no separate binding file. Built natively on each platform in a GitHub Actions release workflow (cross-building native bindings is fragile). Checksums (`SHA256SUMS`) published with each release.
 
 ### Command-line interface
 `axtime` with subcommands (a small argument parser, no dependency):

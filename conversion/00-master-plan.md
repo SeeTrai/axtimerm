@@ -197,7 +197,8 @@ The heart of the app. This phase is usable **without timing hardware**.
 
 | Risk | Mitigation |
 |---|---|
-| `serialport` native binding inside a single executable | Phase 0 spike. Fallback: ship the binding file next to the executable, or ship a Node runtime plus app folder for the Pi. |
+| `serialport` native binding inside a single executable | Settled by the Phase 0 spike ([ADR 002](adr/002-serialport-in-sea.md)): it loads straight from the executable's virtual file system on Node 26. Fallbacks: extract and `dlopen`, ship the binding next to the executable, or ship a Node runtime plus app folder. |
+| Idle memory of the single executable is close to the 120 MB budget ([ADR 001](adr/001-packaging.md)) | Measure on a Pi 5; Phase 8 tries bundling the server code to cut VFS overhead; Phase 6 watches RSS as features land. |
 | `node:sqlite` API still maturing (it was a release candidate in 2026) | Keep all SQL behind `db/sqlite.js` and the repos. If needed we can swap to `better-sqlite3` by changing one file. |
 | Scoring regressions (rm's engine has many edge cases) | Golden fixtures in Phases 4 and 7, plus the import diff report in Phase 9. |
 | Hardware access for testing | Record real streams early (Phase 5), then rely on replay in CI. |
