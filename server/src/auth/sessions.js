@@ -16,6 +16,7 @@ export const TOUCH_INTERVAL_MS = 60 * 1000;
  * @property {number | null} eventId
  * @property {string} role
  * @property {number} expiresAt
+ * @property {boolean} [renewed] Set by `load` when the expiry just slid forward.
  */
 
 /**
@@ -78,13 +79,17 @@ export function sessionStore(db) {
         return null;
       }
       let { expiresAt } = row;
+      let renewed = false;
       if (now - row.lastSeenAt >= TOUCH_INTERVAL_MS) {
         // Worker sessions end with the event day; only user sessions slide.
-        if (row.workerPinId == null) expiresAt = now + USER_SESSION_TTL_MS;
+        if (row.workerPinId == null) {
+          expiresAt = now + USER_SESSION_TTL_MS;
+          renewed = true;
+        }
         repo.touch(row.id, now, expiresAt);
       }
       const { lastSeenAt: _seen, createdAt: _created, ...session } = row;
-      return { ...session, expiresAt };
+      return renewed ? { ...session, expiresAt, renewed } : { ...session, expiresAt };
     },
 
     /** @param {string} id Session id (not the token). */
