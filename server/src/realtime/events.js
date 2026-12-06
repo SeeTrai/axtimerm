@@ -19,6 +19,11 @@ export const EVENTS = Object.freeze({
   STREAM_JOIN: 'stream:join',
   /** Client → server: `{ eventId, stream }`. */
   STREAM_LEAVE: 'stream:leave',
+  /**
+   * Server → client: `{ eventId, stream, error }`. The server took the client out of a stream
+   * because its session expired, was revoked, or lost the permission.
+   */
+  STREAM_CLOSED: 'stream:closed',
 
   /** Registration stream (`reg`): `{ eventId, seq, items: Participant[] }`. */
   REG_INIT: 'reg:init',

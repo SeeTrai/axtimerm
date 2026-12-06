@@ -6,7 +6,8 @@ import { EVENTS, socket } from './socket.js';
  * @typedef {object} StreamHandlers
  * @property {(snapshot: any) => void} onInit
  * @property {(name: string, message: any) => void} onMessage An incremental message, in order.
- * @property {(error: string) => void} [onError] The server refused the join.
+ * @property {(error: string) => void} [onError] The server refused the join, or later closed the
+ *   stream (session expired or revoked).
  */
 
 /**
@@ -54,7 +55,15 @@ export function joinStream(eventId, stream, initEvent, messageEvents, handlers) 
     socket.on(name, listener);
     return /** @type {const} */ ([name, listener]);
   });
+  /** @param {any} closed */
+  function onClosed(closed) {
+    if (closed?.eventId !== eventId || closed?.stream !== stream) return;
+    seq = null;
+    handlers.onError?.(closed.error ?? 'error');
+  }
+
   socket.on(initEvent, onInit);
+  socket.on(EVENTS.STREAM_CLOSED, onClosed);
   socket.on('connect', join);
   if (socket.connected) join();
 
@@ -62,6 +71,7 @@ export function joinStream(eventId, stream, initEvent, messageEvents, handlers) 
     stopped = true;
     socket.off('connect', join);
     socket.off(initEvent, onInit);
+    socket.off(EVENTS.STREAM_CLOSED, onClosed);
     for (const [name, listener] of listeners) socket.off(name, listener);
     if (socket.connected) socket.emit(EVENTS.STREAM_LEAVE, { eventId, stream });
   };

@@ -3,7 +3,7 @@
      classes, run groups and payment inline. Changes from other tablets arrive live. -->
 <script setup>
 import { Pencil, Search, Trash2, Upload, UserPlus } from '@lucide/vue';
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { ApiError } from '../../api/client.js';
 import * as eventsApi from '../../api/events.js';
@@ -44,35 +44,54 @@ const event = ref(null);
 const classOptions = ref([]);
 /** @type {import('vue').Ref<Participant[]>} */
 const items = ref([]);
-// Once the live stream has sent its snapshot, it is newer than any list loaded over HTTP.
-let liveSnapshot = false;
+// The `seq` of the newest stream message applied (null before the snapshot). Once the live stream
+// has sent its snapshot, it is newer than any list loaded over HTTP, and a write's HTTP response
+// carrying a `seq` at or below this is already applied or overtaken (a later edit, or a delete
+// whose id a new entry may reuse), so it is skipped.
+/** @type {number | null} */
+let liveSeq = null;
 /** @type {(() => void) | null} */
 let leave = null;
+// Bumped on every load and on unmount, so a slow earlier load can't fill in a different event.
+let loadCount = 0;
+
+/**
+ * Apply a write's response unless the live stream already brought this change or a newer one.
+ * @param {number} seq
+ * @param {() => void} apply
+ */
+function applyResult(seq, apply) {
+  if (liveSeq === null || seq > liveSeq) apply();
+}
 
 async function load() {
+  const mine = ++loadCount;
   leave?.();
   leave = null;
-  liveSnapshot = false;
+  liveSeq = null;
   loading.value = true;
   error.value = '';
   event.value = null;
+  items.value = [];
   try {
     await clubs.load();
     const { event: found } = await eventsApi.getEvent(Number(route.params.id));
-    if (found.clubId !== club.value?.id) return;
+    if (mine !== loadCount || found.clubId !== club.value?.id) return;
     event.value = found;
     leave = joinStream(found.id, 'reg', EVENTS.REG_INIT, [EVENTS.REG_UPSERT, EVENTS.REG_REMOVE], {
       onInit(snapshot) {
-        liveSnapshot = true;
+        liveSeq = snapshot.seq;
         items.value = snapshot.items;
       },
       onMessage(name, message) {
+        liveSeq = message.seq;
         items.value =
           name === EVENTS.REG_REMOVE
             ? removeEntry(items.value, message.id)
             : upsertEntry(items.value, message.participant);
       },
       onError: (reason) => {
+        liveSeq = null;
         error.value = `Live updates are off (${reason}). Reload the page to try again.`;
       },
     });
@@ -80,22 +99,27 @@ async function load() {
       seasonsApi.listClasses(found.seasonId),
       participantsApi.listParticipants(found.id),
     ]);
+    if (mine !== loadCount) return;
     classOptions.value = classes.items.map((/** @type {{ name: string }} */ c) => ({
       value: c.name,
       label: c.name,
     }));
-    if (!liveSnapshot) items.value = list.items;
+    if (liveSeq === null) items.value = list.items;
   } catch (err) {
+    if (mine !== loadCount) return;
     if (!(err instanceof ApiError && err.status === 404)) {
       error.value = err instanceof Error ? err.message : String(err);
     }
   } finally {
-    loading.value = false;
+    if (mine === loadCount) loading.value = false;
   }
 }
-onMounted(load);
-watch(() => [route.params.clubShort, route.params.id], load);
-onBeforeUnmount(() => leave?.());
+watch(() => [route.params.clubShort, route.params.id], load, { immediate: true });
+onBeforeUnmount(() => {
+  loadCount++;
+  leave?.();
+  leave = null;
+});
 
 const runGroups = computed(() => event.value?.runGroups ?? []);
 const groupById = computed(() => new Map(runGroups.value.map((g) => [g.id, g])));
@@ -209,10 +233,12 @@ async function save() {
   busy.value = true;
   formError.value = '';
   try {
-    const { participant } = editing.value
+    const { participant, seq } = editing.value
       ? await participantsApi.updateParticipant(editing.value.id, body)
       : await participantsApi.register(current.id, body);
-    items.value = upsertEntry(items.value, participant);
+    applyResult(seq, () => {
+      items.value = upsertEntry(items.value, participant);
+    });
     dialogOpen.value = false;
     toasts.success(
       `${isNew ? 'Registered' : 'Saved'} ${participant.firstName} ${participant.lastName}, car ${participant.carNumber}`,
@@ -235,8 +261,10 @@ async function save() {
 async function quickUpdate(entry, changes, domEvent) {
   const control = /** @type {HTMLInputElement | HTMLSelectElement} */ (domEvent.target);
   try {
-    const { participant } = await participantsApi.updateParticipant(entry.id, changes);
-    items.value = upsertEntry(items.value, participant);
+    const { participant, seq } = await participantsApi.updateParticipant(entry.id, changes);
+    applyResult(seq, () => {
+      items.value = upsertEntry(items.value, participant);
+    });
   } catch (err) {
     toasts.error(err);
     if (control instanceof HTMLInputElement && control.type === 'checkbox') {
@@ -268,8 +296,10 @@ async function remove(entry) {
   });
   if (!ok) return;
   try {
-    await participantsApi.deleteParticipant(entry.id);
-    items.value = removeEntry(items.value, entry.id);
+    const { seq } = await participantsApi.deleteParticipant(entry.id);
+    applyResult(seq, () => {
+      items.value = removeEntry(items.value, entry.id);
+    });
     toasts.success(`Removed ${entry.firstName} ${entry.lastName}`);
   } catch (err) {
     toasts.error(err);

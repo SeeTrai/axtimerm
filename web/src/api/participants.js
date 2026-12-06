@@ -35,13 +35,16 @@ import { del, get, patch, post } from './client.js';
  */
 export const listParticipants = (eventId) => get(`/events/${eventId}/participants`);
 
-/** @param {number} eventId @param {object} body @returns {Promise<{ participant: Participant }>} */
+// Writes return the registration stream's `seq` for the change, so a screen can skip a response
+// that the live stream has already overtaken.
+
+/** @param {number} eventId @param {object} body @returns {Promise<{ participant: Participant, seq: number }>} */
 export const register = (eventId, body) => post(`/events/${eventId}/participants`, body);
 
-/** @param {number} id @param {object} changes @returns {Promise<{ participant: Participant }>} */
+/** @param {number} id @param {object} changes @returns {Promise<{ participant: Participant, seq: number }>} */
 export const updateParticipant = (id, changes) => patch(`/participants/${id}`, changes);
 
-/** @param {number} id */
+/** @param {number} id @returns {Promise<{ id: number, seq: number }>} */
 export const deleteParticipant = (id) => del(`/participants/${id}`);
 
 /**
