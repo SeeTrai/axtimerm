@@ -68,6 +68,7 @@ web/test/e2e/  Playwright
 | Everything CI runs | `npm run check` |
 | Build web app | `npm run build` |
 | Offline check of the build | `node scripts/check-offline.js` |
+| Dependency licenses / SPDX headers (both part of `check`) | `npm run check:licenses` / `npm run check:spdx` |
 
 Before saying a task is done, run `npm run check`. If the commands above don't exist yet, you're in Phase 0. Creating them is chunk P0.1.
 
