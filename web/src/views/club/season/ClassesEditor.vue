@@ -92,7 +92,9 @@ async function save() {
 </script>
 
 <template>
-  <div class="stack">
+  <!-- Disabled while saving, so edits made during the request can't be lost when it returns. -->
+  <fieldset class="stack editor" :disabled="busy" :aria-busy="busy">
+    <legend class="visually-hidden">Classes</legend>
     <div class="toolbar">
       <button class="btn" type="button" @click="add"><Plus :size="18" aria-hidden="true" /> Add class</button>
       <button class="btn" type="button" @click="pasting = true">
@@ -209,10 +211,16 @@ async function save() {
         </div>
       </div>
     </AppDialog>
-  </div>
+  </fieldset>
 </template>
 
 <style scoped>
+.editor {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
 .toolbar {
   display: flex;
   flex-wrap: wrap;

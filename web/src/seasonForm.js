@@ -72,26 +72,73 @@ export function fromClassRows(rows) {
 }
 
 /**
+ * Splits one pasted line into trimmed cells. Spreadsheets copy as tab-separated text; a line with
+ * no tab is read as CSV. Either way a cell may be quoted ("Street, modified"), with "" for a quote.
+ * @param {string} line
+ * @returns {string[]}
+ */
+export function splitPastedLine(line) {
+  const sep = line.includes('\t') ? '\t' : ',';
+  /** @type {string[]} */
+  const cells = [];
+  let cell = '';
+  let quoted = false;
+  let atStart = true;
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i];
+    if (quoted) {
+      if (ch === '"' && line[i + 1] === '"') {
+        cell += '"';
+        i += 1;
+      } else if (ch === '"') {
+        quoted = false;
+      } else {
+        cell += ch;
+      }
+    } else if (ch === sep) {
+      cells.push(cell.trim());
+      cell = '';
+      atStart = true;
+    } else if (ch === '"' && atStart && cell.trim() === '') {
+      quoted = true;
+      cell = '';
+      atStart = false;
+    } else {
+      cell += ch;
+      if (ch.trim() !== '') atStart = false;
+    }
+  }
+  cells.push(cell.trim());
+  return cells;
+}
+
+/**
  * Rows pasted from a spreadsheet: tab-separated (or comma-separated) columns
- * `name, index, PAX class, category, description`. A header row is skipped when its index column
- * isn't a number. Fun classes are marked when the name contains "fun", as rm did.
+ * `name, index, PAX class, category, description`. Blank lines are skipped, and so is a first
+ * line whose index column isn't a number (a header). Any other row is kept even when its index is
+ * wrong, so the editor flags it instead of silently dropping a class. Fun classes are marked when
+ * the name contains "fun", as rm did.
  * @param {string} text
  * @returns {ClassRow[]}
  */
 export function parsePastedClasses(text) {
-  return text
+  const lines = text
     .split(/\r?\n/)
-    .map((line) => line.split(line.includes('\t') ? '\t' : ',').map((cell) => cell.trim()))
-    .filter(([name = '', index = '']) => name !== '' && parsePaxIndex(index) !== null)
-    .map(([name, index, paxClass = '', category = '', description = '']) => ({
+    .map(splitPastedLine)
+    .filter((cells) => cells.some((cell) => cell !== ''));
+  if (lines.length > 0 && parsePaxIndex(lines[0][1] ?? '') === null) lines.shift();
+  return lines.map(([name = '', index = '', paxClass = '', category = '', description = '']) => {
+    const e4 = parsePaxIndex(index);
+    return {
       ...blankClassRow(),
       name,
-      paxIndexText: formatPaxIndex(/** @type {number} */ (parsePaxIndex(index))),
+      paxIndexText: e4 === null ? index : formatPaxIndex(e4),
       paxClass,
       category,
       description,
       isFun: /fun/i.test(name),
-    }));
+    };
+  });
 }
 
 /** A common points-by-position table, offered as a starting point. */
