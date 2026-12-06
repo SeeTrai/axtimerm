@@ -132,8 +132,10 @@ test('events are public to read and list, newest first', async (t) => {
     list.body.items.map((/** @type {any} */ e) => e.name),
     ['Late', 'Early'],
   );
+  aParticipant(db, late.id);
   const one = await api.get(`/events/${late.id}`);
   assert.equal(one.body.event.runGroups[0].name, 'Red');
+  assert.deepEqual(one.body.counts, { registered: 1, checkedIn: 0, teched: 0, paid: 0 });
   assert.equal(one.body.event.courseMapPath, undefined, 'file paths stay on the server');
   assert.equal((await api.get('/events/999')).status, 404);
   assert.equal((await api.get('/clubs/999/events')).status, 404);
@@ -211,6 +213,7 @@ test('going live: one live event per install', async (t) => {
   const blocked = await admin.post(`/events/${b.id}/live`);
   assert.equal(blocked.status, 409);
   assert.match(blocked.body.error.message, /A is live now/);
+  assert.equal(blocked.body.error.fields.canReplace, 'yes');
   const replaced = await admin.post(`/events/${b.id}/live`, { replace: true });
   assert.equal(replaced.status, 200);
   assert.equal((await admin.get(`/events/${a.id}`)).body.event.isLive, false);
@@ -220,6 +223,7 @@ test('going live: one live event per install', async (t) => {
   const refused = await awayAdmin.post(`/events/${away.id}/live`, { replace: true });
   assert.equal(refused.status, 409);
   assert.match(refused.body.error.message, /has to end first/);
+  assert.equal(refused.body.error.fields.canReplace, 'no');
 
   assert.equal((await admin.del(`/events/${b.id}/live`)).body.event.isLive, false);
   assert.equal((await awayAdmin.post(`/events/${away.id}/live`)).status, 200);

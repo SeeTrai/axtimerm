@@ -1,0 +1,304 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- The hub of one event (rm's event_home): what's running now, the counters, and links to every
+     event-day screen. Screens that later phases build show when they arrive. -->
+<script setup>
+import {
+  ClipboardCheck,
+  ClipboardList,
+  Flag,
+  KeyRound,
+  Map as MapIcon,
+  Radio,
+  Settings,
+  Timer,
+  Trophy,
+  Users,
+  Wrench,
+} from '@lucide/vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
+import { ApiError } from '../../api/client.js';
+import * as eventsApi from '../../api/events.js';
+import EmptyState from '../../components/EmptyState.vue';
+import PageHeader from '../../components/PageHeader.vue';
+import SelectField from '../../components/SelectField.vue';
+import { formatEventDate } from '../../eventForm.js';
+import { useAuthStore } from '../../stores/auth.js';
+import { useClubsStore } from '../../stores/clubs.js';
+import { useConfirmStore } from '../../stores/confirm.js';
+import { useToastsStore } from '../../stores/toasts.js';
+
+const route = useRoute();
+const auth = useAuthStore();
+const clubs = useClubsStore();
+const confirm = useConfirmStore();
+const toasts = useToastsStore();
+const club = computed(() => clubs.byShort(String(route.params.clubShort)));
+
+const loading = ref(true);
+const error = ref('');
+/** @type {import('vue').Ref<import('../../api/events.js').Event | null>} */
+const event = ref(null);
+/** @type {import('vue').Ref<import('../../api/events.js').EventCounts>} */
+const counts = ref({ registered: 0, checkedIn: 0, teched: 0, paid: 0 });
+
+async function load() {
+  loading.value = true;
+  error.value = '';
+  event.value = null;
+  try {
+    await clubs.load();
+    const res = await eventsApi.getEvent(Number(route.params.id));
+    if (res.event.clubId !== club.value?.id) return;
+    event.value = res.event;
+    counts.value = res.counts;
+    Object.assign(sessionForm, {
+      session: String(res.event.currentSession),
+      runGroupId: res.event.currentRunGroupId === null ? '' : String(res.event.currentRunGroupId),
+    });
+  } catch (err) {
+    if (!(err instanceof ApiError && err.status === 404)) {
+      error.value = err instanceof Error ? err.message : String(err);
+    }
+  } finally {
+    loading.value = false;
+  }
+}
+onMounted(load);
+watch(() => [route.params.clubShort, route.params.id], load);
+
+/** @param {import('../../../../server/src/auth/permissions.js').Permission} permission */
+const may = (permission) =>
+  event.value ? auth.can(permission, { clubId: event.value.clubId, eventId: event.value.id }) : false;
+
+const base = computed(() => `/c/${route.params.clubShort}/events/${route.params.id}`);
+const runningGroup = computed(
+  () => event.value?.runGroups?.find((g) => g.id === event.value?.currentRunGroupId) ?? null,
+);
+
+// Session and run group on course now.
+const sessionForm = reactive({ session: '1', runGroupId: '' });
+const sessionOptions = computed(() =>
+  Array.from({ length: event.value?.sessions ?? 1 }, (_, i) => ({
+    value: String(i + 1),
+    label: `Session ${i + 1}`,
+  })),
+);
+const groupOptions = computed(() => [
+  { value: '', label: 'No run group' },
+  ...(event.value?.runGroups ?? []).map((g) => ({ value: String(g.id), label: g.name })),
+]);
+const busy = ref(false);
+async function saveSession() {
+  const current = event.value;
+  if (!current) return;
+  busy.value = true;
+  try {
+    const res = await eventsApi.setSession(
+      current.id,
+      Number(sessionForm.session),
+      sessionForm.runGroupId === '' ? null : Number(sessionForm.runGroupId),
+    );
+    event.value = res.event;
+    toasts.success('Now running updated');
+  } catch (err) {
+    toasts.error(err);
+  } finally {
+    busy.value = false;
+  }
+}
+
+async function toggleLive() {
+  const current = event.value;
+  if (!current) return;
+  busy.value = true;
+  try {
+    if (current.isLive) {
+      event.value = (await eventsApi.endLive(current.id)).event;
+      toasts.success(`${current.name} is no longer live`);
+      return;
+    }
+    try {
+      event.value = (await eventsApi.goLive(current.id)).event;
+    } catch (err) {
+      // Another event is live. Offer to switch when the server says we may.
+      if (!(err instanceof ApiError && err.fields?.canReplace === 'yes')) throw err;
+      const ok = await confirm.ask({
+        title: 'Switch the live event?',
+        message: `${err.message} Timing hardware will feed ${current.name} from now on.`,
+        confirmLabel: 'Go live',
+      });
+      if (!ok) return;
+      event.value = (await eventsApi.goLive(current.id, true)).event;
+    }
+    toasts.success(`${current.name} is live`);
+  } catch (err) {
+    toasts.error(err);
+  } finally {
+    busy.value = false;
+  }
+}
+
+/** Event-day screens and the phase that builds each. */
+const ROLE_SCREENS = [
+  { title: 'Time Keeper', icon: Timer, phase: '4B' },
+  { title: 'Car Queuer', icon: Flag, phase: '4B' },
+  { title: 'Cone Counter', icon: ClipboardList, phase: '4B' },
+  { title: 'Tech Inspector', icon: Wrench, phase: '3' },
+  { title: 'Worker Check-in', icon: Users, phase: '3' },
+];
+</script>
+
+<template>
+  <section class="stack">
+    <p v-if="club"><RouterLink :to="`/c/${club.shortName}`">← {{ club.name }}</RouterLink></p>
+    <p v-if="error" class="alert" role="alert">{{ error }}</p>
+    <p v-else-if="loading" class="muted">Loading…</p>
+    <EmptyState v-else-if="!event" title="No event here" text="This event doesn’t exist or was deleted." />
+
+    <template v-else>
+      <PageHeader :title="event.name">
+        <template #description>
+          {{ formatEventDate(event.date) }}<template v-if="event.locationName"> · {{ event.locationName }}</template>
+          <span v-if="event.isLive" class="live"><Radio :size="16" aria-hidden="true" /> Live</span>
+        </template>
+        <template v-if="may('events.manage')" #actions>
+          <RouterLink class="btn" :to="`${base}/setup`"><Settings :size="18" aria-hidden="true" /> Event setup</RouterLink>
+          <button class="btn" :class="event.isLive ? '' : 'btn-primary'" type="button" :disabled="busy" @click="toggleLive">
+            <Radio :size="18" aria-hidden="true" /> {{ event.isLive ? 'End live' : 'Go live' }}
+          </button>
+        </template>
+      </PageHeader>
+
+      <ul class="counters" data-testid="event-counters">
+        <li class="card"><strong>{{ counts.registered }}</strong> registered</li>
+        <li class="card"><strong>{{ counts.checkedIn }}</strong> checked in</li>
+        <li class="card"><strong>{{ counts.teched }}</strong> teched</li>
+        <li class="card"><strong>{{ counts.paid }}</strong> paid</li>
+      </ul>
+
+      <p class="now" data-testid="now-running">
+        Now running: Session {{ event.currentSession }} of {{ event.sessions }}<template v-if="runningGroup">
+          ·
+          <span class="group"><span class="dot" :style="{ background: runningGroup.color }" aria-hidden="true" />{{ runningGroup.name }}</span>
+        </template>
+      </p>
+      <p v-if="event.hasCourseMap">
+        <a :href="eventsApi.courseMapUrl(event.id)" target="_blank" rel="noopener">
+          <MapIcon :size="16" aria-hidden="true" /> Course map
+        </a>
+      </p>
+
+      <form v-if="may('timing.manage')" class="session card" @submit.prevent="saveSession">
+        <SelectField v-model="sessionForm.session" label="Session" :options="sessionOptions" />
+        <SelectField v-model="sessionForm.runGroupId" label="Run group on course" :options="groupOptions" />
+        <button class="btn btn-primary" type="submit" :disabled="busy">Update</button>
+      </form>
+
+      <template v-if="may('registration.manage') || may('events.manage')">
+        <h2>Administration</h2>
+        <ul class="sections">
+          <li class="card section soon">
+            <ClipboardCheck :size="22" aria-hidden="true" />
+            <h3>Registration</h3>
+            <p class="muted">Sign drivers up, numbers and classes.</p>
+            <p class="phase">Coming in Phase 3</p>
+          </li>
+          <li class="card section soon">
+            <Users :size="22" aria-hidden="true" />
+            <h3>Driver check-in</h3>
+            <p class="muted">Check drivers in and mark them paid.</p>
+            <p class="phase">Coming in Phase 3</p>
+          </li>
+          <li v-if="may('events.manage')" class="card section soon">
+            <KeyRound :size="22" aria-hidden="true" />
+            <h3>Worker PINs</h3>
+            <p class="muted">Phone logins for event-day volunteers.</p>
+            <p class="phase">Coming in Phase 3</p>
+          </li>
+        </ul>
+      </template>
+
+      <h2>Event roles</h2>
+      <ul class="sections">
+        <li v-for="screen in ROLE_SCREENS" :key="screen.title" class="card section soon">
+          <component :is="screen.icon" :size="22" aria-hidden="true" />
+          <h3>{{ screen.title }}</h3>
+          <p class="phase">Coming in Phase {{ screen.phase }}</p>
+        </li>
+      </ul>
+
+      <h2>Results</h2>
+      <ul class="sections">
+        <li class="card section soon">
+          <Trophy :size="22" aria-hidden="true" />
+          <h3>Live results</h3>
+          <p class="phase">Coming in Phase 6</p>
+        </li>
+      </ul>
+    </template>
+  </section>
+</template>
+
+<style scoped>
+.live {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  margin-left: var(--space-2);
+  color: var(--color-danger);
+  font-weight: 600;
+}
+.counters {
+  display: grid;
+  gap: var(--space-2);
+  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.counters strong {
+  display: block;
+  font-size: var(--font-size-4);
+}
+.now {
+  font-weight: 600;
+}
+.group {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+}
+.dot {
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  border-radius: 50%;
+}
+.session {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: flex-end;
+  max-width: 40rem;
+}
+.sections {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  padding: 0;
+  list-style: none;
+}
+.section h3 {
+  margin: var(--space-2) 0 var(--space-1);
+  font-size: var(--font-size-3);
+}
+.section p {
+  margin: 0;
+}
+.section .phase {
+  margin-top: var(--space-2);
+  font-size: var(--font-size-1);
+  color: var(--color-text-muted);
+}
+</style>

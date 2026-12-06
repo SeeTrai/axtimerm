@@ -90,7 +90,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/api/workercheckin/:eventid` | POST | P3 (registration) | ☐ |
 | `/api/workercheckin/:eventid/:checkinid` | DELETE | P3 (registration) | ☐ |
 | `/audit` | GET | P4B | ☐ |
-| `/club/:clubname` | GET | P3 (events) | ☐ |
+| `/club/:clubname` | GET | P3.2 | ☑ |
 | `/club/:clubname/admin/changepassword` | GET/POST | P1.2 | ☑ |
 | `/club/:clubname/backup` | GET/POST | P8.5 | ☐ |
 | `/club/:clubname/classimport_axware` | GET/POST | P2.3 (on hold: AXware on the back burner) | ☐ |
@@ -108,7 +108,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/club/:clubname/membermerge/:mid` | GET | P2.5 | ☑ |
 | `/club/:clubname/members` | GET | P2.5 | ☑ |
 | `/club/:clubname/msrimport` | GET | P11 | ☐ |
-| `/club/:clubname/newevent` | GET | P3 (events) | ☐ |
+| `/club/:clubname/newevent` | GET | P3.2 | ☑ |
 | `/club/:clubname/newmember` | GET | P2.5 | ☑ |
 | `/club/:clubname/newseason` | GET | P2.2 | ☑ |
 | `/club/:clubname/restore` | GET | P8.5 | ☐ |
@@ -125,7 +125,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/demo/:clubname/dataload` | GET | Drop (dev/test). Demo data → P6.8 | ☐ |
 | `/demo/dummydata/:id` | GET | Drop (dev/test). Demo data → P6.8 | ☐ |
 | `/event/:eventid/printlabel/:pid` | GET | P3 (registration) | ☐ |
-| `/event/:id` | GET | P3 (events) | ☐ |
+| `/event/:id` | GET | P3.2 | ☑ |
 | `/event/:id/importmsr` | GET | P11 | ☐ |
 | `/event/:id/importreg` | GET/POST | P3 (registration) | ☐ |
 | `/event/:id/postresults` | GET | P10 (live.axti.me); interim HTML export P6.6 | ☐ |
@@ -138,9 +138,9 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/event/chrono/:id` | GET | P6 | ☐ |
 | `/event/conecounter-old/:id` | GET | P4B | ☐ |
 | `/event/conecounter/:id` | GET | P4B | ☐ |
-| `/event/coursemap/:id` | GET/POST | P3 (events) | ☐ |
+| `/event/coursemap/:id` | GET/POST | P3.2 | ☑ |
 | `/event/drivercheckin/:id` | GET | P3 (registration) | ☐ |
-| `/event/edit/:id` | GET | P3 (events) | ☐ |
+| `/event/edit/:id` | GET | P3.2 | ☑ |
 | `/event/exports/:id` | GET | P6 | ☐ |
 | `/event/leaderboard/:id` | GET | P6.5 event / P7 season | ☐ |
 | `/event/leaderboard/:id/export/:board/:type` | GET | P6.5 event / P7 season | ☐ |

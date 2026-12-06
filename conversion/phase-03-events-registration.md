@@ -57,6 +57,8 @@
   - Live counters: registered, checked in, teched, paid.
 - Club home shows the season's events list, next event first.
 
+**As built:** pages at `/c/:club/events/new`, `/c/:club/events/:id` (event home, public layout; admin parts show by permission) and `/c/:club/events/:id/setup`. The club home lists all the club's events, upcoming first (soonest first, "Next event" marked), then the five latest past events with "Show all". The counters come from `GET /events/:id` (`counts`). The session and run group switcher sits on the event home for `timing.manage`. Go live: when another event is live, the API's 409 carries `canReplace`; the page then asks "Switch the live event?" and retries with `replace: true`. Event-day screens that later chunks build are shown as "Coming in Phase N" cards until then. The file input for the course map is a styled label so it works with the keyboard and on phones.
+
 ### P3.3 — Registration
 **API**
 | Method | Route | Permission |
