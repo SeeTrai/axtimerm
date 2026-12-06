@@ -1,3 +1,48 @@
 # AXti.me RM
 
-This is a general placeholder for future RM related stuff, but is also now used for bug and issue tracking.
+**Open-source registration, timing and results for autocross events.** Runs on a laptop or a Raspberry Pi at the event, needs no internet, and lets every phone on the event Wi-Fi follow live results.
+
+> **Status: being rebuilt.** AXti.me RM 2.x (2014–2017) is being rewritten from scratch on a modern stack as **RM 3**. There is no runnable code in this repository yet. The full plan is in [`/conversion`](conversion/README.md). Contributions are welcome, starting with Phase 0.
+
+---
+
+## What it does (RM 3 goals)
+- **Registration and check-in:** members, classes and PAX indexes, seasons, event registration (manual or CSV import), driver check-in, tech inspection, worker stations.
+- **Timing:** run queue, cone counting from phones, manual timing, and timing hardware over serial (JaCircuits Normal, JaCircuits Chrono, RA TLink Direct).
+- **Live results:** class, PAX and overall results, top times of the day, an announcer view and a big-screen timer display, all updating live on any phone or TV on the local network.
+- **Season championship:** class and PAX points with drops.
+- **Exports:** CSV, printable results, and a self-contained HTML results page.
+- **Runs anywhere:** Windows, macOS, Linux and Raspberry Pi, as a single download with no database to install.
+- **Works offline:** nothing at the event needs the internet. Online results (a new live.axti.me) are an optional add-on.
+
+## Tech stack
+Node.js (LTS) · Express 5 · SQLite (built-in `node:sqlite`) · socket.io 4 · Vue 3 + Vite · `node:test` and Playwright · Biome. See the [master plan](conversion/00-master-plan.md) for the reasons behind each choice.
+
+## Project layout
+```
+conversion/   the rebuild plan: master plan, conventions, data model, phase plans
+server/       Node app (arrives in Phase 0)
+web/          Vue app (arrives in Phase 0)
+.github/      issue and PR templates, CI workflows
+```
+
+## Getting started (once Phase 0 lands)
+```bash
+git clone https://github.com/SeeTrai/axtimerm.git
+cd axtimerm
+npm ci
+npm run dev        # server + web app with hot reload
+npm run check      # lint, type check, tests
+```
+Requires the Node.js version in `.node-version`.
+
+## Contributing
+Read [CONTRIBUTING.md](CONTRIBUTING.md) first. In short: pick an open chunk from the current phase in [`/conversion`](conversion/README.md), follow [conventions.md](conversion/conventions.md), and open a pull request. Using an AI coding assistant? Point it at [AGENTS.md](AGENTS.md).
+
+Please follow our [Code of Conduct](CODE_OF_CONDUCT.md). Security issues: see [SECURITY.md](SECURITY.md). Questions and help: see [SUPPORT.md](SUPPORT.md).
+
+## History
+AXti.me RM was created by Chris ([@SeeTrai](https://github.com/SeeTrai)) and used by autocross clubs from 2014. The 2.x code lives at [SeeTrai/rm](https://github.com/SeeTrai/rm) and is retired; it is used only as a reference for the rebuild.
+
+## License
+[MIT](LICENSE)

@@ -12,6 +12,7 @@ The old app ([SeeTrai/rm](https://github.com/SeeTrai/rm), v2.3.7) is **reference
 | [data-model.md](data-model.md) | The SQLite schema, built up migration by migration |
 | [rm-findings.md](rm-findings.md) | What we learned reading rm: behaviours to keep, bugs not to copy, features that were never finished |
 | [feature-inventory.md](feature-inventory.md) | Every rm route mapped to the phase that replaces it (or marked dropped) |
+| [../AGENTS.md](../AGENTS.md) | Rules and context for AI coding agents (and a good summary for humans) |
 
 ## Phase plans
 Each phase is broken into **chunks**. A chunk is about one pull request (a few days of work at most), and it leaves `main` working. Chunk IDs (for example `P4A.3`) are meant to become GitHub issues.

@@ -1,0 +1,6 @@
+# Default reviewers for everything
+*                       @SeeTrai
+
+# Scoring rules affect championships: project lead must review
+/server/src/domain/     @SeeTrai
+/conversion/            @SeeTrai

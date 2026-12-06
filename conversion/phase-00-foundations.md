@@ -21,8 +21,7 @@
   - `build`: builds the web app into `web/dist`.
   - `start`: runs the server serving `web/dist`.
   - `test`, `test:e2e`, `lint`, `typecheck`, `check` (all three).
-- `.editorconfig`, `.gitignore` (node_modules, `data/`, `dist/`, `*.db*`, `axtime.config.json`), `LICENSE` (confirm with Chris), `CHANGELOG.md`, `CONTRIBUTING.md` that points to `conversion/conventions.md`.
-- Update the repo `README.md`: what AXti.me RM is, status ("being rebuilt, see /conversion"), and how to run it in dev.
+- Open-source project files already exist (README, LICENSE, CONTRIBUTING, CODE_OF_CONDUCT, SECURITY, GOVERNANCE, AGENTS.md, `.editorconfig`, `.gitignore`, issue and PR templates). Update them as the real commands and folders appear, especially the command table in `AGENTS.md` §4.
 
 **Acceptance:** fresh clone → `npm ci && npm run check` passes with placeholder tests.
 
@@ -111,5 +110,4 @@ Not code in this repo, but should happen now:
 
 ## Open questions
 1. Node floor: 24 LTS (wider OS support, `node:sqlite` stable enough) or 26 LTS (newer `node:sqlite`)? **Recommendation: develop on 26, keep CI passing on 24 until Phase 8, then decide.**
-2. License for the open-source release (MIT is the usual pick for this kind of tool).
-3. Default port: 80 lets phones use `http://<ip>` with no port, but needs admin rights on macOS/Linux. **Recommendation: 3000 by default, with an option for 80 and the service installer in Phase 8 handling the privileges.**
+2. Default port: 80 lets phones use `http://<ip>` with no port, but needs admin rights on macOS/Linux. **Recommendation: 3000 by default, with an option for 80 and the service installer in Phase 8 handling the privileges.**

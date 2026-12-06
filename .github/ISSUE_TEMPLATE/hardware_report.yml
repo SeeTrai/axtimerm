@@ -1,0 +1,38 @@
+name: Timing hardware report
+description: Report a problem with, or offer captures from, timing hardware
+labels: ["hardware", "triage"]
+body:
+  - type: dropdown
+    id: device
+    attributes:
+      label: Device
+      options:
+        - JaCircuits Normal
+        - JaCircuits Chrono
+        - RA TLink Direct
+        - RA6X80 scoreboard
+        - Other (describe below)
+    validations:
+      required: true
+  - type: input
+    id: adapter
+    attributes:
+      label: USB-serial adapter (if any)
+      placeholder: "FTDI, CH340, Prolific, built-in COM port…"
+  - type: dropdown
+    id: os
+    attributes:
+      label: Server OS
+      options: [Windows, macOS, Linux, Raspberry Pi]
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened, or what does the capture contain?
+      description: For captures, describe exactly what physically happened (e.g. "10 runs, two cars on course at runs 4–5, pressed reset finish after run 7").
+    validations:
+      required: true
+  - type: textarea
+    id: files
+    attributes:
+      label: Capture files / logs
+      description: Attach `.axtcap` files from the data folder's `captures/` directory (zip them if needed).
