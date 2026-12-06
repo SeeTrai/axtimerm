@@ -37,6 +37,8 @@ test('missing, malformed or tampered hashes never verify', async () => {
     'scrypt$1048577$8$1$c2FsdA==$aGFzaA==', // absurd cost
     'bcrypt$10$8$1$c2FsdA==$aGFzaA==',
     'scrypt$1024$8$1$$aGFzaA==',
+    'scrypt$32769$8$1$c2FsdA==$aGFzaA==', // N not a power of two
+    'scrypt$1$8$1$c2FsdA==$aGFzaA==', // N too small
   ]) {
     assert.equal(await verifyPassword('anything', stored), false, String(stored));
   }
