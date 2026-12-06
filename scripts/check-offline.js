@@ -24,6 +24,28 @@ const TEXT_EXTENSIONS = new Set([
 ]);
 const URL_PATTERN = /https?:\/\/[^\s"'`()<>\\]+/g;
 
+// Protocol-relative URLs (`//host/x`) also load from outside. They are only looked for where a
+// browser would fetch them, since `//` on its own is far too common in JS (comments, regexes).
+const MARKUP_EXTENSIONS = new Set(['.html', '.svg']);
+const STYLE_EXTENSIONS = new Set(['.html', '.svg', '.css']);
+const ATTRIBUTE_PATTERN =
+  /\b(?:src|href|srcset|action|formaction|poster|data|xlink:href)\s*=\s*["']?\s*(\/\/[^\s"'<>]+)/gi;
+const CSS_URL_PATTERN = /url\(\s*["']?(\/\/[^\s"'()]+)/gi;
+const CSS_IMPORT_PATTERN = /@import\s+["'](\/\/[^\s"']+)/gi;
+
+/**
+ * @param {string} text
+ * @param {string} extension
+ * @returns {string[]}
+ */
+function protocolRelativeUrls(text, extension) {
+  /** @type {RegExp[]} */
+  const patterns = [];
+  if (MARKUP_EXTENSIONS.has(extension)) patterns.push(ATTRIBUTE_PATTERN);
+  if (STYLE_EXTENSIONS.has(extension)) patterns.push(CSS_URL_PATTERN, CSS_IMPORT_PATTERN);
+  return patterns.flatMap((pattern) => [...text.matchAll(pattern)].map((match) => match[1]));
+}
+
 /**
  * @param {string} dir
  * @returns {string[]}
@@ -46,7 +68,11 @@ export function findExternalUrls(dir) {
   for (const file of listFiles(dir)) {
     if (!TEXT_EXTENSIONS.has(path.extname(file))) continue;
     const text = readFileSync(file, 'utf8');
-    for (const [url] of text.matchAll(URL_PATTERN)) {
+    const urls = [
+      ...[...text.matchAll(URL_PATTERN)].map((match) => match[0]),
+      ...protocolRelativeUrls(text, path.extname(file)),
+    ];
+    for (const url of urls) {
       if (/^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(url)) continue;
       if (ALLOWED_PREFIXES.some((prefix) => url.startsWith(prefix))) continue;
       found.push({ file: path.relative(dir, file), url });
