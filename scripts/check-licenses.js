@@ -93,15 +93,17 @@ export function licenseText(pkg) {
     return '';
   };
   if (pkg.license) return one(pkg.license);
+  // The legacy array lists alternatives the user may choose between, so it reads as OR.
   if (Array.isArray(pkg.licenses) && pkg.licenses.length > 0) {
-    return pkg.licenses.map((l) => `(${one(l)})`).join(' AND ');
+    return pkg.licenses.map((l) => `(${one(l)})`).join(' OR ');
   }
   return '';
 }
 
 /**
- * Every package reachable through `dependencies` and installed `optionalDependencies` from the
- * workspace packages, resolved the way Node does (nearest node_modules first).
+ * Every package reachable through `dependencies`, required `peerDependencies` (npm installs
+ * them) and installed optional dependencies or peers from the workspace packages, resolved the
+ * way Node does (nearest node_modules first).
  * @param {string} root Repository root.
  * @param {string[]} workspaces Workspace folders, relative to root.
  * @returns {{ name: string, version: string, license?: unknown, licenses?: unknown }[]}
@@ -114,14 +116,21 @@ export function productionPackages(root, workspaces) {
   while (queue.length > 0) {
     const dir = /** @type {string} */ (queue.shift());
     const pkg = JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf8'));
-    const names = [
+    const peers = Object.keys(pkg.peerDependencies ?? {});
+    const optionalPeers = new Set(
+      peers.filter((name) => pkg.peerDependenciesMeta?.[name]?.optional === true),
+    );
+    const names = new Set([
       ...Object.keys(pkg.dependencies ?? {}),
       ...Object.keys(pkg.optionalDependencies ?? {}),
-    ];
+      ...peers,
+    ]);
     for (const name of names) {
       const found = findPackageDir(dir, name, root);
       if (!found) {
-        if (pkg.optionalDependencies?.[name]) continue; // not installed on this platform
+        // Optional dependencies may not be installed on this platform; optional peers only
+        // when something else asks for them.
+        if (pkg.optionalDependencies?.[name] || optionalPeers.has(name)) continue;
         throw new Error(`Cannot find ${name}, needed by ${pkg.name}. Run npm ci first.`);
       }
       if (seen.has(found)) continue;
