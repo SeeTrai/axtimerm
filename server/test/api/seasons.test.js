@@ -174,6 +174,15 @@ test('class lists are replaced whole and validated row by row', async (t) => {
   assert.ok(shape.body.error.fields['classes.0.paxIndexE4']);
   // A refused list leaves the saved one alone.
   assert.equal((await admin.get(path)).body.items.length, 3);
+  // A reference in other letter case is saved as the class's own name, so the group stays one.
+  const cased = await admin.put(path, {
+    classes: [
+      { name: 'STR', paxIndexE4: 8350 },
+      { name: 'STR-L', paxClass: 'str', paxIndexE4: 8350 },
+    ],
+  });
+  assert.equal(cased.status, 200);
+  assert.equal(cased.body.items[1].paxClass, 'STR');
 });
 
 test('points tables are replaced whole', async (t) => {
