@@ -52,28 +52,37 @@ export function readCookie(header, name) {
  * @returns {import('express').RequestHandler}
  */
 export function loadSession(db) {
+  const resolve = authResolver(db);
+  return (req, _res, next) => {
+    /** @type {any} */ (req).auth = resolve(req.headers.cookie);
+    next();
+  };
+}
+
+/**
+ * Turn a Cookie header into who is asking (or null). Shared by HTTP requests and socket joins.
+ * A session whose user was disabled or deleted is removed.
+ * @param {import('../db/sqlite.js').Db} db
+ * @returns {(cookieHeader: string | undefined) => Auth | null}
+ */
+export function authResolver(db) {
   const sessions = sessionStore(db);
   const users = usersRepo(db);
-  return (req, _res, next) => {
-    /** @type {Auth | null} */
-    let auth = null;
-    const session = sessions.load(readCookie(req.headers.cookie, SESSION_COOKIE));
-    if (session) {
-      const user = session.userId == null ? null : users.getById(session.userId);
-      if (session.userId != null && (!user || user.disabled)) {
-        sessions.destroy(session.id);
-      } else {
-        auth = {
-          session,
-          user,
-          role: session.role,
-          clubId: session.clubId,
-          eventId: session.eventId,
-        };
-      }
+  return (cookieHeader) => {
+    const session = sessions.load(readCookie(cookieHeader, SESSION_COOKIE));
+    if (!session) return null;
+    const user = session.userId == null ? null : users.getById(session.userId);
+    if (session.userId != null && (!user || user.disabled)) {
+      sessions.destroy(session.id);
+      return null;
     }
-    /** @type {any} */ (req).auth = auth;
-    next();
+    return {
+      session,
+      user,
+      role: session.role,
+      clubId: session.clubId,
+      eventId: session.eventId,
+    };
   };
 }
 
