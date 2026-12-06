@@ -43,6 +43,7 @@ export const useAuthStore = defineStore('auth', () => {
   /** The server said this session is gone (expired, or logged out from elsewhere). */
   function sessionEnded() {
     me.value = { user: null };
+    reconnectSocket();
   }
 
   /** @param {Parameters<typeof authApi.login>[0]} credentials */
