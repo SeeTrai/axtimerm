@@ -65,6 +65,8 @@ test('search matches every word against names, numbers and member numbers', (t) 
   assert.deepEqual(names('M100'), ['Joan Baker']);
   assert.deepEqual(names('50%'), ['Pat 50%Off']);
   assert.deepEqual(names('5_'), [], 'LIKE wildcards are plain text');
+  assert.deepEqual(names('jo smi jo smi jo nonexistent'), [], 'every word counts, even past five');
+  assert.deepEqual(names('jo smi jo smi jo smi'), ['Jo Smith']);
   assert.equal(members.search(club.id).total, 4);
   const page = members.search(club.id, { limit: 2, offset: 2 });
   assert.equal(page.total, 4);

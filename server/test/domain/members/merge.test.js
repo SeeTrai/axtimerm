@@ -122,3 +122,18 @@ test('mergeLimitProblems lists what goes over the edit limits', () => {
     '2001 characters of notes (at most 2000)',
   ]);
 });
+
+test('addresses that differ only by region or country are both kept', () => {
+  const address = {
+    label: '',
+    street: '1 Test Lane',
+    city: 'Exampleville',
+    region: 'EX',
+    postalCode: '00000',
+    country: 'US',
+  };
+  const plan = planMerge(member({ contact: { addresses: [address], phones: [], notes: '' } }), [
+    member({ contact: { addresses: [{ ...address, country: 'CA' }], phones: [], notes: '' } }),
+  ]);
+  assert.equal(plan.contact.addresses.length, 2);
+});
