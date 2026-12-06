@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { normalizeClass, validateClasses } from '../../../src/domain/classes/validate.js';
+import {
+  normalizeClass,
+  normalizeClassList,
+  validateClasses,
+} from '../../../src/domain/classes/validate.js';
 
 /** @param {Array<Partial<import('../../../src/domain/classes/validate.js').ClassDef> & { name: string }>} list */
 const classes = (list) => list.map(normalizeClass);
@@ -71,4 +75,20 @@ test('the index limits themselves are allowed', () => {
     { name: 'B', paxIndexE4: 15000 },
   ]);
   assert.deepEqual(validateClasses(list), []);
+});
+
+test('normalizeClassList spells PAX references like the class they name', () => {
+  const input = [
+    { name: 'STR', paxIndexE4: 8300 },
+    { name: 'STRL', paxClass: 'str', paxIndexE4: 8300 },
+    { name: 'SS', paxClass: ' ss ', paxIndexE4: 8570 },
+    { name: 'X', paxClass: 'nope', paxIndexE4: 9000 },
+  ];
+  const list = normalizeClassList(input);
+  assert.deepEqual(
+    list.map((c) => c.paxClass),
+    ['', 'STR', 'SS', 'nope'],
+  );
+  assert.equal(input[1].paxClass, 'str', 'input unchanged');
+  assert.equal(validateClasses(list).length, 1, 'the unknown reference is still reported');
 });
