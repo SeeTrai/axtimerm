@@ -40,6 +40,28 @@ export function normalizeClass(input) {
 }
 
 /**
+ * Normalize a whole list: each class as `normalizeClass` does, and every PAX class reference
+ * spelled exactly like the class it names ('str' → 'STR'). Classes share a PAX group by an exact
+ * key, so a differently cased reference would otherwise split the group. A reference to no class
+ * is left as written for `validateClasses` to report. Returns new objects.
+ * @param {readonly (Partial<ClassDef> & { name: string })[]} inputs
+ * @returns {ClassDef[]}
+ */
+export function normalizeClassList(inputs) {
+  const classes = inputs.map(normalizeClass);
+  /** @type {Map<string, string>} */
+  const nameByKey = new Map();
+  for (const cls of classes) {
+    if (!nameByKey.has(cls.name.toUpperCase())) nameByKey.set(cls.name.toUpperCase(), cls.name);
+  }
+  return classes.map((cls) =>
+    cls.paxClass === ''
+      ? cls
+      : { ...cls, paxClass: nameByKey.get(cls.paxClass.toUpperCase()) ?? cls.paxClass },
+  );
+}
+
+/**
  * Check a whole class list. Names must be unique within the season (ignoring case, so 'ss' and
  * 'SS' can't both exist), the PAX index must be a sane whole number of ten-thousandths, and a PAX
  * class must name a class in the same list.
