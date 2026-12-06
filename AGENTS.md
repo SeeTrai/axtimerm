@@ -33,7 +33,8 @@ Breaking any of these will get a PR rejected. Check your diff against this list 
 | Coding rules (layout, API, sockets, tests, DoD) | [`conversion/conventions.md`](conversion/conventions.md) |
 | Database schema | [`conversion/data-model.md`](conversion/data-model.md) and `server/src/db/migrations/` |
 | What the old app did, its bugs, hardware protocols | [`conversion/rm-findings.md`](conversion/rm-findings.md) |
-| Which old feature maps to which phase | [`conversion/feature-inventory.md`](conversion/feature-inventory.md) |
+| Which old feature maps to which phase | [`conversion/feature-inventory.md`](conversion/feature-inventory.md) (routes) and [`conversion/feature-parity.md`](conversion/feature-parity.md) (screen behaviours) |
+| What users see, screen by screen | [`docs/features.md`](docs/features.md) |
 | The task you're working on | `conversion/phase-*.md`, find the chunk ID (e.g. `P4B.3`) |
 | Past technical decisions | `conversion/adr/` |
 
@@ -81,7 +82,7 @@ Gotchas: Biome 2 also formats Markdown, so `biome.json` excludes `*.md` to keep 
 3. **Check rm only for behaviour.** When the plan points to rm files, read them to learn what the feature did. Note the bugs listed in `rm-findings.md` §2 and don't reproduce them.
 4. **Write tests first or alongside.** Domain logic: table-driven `node:test` cases. API: request tests against a server on a random port with a temp database. UI: a Playwright smoke path if the chunk adds a screen.
 5. **Keep the change to the chunk.** Don't refactor unrelated code or reformat files you didn't change. If you notice something else that needs fixing, mention it at the end instead of doing it.
-6. **Update the paperwork:** tick the chunk's rows in `feature-inventory.md`, add a `CHANGELOG.md` line under Unreleased, and update the phase plan if what you built differs from it (say why).
+6. **Update the paperwork:** tick the chunk's rows in `feature-inventory.md`, update their status in `feature-parity.md` (and `docs/features.md` if user-visible behaviour changed), add a `CHANGELOG.md` line under Unreleased, and update the phase plan if what you built differs from it (say why).
 7. **Run `npm run check`** and fix everything it reports.
 8. **Summarize** what you changed, how you tested it, anything you weren't sure about, and any follow-ups.
 
