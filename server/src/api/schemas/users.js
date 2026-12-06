@@ -41,3 +41,13 @@ export const UpdateUserSchema = v.pipe(
   }),
   v.check((body) => Object.values(body).some((value) => value !== undefined), 'Nothing to change'),
 );
+
+/** Routes that take no fields (reset password, delete): no body, or an empty JSON object. */
+export const EmptyBodySchema = v.custom(
+  (input) =>
+    typeof input === 'object' &&
+    input !== null &&
+    !Array.isArray(input) &&
+    Object.keys(input).length === 0,
+  'Send an empty JSON object or no body',
+);

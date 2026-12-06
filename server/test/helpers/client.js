@@ -42,8 +42,8 @@ export function apiClient(baseUrl) {
     patch: (path, body) => request('PATCH', path, body ?? {}),
     /** @param {string} path @param {unknown} [body] */
     put: (path, body) => request('PUT', path, body ?? {}),
-    /** @param {string} path */
-    del: (path) => request('DELETE', path, {}),
+    /** @param {string} path @param {unknown} [body] */
+    del: (path, body) => request('DELETE', path, body ?? {}),
     /** The current `axt_sid=...` pair, or null. */
     get cookie() {
       return cookie;
