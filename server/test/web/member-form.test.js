@@ -105,3 +105,30 @@ test('display helpers', () => {
   );
   assert.equal(localDate(new Date(2026, 0, 5, 23, 30)), '2026-01-05');
 });
+
+test('fromMemberForm maps API errors for kept rows back to the rows on screen', () => {
+  const form = toMemberForm();
+  form.contact.phones.push(blankPhone(), { label: 'Cell', number: '' });
+  form.contact.addresses.push(blankAddress(), blankAddress(), { ...blankAddress(), city: 'X' });
+  form.cars.push(blankCar(), { ...blankCar(), make: 'Testmake', year: 'soon' });
+  const { body, errors, formFields } = fromMemberForm(form);
+  assert.equal(/** @type {any} */ (body).contact.phones.length, 1);
+  // Local checks already use the form's own row numbers.
+  assert.deepEqual(errors, { 'cars.1.year': 'Enter a year from 1900 to 2100' });
+  assert.deepEqual(
+    formFields({
+      'contact.phones.0.number': 'Enter the number',
+      'contact.addresses.0.city': 'Too long',
+      'cars.0.make': 'Too long',
+      'cars.5.make': 'Unknown row',
+      email: 'Enter a valid email address',
+    }),
+    {
+      'contact.phones.1.number': 'Enter the number',
+      'contact.addresses.2.city': 'Too long',
+      'cars.1.make': 'Too long',
+      'cars.5.make': 'Unknown row',
+      email: 'Enter a valid email address',
+    },
+  );
+});
