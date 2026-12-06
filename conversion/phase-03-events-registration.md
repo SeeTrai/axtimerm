@@ -78,6 +78,8 @@
 
 **Tests:** validation rules; realtime: a registration change reaches a second connected client; reconnect with a stale `seq` gets a snapshot.
 
+**As built:** page at `/c/:club/events/:id/registration`. `server/src/realtime/hub.js` lets routes publish after commit; `seq` starts at the server's boot time so a number from before a restart never looks current. Joining a stream reads the session cookie from the socket handshake, so the web app reconnects its socket after login and logout. The `reg` stream needs `registration.manage`, `checkin.drivers` or `tech.inspect`. A member's dedicated number used by someone else is only a warning (the check endpoint lists it); an entry with the number is a 409. Entries also take `isRookie` and a free-text `workerRole` (both approved additions from the parity list). Check-in and tech state are not editable here; P3.6 adds their routes. Deleting is not yet blocked by runs (there are none before Phase 4B; the `?force=1` rule lands with runs).
+
 ### P3.4 — Registration import (CSV)
 **Tasks**
 - Reuse the CSV parser from P2.6. Mapping aliases from rm's `parseCsvData` (name, first/last, car year/make/model/color, number, class, paid, member number, email).

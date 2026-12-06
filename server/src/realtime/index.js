@@ -1,11 +1,41 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { Server } from 'socket.io';
-import { EVENTS } from './events.js';
+import { authResolver } from '../auth/middleware.js';
+import { can } from '../auth/permissions.js';
+import { eventsRepo } from '../db/repos/events.js';
+import { participantsRepo } from '../db/repos/participants.js';
+import { EVENTS, STREAMS } from './events.js';
+import { roomFor } from './hub.js';
 
-// Event streams and resync (conventions §6), implemented in P4B when there is state to sync:
-// clients join `event:<id>:<stream>` rooms and get `<stream>:init` with a snapshot, then
-// incremental messages that each carry a per-event `seq`. On reconnect a client sends its last
-// `seq`; if it missed anything the server sends a fresh snapshot instead of replaying.
+// Event streams and resync (conventions §6): clients join `event:<id>:<stream>` rooms and get
+// `<stream>:init` with a snapshot, then incremental messages that each carry a per-event `seq`.
+// On reconnect a client sends its last `seq`; if it missed anything the server sends a fresh
+// snapshot instead of replaying.
+
+/**
+ * What each stream needs to join, and its snapshot.
+ * @typedef {object} StreamDef
+ * @property {import('../auth/permissions.js').Permission[]} permissions Any one is enough.
+ * @property {string} initEvent
+ * @property {(eventId: number) => object} snapshot
+ */
+
+/**
+ * @param {import('../db/sqlite.js').Db} db
+ * @returns {Record<string, StreamDef>}
+ */
+function streamDefs(db) {
+  const participants = participantsRepo(db);
+  return {
+    // Registration has contact-free but still private details (paid, notes), so it needs one of
+    // the registration-table permissions.
+    [STREAMS.REG]: {
+      permissions: ['registration.manage', 'checkin.drivers', 'tech.inspect'],
+      initEvent: EVENTS.REG_INIT,
+      snapshot: (eventId) => ({ items: participants.listByEvent(eventId) }),
+    },
+  };
+}
 
 /**
  * Attach socket.io to the HTTP server.
@@ -15,9 +45,11 @@ import { EVENTS } from './events.js';
  * @param {import('../log.js').Logger} deps.log
  * @param {string} deps.version
  * @param {() => number} [deps.clock] Epoch ms.
+ * @param {import('../db/sqlite.js').Db} [deps.db] Without it, streams can't be joined.
+ * @param {import('./hub.js').Hub} [deps.hub]
  * @returns {Server}
  */
-export function attachRealtime(httpServer, { log, version, clock = Date.now }) {
+export function attachRealtime(httpServer, { log, version, clock = Date.now, db, hub }) {
   const io = new Server(httpServer, {
     // The web app bundles socket.io-client, so the server doesn't need to serve it.
     serveClient: false,
@@ -26,12 +58,75 @@ export function attachRealtime(httpServer, { log, version, clock = Date.now }) {
     allowRequest: (req, callback) => callback(null, isSameOrigin(req)),
   });
 
+  const resolveAuth = db ? authResolver(db) : () => null;
+  const events = db ? eventsRepo(db) : null;
+  const streams = db ? streamDefs(db) : {};
+
+  /**
+   * Why a socket may not have a stream of this event, or null when it may.
+   * @param {import('socket.io').Socket} socket
+   * @param {StreamDef} def
+   * @param {{ id: number, clubId: number }} event
+   * @param {{ touch?: boolean }} [options]
+   * @returns {string | null}
+   */
+  function refusal(socket, def, event, options) {
+    // The cookie comes from the handshake; logging in or out reconnects the socket (web
+    // realtime/socket.js), and an expired or revoked session no longer resolves.
+    const auth = resolveAuth(socket.request.headers.cookie, options);
+    const scope = { clubId: event.clubId, eventId: event.id };
+    if (def.permissions.some((perm) => can(auth, perm, scope))) return null;
+    return auth ? 'forbidden' : 'unauthorized';
+  }
+
+  hub?.attach(io, (eventId, stream) => {
+    const def = Object.hasOwn(streams, stream) ? streams[stream] : undefined;
+    const event = events?.getById(eventId);
+    if (!def || !event) return () => 'not_found';
+    return (socket) => refusal(socket, def, event, { touch: false });
+  });
+
   io.on('connection', (socket) => {
     log.debug(`socket connected ${socket.id}`, { address: socket.handshake.address });
     socket.emit(EVENTS.SYSTEM_HELLO, { version, serverTime: clock() });
 
     socket.on(EVENTS.SYSTEM_PING, (ack) => {
       if (typeof ack === 'function') ack({ serverTime: clock() });
+    });
+
+    socket.on(EVENTS.STREAM_JOIN, (request, ack) => {
+      const reply = typeof ack === 'function' ? ack : () => {};
+      const { eventId, stream, seq } = request ?? {};
+      // Own properties only: `toString` or `__proto__` would otherwise find an inherited value.
+      const def =
+        typeof stream === 'string' && Object.hasOwn(streams, stream) ? streams[stream] : undefined;
+      const event = Number.isInteger(eventId) ? events?.getById(eventId) : null;
+      if (!def || !event || !hub) {
+        reply({ ok: false, error: 'not_found' });
+        return;
+      }
+      // Checked again on every join, since a session can expire while the socket stays open.
+      const error = refusal(socket, def, event);
+      if (error) {
+        // A refused rejoin also ends any earlier subscription to the same stream.
+        socket.leave(roomFor(event.id, stream));
+        reply({ ok: false, error });
+        return;
+      }
+      socket.join(roomFor(event.id, stream));
+      const current = hub.currentSeq(event.id);
+      const upToDate = seq === current;
+      reply({ ok: true, seq: current, upToDate });
+      if (!upToDate) {
+        socket.emit(def.initEvent, { eventId: event.id, seq: current, ...def.snapshot(event.id) });
+      }
+    });
+
+    socket.on(EVENTS.STREAM_LEAVE, (request) => {
+      const { eventId, stream } = request ?? {};
+      if (Number.isInteger(eventId) && typeof stream === 'string') {
+        socket.leave(roomFor(eventId, stream));
+      }
     });
 
     socket.on('disconnect', (reason) => {

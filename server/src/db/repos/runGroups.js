@@ -38,6 +38,22 @@ export function runGroupsRepo(db) {
     },
 
     /**
+     * The run group a class is assigned to on this event ("run groups by class", P3.5), if any.
+     * @param {number} eventId
+     * @param {string} className
+     * @returns {number | null}
+     */
+    groupForClass(eventId, className) {
+      const row = db
+        .prepare(
+          `SELECT run_group_id FROM event_class_run_groups
+           WHERE event_id = ? AND class_name = ? COLLATE NOCASE`,
+        )
+        .get(eventId, className);
+      return row ? Number(row.run_group_id) : null;
+    },
+
+    /**
      * Replace the event's run groups with this list, in this order. Groups that keep their `id`
      * are updated in place, so drivers already in them stay there; groups left out are deleted
      * (their drivers end up with no run group).
