@@ -70,6 +70,8 @@
 - `web/src/realtime/socket.js`: a single client instance with auto-reconnect, plus a `useConnectionStatus()` composable. A status badge in the layouts (connected / reconnecting / offline).
 - The `seq`-based resync design (conventions §6) is documented here but implemented in P4B, when there's state to resync.
 
+*As built:* socket.io also refuses connections whose `Origin` header doesn't match `Host`, because browsers don't apply CORS to WebSockets. The badge lives in the shared `AppHeader`, so every layout shows it.
+
 **Tests:** a socket client connects to a test server and receives `system:hello` with the server version.
 
 ### P0.6 — Continuous integration
