@@ -89,6 +89,8 @@
 ### P0.7 — Spike: single executable, serialport, Pi performance
 Timeboxed to about 3 days. The output is an ADR, not production code.
 
+*Result:* [ADR 001](adr/001-packaging.md) and [ADR 002](adr/002-serialport-in-sea.md). Node 26.14's `--build-sea` with a virtual file system runs the unchanged server on linux-x64, linux-arm64, win-x64 and darwin-arm64 (GitHub runners), `node:sqlite` works, and `serialport` loads from inside the executable. Still open: numbers from a real Pi 5 and reading bytes from a real timer, both with the spike executables from the **Spike SEA** workflow.
+
 **Questions to answer**
 1. Can we build a Node SEA that bundles the server (bundled to one file with esbuild) plus `web/dist` as SEA assets, on linux-arm64 and win-x64? Does it start and serve the app?
 2. Can the SEA load the `@serialport/bindings-cpp` prebuilt `.node` file? Options to try, in order:
