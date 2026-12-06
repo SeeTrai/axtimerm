@@ -39,3 +39,24 @@ test('short names are unique', (t) => {
   clubs.create({ name: 'One', shortName: 'dup' });
   assert.throws(() => clubs.create({ name: 'Two', shortName: 'dup' }), /UNIQUE/);
 });
+
+test('update changes only the given fields', (t) => {
+  let now = 1;
+  const db = testDb(t, { clock: () => now });
+  const clubs = clubsRepo(db);
+  const club = clubs.create({ name: 'Bay Solo', shortName: 'bay' });
+  now = 9;
+  const updated = clubs.update(club.id, { defaultConePenaltyMs: 1000 });
+  assert.equal(updated?.defaultConePenaltyMs, 1000);
+  assert.equal(updated?.name, 'Bay Solo');
+  assert.equal(updated?.updatedAt, 9);
+  const renamed = clubs.update(club.id, {
+    name: 'Bay Area',
+    shortName: 'bay-area',
+    uniqueNumberPerClass: true,
+  });
+  assert.equal(renamed?.shortName, 'bay-area');
+  assert.equal(renamed?.uniqueNumberPerClass, true);
+  assert.equal(renamed?.defaultConePenaltyMs, 1000);
+  assert.equal(clubs.update(999, { name: 'x' }), null);
+});

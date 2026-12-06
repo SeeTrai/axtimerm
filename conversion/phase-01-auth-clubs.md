@@ -113,6 +113,8 @@ Club pages live under `/c/:clubShort/...` in the SPA, and the API under `/api/v1
 
 **UI:** club chooser (only shown with 2+ clubs), club settings page, club home page placeholder with navigation to the sections later phases add (Members, Seasons, Events).
 
+*As built:* the cone penalty is typed in seconds on the settings form and sent as integer `defaultConePenaltyMs` (0–10 000). A taken short name is a 409 with `fields.shortName`. `GET /clubs/:clubId` returns the whole club including `settings` (empty for now); when later phases put secrets there (MotorsportReg credentials, live-sync key) that response must leave them out. The server status page moved from `/` to `/about`, since `/` is now the chooser or a redirect. Playwright runs the club settings and second-club tests in a `clubs` project after the device projects, because a second club changes what `/` does.
+
 ### P1.5 — App shell and navigation
 **Tasks**
 - Final versions of the three layouts: top bar with club name, connection badge, user menu; side or bottom navigation (bottom tab bar on phones for operator screens).

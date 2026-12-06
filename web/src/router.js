@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { createRouter, createWebHistory } from 'vue-router';
 import { useAuthStore } from './stores/auth.js';
+import { useClubsStore } from './stores/clubs.js';
 
 // Every view is a lazy chunk, so a phone opening live results downloads only what it shows.
 // Route meta:
@@ -11,8 +12,41 @@ export const routes = [
   {
     path: '/',
     name: 'home',
-    component: () => import('./views/HomeView.vue'),
+    component: () => import('./views/ClubChooserView.vue'),
     meta: { layout: 'public', title: 'AXti.me RM' },
+    // rm's club chooser only appeared with two or more clubs; with one, go straight to it.
+    beforeEnter: async () => {
+      const clubs = useClubsStore();
+      await clubs.load({ force: true }).catch(() => {});
+      const [only, ...rest] = clubs.items;
+      return only && rest.length === 0
+        ? { name: 'club-home', params: { clubShort: only.shortName } }
+        : true;
+    },
+  },
+  {
+    path: '/about',
+    name: 'about',
+    component: () => import('./views/AboutView.vue'),
+    meta: { layout: 'public', title: 'About' },
+  },
+  {
+    path: '/clubs/new',
+    name: 'club-new',
+    component: () => import('./views/club/NewClubView.vue'),
+    meta: { layout: 'admin', title: 'Add a club', permission: 'clubs.create' },
+  },
+  {
+    path: '/c/:clubShort',
+    name: 'club-home',
+    component: () => import('./views/club/ClubHomeView.vue'),
+    meta: { layout: 'public', title: 'Club' },
+  },
+  {
+    path: '/c/:clubShort/admin/settings',
+    name: 'club-settings',
+    component: () => import('./views/club/ClubSettingsView.vue'),
+    meta: { layout: 'admin', title: 'Club settings', permission: 'club.manage' },
   },
   {
     path: '/setup',
