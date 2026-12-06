@@ -38,7 +38,11 @@ test('club settings save the cone penalty and number rule', async ({ page, outsi
 
 test('the owner adds a second club; / then shows the club chooser', async ({ page }) => {
   await logInAsAdmin(page);
-  await page.goto('/clubs/new');
+  // With one club, / goes straight to it, so the club home links to Add a club.
+  await page.goto('/');
+  await expect(page).toHaveURL(`/c/${CLUB.shortName}`);
+  await page.getByRole('link', { name: 'Add another club' }).click();
+  await expect(page).toHaveURL('/clubs/new');
   await page.getByLabel('Club name').fill('Second Test Club');
   await page.getByLabel('Short name').fill(CLUB.shortName);
   await page.getByRole('button', { name: 'Add club' }).click();
@@ -65,4 +69,18 @@ test('renaming a club’s short name moves its pages', async ({ page }) => {
   await expect(page).toHaveURL('/c/second-renamed/admin/settings');
   await page.goto('/c/second-club');
   await expect(page.getByRole('heading', { name: 'No club here' })).toBeVisible();
+});
+
+test('club settings follow the address when the page is reused for another club', async ({
+  page,
+}) => {
+  await logInAsAdmin(page);
+  await page.goto(`/c/${CLUB.shortName}/admin/settings`);
+  await expect(page.getByLabel('Club name')).toHaveValue(CLUB.name);
+  // Same view, different club: the form must show the other club's settings.
+  await page.evaluate(() => {
+    const app = /** @type {any} */ (document.querySelector('#app'))?.__vue_app__;
+    return app.config.globalProperties.$router.push('/c/second-renamed/admin/settings');
+  });
+  await expect(page.getByLabel('Club name')).toHaveValue('Second Test Club');
 });
