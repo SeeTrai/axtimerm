@@ -40,7 +40,14 @@ const PRAGMAS = [
  */
 export function openDatabase(file, { clock = Date.now } = {}) {
   const raw = new DatabaseSync(file);
-  for (const pragma of PRAGMAS) raw.exec(pragma);
+  try {
+    for (const pragma of PRAGMAS) raw.exec(pragma);
+  } catch (err) {
+    // The caller never gets a handle to close, so close it here (for example when the file
+    // can't be switched to WAL).
+    raw.close();
+    throw err;
+  }
 
   /** @type {Map<string, import('node:sqlite').StatementSync>} */
   const statements = new Map();
@@ -62,26 +69,50 @@ export function openDatabase(file, { clock = Date.now } = {}) {
    * @returns {T}
    */
   function transaction(fn) {
+    // Refuse async callbacks before they start: once they await, their later writes would run
+    // after this transaction has ended (AGENTS.md gotchas).
+    if (fn.constructor.name === 'AsyncFunction') {
+      throw new TypeError('db.transaction() callbacks must be synchronous');
+    }
+    const outer = depth === 0;
     const savepoint = `sp_${depth}`;
-    raw.exec(depth === 0 ? 'BEGIN IMMEDIATE' : `SAVEPOINT ${savepoint}`);
+    raw.exec(outer ? 'BEGIN IMMEDIATE' : `SAVEPOINT ${savepoint}`);
     depth++;
     try {
       const result = fn();
       if (result && typeof (/** @type {any} */ (result).then) === 'function') {
+        // Keep a rejection from surfacing later as an unhandled rejection; the TypeError below
+        // is the error the caller sees.
+        /** @type {Promise<unknown>} */ (/** @type {unknown} */ (result)).catch(() => {});
         throw new TypeError('db.transaction() callbacks must be synchronous');
       }
-      depth--;
-      raw.exec(depth === 0 ? 'COMMIT' : `RELEASE ${savepoint}`);
+      raw.exec(outer ? 'COMMIT' : `RELEASE ${savepoint}`);
       return result;
     } catch (err) {
+      rollback(outer, savepoint);
+      throw err;
+    } finally {
+      // Exactly once, whether fn, COMMIT or RELEASE failed.
       depth--;
-      if (depth === 0) {
-        raw.exec('ROLLBACK');
+    }
+  }
+
+  /**
+   * Undo after a failure in `fn` or in COMMIT/RELEASE. A failed rollback must not hide the
+   * original error, so its own errors are ignored.
+   * @param {boolean} outer
+   * @param {string} savepoint
+   */
+  function rollback(outer, savepoint) {
+    try {
+      if (outer) {
+        if (raw.isTransaction) raw.exec('ROLLBACK');
       } else {
         raw.exec(`ROLLBACK TO ${savepoint}`);
         raw.exec(`RELEASE ${savepoint}`);
       }
-      throw err;
+    } catch {
+      // Nothing left to undo.
     }
   }
 
