@@ -249,3 +249,31 @@ test('deleting a user removes them and their sessions', async (t) => {
   const audit = db.prepare("SELECT detail_json FROM audit_log WHERE action = 'user.delete'").get();
   assert.equal(JSON.parse(String(audit?.detail_json)).username, 'timing');
 });
+
+test('reset password and delete take no fields: an invalid body is a 400', async (t) => {
+  const { keeper, loginAs } = await setup(t);
+  const admin = await loginAs('admin');
+  for (const body of [[], { extra: 1 }, 'text']) {
+    assert.equal((await admin.post(`/users/${keeper.id}/reset-password`, body)).status, 400);
+    assert.equal((await admin.del(`/users/${keeper.id}`, body)).status, 400);
+  }
+  assert.equal((await admin.post(`/users/${keeper.id}/reset-password`, {})).status, 200);
+});
+
+test('a reset racing a delete never touches another account', async (t) => {
+  const { db, other, keeper, user, loginAs } = await setup(t);
+  const admin = await loginAs('admin');
+  const repo = usersRepo(db);
+  const [reset] = await Promise.all([
+    admin.post(`/users/${keeper.id}/reset-password`),
+    (async () => {
+      // While the reset hashes, the account goes and a new one (maybe with the same id) arrives.
+      repo.remove(keeper.id);
+      return user({ clubId: other.id, username: 'newcomer', role: 'club_admin' });
+    })(),
+  ]);
+  // 404: the account is gone. 403: the id now belongs to an account in another club.
+  assert.ok([403, 404, 409].includes(reset.status), `got ${reset.status}`);
+  const newcomer = repo.listByUsername('newcomer')[0];
+  assert.equal(newcomer.mustChangePassword, false, 'the newcomer’s password was not reset');
+});
