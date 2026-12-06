@@ -80,3 +80,10 @@ test('permissionsForRole and isRole', () => {
   assert.equal(isRole('Time Keeper'), false);
   assert.equal(ROLES.worker_checkin, 'Worker Check-in');
 });
+
+test('an explicit null club is the owner’s own resource', () => {
+  const admin = { role: 'club_admin', clubId: 1 };
+  assert.equal(can(admin, 'club.manage', { clubId: null }), false);
+  assert.equal(can({ role: 'owner', clubId: null }, 'club.manage', { clubId: null }), true);
+  assert.equal(can(admin, 'club.manage', {}), true, 'omitted club: role check only');
+});
