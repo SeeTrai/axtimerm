@@ -88,7 +88,7 @@ async function checkNumber() {
       </div>
 
       <div v-for="(phone, i) in form.contact.phones" :key="`phone-${i}`" class="row" data-testid="phone-row">
-        <FormField v-model="phone.label" :label="`Phone ${i + 1} label`" />
+        <FormField v-model="phone.label" :label="`Phone ${i + 1} label`" :error="err(`contact.phones.${i}.label`)" />
         <FormField
           v-model="phone.number"
           :label="`Phone ${i + 1} number`"
@@ -110,12 +110,12 @@ async function checkNumber() {
 
       <div v-for="(address, i) in form.contact.addresses" :key="`address-${i}`" class="address" data-testid="address">
         <div class="grid">
-          <FormField v-model="address.label" :label="`Address ${i + 1} label`" />
+          <FormField v-model="address.label" :label="`Address ${i + 1} label`" :error="err(`contact.addresses.${i}.label`)" />
           <FormField v-model="address.street" :label="`Address ${i + 1} street`" :error="err(`contact.addresses.${i}.street`)" />
-          <FormField v-model="address.city" :label="`Address ${i + 1} city`" />
-          <FormField v-model="address.region" :label="`Address ${i + 1} state or province`" />
-          <FormField v-model="address.postalCode" :label="`Address ${i + 1} postal code`" />
-          <FormField v-model="address.country" :label="`Address ${i + 1} country`" />
+          <FormField v-model="address.city" :label="`Address ${i + 1} city`" :error="err(`contact.addresses.${i}.city`)" />
+          <FormField v-model="address.region" :label="`Address ${i + 1} state or province`" :error="err(`contact.addresses.${i}.region`)" />
+          <FormField v-model="address.postalCode" :label="`Address ${i + 1} postal code`" :error="err(`contact.addresses.${i}.postalCode`)" />
+          <FormField v-model="address.country" :label="`Address ${i + 1} country`" :error="err(`contact.addresses.${i}.country`)" />
         </div>
         <button class="btn" type="button" @click="form.contact.addresses.splice(i, 1)">
           <Trash2 :size="18" aria-hidden="true" /> Remove address {{ i + 1 }}
@@ -132,7 +132,13 @@ async function checkNumber() {
 
       <label class="notes">
         <span>Notes</span>
-        <textarea v-model="form.contact.notes" rows="3" maxlength="2000" />
+        <textarea
+          v-model="form.contact.notes"
+          rows="3"
+          maxlength="2000"
+          :aria-invalid="err('contact.notes') ? 'true' : undefined"
+        />
+        <span v-if="err('contact.notes')" class="field-error">{{ err('contact.notes') }}</span>
       </label>
     </fieldset>
 
@@ -141,9 +147,9 @@ async function checkNumber() {
       <p v-if="form.cars.length === 0" class="muted">No cars yet.</p>
       <div v-for="(car, i) in form.cars" :key="`car-${i}`" class="row car" data-testid="car-row">
         <FormField v-model="car.year" :label="`Car ${i + 1} year`" :error="err(`cars.${i}.year`)" />
-        <FormField v-model="car.make" :label="`Car ${i + 1} make`" />
-        <FormField v-model="car.model" :label="`Car ${i + 1} model`" />
-        <FormField v-model="car.color" :label="`Car ${i + 1} color`" />
+        <FormField v-model="car.make" :label="`Car ${i + 1} make`" :error="err(`cars.${i}.make`)" />
+        <FormField v-model="car.model" :label="`Car ${i + 1} model`" :error="err(`cars.${i}.model`)" />
+        <FormField v-model="car.color" :label="`Car ${i + 1} color`" :error="err(`cars.${i}.color`)" />
         <button class="icon-btn" type="button" :aria-label="`Remove car ${i + 1}`" @click="form.cars.splice(i, 1)">
           <Trash2 :size="16" aria-hidden="true" />
         </button>
@@ -156,6 +162,10 @@ async function checkNumber() {
 </template>
 
 <style scoped>
+.field-error {
+  color: var(--color-danger);
+  font-size: var(--font-size-1);
+}
 fieldset {
   display: grid;
   gap: var(--space-3);

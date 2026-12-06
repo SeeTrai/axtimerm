@@ -104,3 +104,29 @@ test('add, find, merge, export and delete members', async ({ page, outsideReques
   await expect(page.getByTestId('toasts')).toContainText(`Deleted Avery ${last}`);
   expect(outsideRequests).toEqual([]);
 });
+
+test('search keeps focus while typing and follows Back and Forward', async ({ page }) => {
+  await logInAsAdmin(page);
+  const listPath = `/c/${CLUB.shortName}/admin/members`;
+  await page.goto(`${listPath}?q=first`);
+  const search = page.getByLabel('Search members');
+  await expect(search).toHaveValue('first');
+
+  // Typing past the debounce pause doesn't lose focus.
+  await search.fill('');
+  await search.pressSequentially('ab');
+  await expect(page).toHaveURL(/q=ab/);
+  await expect(search).toBeFocused();
+  await search.pressSequentially('c');
+  await expect(page).toHaveURL(/q=abc/);
+
+  // A new history entry with another search, then Back: the box follows the address.
+  await page.evaluate((path) => {
+    const app = /** @type {any} */ (document.querySelector('#app'))?.__vue_app__;
+    return app.config.globalProperties.$router.push(`${path}?q=second`);
+  }, listPath);
+  await expect(search).toHaveValue('second');
+  await page.goBack();
+  await expect(page).toHaveURL(/q=abc/);
+  await expect(search).toHaveValue('abc');
+});
