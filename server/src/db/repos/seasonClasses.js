@@ -23,7 +23,7 @@ export function seasonClassesRepo(db) {
     /**
      * Replace the whole class list in one transaction; list order becomes the display order.
      * Editing the list as a whole keeps PAX groupings consistent (a class and its group change
-     * together). Validate with `validateClasses` first.
+     * together). Build the list with `normalizeClassList` and check it with `validateClasses` first.
      * @param {number} seasonId
      * @param {readonly import('../../domain/classes/validate.js').ClassDef[]} classes
      * @returns {SeasonClass[]}
