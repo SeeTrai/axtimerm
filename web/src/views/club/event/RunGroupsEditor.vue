@@ -72,7 +72,7 @@ function move(index, by) {
 .groups input:not(.swatch) {
   min-height: var(--tap-target);
   padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--color-border);
+  border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-1);
   background: var(--color-surface);
   color: var(--color-text);
@@ -88,7 +88,7 @@ function move(index, by) {
   width: var(--tap-target);
   height: var(--tap-target);
   padding: 0;
-  border: 1px solid var(--color-border);
+  border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-1);
   background: none;
 }

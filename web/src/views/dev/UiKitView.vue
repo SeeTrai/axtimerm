@@ -12,7 +12,7 @@ import EmptyState from '../../components/EmptyState.vue';
 import FormField from '../../components/FormField.vue';
 import PageHeader from '../../components/PageHeader.vue';
 import SelectField from '../../components/SelectField.vue';
-import ThemeToggle from '../../components/ThemeToggle.vue';
+import ThemeMenu from '../../components/ThemeMenu.vue';
 import { useConfirmStore } from '../../stores/confirm.js';
 import { useToastsStore } from '../../stores/toasts.js';
 
@@ -60,7 +60,7 @@ async function askConfirm() {
       title="UI kit"
       description="The shared components and design tokens. Build new screens from these."
     >
-      <template #actions><ThemeToggle /></template>
+      <template #actions><ThemeMenu /></template>
     </PageHeader>
 
     <h2>Colors</h2>
@@ -176,7 +176,7 @@ async function askConfirm() {
 .swatch {
   width: var(--tap-target);
   height: var(--tap-target);
-  border: 1px solid var(--color-border);
+  border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-1);
 }
 .spaces {

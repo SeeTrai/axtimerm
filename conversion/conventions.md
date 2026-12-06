@@ -80,7 +80,7 @@ axtimerm/
 ## 7. Web app
 - Vue 3 `<script setup>` single-file components in plain JavaScript. Vue Router with lazy-loaded route chunks, so public screens stay small. Pinia stores per area.
 - Layouts: `PublicLayout` (results, displays; no chrome, big type), `OperatorLayout` (event-day screens; large touch targets, works one-handed on a phone), `AdminLayout` (club setup; desktop-first, responsive).
-- Plain CSS with design tokens in `styles/tokens.css` (colors, spacing, type scale, run-group colors). Light and dark themes via `prefers-color-scheme` plus a manual toggle (outdoor screens often need high-contrast light mode).
+- Plain CSS with design tokens in `styles/tokens.css` (colors, spacing, type scale, run-group colors). Themes: Match device (`prefers-color-scheme`), Light, Dark, **Sunlight** (black on white, AAA contrast, heavier lines, 112.5% type, for screens in direct sun) and High contrast dark, chosen per device from the header's theme menu and stored in `localStorage`. Themes only change token values, so components never check the theme: use `var(--border-width)` for borders and the `--color-*` tokens, and `server/test/web/theme-contrast.test.js` keeps every theme readable.
 - Icons: `@lucide/vue` (the successor to the deprecated `lucide-vue-next`; tree-shaken SVG components, bundled locally).
 - Every network call goes through `web/src/api/client.js`, which handles JSON, errors, and redirect-to-login on 401.
 - Accessibility basics: real buttons and labels, focus states, color is never the only signal (run groups show the name as well as the color).

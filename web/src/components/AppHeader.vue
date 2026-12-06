@@ -3,7 +3,7 @@
 import { Timer } from '@lucide/vue';
 import { useCurrentClub } from '../composables/useCurrentClub.js';
 import ConnectionBadge from './ConnectionBadge.vue';
-import ThemeToggle from './ThemeToggle.vue';
+import ThemeMenu from './ThemeMenu.vue';
 import UserMenu from './UserMenu.vue';
 
 const club = useCurrentClub();
@@ -28,7 +28,7 @@ const club = useCurrentClub();
     <div class="app-header-end">
       <slot />
       <ConnectionBadge />
-      <ThemeToggle />
+      <ThemeMenu />
       <UserMenu />
     </div>
   </header>
@@ -44,7 +44,7 @@ const club = useCurrentClub();
   padding: var(--space-1) var(--space-4);
   padding-top: max(var(--space-1), env(safe-area-inset-top));
   background: var(--color-surface);
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--border-width) solid var(--color-border);
 }
 .app-header-start {
   display: flex;

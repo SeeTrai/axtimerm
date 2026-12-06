@@ -131,7 +131,7 @@ const rows = Object.entries(LABELS).map(([permission, label]) => ({
 .matrix th,
 .matrix td {
   padding: var(--space-2);
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--border-width) solid var(--color-border);
 }
 .matrix thead th {
   vertical-align: bottom;

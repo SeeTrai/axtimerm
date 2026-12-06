@@ -213,7 +213,7 @@ legend {
   gap: var(--space-2);
   justify-items: start;
   padding-top: var(--space-2);
-  border-top: 1px solid var(--color-border);
+  border-top: var(--border-width) solid var(--color-border);
 }
 .address .grid {
   width: 100%;
@@ -232,7 +232,7 @@ legend {
 }
 .notes textarea {
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border);
+  border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-1);
   background: var(--color-surface);
   color: var(--color-text);

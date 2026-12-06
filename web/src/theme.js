@@ -1,20 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { ref } from 'vue';
+import { asChoice } from './themes.js';
 
-// Light/dark choice, kept on this device only. 'system' follows the OS setting (tokens.css).
+export { asChoice, THEME_OPTIONS, THEMES } from './themes.js';
 
-/** @typedef {'system' | 'light' | 'dark'} ThemeChoice */
+// Theme choice, kept on this device only: a phone in the sun and a laptop in the timing trailer
+// want different ones. 'system' follows the OS light/dark setting (tokens.css).
 
 export const THEME_KEY = 'axt-theme';
-/** @type {readonly ThemeChoice[]} */
-export const THEMES = Object.freeze(['system', 'light', 'dark']);
 
-/** @param {unknown} value @returns {ThemeChoice} */
-function asChoice(value) {
-  return THEMES.includes(/** @type {ThemeChoice} */ (value))
-    ? /** @type {ThemeChoice} */ (value)
-    : 'system';
-}
+/** @typedef {import('./themes.js').ThemeChoice} ThemeChoice */
 
 function readStored() {
   try {
@@ -32,6 +27,12 @@ function apply(choice) {
   const root = document.documentElement;
   if (choice === 'system') root.removeAttribute('data-theme');
   else root.dataset.theme = choice;
+  // Match the phone's browser bar to the page.
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) {
+    const surface = getComputedStyle(root).getPropertyValue('--color-surface').trim();
+    if (surface) meta.setAttribute('content', surface);
+  }
 }
 
 /** Apply the stored choice; call once before mounting so the page doesn't flash. */
@@ -49,9 +50,4 @@ export function setTheme(choice) {
   } catch {
     // Not saved, but still applied for this visit.
   }
-}
-
-/** Move to the next choice: system → light → dark → system. */
-export function cycleTheme() {
-  setTheme(THEMES[(THEMES.indexOf(theme.value) + 1) % THEMES.length]);
 }
