@@ -39,6 +39,14 @@
 
 **Tests:** create with defaults; one-live-event constraint; delete cascade; course map upload size and type limits.
 
+**As built:**
+- **Course map upload** sends the raw file (not multipart, so no upload library) with an `X-AXTime-Upload: 1` header. `requireJsonWrites` lets those through: a custom header needs a CORS preflight just like a JSON body, so CSRF protection is the same. The type comes from the file's first bytes (PNG, JPEG, WebP, PDF; never SVG), the size limit is 10 MB, and the file is stored as `<dataDir>/uploads/events/<id>/course-map.<ext>`. `GET /events/:id/course-map` serves it; `DELETE` removes it, and deleting the event removes its folder. The event shows `hasCourseMap`, never the path.
+- **Go live** returns 409 when another event is live. With `{ replace: true }` it takes over, but only when the caller may also manage the other event (so one club can't end another club's live event).
+- Changing `sessions` below the running session is refused. Removing the running run group clears `currentRunGroupId`.
+- Run group colors are `#rrggbb`; replacing the list keeps the ids of groups sent with an `id`, so drivers stay in them.
+- Also done here, from the phase-02 notes: deleting a season with events and deleting a member with event entries return 409, and member merge moves `participants.member_id` to the kept member in the same transaction.
+- `worker_checkins` and `event_worker_pins` tables exist, but their repos come with P3.7. `participantsRepo` has only `create` (basic fields), counts and `repointMember` until P3.3.
+
 ### P3.2 — Event setup UI and event home
 **UI**
 - New event / edit event form: name, date, season, event number and counts-for-points, location, sessions, run groups (add, remove, rename, recolor), cone penalty, max runs per driver, number of splits, cone counter mode (basic or advanced), course designer, course map upload.

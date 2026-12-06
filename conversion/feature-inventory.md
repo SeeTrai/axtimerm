@@ -41,7 +41,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/api/:clubname/settings` | POST | P1.4 | ☑ |
 | `/api/announcer/:runid` | GET | P6 | ☐ |
 | `/api/checkLatestVersion` | GET | Drop (auto-upgrade); notify-only in P8 | ☐ |
-| `/api/club/:clubname/events` | GET | P3 (events) | ☐ |
+| `/api/club/:clubname/events` | GET | P3.1 | ☑ |
 | `/api/club/:clubname/getliveevent` | GET | P10 (live.axti.me); interim HTML export P6.6 | ☐ |
 | `/api/club/:clubname/importmsr` | POST | P11 | ☐ |
 | `/api/clubs` | GET | P1.4 | ☑ |
@@ -61,11 +61,11 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/api/event/:id/importmsr` | POST | P11 | ☐ |
 | `/api/event/:id/importmsr2` | POST | P11 | ☐ |
 | `/api/event/:id/msrevents` | POST | P11 | ☐ |
-| `/api/event/changesession/:id` | POST | P3.1 | ☐ |
+| `/api/event/changesession/:id` | POST | P3.1 | ☑ |
 | `/api/event/export/:id` | GET | P6 | ☐ |
-| `/api/events` | POST | P3 (events) | ☐ |
-| `/api/events/:clubname` | GET | P3 (events) | ☐ |
-| `/api/events/:id` | DELETE/GET | P3 (events) | ☐ |
+| `/api/events` | POST | P3.1 | ☑ |
+| `/api/events/:clubname` | GET | P3.1 | ☑ |
+| `/api/events/:id` | DELETE/GET | P3.1 | ☑ |
 | `/api/hardware` | GET/POST | P5 | ☐ |
 | `/api/hardware/batterylevels` | GET | P5 | ☐ |
 | `/api/hardware/resetfinish` | POST | P5 | ☐ |

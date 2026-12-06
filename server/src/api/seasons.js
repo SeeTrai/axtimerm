@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { authOf, requirePermission } from '../auth/middleware.js';
 import { auditRepo } from '../db/repos/audit.js';
 import { clubsRepo } from '../db/repos/clubs.js';
+import { eventsRepo } from '../db/repos/events.js';
 import { pointsTablesRepo } from '../db/repos/pointsTables.js';
 import { seasonClassesRepo } from '../db/repos/seasonClasses.js';
 import { seasonsRepo } from '../db/repos/seasons.js';
@@ -35,6 +36,7 @@ export function seasonsRouter({ db }) {
   const classes = seasonClassesRepo(db);
   const points = pointsTablesRepo(db);
   const audit = auditRepo(db);
+  const events = eventsRepo(db);
 
   /** @param {import('express').Request} req */
   const actorOf = (req) => {
@@ -130,10 +132,17 @@ export function seasonsRouter({ db }) {
     res.json({ season });
   });
 
-  // Phase 3 adds events; deleting a season that has events must be refused then (phase-02 P2.2).
+  // A season with events can't be deleted: the events' results depend on its classes.
   router.delete('/seasons/:id', manageSeason, (req, res) => {
     db.transaction(() => {
       const season = seasonOf(req);
+      const eventCount = events.countBySeason(season.id);
+      if (eventCount > 0) {
+        throw new HttpError(
+          'conflict',
+          `The ${season.year} season has ${eventCount === 1 ? '1 event' : `${eventCount} events`}; delete them first`,
+        );
+      }
       seasons.remove(season.id);
       audit.record({
         actor: actorOf(req),

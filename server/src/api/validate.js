@@ -22,14 +22,20 @@ export function parseBody(schema, body) {
   throw new HttpError('validation', 'Please check the highlighted fields', { fields });
 }
 
+/** The header file uploads send instead of a JSON content type. */
+export const UPLOAD_HEADER = 'x-axtime-upload';
+
 /**
  * Middleware that requires `Content-Type: application/json` on every write. Browsers can't send
  * that cross-site without a CORS preflight (which we never allow), so together with
- * SameSite=Lax cookies it blocks cross-site form posts (phase-01 "Sessions", CSRF).
+ * SameSite=Lax cookies it blocks cross-site form posts (phase-01 "Sessions", CSRF). File uploads
+ * send the raw file with an `X-AXTime-Upload: 1` header instead: a custom header needs the same
+ * preflight, so it protects them the same way.
  * @type {import('express').RequestHandler}
  */
 export function requireJsonWrites(req, _res, next) {
   if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return next();
+  if (req.headers[UPLOAD_HEADER] === '1') return next();
   if (
     !req.is('application/json') &&
     !(req.headers['content-type'] ?? '').startsWith('application/json')

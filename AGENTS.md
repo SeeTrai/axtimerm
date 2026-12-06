@@ -155,7 +155,7 @@ Get these right; they appear in names, UI text and tests.
 
 ## 10. Security and privacy
 - Every route that changes data checks permission; public GET routes must not return contact details or PIN hashes.
-- Validate and size-limit every upload. Never trust file names from clients; store uploads under generated names in the data dir.
+- Validate and size-limit every upload. Never trust file names from clients; store uploads under generated names in the data dir. Uploads send the raw file with an `X-AXTime-Upload: 1` header (the CSRF guard in `api/validate.js` allows that instead of JSON); check the type from the file's bytes.
 - Passwords and PINs: `crypto.scrypt` via `server/src/auth/password.js` only. Never log them, never return them.
 - Parameterized SQL only (prepared statements with `?` placeholders). No string-built SQL with user input.
 - Exports and the online sync contain only what's on a public results sheet unless the user explicitly exports members.

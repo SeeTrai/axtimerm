@@ -3,7 +3,9 @@
 // Test data builders (AGENTS.md §9): short, readable tests with only the fields that matter.
 // Names and addresses are invented; never put real people's data here.
 import { clubsRepo } from '../src/db/repos/clubs.js';
+import { eventsRepo } from '../src/db/repos/events.js';
 import { membersRepo } from '../src/db/repos/members.js';
+import { participantsRepo } from '../src/db/repos/participants.js';
 import { seasonsRepo } from '../src/db/repos/seasons.js';
 import { usersRepo } from '../src/db/repos/users.js';
 
@@ -65,6 +67,43 @@ export function aMember(db, clubId, overrides = {}) {
     clubId,
     firstName: `Driver${n}`,
     lastName: `Tester${n}`,
+    ...overrides,
+  });
+}
+
+/**
+ * Insert an event (with rm's seven run groups) in a season of a club.
+ * @param {import('../src/db/sqlite.js').Db} db
+ * @param {{ clubId: number, seasonId: number }} owner
+ * @param {import('../src/db/repos/events.js').EventSettings} [overrides]
+ */
+export function anEvent(db, { clubId, seasonId }, overrides = {}) {
+  const n = next();
+  return eventsRepo(db).create({
+    clubId,
+    seasonId,
+    name: `Test Event ${n}`,
+    date: '2026-05-01',
+    conePenaltyMs: 2000,
+    ...overrides,
+  });
+}
+
+/**
+ * Insert a bare event entry (registration itself arrives in P3.3).
+ * @param {import('../src/db/sqlite.js').Db} db
+ * @param {number} eventId
+ * @param {{ memberId?: number | null, firstName?: string, lastName?: string, carNumber?: string, className?: string }} [overrides]
+ * @returns {number} The participant id.
+ */
+export function aParticipant(db, eventId, overrides = {}) {
+  const n = next();
+  return participantsRepo(db).create({
+    eventId,
+    firstName: `Driver${n}`,
+    lastName: `Tester${n}`,
+    carNumber: String(n),
+    className: 'SS',
     ...overrides,
   });
 }

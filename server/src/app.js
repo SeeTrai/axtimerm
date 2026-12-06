@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import compression from 'compression';
@@ -7,6 +8,7 @@ import express from 'express';
 import { authRouter } from './api/auth.js';
 import { clubsRouter } from './api/clubs.js';
 import { errorBody, HttpError } from './api/errors.js';
+import { eventsRouter } from './api/events.js';
 import { healthRouter } from './api/health.js';
 import { membersRouter } from './api/members.js';
 import { seasonsRouter } from './api/seasons.js';
@@ -43,6 +45,8 @@ const CONTENT_SECURITY_POLICY = [
  *   served (handy for tests of the HTTP plumbing).
  * @param {() => string[]} [deps.getLanUrls] Addresses shown at the end of setup.
  * @param {string} [deps.webDist] Folder with the built web app.
+ * @param {string} [deps.uploadsDir] Folder for uploaded files (course maps). `startServer`
+ *   passes `<dataDir>/uploads`; the temp-folder default is only for tests of the HTTP plumbing.
  * @param {(api: import('express').Router) => void} [deps.mountApi] Hook for later chunks and tests
  *   to add routes under `/api/v1`.
  * @returns {import('express').Express}
@@ -55,6 +59,7 @@ export function createApp({
   db,
   getLanUrls = () => [],
   webDist = DEFAULT_WEB_DIST,
+  uploadsDir = path.join(tmpdir(), 'axtime-uploads'),
   mountApi,
 }) {
   const startedAt = clock();
@@ -85,6 +90,7 @@ export function createApp({
     api.use(usersRouter({ db }));
     api.use(seasonsRouter({ db }));
     api.use(membersRouter({ db }));
+    api.use(eventsRouter({ db, uploadsDir }));
   }
   mountApi?.(api);
   app.use('/api/v1', api);

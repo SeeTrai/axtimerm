@@ -76,6 +76,7 @@ export async function startServer({ env = process.env, cwd = process.cwd(), stdo
     getDbInfo: () => ({ path: dbPath, schemaVersion }),
     db: openDb,
     getLanUrls: () => lanUrls(config.host, address.port),
+    uploadsDir: path.join(config.dataDir, 'uploads'),
   });
   const server = http.createServer(app);
   const io = attachRealtime(server, { log, version: VERSION });

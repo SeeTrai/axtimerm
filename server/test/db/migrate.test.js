@@ -36,8 +36,13 @@ test('the real migrations apply to an empty database, once', (t) => {
   assert.deepEqual(tables(db), [
     'audit_log',
     'clubs',
+    'event_class_run_groups',
+    'event_run_groups',
+    'event_worker_pins',
+    'events',
     'member_cars',
     'members',
+    'participants',
     'schema_migrations',
     'season_classes',
     'season_points_table',
@@ -45,6 +50,7 @@ test('the real migrations apply to an empty database, once', (t) => {
     'sessions',
     'settings',
     'users',
+    'worker_checkins',
   ]);
   const row = db.prepare('SELECT name, applied_at FROM schema_migrations WHERE version = 1').get();
   assert.deepEqual({ ...row }, { name: 'foundations', applied_at: 42 });
