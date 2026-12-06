@@ -1,0 +1,69 @@
+# Phase 6 — Results, displays and exports (3.0.0-beta)
+
+**Goal:** everything spectators, drivers and announcers look at, plus result exports. At the end of this phase a club can run a real event start to finish on the new app. That's the **3.0.0-beta** milestone and the first field test.
+
+**Outcome you can demo:** at an event, drivers open `http://<laptop-ip>:3000` on their phones and see live results by class, PAX and overall; a TV shows the big timer display; the announcer has the run-by-run feed; after the event, the results are exported as CSV and a self-contained HTML page.
+
+**Depends on:** Phase 4B (Phase 5 for hardware-driven displays, but every screen works with manual timing). **rm reference:** views `liveresults`, `event_leaderboard`, `announcer`, `event_oncourse`, `event_timerdisplay`, `event_chrono`, `report_event_results`, `event_exports`, `event_postresults`; `public/newlr.html`, `public/Results.html`, `public/tk.html`; scripts `liveresults.js`, `announcer.js`, `eventOncourse.js`, `eventChrono.js`, `timerdisplay.js`; `lib/data-export.js`; routes `/event/liveresults/:id`, `/event/results/:id`, `/event/leaderboard/:id` and `/export/:board/:type`, `/event/announcer/:id`, `/event/oncourse/:id`, `/event/chrono/:id`, `/api/event/:eid/reports/full`, `/api/event/export/:id`, `/api/announcer/:runid`.
+
+---
+
+## Design notes
+- All screens here are **public** (no login) and use `PublicLayout`: no navigation chrome, large type, high contrast, auto dark/light, and they never need a reload during an event (socket reconnect + `seq` resync from conventions §6).
+- **Bundle size matters most here** (phones on weak event Wi-Fi). These routes are their own lazy chunks, target under 250 KB gzipped total including Vue and socket.io-client. Measured in CI with a size check.
+- **Installable PWA**: a web manifest and a small service worker that caches the app shell and assets, so a phone that loses Wi-Fi keeps showing the last results and reconnects by itself. The service worker only caches same-origin files (fits the offline rule).
+- The `results` stream (Phase 4B) sends `results:init` then `results:update` with only changed participants. The results store in Pinia merges them and re-sorts locally.
+
+---
+
+## Chunks
+
+### P6.1 — Results store and shared components
+- `stores/results.js`: subscribes to `results`, keeps participants and stats, exposes sorted views (overall, PAX, by class, by run group), and "my driver" (a driver can star their car number; it's highlighted everywhere, stored in `localStorage`).
+- Components: `ResultsTable` (virtualized for 300 rows), `DriverRow` with expandable run list, `TimeCell` (formats ms, shows DNF/OFF/RRN and cones like `45.123+2`), `ClassPicker`, `RunGroupBadge`, `TtodCard`.
+
+### P6.2 — Live results page
+Replaces `liveresults`, `newlr.html`, `Results.html`. Tabs: Class (default, grouped with class headers), PAX, Overall, Run group, plus TTOD cards. Search by name or number. Each driver row expands to show all runs with cones and penalties, best run highlighted. Shows "updated 3 s ago" and a reconnecting banner. Works for past events too (no socket, just a fetch).
+**Tests:** Playwright with a seeded event; result updates appear without reload when a time is entered via the API.
+
+### P6.3 — Announcer view
+Replaces `announcer`. A feed of finishes, newest first: driver, car, class, time, cones, rank after the run, rank change (▲3), time off their previous best, class leader and gap, plus "on course now" (from chrono) and "up next" (from the queue). Tap a driver for their full event history and season stats (season stats once Phase 7 lands). Uses the run snapshot fields from Phase 4A.
+
+### P6.4 — Timer display, on course and chrono screens
+- **Timer display** (big screen, replaces `event_timerdisplay`): last finish huge (car number, driver, time, cones, rank in class), with the next few cars. Designed for a TV at 1080p and readable from 15 m.
+- **On course** (replaces `event_oncourse`): cars currently on course with running elapsed time computed in the browser from the start timestamp and server clock offset.
+- **Chrono** (replaces `event_chrono`): starts, splits and finishes as they happen, for the timing crew.
+
+### P6.5 — Event leaderboards and course map
+- Event leaderboard page (replaces `event_leaderboard`): class and PAX points for this event (from `class_points_e3` and `pax_points_e3`).
+- Course map viewer: image or PDF from Phase 3, zoomable on phones.
+
+### P6.6 — Exports and printable results
+- **CSV exports** (`GET /api/v1/events/:id/export.csv?board=overall|pax|class&penaltyColumn=separate|combined`), replacing `data-export.js` and `/api/event/export/:id` (rm offered "CSV" and "CSV with separate penalty column"). Columns documented in `docs/exports.md`.
+- **All runs CSV** for scoring audits.
+- **Printable results** page (replaces `report_event_results` and `/reports/full`): class results with all runs, PAX, overall and TTOD, laid out for paper with `@media print`.
+- **Self-contained HTML results** (`GET /api/v1/events/:id/export.html`): one file with inline CSS and no scripts that a club can email or upload to its website. This replaces rm's "post results to AXti.me Cloud" until Phase 10.
+
+**Tests:** CSV golden files for a fixture event; the HTML export contains no external URLs.
+
+### P6.7 — PWA and offline behaviour
+Web manifest (icons ported from rm's `public/*-icon-*.png` set, or regenerated), service worker (precache the shell, network-first for API), install prompt on the results page. Test: Playwright with network throttled and then offline shows the last results and recovers.
+
+### P6.8 — Beta hardening and field test
+- Load test: a script that opens 100 socket clients on the results stream and enters 1,000 times through the API; check Pi CPU, memory and broadcast latency against the budget in the master plan.
+- A "demo mode" seeding command (`axtime demo`) that creates a club, season and finished event from rm's `dummydata.json` shape, used for screenshots and trying the app.
+- Field test checklist (`conversion/field-test.md`): equipment, fallback plan (rm on a second laptop), what to record (raw hardware capture, server log, any issues).
+- Tag `3.0.0-beta.1` after a successful real event.
+
+---
+
+## Done when
+- [ ] A real event was run on the new app (with rm as standby), and issues are logged.
+- [ ] Public screens meet the bundle-size and latency targets on a Pi.
+- [ ] Exports verified by a club's results person.
+- [ ] Feature inventory rows for every results and display screen ticked.
+
+## Open questions
+1. Which result layouts do drivers and announcers use most? (Helps decide what goes on the default tab.)
+2. Does any club need results in a specific format for a series or region (for example a particular CSV layout)?
+3. Should the timer display support a second, separate "class leaders" screen for a second TV?

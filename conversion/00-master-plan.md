@@ -1,6 +1,6 @@
 # AXti.me RM 3 — Modernization Plan
 
-**Status:** draft for review · **Owner:** Chris (SeeTrai) · **Reference code:** [SeeTrai/rm](https://github.com/SeeTrai/rm) v2.3.7 (read-only, last commit 2017)
+**Status:** draft for review · **Detailed plans:** see [README.md](README.md) in this folder · **Owner:** Chris (SeeTrai) · **Reference code:** [SeeTrai/rm](https://github.com/SeeTrai/rm) v2.3.7 (read-only, last commit 2017)
 
 This plan rebuilds AXti.me RM (autocross registration, timing and results) on a modern, lightweight, fully offline stack. The new app lives in **this repo**. The old `rm` repo is retired: nothing gets copied here unless it has been rewritten on the new stack. Each phase delivers a working, newly built slice of the app.
 
@@ -74,7 +74,7 @@ axtimerm/
     src/stores/           Pinia
   test/                   node:test (unit + integration), fixtures/, e2e/ (Playwright)
   scripts/                build-sea.js, release helpers
-  docs/                   this plan, ADRs, hardware notes
+  conversion/             these plans and ADRs
 ```
 
 **Rules of the road**
@@ -94,6 +94,7 @@ Leaderboard snapshots, which rm stores as 40 `eventN` columns on the event docum
 Each phase lists its **scope**, the **rm reference** to read while rewriting (never copy over as-is), and **done when**. The phases are ordered so that a club could run a real event by the end of Phase 6.
 
 ### Phase 0 — Foundations and de-risking
+**Detailed plan:** [phase-00-foundations.md](phase-00-foundations.md)
 **Scope**
 - Repo scaffolding: `package.json` (ESM, `engines` set to the Node LTS line), Biome, `tsc --noEmit` JSDoc check, `node:test`, Vite + Vue skeleton, Express 5 serving the built SPA plus `/api/health`.
 - SQLite layer: open the db, enable WAL, a migration runner, a transaction helper, and the first migration (`settings` and `audit_log`).
@@ -106,27 +107,31 @@ Each phase lists its **scope**, the **rm reference** to read while rewriting (ne
 - Security housekeeping: rotate or disable the old mongolab credentials that are committed in `rm`'s `server.js` (they're in git history), and add a security note to rm's README.
 
 **rm reference:** `server.js`, `settings.js`, `package.json`
-**Done when:** `npm run dev` shows a Vue page that reads `/api/health`, the db file is created with migrations applied, CI is green on all OSes, and the spike results (including any change of plan for serialport in a SEA) are recorded in `docs/adr/`.
+**Done when:** `npm run dev` shows a Vue page that reads `/api/health`, the db file is created with migrations applied, CI is green on all OSes, and the spike results (including any change of plan for serialport in a SEA) are recorded in `conversion/adr/`.
 
 ### Phase 1 — Clubs, users and login
+**Detailed plan:** [phase-01-auth-clubs.md](phase-01-auth-clubs.md)
 **Scope:** first-run setup wizard (create the first club and admin), login and logout, sessions, roles (Club Admin, Event Admin, Time Keeper, Cone Counter, Car Queuer, Tech Inspector, Registrar, Worker Check-in), user management, change password, club settings, club chooser, and the app shell (navigation, layout, responsive for phones).
 **rm reference:** `server.js` (everyauth), `models/user.js`, `models/club.js`, `models/config.js` (roles), `utils.js`, views `initialsetup`, `clubsetup*`, `login*`, `admin_*`, `club_home`, `help-roles`
 **Done when:** a fresh install walks through setup, and an admin can log in, add users with roles, and see role-protected pages. Covered by auth unit tests and one Playwright login test.
 
 ### Phase 2 — Members, classes and seasons
+**Detailed plan:** [phase-02-members-classes-seasons.md](phase-02-members-classes-seasons.md)
 **Scope:** member CRUD, member search, member merge, car numbers and the number-in-use check, member CSV import and export. Club classes with PAX indexes, flags (ladies, stock, category) and a default SCCA class/PAX loader. AXware class import. Seasons: create, copy, manage.
 **rm reference:** `models/member.js`, `models/clubClass.js`, `models/season.js`, `lib/importer.js`, routes under `/club/:clubname/member*`, `/club/:clubname/*season*`, `/init/loadscca`, `classimport_axware`
 **Done when:** a club can be set up with its classes, PAX values, members and a season, entirely offline. Importers have fixture-based tests.
 
 ### Phase 3 — Events, registration and check-in
+**Detailed plan:** [phase-03-events-registration.md](phase-03-events-registration.md)
 **Scope:** create, edit and delete events (sessions, run groups and colors, worker roles, course map upload, count-for-points). Registration: add participants from members or new drivers, class and run-group assignment, assign run groups by class, car-number conflicts. Driver check-in, tech inspection, worker check-in and station assignment. Registration CSV import. Printables (labels, sheets) as print-friendly Vue pages.
 **rm reference:** `models/event.js`, `models/participant.js`, routes `/event/edit`, `/event/registration*`, `/event/drivercheckin`, `/event/techinspector`, `/event/workercheckin`, `/event/printables`, `/event/rungroupbyclass`, `/event/:id/importreg`
 **Done when:** a club can run registration and check-in for an event on a laptop, with phones on the LAN doing check-in and tech at the same time.
 
-### Phase 4 — Run queue, manual timing and scoring engine
+### Phase 4 — Scoring engine (4A), then run queue and manual timing (4B)
+**Detailed plans:** [phase-04a-scoring-engine.md](phase-04a-scoring-engine.md), [phase-04b-run-queue-timing.md](phase-04b-run-queue-timing.md). 4A is pure code and can be built in parallel with Phases 1–3.
 The heart of the app. This phase is usable **without timing hardware**.
 **Scope**
-- `domain/scoring` and `domain/rankings` rewritten as pure functions: raw and total time, cones, DNF, off-course, reruns, PAX, the time calc methods (`default`, `multiheatsumbest`, `sumallruns`), the class points methods (`default`, `besttimediffpct`), overall, PAX, class and ladies rankings, TTOD, and diffs to previous and to leader.
+- `domain/scoring` and `domain/rankings` rewritten as pure functions: raw and total time, cones, DNF, off-course, reruns, PAX, the `best` time calc method (rm also listed `multiheatsumbest` and `sumallruns` but never implemented them; see rm-findings.md), the class points methods (`default`, `besttimediffpct`), overall, PAX, class and ladies rankings, TTOD, and diffs to previous and to leader.
 - Run queue: car queuer (add to queue, reorder, remove), the start and finish state machine (Q → R → F), finish matching, "move times up", "replace time", "reinsert last finish", and run renumbering.
 - Operator screens: Time Keeper queue, Car Queuer, Cone Counter, Manual Timer, and session and run-group switching.
 - socket.io 4: an event room, with broadcasts for queue changes, finishes, cone updates and recalculated standings.
@@ -136,36 +141,43 @@ The heart of the app. This phase is usable **without timing hardware**.
 **Done when:** a full event can be timed by hand (stopwatch entry) with live updates on every connected device, and the golden tests pass.
 
 ### Phase 5 — Timing hardware
+**Detailed plan:** [phase-05-hardware.md](phase-05-hardware.md)
 **Scope:** serial port discovery and selection, open with auto-reconnect, and the three parsers (JaCircuits Chrono, JaCircuits Normal, TLink Direct) as pure stream-to-event functions. Start/finish/split events feed the Phase 4 queue. Hardware admin page with port, interface type, status, battery levels, reset start/finish/full and restart. Raw stream logging to a file for diagnostics. **Replay mode:** play a recorded stream file as a virtual port, for development, tests and demos.
 **Testing:** capture real byte streams from each device (Chris has the hardware) into `test/fixtures/hardware/`. Parser unit tests assert the decoded events. An integration test replays a stream end to end into a finished, scored run.
 **rm reference:** `lib/hardwareEvents.js` (parsers around lines 520–640, port handling around 680–790), `lib/hardware.js.deprecated`, `admin/hardware` route, `public/scripts/hardware.js`
 **Done when:** all three devices time a run on Windows, macOS and a Pi, and the replay tests pass in CI.
 
 ### Phase 6 — Results and displays (first event-ready release, **3.0.0-beta**)
+**Detailed plan:** [phase-06-results-displays.md](phase-06-results-displays.md)
 **Scope:** public screens for phones and TVs: live results (overall, PAX, class), event leaderboard, announcer view, on-course view, timer display (big-screen), chrono view, and course map display. Post-results page. Exports: CSV and printable HTML results, and the full event report. Offline-friendly: installable as a PWA on phones and caches its own assets.
 **rm reference:** views `liveresults`, `event_leaderboard`, `announcer`, `event_oncourse`, `event_timerdisplay`, `event_chrono`, `event_postresults`, `event_exports`; `public/newlr.html`, `public/Results.html`; `lib/data-export.js`
 **Done when:** a club can run a complete event (register, time, and publish results on the LAN) with nothing from rm. **Field test at a real event**, then tag `3.0.0-beta.1`.
 
 ### Phase 7 — Season championship
+**Detailed plan:** [phase-07-season-championship.md](phase-07-season-championship.md)
 **Scope:** season points per class and PAX, drops, leaderboard recalculation, season leaderboard pages and exports, and rookie and member totals.
 **rm reference:** `lib/leaderboard.js`, `lib/leaderboard2.js`, `engine.updateMemberTotals`, `club_leaderboard*`, `/club/:clubname/leaderboard/recalc`
 **Done when:** season standings match hand-checked results from a past season (golden fixtures again).
 
 ### Phase 8 — Packaging, install and backup (**3.0.0**)
+**Detailed plan:** [phase-08-packaging-backup.md](phase-08-packaging-backup.md)
 **Scope:** release workflow building single executables for win-x64, macOS (arm64 and x64, signed and notarized if a certificate is available), linux-x64 and linux-arm64. Run as a service: a Windows service (replacing `node-windows`), systemd unit, and launchd plist, each installed by a `axtime install-service` command. Optional mDNS so phones can open `http://axtime.local`. A new backup and restore: a consistent SQLite snapshot (`VACUUM INTO`) plus uploaded files, in one zip. A Pi quick-start guide.
 **rm reference:** `setup.js`, `SETUP.bat`, `lib/backupRestore.js`, `gulpfile.js`
 **Done when:** a non-developer can download one file, run it on Windows or a Pi, and reach it from a phone. Tag `3.0.0`.
 
 ### Phase 9 — Import from RM 2.3.7
+**Detailed plan:** [phase-09-rm-import.md](phase-09-rm-import.md)
 **Scope:** import an RM 2.3.7 backup zip (`settings.json`, `users.json`, `clubs.json`, `events.json`, `members.json`, `participants.json`, `runs.json`, `seasons.json`, and so on, with newline-delimited JSON for events and runs). Map Mongo ObjectIds to new ids, recalculate all results with the new engine, and show a diff report for any event whose results change. Imported users must set a new password, because the old reversible encryption isn't carried over.
 **Done when:** a real club's backup imports cleanly and past results match.
 
 ### Phase 10 — New live.axti.me (online results)
+**Detailed plan:** [phase-10-live-server.md](phase-10-live-server.md)
 **Scope:** a separate small service (could live in this repo as `live/` or its own repo) that receives event updates from RM when the laptop is online, queues and retries when it's offline, and serves public results. Built on the same stack (Node, SQLite or Postgres, Vue). Authentication with a per-club key.
 **rm reference:** `lib/olr.js`, `/api/event/:eid/rmlive/sync`
 **Done when:** results appear online during an event with intermittent connectivity and catch up automatically.
 
 ### Phase 11 — MotorsportReg plugin (optional)
+**Detailed plan:** [phase-11-motorsportreg.md](phase-11-motorsportreg.md)
 **Scope:** an optional integration, off by default, that imports the calendar, registrations and members from MotorsportReg's API when online. Credentials are stored locally and encrypted.
 **rm reference:** `lib/msr.js`, `club_msrimport`, `event_importmsr`
 **Done when:** a club can pull an event's registration from MSR into Phase 3 registration.
@@ -175,8 +187,8 @@ The heart of the app. This phase is usable **without timing hardware**.
 ## 5. Cross-cutting practices
 
 - **Definition of done for every phase:** tests pass on all CI platforms, the Pi performance budget is checked, the feature works with the network unplugged, docs and the changelog are updated, and there's a short demo note in the PR.
-- **Porting method:** for each screen, read the rm route, Jade view and page script; write down the behaviour as tests or acceptance notes; then build it fresh. Behaviour we decide to drop gets logged in `docs/dropped-features.md`.
-- **Feature inventory:** a checklist in `docs/feature-inventory.md` lists every rm route and screen (around 150 routes, 89 views), marked ported, merged or dropped, so nothing gets lost.
+- **Porting method:** for each screen, read the rm route, Jade view and page script; write down the behaviour as tests or acceptance notes; then build it fresh. Behaviour we decide to drop gets logged in [rm-findings.md](rm-findings.md) and the phase plans.
+- **Feature inventory:** a checklist in [feature-inventory.md](feature-inventory.md) lists every rm route and screen (around 150 routes, 89 views), marked ported, merged or dropped, so nothing gets lost.
 - **Issues:** one GitHub issue per phase (milestone) with sub-issues per screen, in this repo.
 - **Branching:** short-lived feature branches, PRs into `main`, with `main` always releasable.
 - **Security:** no secrets in git, scrypt for passwords, role checks on every API route, the CSRF-safe same-site cookie setting, input validation on every write, and rate-limited login.

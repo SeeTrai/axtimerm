@@ -1,0 +1,127 @@
+# Phase 4B — Run queue, manual timing, cones and live updates
+
+**Goal:** run a whole event without timing hardware: queue cars, enter times by hand (or with the manual timer), count cones, fix mistakes, and have every phone update live.
+
+**Outcome you can demo:** Car Queuer on one phone queues cars, the Time Keeper on a laptop types in times, a Cone Counter on a third phone adds cones, and a fourth browser shows the run list updating within a second of each change.
+
+**Depends on:** Phase 3 and Phase 4A. **rm reference:** `lib/engine.js` (queue operations l.475–1170: `deleteRunKeepTimes`, `changeTimeMoveUp`, `runSwapDriver`, `reorderQueue`, `deleteRun`, `deleteQueue`, `conesAdvanced`, `conesBasic`, `addUnknownToQueue`, `addQueue`, `finishQueue`, `runQuickChange`, `resetFinish`; the chrono state l.243–470), `lib/sockets.js` (streams and handlers), `models/run.js`, `models/times.js`; views `timekeeper*`, `queue`, `carqueuer*`, `conecounter*`, `manualtimer`, `runs`, `run`, `times`, `eventtimes`, `audit`, `event/audit_report`; scripts `queue.js`, `carqueuer*.js`, `conecounter*.js`, `manualtimer.js`, `runs.js`, `run.js`.
+
+---
+
+## Design
+
+### The timing service
+`server/src/services/timing.js` is the single place that changes runs. Every operation:
+1. Opens a `BEGIN IMMEDIATE` transaction (one writer at a time, so two phones can't corrupt the queue).
+2. Loads the event's participants and runs (a few thousand rows at most; cheap).
+3. Applies the operation to the in-memory lists.
+4. Runs `scoreEvent` (Phase 4A) and `diffResults`.
+5. Writes only changed rows, plus an `audit_log` entry and, for times, a `timer_events` row.
+6. Commits, then broadcasts the minimal socket messages with the next `seq`.
+
+Operations are plain functions `(state, args, clock) → { state, effects }` in `server/src/domain/queue/`, so the tricky ones (move times up, delete keep times) are unit tested without a database. The service is the thin I/O wrapper.
+
+### On-course state ("chrono")
+Starts that haven't finished yet (cars on course), split times, and the last finish (for reset-finish) live in memory in `services/chrono.js`, mirrored to `timer_events` so a server restart mid-event rebuilds the on-course list. Phase 5's hardware feeds this. In this phase it's fed by the manual timer.
+
+### Operations (all from rm, reworked)
+| Operation | What it does | rm |
+|---|---|---|
+| `queueAdd(participantId \| carNumber, position?)` | Add a run at the end or after a given run. Takes the current session and the driver's run group. | `addQueue` |
+| `queueAddUnknown(position?)` | Add a placeholder driver ("UNKNOWN DRIVER", `0XXX`) for a car not found. | `addUnknownToQueue` |
+| `queueReorder(order[])` | New order for queued runs; run numbers rewritten in one transaction. | `reorderQueue` |
+| `queueRemove(runId)` | Remove a queued run, close the gap. | `deleteQueue` |
+| `finishNext(rawMs, splits?, source)` | Give a time to the lowest-numbered queued run. No queued run → the time is kept as an unmatched `timer_events` row and the Time Keeper is warned. | `timerFinish`, `timerStop` |
+| `finishRun(runId, { rawMs, cones, penalty })` | Time Keeper enters or edits a specific run. | `finishQueue` |
+| `quickChange(runId, { rawMs, cones, penalty })` | Edit a finished run. | `runQuickChange` |
+| `setCones(runId, { station?, cones, penalty? })` | Advanced mode: cones per station (0 removes the station), plus penalty. Basic mode: `{ delta: ±1 }`. Works on queued or finished runs. | `conesAdvanced`, `conesBasic` |
+| `resetFinish()` | Last finished run back to queued, time cleared, its start restored on course. | `resetFinish`, `timerResetFinish` |
+| `resetStart()` | Drop the most recent start from on course. | `timerResetStart` |
+| `deleteRunKeepTimes(runId)` | Remove a run and shift every later finished time back one run. | `deleteRunKeepTimes` |
+| `changeTimeMoveUp(runId, rawMs)` | Put a new time on a run and shift the original times down. | `changeTimeMoveUp` |
+| `swapDriver(runId, participantId)` | Move a run to another driver; PAX recomputed with their class. | `runSwapDriver` |
+| `deleteRun(runId)` | Delete a finished run, renumber the rest. | `deleteRun` |
+| `recalcEvent()` | Rescore everything (after class changes, imports, and so on). | `recalcEvent` |
+
+### Realtime streams (conventions §6)
+| Stream | Init message | Incremental messages | Who |
+|---|---|---|---|
+| `queue` | `queue:init` (queued runs) | `queue:add`, `queue:remove`, `queue:reorder` | Time Keeper, Car Queuer, Cone Counter |
+| `runs` | `runs:init` (last 50 finished, newest first) | `runs:upsert`, `runs:remove` | Time Keeper, Cone Counter, run list |
+| `results` | `results:init` (participants + stats) | `results:update` (changed participants + stats) | everyone (Phase 6 screens) |
+| `chrono` | `chrono:state` | `chrono:state` (starts on course, splits, server time) | Time Keeper, chrono display |
+| `manualtimer` | — | `manualtimer:ack` | manual timer |
+
+---
+
+## Chunks
+
+### P4B.1 — Queue domain logic
+`server/src/domain/queue/*.js` with every operation above as pure functions over `{ participants, runs }`.
+**Tests:** one test file per operation, including the awkward cases from rm: move-times-up across queued and finished runs, delete-keep-times when later runs are partly queued, reorder with a stale list (rejected with `conflict`), finish with an empty queue, swapping to a driver in a different class, a rerun flag change renumbering driver runs.
+
+### P4B.2 — Runs schema, repos and timing service
+- Migration `005_runs_timing.sql`: `runs`, `run_cone_hits`, `timer_events`, `event_stats`.
+- Repos: `runs.js` (bulk upsert of changed rows), `timerEvents.js`, `eventStats.js`.
+- `services/timing.js` and `services/chrono.js` as designed above, with an injected clock.
+- `realtime/eventStreams.js`: join handling with permission checks per stream, snapshots, `seq` tracking per event, resync.
+
+**Tests:** service tests on a temp db for each operation (state after, audit entry, broadcast messages); concurrent operations from two "clients" are serialized correctly; restart rebuilds on-course state from `timer_events`.
+
+### P4B.3 — Timing API
+| Method | Route | Permission |
+|---|---|---|
+| GET | `/api/v1/events/:id/runs?status=&limit=&offset=` | public |
+| POST | `/api/v1/events/:id/queue` | `queue.manage` (`{ participantId \| carNumber \| unknown: true, afterRunId? }`) |
+| PUT | `/api/v1/events/:id/queue/order` | `queue.manage` (`{ runIds[], baseVersion }`) |
+| DELETE | `/api/v1/runs/:id/queue` | `queue.manage` |
+| POST | `/api/v1/events/:id/finish` | `timing.manage` (`{ rawMs, splits? }`, manual timer) |
+| PATCH | `/api/v1/runs/:id` | `timing.manage` (`{ rawMs?, cones?, penalty? }`) |
+| PUT | `/api/v1/runs/:id/cones` | `cones.enter` (`{ station, cones }` or `{ delta }`, plus `penalty?`) |
+| POST | `/api/v1/runs/:id/swap-driver` | `timing.manage` |
+| POST | `/api/v1/runs/:id/change-time-move-up` | `timing.manage` |
+| DELETE | `/api/v1/runs/:id?keepTimes=1` | `timing.manage` |
+| POST | `/api/v1/events/:id/reset-finish`, `/reset-start` | `timing.manage` |
+| POST | `/api/v1/events/:id/recalc` | `timing.manage` |
+| GET | `/api/v1/events/:id/timer-events` | `timing.manage` (raw times screen) |
+| GET | `/api/v1/events/:id/audit` | `audit.view` |
+
+**Tests:** permission and validation for each route; an API write produces the expected socket messages on a connected test client.
+
+### P4B.4 — Car Queuer screen
+Phone-first. Big number pad to type a car number → shows the matching driver(s) → tap to queue. "Unknown car" button. The live queue below, with drag to reorder and swipe to remove. Run group and session shown at the top. (rm had three car queuer variants; this replaces all of them. Ask Chris which behaviours from `carqueuer2/3` matter.)
+
+### P4B.5 — Time Keeper console
+Laptop-first, the main event-day screen:
+- Left: the queue (next car highlighted), with insert, reorder and remove.
+- Centre: the last 20 finished runs with inline edit of time, cones and penalty (keyboard: type time, Enter; `C` adds a cone; `D` DNF; `O` off course; `R` rerun).
+- Right: on-course cars (from chrono), session and run-group switcher, and the action menu (reset finish, reset start, swap driver, delete keep times, change time move up, recalc), each with a confirm dialog explaining what it does.
+- Connection badge and an obvious warning banner when the socket is disconnected (times typed while offline are not lost: the page blocks entry until reconnected, rather than silently queueing).
+
+### P4B.6 — Cone Counter screen
+Phone-first, works in the sun (high contrast, large buttons). Shows cars in the order they'll reach the cone counter's station (queued and recently finished runs).
+- Basic mode: big +1 / −1 per car.
+- Advanced mode: pick station, set cones, and choose penalty (DNF, off course, rerun).
+- Multiple cone counters at different stations can work at once.
+
+### P4B.7 — Manual timer
+A phone or laptop page with a big Start and Stop button pair, or "Finish" only for finish-only timing, that posts times to the live event. Keeps a local list of what was sent and the server's ack, and warns if no car was queued. This makes the app usable with a stopwatch-style setup and is how Phase 4B gets demoed before hardware exists.
+
+### P4B.8 — Run list, run detail, raw times and audit
+- All runs page (public, filter by driver, class, run group), run detail page, raw timer events page (Time Keeper), and the audit report (Event Admin), replacing `runs`, `run`, `times`, `eventtimes`, `audit`, `audit_report`.
+
+### P4B.9 — End-to-end smoke
+Playwright: register 3 drivers → queue them on the car queuer page → enter times on the Time Keeper page → add a cone on the cone counter page → the run list on a fourth page shows the right totals and ranks.
+
+---
+
+## Done when
+- [ ] An entire event can be run by hand with several devices at once.
+- [ ] Every rm queue operation is implemented and unit tested.
+- [ ] Restarting the server mid-event loses nothing.
+- [ ] Feature inventory rows for queue, timing, cones, manual timer, runs, raw times and audit ticked.
+
+## Open questions
+1. Which of rm's three car queuer layouts (and two cone counter layouts) do volunteers actually prefer?
+2. Should the Time Keeper be able to type times while offline and sync later? **Recommendation: no for 3.0 (block entry while disconnected); it avoids conflicting edits.**
+3. Keyboard shortcuts above: any existing muscle memory from rm to keep?

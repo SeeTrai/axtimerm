@@ -1,0 +1,129 @@
+# Phase 1 — First-run setup, login, users, roles and clubs
+
+**Goal:** a fresh install can be set up, people can log in with the right permissions, and the app has a real shell (navigation, layouts) that later phases fill in.
+
+**Outcome you can demo:** start a fresh install → setup wizard creates the club and the admin → log in → add a Time Keeper user → log in as them in another browser and see only what a Time Keeper may see.
+
+**Depends on:** Phase 0. **rm reference:** `server.js` (everyauth setup, lines ~60–110), `routes/routes.js` (`authorize()` line 28, `/initialsetup` line 314, users lines 706–890, settings lines 889–975, change password line 235), `models/user.js`, `models/club.js`, `models/config.js` (roles), views `initialsetup`, `clubsetup*`, `clubchooser`, `login*`, `users`, `user`, `settings`, `admin_changepassword`, `help-roles`.
+
+---
+
+## Design
+
+### Roles and permissions
+rm checked role names inline (`authorize(['Club Admin','Event Admin','Time Keeper'])`, about 60 call sites). We replace that with **permissions**, so screens and routes ask "may this person do X?" and the role-to-permission table lives in one file (`server/src/auth/permissions.js`, also imported by the web app to hide controls).
+
+| Permission | Club Admin | Event Admin | Time Keeper | Registrar | Car Queuer | Cone Counter | Tech Inspector | Worker Check-in |
+|---|---|---|---|---|---|---|---|---|
+| `club.manage` (settings, users, seasons, classes, backup) | ✓ | | | | | | | |
+| `members.manage` | ✓ | ✓ | | ✓ | | | | |
+| `events.manage` (create, edit, delete, go live) | ✓ | ✓ | | | | | | |
+| `registration.manage` | ✓ | ✓ | ✓ | ✓ | | | | |
+| `checkin.drivers` | ✓ | ✓ | ✓ | ✓ | | | | ✓ |
+| `checkin.workers` | ✓ | ✓ | ✓ | ✓ | | | | ✓ |
+| `tech.inspect` | ✓ | ✓ | ✓ | | | | ✓ | |
+| `queue.manage` (add, reorder, remove) | ✓ | ✓ | ✓ | | ✓ | | | |
+| `timing.manage` (times, swaps, resets, hardware) | ✓ | ✓ | ✓ | | | | | |
+| `cones.enter` | ✓ | ✓ | ✓ | | | ✓ | | |
+| `results.publish` (post results, exports) | ✓ | ✓ | ✓ | | | | | |
+| `audit.view` | ✓ | ✓ | | | | | | |
+
+This matches rm's `authorize()` lists (39 routes Club Admin only, 8 Club+Event Admin, and so on). Public pages (live results, timer display, announcer, leaderboards) need no permission.
+
+There's also a **system owner** (a user with `club_id = NULL`, created by the setup wizard) who can create clubs and manage everything. In a single-club install, the first Club Admin is also the owner.
+
+### Password hashing
+- `crypto.scrypt` with N=2^15, r=8, p=1, 16-byte salt, 64-byte key. Stored as `scrypt$32768$8$1$<salt b64>$<hash b64>`. On the Pi this takes about 100 ms (measure in P1.1 and tune N so login stays under 250 ms).
+- Verify with `crypto.timingSafeEqual`.
+- Parameters are inside the stored string, so they can be raised later. Rehash on login when parameters are below current.
+
+### Sessions
+- Random 32-byte id in an `HttpOnly`, `SameSite=Lax` cookie named `axt_sid` (`Secure` is not set, because the app is plain HTTP on a LAN). Stored in the `sessions` table.
+- Lifetime: 14 days sliding for users, and until the event's day ends for event worker sessions (Phase 3).
+- `last_seen_at` is updated at most once a minute per session to keep writes low.
+- Expired sessions are purged hourly.
+- CSRF: `SameSite=Lax` plus requiring `Content-Type: application/json` on every write blocks cross-site form posts. File uploads (multipart) additionally require an `X-AXT-CSRF` header equal to a per-session token returned by `/auth/me`.
+
+### Login throttling
+In-memory counter per (IP, username): after 5 failures, 30 s lockout, doubling to a 15-minute cap. Reset on success. (No dependency.)
+
+### URLs
+Club pages live under `/c/:clubShort/...` in the SPA, and the API under `/api/v1/clubs/:clubId/...`. If the install has exactly one club, `/` redirects straight to it (rm's `clubchooser` page only shows with 2+ clubs).
+
+---
+
+## Chunks
+
+### P1.1 — Auth core (server)
+**Tasks**
+- Migration `002_clubs_users.sql` (clubs, users, sessions; see [data-model.md](data-model.md)).
+- `server/src/auth/password.js`: `hashPassword`, `verifyPassword`, `needsRehash`.
+- `server/src/auth/sessions.js`: create, load (with sliding expiry), destroy, purge.
+- `server/src/auth/permissions.js`: `ROLES`, `PERMISSIONS`, `can(sessionOrUser, permission, { clubId, eventId })`. Club-scoped: a user only has permissions in their own club. Event-scoped sessions only within their event.
+- Middleware: `loadSession` (cookie → `req.auth`), `requireAuth`, `requirePermission(perm)` (resolves `clubId`/`eventId` from route params).
+- Repos: `clubs.js`, `users.js`.
+- Throttle module.
+
+**Tests:** hash/verify round trip and wrong password; rehash detection; session expiry and sliding; permission matrix table-driven test covering every role × permission; club and event scoping; throttling lockout and reset.
+
+### P1.2 — Setup wizard and auth API
+**API**
+| Method | Route | Permission | Notes |
+|---|---|---|---|
+| GET | `/api/v1/setup/status` | public | `{ needsSetup: boolean }` (true when there are no users) |
+| POST | `/api/v1/setup` | public, only while `needsSetup` | `{ club: { name, shortName }, admin: { username, password, displayName, email? } }` creates the club, owner and session in one transaction |
+| POST | `/api/v1/auth/login` | public | `{ username, password, clubShort? }` → sets cookie, returns `me` |
+| POST | `/api/v1/auth/logout` | any session | |
+| GET | `/api/v1/auth/me` | any | `{ user, role, clubId, eventId, permissions[], csrfToken }` or `{ user: null }` |
+| POST | `/api/v1/auth/password` | logged in | `{ currentPassword, newPassword }` (minimum length 10, no other rules) |
+
+**UI**
+- `/setup` wizard (three steps: club name and short name → admin account → done, with the LAN URLs shown and a "print this" card).
+- `/login` page. After login, go to the page that sent you there, or the club home.
+- Router guard: if `needsSetup`, everything redirects to `/setup`. Routes declare `meta.permission`, and the guard sends you to login or shows "not allowed".
+- `useAuth()` Pinia store holding `me`, with `can(permission)` for templates.
+- Change-password page.
+
+**Tests:** API tests for each route including setup-twice rejection; Playwright: fresh install → setup → logout → login.
+
+### P1.3 — User management
+**API**
+| Method | Route | Permission |
+|---|---|---|
+| GET | `/api/v1/clubs/:clubId/users` | `club.manage` |
+| POST | `/api/v1/clubs/:clubId/users` | `club.manage` |
+| PATCH | `/api/v1/users/:id` | `club.manage` (role, display name, disabled) |
+| POST | `/api/v1/users/:id/reset-password` | `club.manage` (sets a temporary password and `must_change_password`) |
+| DELETE | `/api/v1/users/:id` | `club.manage` (can't delete yourself or the last Club Admin) |
+
+**UI:** Users list with role badges, add and edit dialog, a "reset password" action that shows the temporary password once, and the "Roles explained" help page (port of rm's `help-roles.jade` content).
+
+**Tests:** last-admin protection; a non-admin gets 403 on every route; a disabled user can't log in and existing sessions are revoked.
+
+### P1.4 — Clubs and club settings
+**API:** `GET /api/v1/clubs` (public list of name and short name, for the chooser), `POST /api/v1/clubs` (owner only), `GET/PATCH /api/v1/clubs/:clubId` (`club.manage`).
+
+**Settings in scope now:** name, short name, default cone penalty, unique number per class. (MotorsportReg credentials, live-results key and similar arrive in their own phases. rm's AXR fields and cloud key are dropped.)
+
+**UI:** club chooser (only shown with 2+ clubs), club settings page, club home page placeholder with navigation to the sections later phases add (Members, Seasons, Events).
+
+### P1.5 — App shell and navigation
+**Tasks**
+- Final versions of the three layouts: top bar with club name, connection badge, user menu; side or bottom navigation (bottom tab bar on phones for operator screens).
+- Toast notifications and a confirm-dialog component (used everywhere later).
+- Empty states and a standard page header component.
+- Light/dark theme toggle stored in `localStorage`.
+- 404 and "not allowed" pages.
+
+**Acceptance:** looks right at 375 px (phone), 768 px (tablet) and desktop; keyboard navigable.
+
+---
+
+## Done when
+- [ ] Fresh install → setup → users → role-limited logins all work, covered by Playwright.
+- [ ] Every API route in this phase has permission-denied tests.
+- [ ] Feature inventory rows for setup, login, users, settings and club chooser ticked.
+
+## Open questions
+1. Keep multiple clubs per install visible in the UI from day one, or hide the chooser until a second club is created? **Recommendation: hide until a second club exists.**
+2. Do any clubs need an "Announcer" login, or is the public announcer page enough? (rm had no announcer role.)

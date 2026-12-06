@@ -1,0 +1,91 @@
+# Phase 8 — Packaging, install, services and backup (3.0.0)
+
+**Goal:** a non-developer downloads one file, runs it on Windows, macOS, Linux or a Raspberry Pi, and reaches it from a phone. Data is easy to back up and restore.
+
+**Outcome you can demo:** on a fresh Pi with Raspberry Pi OS, download `axtime-linux-arm64`, run `./axtime install-service`, reboot, and open `http://axtime.local:3000` from a phone. Back up from the web UI and restore onto a Windows laptop.
+
+**Depends on:** Phases 0 (ADRs 001–002), 5 and 6. **rm reference:** `setup.js` and `SETUP.bat` (node-windows service), `lib/backupRestore.js`, `lib/upgrade.js` (auto-upgrade, dropped), `gulpfile.js` and `gulp.config.js` (old release packaging), views `backup`, `restore*`.
+
+---
+
+## Design
+
+### Build outputs (per release)
+| Target | Artifact | Notes |
+|---|---|---|
+| Windows x64 | `axtime-<ver>-win-x64.zip` (`axtime.exe` + `serialport` binding if ADR 002 needs it) | Signed if a certificate is available |
+| macOS arm64 / x64 | `axtime-<ver>-macos-arm64.zip`, `-macos-x64.zip` | Signed and notarized if an Apple Developer ID is available; otherwise documented Gatekeeper steps |
+| Linux x64 | `axtime-<ver>-linux-x64.tar.gz` | |
+| Linux arm64 (Pi 4/5) | `axtime-<ver>-linux-arm64.tar.gz` | Tested on Raspberry Pi OS (64-bit) |
+| Any | `axtime-<ver>-source.tar.gz` | For `npm start` users |
+
+Built by `scripts/build-sea.js`: esbuild bundles the server to one file → `web/dist` added as SEA assets → `node --build-sea` (or `postject` on older Node) → per-platform executable. Built natively on each platform in a GitHub Actions release workflow (cross-building native bindings is fragile). Checksums (`SHA256SUMS`) published with each release.
+
+### Command-line interface
+`axtime` with subcommands (a small argument parser, no dependency):
+- `axtime` / `axtime start`: run the server.
+- `axtime install-service` / `uninstall-service`: Windows service, systemd unit, or launchd agent.
+- `axtime backup [--out file]`, `axtime restore <file>`.
+- `axtime reset-password <username>`: recovery when the admin forgets their password (needs local access to the machine).
+- `axtime demo`: seed demo data (Phase 6).
+- `axtime --version`, `axtime doctor` (checks port availability, data dir permissions, serial access, and prints LAN URLs).
+
+### Data location
+| OS | Default data dir |
+|---|---|
+| Windows | `%ProgramData%\AXtime` when run as a service, else `%LOCALAPPDATA%\AXtime` |
+| macOS | `~/Library/Application Support/AXtime` |
+| Linux / Pi | `/var/lib/axtime` as a service, else `~/.local/share/axtime` |
+Override with `--data-dir` or `AXTIME_DATA_DIR`. Holds `axtime.db`, `axtime.config.json`, `uploads/`, `logs/`, `captures/`, `backups/`.
+
+### Backup format (`.axtbak`)
+A zip containing `manifest.json` (app version, schema version, created at, club list, file checksums), `axtime.db` (a consistent snapshot made with `VACUUM INTO`, safe while the app is running), and `uploads/`. Restore checks the manifest, refuses newer schema versions, runs migrations on older ones, and keeps the previous database as `axtime.db.before-restore-<timestamp>`.
+
+---
+
+## Chunks
+
+### P8.1 — Single-executable build
+Implement `scripts/build-sea.js` per ADR 001/002. Assets served from SEA (`sea.getAsset`) when packaged, from disk in dev, behind one `assets.js` interface. Version and commit embedded at build time.
+**Tests:** smoke test in CI on each platform: start the built executable, hit `/api/v1/health`, load the home page, stop.
+
+### P8.2 — CLI, data dir and doctor
+`server/src/cli.js` with the subcommands above (except service install). Data dir resolution per OS. `doctor` output designed for support ("paste this when asking for help").
+
+### P8.3 — Service installers
+- **Windows:** register a service. Options to settle in this chunk: the built-in `sc.exe create` with a small service wrapper, or bundle WinSW (a single small exe, MIT). `node-windows` (what rm used) is not suited to a SEA. Record the choice in ADR 004.
+- **Linux/Pi:** write `/etc/systemd/system/axtime.service` (User=`axtime`, created with `dialout` group for serial access, `Restart=on-failure`, data in `/var/lib/axtime`), enable and start.
+- **macOS:** a `launchd` agent in `~/Library/LaunchAgents` (or a daemon with `sudo`).
+- Uninstall reverses each step and never deletes data.
+
+### P8.4 — LAN discovery
+Optional mDNS advertisement so phones can use `http://axtime.local:<port>`. Use a small pure-JS mDNS responder (for example `multicast-dns`), off by default if it causes trouble on Windows. Event home page shows a QR code of the best LAN URL for phones (local QR generation, as in P3.7).
+
+### P8.5 — Backup and restore
+- `services/backup.js`: create and restore `.axtbak` as designed above.
+- API: `POST /api/v1/backups` (`club.manage`, creates and returns a download), `GET /api/v1/backups` (list in data dir), `POST /api/v1/backups/restore` (multipart, owner only, puts the app into maintenance mode, then restarts its db connection).
+- Scheduled automatic backup: daily and before every migration, keeping the last 14.
+- UI: Backup page (create, download, list, restore with a typed confirmation).
+**Tests:** backup while writes are happening produces a valid db; restore round trip; refuses a newer schema.
+
+### P8.6 — Release workflow and docs
+- `.github/workflows/release.yml`: on a `v*` tag, build every target natively, run the smoke test on each, attach artifacts and checksums to a GitHub Release with notes from `CHANGELOG.md`.
+- User docs in `docs/` (or a docs site later): Quick start (Windows, Mac, Pi), "Setting up an event day network" (laptop or Pi + travel router, phones join Wi-Fi, nothing needs internet), Timing hardware setup, Backup and restore, Troubleshooting.
+- Pi guide: recommended hardware (Pi 5 4 GB, good power supply, SSD or high-endurance SD card), OS image, install steps, optional read-only root tips.
+
+### P8.7 — Release candidate and 3.0.0
+- Run a full event on a Pi with the packaged build.
+- Fix blocking issues, then tag `3.0.0`.
+
+---
+
+## Done when
+- [ ] Download → run → phone access works on all five targets, verified by someone other than the developer.
+- [ ] Services survive reboot on Windows, Pi and macOS.
+- [ ] Backup/restore round trip between OSes.
+- [ ] `3.0.0` released with checksums and docs.
+
+## Open questions
+1. Code signing: is a Windows certificate and an Apple Developer ID available (about $100–400/year each)? Unsigned builds work but show scary warnings.
+2. Should there be a ready-made Raspberry Pi SD-card image later, or is "Pi OS + install command" enough?
+3. Auto-update: rm had one (through live.axti.me). Keep it out of 3.0 and just show "a new version is available" when online? **Recommendation: yes, notify only, never auto-install during an event.**

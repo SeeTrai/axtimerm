@@ -1,0 +1,116 @@
+# Phase 3 — Events, registration, check-in, tech and workers
+
+**Goal:** everything that happens before the first car runs: create the event, register drivers, check them in, tech them, assign run groups and worker stations, and let event-day volunteers log in on their phones.
+
+**Outcome you can demo:** create an event → import registrations from CSV → assign run groups by class → on a phone, log in with the Registrar PIN and check drivers in while a second phone techs cars, both updating live.
+
+**Depends on:** Phase 2. **rm reference:** `models/event.js`, `models/participant.js`; `routes/routes.js` `/club/:clubname/newevent`, `/event/edit/:id`, `/event/:id` (event home, line 3928), `/event/registration*`, `/event/drivercheckin`, `/event/techinspector`, `/event/workercheckin`, `/event/coursemap`, `/event/:id/rungroupbyclass`, `/event/:id/importreg`, `/event/printlabel/:pid`, `deleteevent_confirm`; `routes/api.js` `/api/participants/*`, `/api/registration/:eventid`, `/api/drivercheckin`, `/api/techinspector`, `/api/workercheckin/*`, `/api/event/:id/assignrungroups`, `/api/event/:eventId/checkcarnumber`, `/api/event/changesession`; `lib/importer.js` (`importEventRegistration`, `validateRegistrationEntries`, `importRegistrationEntries`, `eventFromCsv`); views `newevent`, `editevent`, `event_home`, `eventregistration`, `event/event_registration*`, `drivercheckin`, `techinspector`, `workercheckin`, `event/rungroups`, `print_participant_label`; scripts `event_registration.js`, `drivercheckin.js`, `techinspector.js`, `workercheckin.js`.
+
+---
+
+## Design notes
+- **Event worker PINs** replace rm's plain-text per-event role passwords and event-scoped user accounts. An Event Admin generates a short PIN (6 digits) per role for the event. Workers open the event page on their phone, pick their role, and enter the PIN. That creates a session scoped to that event and role that expires at the end of the event day (configurable). PINs are hashed like passwords and can be regenerated (which signs out that role's sessions). The event home page can show a QR code per role that opens the PIN login with the event and role filled in (QR generated locally with a small library such as `qrcode-generator`, no network).
+- **Participant snapshot:** registering copies the driver's name, car and class info (name, PAX class, index, ladies, FUN) into the participant row. Results never depend on later edits to the member or season.
+- **Live event:** `events.is_live` is set by an explicit "Go live" button (only one live event per install, enforced by a partial unique index). Hardware and the manual timer attach to the live event. This replaces rm's guess based on today's date.
+- **Realtime for registration:** the `reg` stream (`reg:init` snapshot, then `reg:upsert` / `reg:remove`) keeps every check-in and tech screen in sync. This chunk introduces the `seq`/resync mechanism from conventions §6, since it's the first stream with state.
+
+---
+
+## Chunks
+
+### P3.1 — Events data layer and API
+**Tasks**
+- Migration `004_events_registration.sql`: `events`, `event_run_groups`, `event_class_run_groups`, `event_worker_pins`, `participants`, `worker_checkins`.
+- Repos: `events.js`, `runGroups.js`, `participants.js`, `workerCheckins.js`.
+- Event defaults come from the season and club (cone penalty, unique number per class), and the default seven run groups from rm.
+
+**API**
+| Method | Route | Permission |
+|---|---|---|
+| GET | `/api/v1/clubs/:clubId/events?seasonId=` | public |
+| POST | `/api/v1/clubs/:clubId/events` | `events.manage` |
+| GET | `/api/v1/events/:id` | public (worker PIN hashes never returned) |
+| PATCH | `/api/v1/events/:id` | `events.manage` |
+| DELETE | `/api/v1/events/:id` | `events.manage`, with `?confirm=<event name>` (rm had a confirm page) |
+| PUT | `/api/v1/events/:id/run-groups` | `events.manage` |
+| POST | `/api/v1/events/:id/live` / `DELETE …/live` | `events.manage` |
+| POST | `/api/v1/events/:id/session` | `timing.manage` (`{ session, runGroupId }`, rm's `changesession`) |
+| POST | `/api/v1/events/:id/course-map` | `events.manage` (multipart image or PDF, stored in `<dataDir>/uploads/events/<id>/`) |
+
+**Tests:** create with defaults; one-live-event constraint; delete cascade; course map upload size and type limits.
+
+### P3.2 — Event setup UI and event home
+**UI**
+- New event / edit event form: name, date, season, event number and counts-for-points, location, sessions, run groups (add, remove, rename, recolor), cone penalty, max runs per driver, number of splits, cone counter mode (basic or advanced), course designer, course map upload.
+- **Event home**, the hub (rm's `event_home.jade` sections, rebuilt):
+  - *Event roles:* Time Keeper, Cone Counter, Car Queuer, Worker Check-in, Tech Inspector (screens arrive in later phases; links appear when built).
+  - *Administration:* Registration, Driver Check-in, Event Setup, Worker PINs, Go Live.
+  - *Results:* links to the public screens (Phase 6).
+  - Live counters: registered, checked in, teched, paid.
+- Club home shows the season's events list, next event first.
+
+### P3.3 — Registration
+**API**
+| Method | Route | Permission |
+|---|---|---|
+| GET | `/api/v1/events/:id/participants` | `registration.manage`, or public with reduced fields (name, number, class, run group) |
+| POST | `/api/v1/events/:id/participants` | `registration.manage` (from `memberId` with optional car and class override, or a new driver, which can also create the member) |
+| PATCH | `/api/v1/participants/:id` | `registration.manage` (class change re-snapshots class info; Phase 4 later recalculates results when runs exist) |
+| DELETE | `/api/v1/participants/:id` | `registration.manage` (blocked once the driver has finished runs, unless `?force=1` by `events.manage`) |
+| GET | `/api/v1/events/:id/car-number-check?number=&className=&excludeId=` | `registration.manage` |
+
+**Rules:** car number unique within the event, or within class when "unique number per class" is on; class must exist in the event's season; a member can only be registered once per event.
+
+**UI:** registration page: search members as you type, a quick "new driver" form, a table of registered drivers with inline edit (class, number, run group, paid), and filters (unpaid, not checked in, by run group). Works on a tablet at the registration table.
+
+**Realtime:** the `reg` stream as above, with `seq` and resync.
+
+**Tests:** validation rules; realtime: a registration change reaches a second connected client; reconnect with a stale `seq` gets a snapshot.
+
+### P3.4 — Registration import (CSV)
+**Tasks**
+- Reuse the CSV parser from P2.6. Mapping aliases from rm's `parseCsvData` (name, first/last, car year/make/model/color, number, class, paid, member number, email).
+- Validation pass reproduces rm's `validateRegistrationEntries`: unknown classes, duplicate numbers, number conflicts with dedicated member numbers, and matching to existing members (by member number, then name).
+- Preview → apply, with options: create missing members (yes/no), update member cars (yes/no).
+- `POST /api/v1/events/:id/participants/import?mode=preview|apply` (`registration.manage`).
+
+**Tests:** fixture CSVs (including a real export Chris provides from his registration source).
+
+### P3.5 — Run groups by class, and run-group tools
+**Tasks:** the "assign run groups by class" screen (rm's `event_rungroupbyclass`): a grid of classes × run groups. Applying it updates every participant in those classes. `PUT /api/v1/events/:id/class-run-groups` plus `POST …/apply`. Counts per run group shown live so groups can be balanced.
+
+### P3.6 — Driver check-in and tech inspection
+**UI (OperatorLayout, phone-first)**
+- Driver check-in: big search box (name or number), one-tap toggle for checked in and paid, with filters for "not yet".
+- Tech inspection: search by car number, one-tap "teched", with an optional note.
+- Both subscribe to `reg` and show changes from other phones within a second.
+
+**API:** `POST /api/v1/participants/:id/check-in`, `…/tech`, `…/paid` (each `{ value: true|false }`), with the matching permissions. Each writes an audit entry.
+
+### P3.7 — Worker PINs and worker check-in
+**Tasks**
+- PIN management on event home (`events.manage`): generate or regenerate a PIN per role, set expiry, show the QR card, print all cards on one page.
+- Worker login: `POST /api/v1/events/:id/worker-login` `{ role, pin }`, throttled like normal login.
+- Worker check-in screen: stations list (rm's list: Gate Keeper, Time Keeper, Cone Counter, Car Queuer, Announcer, Course Setup, Starter, Timing Slips, Grid or Paddock, Other, Course #1–#12, configurable per club), assign workers per session and run group, mark checked in. `GET/POST/DELETE /api/v1/events/:id/worker-checkins`.
+
+**Tests:** PIN login creates an event-scoped session; that session gets 403 on a different event; regenerating a PIN revokes existing sessions; expiry.
+
+### P3.8 — Printables
+**UI:** print-friendly pages using `@media print` CSS:
+- Car labels (name, class, number, club and date), one or many per page, replacing `print_participant_label.jade`.
+- Registration sheet and check-in list sorted by name or number.
+- Worker assignment sheet per session.
+- Worker PIN cards.
+
+---
+
+## Done when
+- [ ] An event can be fully prepared and checked in from several phones at once, live.
+- [ ] PIN logins work and are scoped correctly.
+- [ ] Playwright smoke test: create event → register two drivers → check in on a second browser context.
+- [ ] Feature inventory rows for event setup, registration, import, check-in, tech, workers and printables ticked.
+
+## Open questions
+1. Where do Chris's clubs get registrations today (MotorsportReg CSV export, a spreadsheet, or walk-ups)? That decides which CSV layouts to test first.
+2. Should a worker PIN be per role or per person? **Recommendation: per role, as rm did, since it's simpler on event day.**
+3. Keep the "paid" flag? Some clubs take payment online beforehand.
