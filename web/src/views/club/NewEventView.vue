@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ApiError } from '../../api/client.js';
 import * as eventsApi from '../../api/events.js';
@@ -58,6 +58,25 @@ onMounted(async () => {
     loading.value = false;
   }
 });
+
+// The cone penalty starts as the chosen season's. Changing the season moves it to the new season's
+// unless it was typed in by hand (it no longer matches the old season's).
+/** @param {string} seasonId */
+const seasonPenalty = (seasonId) => {
+  const ms =
+    seasons.value.find((s) => String(s.id) === seasonId)?.conePenaltyMs ??
+    club.value?.defaultConePenaltyMs ??
+    2000;
+  return String(ms / 1000);
+};
+watch(
+  () => form.seasonId,
+  (next, previous) => {
+    if (form.conePenaltySeconds.trim() === seasonPenalty(previous)) {
+      form.conePenaltySeconds = seasonPenalty(next);
+    }
+  },
+);
 
 const busy = ref(false);
 const formError = ref('');
