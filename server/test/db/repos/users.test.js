@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { usersRepo } from '../../../src/db/repos/users.js';
-import { aClub } from '../../builders.js';
+import { aClub, aUser } from '../../builders.js';
 import { testDb } from '../../helpers/db.js';
 
 test('create returns the user without the password hash', (t) => {
@@ -78,4 +78,40 @@ test('deleting a club deletes its users', (t) => {
   users.create({ clubId: club.id, username: 'x', passwordHash: null, role: 'registrar' });
   db.prepare('DELETE FROM clubs WHERE id = ?').run(club.id);
   assert.equal(users.count(), 0);
+});
+
+test('update changes only the given fields and bumps updated_at', (t) => {
+  let now = 1;
+  const db = testDb(t, { clock: () => now });
+  const club = aClub(db);
+  const users = usersRepo(db);
+  const user = aUser(db, { clubId: club.id, role: 'registrar', email: 'a@example.test' });
+  now = 5;
+  const renamed = users.update(user.id, { displayName: 'New Name' });
+  assert.equal(renamed?.displayName, 'New Name');
+  assert.equal(renamed?.email, 'a@example.test');
+  assert.equal(renamed?.role, 'registrar');
+  assert.equal(renamed?.updatedAt, 5);
+  const changed = users.update(user.id, { role: 'time_keeper', email: null, disabled: true });
+  assert.equal(changed?.role, 'time_keeper');
+  assert.equal(changed?.email, null);
+  assert.equal(changed?.disabled, true);
+  assert.equal(changed?.displayName, 'New Name');
+  assert.equal(users.update(999, { displayName: 'x' }), null);
+});
+
+test('countActiveWithRole skips disabled users and other clubs; remove deletes', (t) => {
+  const db = testDb(t);
+  const [home, away] = [aClub(db), aClub(db)];
+  const users = usersRepo(db);
+  const a = aUser(db, { clubId: home.id, role: 'club_admin' });
+  const b = aUser(db, { clubId: home.id, role: 'club_admin' });
+  aUser(db, { clubId: away.id, role: 'club_admin' });
+  aUser(db, { clubId: home.id, role: 'registrar' });
+  assert.equal(users.countActiveWithRole(home.id, 'club_admin'), 2);
+  users.update(b.id, { disabled: true });
+  assert.equal(users.countActiveWithRole(home.id, 'club_admin'), 1);
+  assert.equal(users.remove(a.id), true);
+  assert.equal(users.remove(a.id), false);
+  assert.equal(users.countActiveWithRole(home.id, 'club_admin'), 0);
 });

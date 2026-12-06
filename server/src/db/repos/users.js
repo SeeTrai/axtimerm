@@ -122,6 +122,52 @@ export function usersRepo(db) {
       ).run(passwordHash, mustChangePassword ? 1 : 0, db.clock(), id);
     },
 
+    /**
+     * Change the editable fields. Fields left undefined keep their value.
+     * @param {number} id
+     * @param {{ role?: string, displayName?: string | null, email?: string | null, disabled?: boolean }} changes
+     * @returns {User | null}
+     */
+    update(id, { role, displayName, email, disabled }) {
+      db.prepare(
+        `UPDATE users SET
+           role = COALESCE(?, role),
+           display_name = CASE WHEN ? THEN ? ELSE display_name END,
+           email = CASE WHEN ? THEN ? ELSE email END,
+           disabled = COALESCE(?, disabled),
+           updated_at = ?
+         WHERE id = ?`,
+      ).run(
+        role ?? null,
+        displayName === undefined ? 0 : 1,
+        displayName ?? null,
+        email === undefined ? 0 : 1,
+        email ?? null,
+        disabled === undefined ? null : disabled ? 1 : 0,
+        db.clock(),
+        id,
+      );
+      return this.getById(id);
+    },
+
+    /** @param {number} id @returns {boolean} Whether a row was deleted. */
+    remove(id) {
+      return Number(db.prepare('DELETE FROM users WHERE id = ?').run(id).changes) > 0;
+    },
+
+    /**
+     * Enabled users with this role in a club, for the last-Club-Admin rule.
+     * @param {number} clubId
+     * @param {string} role
+     * @returns {number}
+     */
+    countActiveWithRole(clubId, role) {
+      const row = db
+        .prepare('SELECT COUNT(*) AS n FROM users WHERE club_id = ? AND role = ? AND disabled = 0')
+        .get(clubId, role);
+      return Number(row?.n ?? 0);
+    },
+
     /** @returns {number} Users of any kind. Zero means the install needs setup. */
     count() {
       return Number(db.prepare('SELECT COUNT(*) AS n FROM users').get()?.n ?? 0);

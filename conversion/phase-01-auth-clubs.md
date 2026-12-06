@@ -104,6 +104,8 @@ Club pages live under `/c/:clubShort/...` in the SPA, and the API under `/api/v1
 
 **Tests:** last-admin protection; a non-admin gets 403 on every route; a disabled user can't log in and existing sessions are revoked.
 
+*As built:* `POST /clubs/:clubId/users` takes an optional `password`; without one the server generates a temporary password (`xxxx-xxxx-xxxx`, no look-alike characters), returns it once as `temporaryPassword` and sets `must_change_password`. `reset-password` does the same. The last-admin rule counts **enabled** Club Admins in the club and also blocks demoting or disabling the last one. Admins can't change their own role, disable, reset or delete themselves (409). A role change, disable, reset or delete ends that user's sessions, because sessions keep the role they were created with. The owner account (no club) can't be changed through these routes. `GET /api/v1/clubs` (the public club list from P1.4) was pulled forward so the Users page can turn `/c/:clubShort` into a club id. Until P1.5's navigation, admins reach the page from a Users link in the header.
+
 ### P1.4 — Clubs and club settings
 **API:** `GET /api/v1/clubs` (public list of name and short name, for the chooser), `POST /api/v1/clubs` (owner only), `GET/PATCH /api/v1/clubs/:clubId` (`club.manage`).
 
