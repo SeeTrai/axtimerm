@@ -60,7 +60,8 @@ async function save() {
 <template>
   <form class="form" novalidate @submit.prevent="save">
     <p v-if="error" class="alert" role="alert">{{ error }}</p>
-    <div class="grid">
+    <fieldset class="grid" :disabled="busy">
+      <legend class="visually-hidden">Season settings</legend>
       <FormField
         v-model="form.conePenaltySeconds"
         label="Cone penalty (seconds)"
@@ -108,7 +109,7 @@ async function save() {
         label="Points for taking part (PAX)"
         :error="fields.minPaxPoints"
       />
-    </div>
+    </fieldset>
     <div class="form-actions">
       <button class="btn btn-primary" type="submit" :disabled="busy">Save settings</button>
     </div>
@@ -117,6 +118,10 @@ async function save() {
 
 <style scoped>
 .grid {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
   display: grid;
   gap: var(--space-4);
   grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
