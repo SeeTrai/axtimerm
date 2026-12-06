@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <script setup>
-import { Download, Search, UserPlus } from '@lucide/vue';
+import { Download, Search, Upload, UserPlus } from '@lucide/vue';
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ApiError } from '../../api/client.js';
@@ -122,6 +122,9 @@ async function saveNew() {
   <section class="stack">
     <PageHeader title="Members" description="Drivers, their cars and their club membership.">
       <template v-if="club" #actions>
+        <RouterLink class="btn" :to="`/c/${club.shortName}/admin/members/import`">
+          <Upload :size="18" aria-hidden="true" /> Import
+        </RouterLink>
         <a class="btn" :href="membersApi.membersExportUrl(club.id)" download>
           <Download :size="18" aria-hidden="true" /> Export CSV
         </a>

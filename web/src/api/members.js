@@ -55,3 +55,31 @@ export function numberInUse(clubId, { number, className = '', exceptId }) {
 /** The download address of the members CSV (a plain link, so the browser saves the file). */
 export const membersExportUrl = (/** @type {number} */ clubId) =>
   `/api/v1/clubs/${clubId}/members/export.csv`;
+
+/**
+ * @typedef {object} ImportPreview
+ * @property {string[]} headers
+ * @property {string[]} sample The first data row.
+ * @property {string} separator
+ * @property {(string | null)[]} mapping
+ * @property {{ id: string, label: string }[]} fields
+ * @property {{ create: number, update: number, skip: number }} counts
+ * @property {{ line: number, action: 'create' | 'update' | 'skip', name: string, memberId: number | null, changes: string[], reason: string, warnings: string[] }[]} items
+ */
+
+/**
+ * Preview an import: what each row of the file would do. Changes nothing.
+ * @param {number} clubId
+ * @param {{ csv: string, mapping?: (string | null)[] }} body
+ * @returns {Promise<ImportPreview>}
+ */
+export const previewImport = (clubId, body) =>
+  post(`/clubs/${clubId}/members/import?mode=preview`, body);
+
+/**
+ * @param {number} clubId
+ * @param {{ csv: string, mapping: (string | null)[] }} body
+ * @returns {Promise<{ counts: { create: number, update: number, skip: number } }>}
+ */
+export const applyImport = (clubId, body) =>
+  post(`/clubs/${clubId}/members/import?mode=apply`, body);

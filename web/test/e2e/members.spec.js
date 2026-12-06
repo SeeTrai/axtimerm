@@ -104,3 +104,50 @@ test('add, find, merge, export and delete members', async ({ page, outsideReques
   await expect(page.getByTestId('toasts')).toContainText(`Deleted Avery ${last}`);
   expect(outsideRequests).toEqual([]);
 });
+
+test('import members from a spreadsheet: preview, remap, apply', async ({
+  page,
+  outsideRequests,
+}, testInfo) => {
+  const last = testInfo.project.name === 'phone' ? 'Importphone' : 'Importdesk';
+  await logInAsAdmin(page);
+  await page.goto(`/c/${CLUB.shortName}/admin/members`);
+  await page.getByRole('link', { name: 'Import' }).click();
+  await expect(page.getByRole('heading', { name: 'Import members', level: 1 })).toBeVisible();
+
+  const csv = [
+    'First Name,Last Name,Email,Car Model,Paid',
+    `Casey,${last},casey@example.test,2019 Testmake Roadster,yes`,
+    `Robin,${last},not-an-email,,no`,
+    `,${last},,,`,
+  ].join('\n');
+  await page.getByLabel('Spreadsheet file').setInputFiles({
+    name: 'members.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(csv),
+  });
+  await expect(page.getByLabel('Import First Name as')).toHaveValue('firstName');
+  await expect(page.getByLabel('Import Paid as')).toHaveValue('');
+  await expect(page.getByTestId('import-counts')).toHaveText('2 new, 0 updated, 1 skipped');
+  const rows = page.getByTestId('import-rows');
+  await expect(rows).toContainText('Skip: No first or last name');
+  await expect(rows).toContainText('doesn’t look right, so it was left out');
+
+  // Choosing a field that another column has moves it, and the preview follows.
+  await page.getByLabel('Import Email as').selectOption('firstName');
+  await expect(page.getByLabel('Import First Name as')).toHaveValue('');
+  await expect(page.getByTestId('import-counts')).toHaveText('2 new, 0 updated, 1 skipped');
+  await page.getByLabel('Import First Name as').selectOption('firstName');
+  await page.getByLabel('Import Email as').selectOption('email');
+  await expect(page.getByLabel('Import First Name as')).toHaveValue('firstName');
+
+  await page.getByRole('button', { name: 'Import 2 members' }).click();
+  await expect(page).toHaveURL(`/c/${CLUB.shortName}/admin/members`);
+  await expect(page.getByTestId('toasts')).toContainText('Imported 2 new and updated 0 members');
+  await page.getByLabel('Search members').fill(last);
+  await expect(page.getByTestId('members').getByRole('row')).toHaveCount(3);
+  await page.getByRole('link', { name: `${last}, Casey` }).click();
+  await expect(page.getByLabel('Car 1 make')).toHaveValue('Testmake');
+  await expect(page.getByLabel('Email')).toHaveValue('casey@example.test');
+  expect(outsideRequests).toEqual([]);
+});

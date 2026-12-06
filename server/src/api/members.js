@@ -6,9 +6,17 @@ import { auditRepo } from '../db/repos/audit.js';
 import { clubsRepo } from '../db/repos/clubs.js';
 import { membersRepo } from '../db/repos/members.js';
 import { formatCsv } from '../domain/csv.js';
+import { parseCsv } from '../domain/importers/csv.js';
+import { autoMap, IMPORT_FIELDS, planImport, rowChanges } from '../domain/importers/memberCsv.js';
 import { planMerge } from '../domain/members/merge.js';
 import { HttpError } from './errors.js';
-import { CreateMemberSchema, MergeMembersSchema, UpdateMemberSchema } from './schemas/members.js';
+import {
+  CreateMemberSchema,
+  ImportMembersSchema,
+  ImportModeSchema,
+  MergeMembersSchema,
+  UpdateMemberSchema,
+} from './schemas/members.js';
 import { parseBody } from './validate.js';
 
 const SearchQuerySchema = v.object({
@@ -25,6 +33,9 @@ const NumberQuerySchema = v.object({
   className: v.optional(v.pipe(v.string(), v.trim()), ''),
   exceptId: v.optional(v.pipe(v.string(), v.toNumber(), v.integer())),
 });
+
+/** The most data rows one import takes. */
+const MAX_IMPORT_ROWS = 5000;
 
 /** Columns of the members export, in order. Contact details are included: this is a member list. */
 const EXPORT_HEADER = [
@@ -211,6 +222,91 @@ export function membersRouter({ db }) {
       return merged;
     });
     res.json({ member });
+  });
+
+  // Import a spreadsheet of members (phase-02 P2.6). The file comes as text in a JSON body, which
+  // needs no upload library. `preview` changes nothing; `apply` repeats the same plan and saves it
+  // in one transaction, so either every row is saved or none is.
+  router.post('/clubs/:clubId/members/import', requirePermission('members.manage'), (req, res) => {
+    const { mode } = parseBody(ImportModeSchema, req.query);
+    const body = parseBody(ImportMembersSchema, req.body);
+    const club = clubOf(req);
+    const { rows, separator } = parseCsv(body.csv);
+    const [headers = [], ...dataRows] = rows;
+    if (dataRows.length === 0) {
+      throw new HttpError('validation', 'Please check the file', {
+        fields: { csv: 'The file needs a header row and at least one member' },
+      });
+    }
+    if (dataRows.length > MAX_IMPORT_ROWS) {
+      throw new HttpError('validation', 'Please check the file', {
+        fields: { csv: `Import at most ${MAX_IMPORT_ROWS} members at a time` },
+      });
+    }
+    const mapping = body.mapping ?? autoMap(headers);
+    const fieldIds = new Set(IMPORT_FIELDS.map((f) => f.id));
+    const used = mapping.filter((field) => field !== null);
+    const mappingProblem =
+      mapping.length !== headers.length
+        ? 'Choose a field for each column of the file'
+        : used.some((field) => !fieldIds.has(/** @type {any} */ (field)))
+          ? 'Unknown field'
+          : new Set(used).size !== used.length
+            ? 'Each field can only come from one column'
+            : !used.includes('firstName') || !used.includes('lastName')
+              ? 'Choose the first name and last name columns'
+              : '';
+    if (mappingProblem) {
+      throw new HttpError('validation', 'Please check the column mapping', {
+        fields: { mapping: mappingProblem },
+      });
+    }
+    const typedMapping =
+      /** @type {(import('../domain/importers/memberCsv.js').ImportField | null)[]} */ (mapping);
+
+    if (mode === 'preview') {
+      const plan = planImport(dataRows, typedMapping, members.listAll(club.id));
+      res.json({
+        headers,
+        sample: dataRows[0],
+        separator,
+        mapping: typedMapping,
+        fields: IMPORT_FIELDS,
+        counts: plan.counts,
+        items: plan.items.map(({ member: _member, ...item }) => item),
+      });
+      return;
+    }
+
+    const counts = db.transaction(() => {
+      const plan = planImport(dataRows, typedMapping, members.listAll(club.id));
+      for (const item of plan.items) {
+        const row = item.member;
+        if (item.action === 'create') {
+          members.create({
+            clubId: club.id,
+            firstName: row.firstName,
+            lastName: row.lastName,
+            ...row.fields,
+            contact: { addresses: row.address ? [row.address] : [], phones: row.phones, notes: '' },
+            cars: row.car ? [row.car] : [],
+          });
+        } else if (item.action === 'update' && item.memberId !== null) {
+          const current = /** @type {import('../db/repos/members.js').Member} */ (
+            members.getById(item.memberId)
+          );
+          members.update(current.id, rowChanges(current, row).update);
+        }
+      }
+      audit.record({
+        actor: actorOf(req),
+        clubId: club.id,
+        action: 'member.import',
+        detail: plan.counts,
+      });
+      return plan.counts;
+    });
+    res.json({ counts });
   });
 
   router.get('/members/:id', manageMember, (req, res) => {

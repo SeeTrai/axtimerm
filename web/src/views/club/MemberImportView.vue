@@ -1,0 +1,266 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- Import members from a spreadsheet: choose a file, check the columns, see what each row will
+     do, then import. Nothing is saved until "Import". -->
+<script setup>
+import { Upload } from '@lucide/vue';
+import { computed, ref } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import { ApiError } from '../../api/client.js';
+import * as membersApi from '../../api/members.js';
+import EmptyState from '../../components/EmptyState.vue';
+import PageHeader from '../../components/PageHeader.vue';
+import { useClubsStore } from '../../stores/clubs.js';
+import { useToastsStore } from '../../stores/toasts.js';
+
+/** The API takes JSON bodies up to 1 MB. */
+const MAX_FILE_BYTES = 1_000_000;
+
+const route = useRoute();
+const router = useRouter();
+const clubs = useClubsStore();
+const toasts = useToastsStore();
+const club = computed(() => clubs.byShort(String(route.params.clubShort)));
+const listPath = computed(() => `/c/${route.params.clubShort}/admin/members`);
+
+const fileName = ref('');
+const csv = ref('');
+/** @type {import('vue').Ref<import('../../api/members.js').ImportPreview | null>} */
+const preview = ref(null);
+/** @type {import('vue').Ref<string[]>} */
+const mapping = ref([]);
+const busy = ref(false);
+const error = ref('');
+const mappingError = ref('');
+
+const fieldOptions = computed(() => [
+  { value: '', label: '— Don’t import —' },
+  ...(preview.value?.fields ?? []).map((f) => ({ value: f.id, label: f.label })),
+]);
+const fieldLabel = computed(
+  () => new Map((preview.value?.fields ?? []).map((f) => [f.id, f.label.toLowerCase()])),
+);
+const toImport = computed(() =>
+  preview.value ? preview.value.counts.create + preview.value.counts.update : 0,
+);
+
+/** @param {unknown} err */
+function showError(err) {
+  if (err instanceof ApiError && err.fields?.mapping) mappingError.value = err.fields.mapping;
+  else error.value = err instanceof ApiError && err.fields?.csv ? err.fields.csv : String(err instanceof Error ? err.message : err);
+}
+
+/** @param {(string | null)[] | undefined} withMapping */
+async function runPreview(withMapping) {
+  const target = club.value;
+  if (!target) return;
+  busy.value = true;
+  error.value = '';
+  mappingError.value = '';
+  try {
+    const result = await membersApi.previewImport(target.id, { csv: csv.value, mapping: withMapping });
+    preview.value = result;
+    mapping.value = result.mapping.map((field) => field ?? '');
+  } catch (err) {
+    showError(err);
+  } finally {
+    busy.value = false;
+  }
+}
+
+/** @param {Event} event */
+async function chooseFile(event) {
+  const file = /** @type {HTMLInputElement} */ (event.target).files?.[0];
+  preview.value = null;
+  error.value = '';
+  if (!file) return;
+  if (file.size > MAX_FILE_BYTES) {
+    error.value = 'That file is over 1 MB. Split it into smaller files and import them one by one.';
+    return;
+  }
+  await clubs.load();
+  fileName.value = file.name;
+  csv.value = await file.text();
+  await runPreview(undefined);
+}
+
+/** @param {number} index @param {string} value */
+function setField(index, value) {
+  const next = [...mapping.value];
+  // A field comes from one column only, so choosing it again moves it here.
+  if (value !== '') {
+    const other = next.indexOf(value);
+    if (other !== -1) next[other] = '';
+  }
+  next[index] = value;
+  mapping.value = next;
+  runPreview(next.map((field) => field || null));
+}
+
+/** @param {number} index @param {Event} event */
+function onFieldChange(index, event) {
+  setField(index, /** @type {HTMLSelectElement} */ (event.target).value);
+}
+
+async function apply() {
+  const target = club.value;
+  if (!target || !preview.value) return;
+  busy.value = true;
+  error.value = '';
+  try {
+    const { counts } = await membersApi.applyImport(target.id, {
+      csv: csv.value,
+      mapping: mapping.value.map((field) => field || null),
+    });
+    toasts.success(`Imported ${counts.create} new and updated ${counts.update} members`);
+    await router.push(listPath.value);
+  } catch (err) {
+    showError(err);
+  } finally {
+    busy.value = false;
+  }
+}
+
+/** @param {import('../../api/members.js').ImportPreview['items'][number]} item */
+function outcome(item) {
+  if (item.action === 'create') return 'New member';
+  if (item.action === 'update') {
+    return `Update ${item.changes.map((c) => (c === 'phone' || c === 'address' || c === 'car' ? `add ${c}` : (fieldLabel.value.get(c) ?? c))).join(', ')}`;
+  }
+  return `Skip: ${item.reason}`;
+}
+</script>
+
+<template>
+  <section class="stack">
+    <p><RouterLink :to="listPath">← All members</RouterLink></p>
+    <PageHeader
+      title="Import members"
+      description="From a spreadsheet saved as CSV (comma, semicolon or tab separated). Existing members are matched by member number, then by name."
+    />
+
+    <EmptyState v-if="clubs.items.length > 0 && !club" title="No club here" text="There is no club with this address." />
+    <template v-else>
+      <label class="file">
+        <span>Spreadsheet file</span>
+        <input type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" @change="chooseFile" />
+      </label>
+      <p v-if="error" class="alert" role="alert">{{ error }}</p>
+
+      <template v-if="preview">
+        <h2>Columns in {{ fileName }}</h2>
+        <p v-if="mappingError" class="alert" role="alert">{{ mappingError }}</p>
+        <div class="table-scroll">
+          <table class="grid" data-testid="import-mapping">
+            <thead>
+              <tr>
+                <th scope="col">Column</th>
+                <th scope="col">First row</th>
+                <th scope="col">Imports as</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="(header, i) in preview.headers" :key="i">
+                <th scope="row">{{ header }}</th>
+                <td class="sample">{{ preview.sample[i] }}</td>
+                <td>
+                  <select
+                    :value="mapping[i]"
+                    :aria-label="`Import ${header} as`"
+                    :disabled="busy"
+                    @change="onFieldChange(i, $event)"
+                  >
+                    <option v-for="option in fieldOptions" :key="option.value" :value="option.value">
+                      {{ option.label }}
+                    </option>
+                  </select>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2>What will happen</h2>
+        <p data-testid="import-counts" aria-live="polite">
+          {{ preview.counts.create }} new, {{ preview.counts.update }} updated,
+          {{ preview.counts.skip }} skipped
+        </p>
+        <div class="table-scroll">
+          <table class="grid" data-testid="import-rows">
+            <thead>
+              <tr>
+                <th scope="col">Line</th>
+                <th scope="col">Name</th>
+                <th scope="col">Result</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="item in preview.items" :key="item.line" :class="item.action">
+                <td>{{ item.line }}</td>
+                <td>{{ item.name }}</td>
+                <td>
+                  {{ outcome(item) }}
+                  <ul v-if="item.warnings.length > 0" class="warnings">
+                    <li v-for="warning in item.warnings" :key="warning">{{ warning }}</li>
+                  </ul>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="form-actions">
+          <RouterLink class="btn" :to="listPath">Cancel</RouterLink>
+          <button class="btn btn-primary" type="button" :disabled="busy || toImport === 0 || Boolean(mappingError)" @click="apply">
+            <Upload :size="18" aria-hidden="true" />
+            {{ toImport === 1 ? 'Import 1 member' : `Import ${toImport} members` }}
+          </button>
+        </div>
+      </template>
+    </template>
+  </section>
+</template>
+
+<style scoped>
+.file {
+  display: grid;
+  gap: var(--space-1);
+  font-weight: 600;
+  justify-items: start;
+}
+.file input {
+  font-weight: normal;
+  max-width: 100%;
+}
+.table-scroll {
+  overflow-x: auto;
+}
+.grid {
+  border-collapse: collapse;
+}
+.grid th,
+.grid td {
+  padding: var(--space-1) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: top;
+}
+.grid select {
+  min-height: var(--tap-target);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-1);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+.sample {
+  color: var(--color-text-muted);
+}
+.skip td {
+  color: var(--color-text-muted);
+}
+.warnings {
+  margin: var(--space-1) 0 0;
+  padding-left: var(--space-4);
+  font-size: var(--font-size-1);
+}
+</style>

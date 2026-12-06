@@ -106,3 +106,22 @@ export const MergeMembersSchema = v.object({
     v.maxLength(20, 'Merge at most 20 members at once'),
   ),
 });
+
+/** A whole file is sent as text; JSON bodies are capped at 1 MB, which is thousands of members. */
+export const ImportMembersSchema = v.object({
+  csv: v.pipe(
+    v.string('Choose a file'),
+    v.minLength(1, 'The file is empty'),
+    v.maxLength(1_000_000, 'The file is too large'),
+  ),
+  mapping: v.optional(
+    v.pipe(
+      v.array(v.nullable(v.pipe(v.string(), v.maxLength(40)))),
+      v.maxLength(200, 'The file has too many columns'),
+    ),
+  ),
+});
+
+export const ImportModeSchema = v.object({
+  mode: v.optional(v.picklist(['preview', 'apply'], 'Mode must be preview or apply'), 'preview'),
+});
