@@ -68,6 +68,20 @@ test('every theme keeps the page within the screen', async ({ page }) => {
   await page.locator('[data-theme-option="system"]').click();
 });
 
+test('the open theme menu stays on screen when logged in', async ({ page }) => {
+  // The smallest phones still in use; the user menu sits to the right of the theme button.
+  await page.setViewportSize({ width: 320, height: 640 });
+  await logInAsAdmin(page);
+  await page.getByTestId('theme-menu').click();
+  const menu = page.getByRole('menu', { name: 'Theme' });
+  await expect(menu).toBeVisible();
+  const box = await menu.boundingBox();
+  const width = await page.evaluate(() => document.documentElement.clientWidth);
+  expect(box?.x).toBeGreaterThanOrEqual(0);
+  expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(width);
+  await page.keyboard.press('Escape');
+});
+
 test('keyboard users can skip to the content', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name === 'phone', 'no keyboard on the phone profile');
   await page.goto('/about');

@@ -14,6 +14,22 @@ const menuId = useId();
 const root = ref(null);
 /** @type {import('vue').Ref<HTMLButtonElement | null>} */
 const button = ref(null);
+/** @type {import('vue').Ref<HTMLElement | null>} */
+const list = ref(null);
+// Sideways shift (px) that keeps the open list on screen. It is right-aligned to the button, and
+// on a narrow phone the buttons to its right (the user menu) push its left edge off screen.
+const shift = ref(0);
+const EDGE_PX = 8;
+
+function placeList() {
+  const el = list.value;
+  if (!el) return;
+  shift.value = 0;
+  const rect = el.getBoundingClientRect();
+  const viewport = document.documentElement.clientWidth;
+  if (rect.left < EDGE_PX) shift.value = EDGE_PX - rect.left;
+  else if (rect.right > viewport - EDGE_PX) shift.value = viewport - EDGE_PX - rect.right;
+}
 const current = computed(() => THEME_OPTIONS.find((t) => t.id === theme.value) ?? THEME_OPTIONS[0]);
 
 /** @returns {HTMLElement[]} */
@@ -27,7 +43,9 @@ function onOutside(e) {
 async function show() {
   open.value = true;
   document.addEventListener('pointerdown', onOutside);
+  window.addEventListener('resize', placeList);
   await nextTick();
+  placeList();
   (items().find((el) => el.getAttribute('aria-checked') === 'true') ?? items()[0])?.focus();
 }
 
@@ -35,9 +53,13 @@ async function show() {
 function close(refocus = true) {
   open.value = false;
   document.removeEventListener('pointerdown', onOutside);
+  window.removeEventListener('resize', placeList);
   if (refocus) button.value?.focus();
 }
-onBeforeUnmount(() => document.removeEventListener('pointerdown', onOutside));
+onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', onOutside);
+  window.removeEventListener('resize', placeList);
+});
 
 /** @param {import('../theme.js').ThemeChoice} id */
 function choose(id) {
@@ -82,7 +104,16 @@ function onKey(e) {
     >
       <component :is="ICONS[current.id]" :size="18" aria-hidden="true" />
     </button>
-    <div v-if="open" :id="menuId" class="theme-list" role="menu" aria-label="Theme" @keydown="onKey">
+    <div
+      v-if="open"
+      :id="menuId"
+      ref="list"
+      class="theme-list"
+      role="menu"
+      aria-label="Theme"
+      :style="shift ? { transform: `translateX(${shift}px)` } : undefined"
+      @keydown="onKey"
+    >
       <button
           v-for="option in THEME_OPTIONS"
           :key="option.id"
@@ -113,7 +144,7 @@ function onKey(e) {
   top: calc(100% + var(--space-1));
   right: 0;
   width: max-content;
-  max-width: min(20rem, calc(100vw - 2 * var(--space-4)));
+  max-width: min(20rem, calc(100vw - 2 * var(--space-2)));
   padding: var(--space-1);
   background: var(--color-surface);
   border: var(--border-width) solid var(--color-border);
