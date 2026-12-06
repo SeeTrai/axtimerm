@@ -79,6 +79,18 @@ export const routes = [
     meta: { layout: 'admin', title: 'Season', permission: 'club.manage' },
   },
   {
+    path: '/c/:clubShort/admin/members',
+    name: 'club-members',
+    component: () => import('./views/club/MembersView.vue'),
+    meta: { layout: 'admin', title: 'Members', permission: 'members.manage' },
+  },
+  {
+    path: '/c/:clubShort/admin/members/:id(\\d+)',
+    name: 'club-member',
+    component: () => import('./views/club/MemberView.vue'),
+    meta: { layout: 'admin', title: 'Member', permission: 'members.manage' },
+  },
+  {
     path: '/c/:clubShort/admin/users',
     name: 'club-users',
     component: () => import('./views/club/UsersView.vue'),
