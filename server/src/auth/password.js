@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto';
+import { randomBytes, randomInt, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 
 /**
@@ -87,4 +87,22 @@ function parseHash(stored) {
   const hash = Buffer.from(parts[5], 'base64');
   if (salt.length === 0 || hash.length === 0) return null;
   return { N, r, p, salt, hash };
+}
+
+// No 0/O, 1/l/I: temporary passwords are read off a screen and typed on a phone.
+const TEMP_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
+
+/**
+ * A random temporary password like `k7pm-x3qa-9hzt` (about 59 bits), for admin resets. The user
+ * must replace it at the next login.
+ * @returns {string}
+ */
+export function generateTemporaryPassword() {
+  const groups = [];
+  for (let g = 0; g < 3; g++) {
+    let group = '';
+    for (let i = 0; i < 4; i++) group += TEMP_ALPHABET[randomInt(TEMP_ALPHABET.length)];
+    groups.push(group);
+  }
+  return groups.join('-');
 }

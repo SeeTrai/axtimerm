@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  generateTemporaryPassword,
   hashPassword,
   needsRehash,
   SCRYPT_PARAMS,
@@ -47,4 +48,15 @@ test('needsRehash flags weaker parameters', async () => {
   assert.equal(needsRehash(await hashPassword('x', { N: 2 ** 10, keyLength: 32 })), true);
   assert.equal(needsRehash(null), true);
   assert.equal(SCRYPT_PARAMS.N, 2 ** 15);
+});
+
+test('temporary passwords are long enough, unambiguous and different each time', () => {
+  const seen = new Set();
+  for (let i = 0; i < 200; i++) {
+    const pw = generateTemporaryPassword();
+    assert.match(pw, /^[a-hjkmnp-z2-9]{4}-[a-hjkmnp-z2-9]{4}-[a-hjkmnp-z2-9]{4}$/);
+    assert.ok(pw.length >= 10);
+    seen.add(pw);
+  }
+  assert.equal(seen.size, 200);
 });

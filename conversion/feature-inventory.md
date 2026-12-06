@@ -119,9 +119,9 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/club/:clubname/season/:year` | GET | P2 (seasons/classes) | ☐ |
 | `/club/:clubname/settings` | GET/POST | P1 | ☐ |
 | `/club/:clubname/upload` | GET | P9.5 (import past events: AXware/CSV), confirm need | ☐ |
-| `/club/:clubname/user` | GET/POST | P1 | ☐ |
-| `/club/:clubname/user/:username` | GET | P1 | ☐ |
-| `/club/:clubname/users` | GET | P1 | ☐ |
+| `/club/:clubname/user` | GET/POST | P1.3 | ☑ |
+| `/club/:clubname/user/:username` | GET | P1.3 | ☑ |
+| `/club/:clubname/users` | GET | P1.3 | ☑ |
 | `/demo/:clubname/dataload` | GET | Drop (dev/test). Demo data → P6.8 | ☐ |
 | `/demo/dummydata/:id` | GET | Drop (dev/test). Demo data → P6.8 | ☐ |
 | `/event/:eventid/printlabel/:pid` | GET | P3 (registration) | ☐ |
@@ -161,7 +161,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/event/times/:id` | GET | P4B | ☐ |
 | `/event/workercheckin/:id` | GET | P3 (registration) | ☐ |
 | `/help/:clubname/faqs` | GET | P1 (roles help) / docs | ☐ |
-| `/help/:clubname/roles` | GET | P1 (roles help) / docs | ☐ |
+| `/help/:clubname/roles` | GET | P1.3 (`/help/roles`) | ☑ |
 | `/init/loadscca` | GET | Drop (dev/test). Demo data → P6.8 | ☐ |
 | `/initialsetup` | POST | P1.2 | ☑ |
 | `/newgrid` | GET | Drop (dev/test). Demo data → P6.8 | ☐ |

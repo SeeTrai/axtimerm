@@ -5,9 +5,11 @@ import { fileURLToPath } from 'node:url';
 import compression from 'compression';
 import express from 'express';
 import { authRouter } from './api/auth.js';
+import { clubsRouter } from './api/clubs.js';
 import { errorBody, HttpError } from './api/errors.js';
 import { healthRouter } from './api/health.js';
 import { setupRouter } from './api/setup.js';
+import { usersRouter } from './api/users.js';
 import { requireJsonWrites } from './api/validate.js';
 import { loadSession } from './auth/middleware.js';
 import { createLoginThrottle } from './auth/throttle.js';
@@ -77,6 +79,8 @@ export function createApp({
     api.use(loadSession(db));
     api.use(setupRouter({ db, getLanUrls }));
     api.use(authRouter({ db, throttle: createLoginThrottle({ clock }), log }));
+    api.use(clubsRouter({ db }));
+    api.use(usersRouter({ db }));
   }
   mountApi?.(api);
   app.use('/api/v1', api);

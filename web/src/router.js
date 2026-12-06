@@ -33,6 +33,18 @@ export const routes = [
     meta: { layout: 'admin', title: 'Change password', requiresAuth: true },
   },
   {
+    path: '/c/:clubShort/admin/users',
+    name: 'club-users',
+    component: () => import('./views/club/UsersView.vue'),
+    meta: { layout: 'admin', title: 'Users', permission: 'club.manage' },
+  },
+  {
+    path: '/help/roles',
+    name: 'help-roles',
+    component: () => import('./views/help/RolesHelpView.vue'),
+    meta: { layout: 'public', title: 'Roles explained' },
+  },
+  {
     path: '/not-allowed',
     name: 'forbidden',
     component: () => import('./views/ForbiddenView.vue'),
