@@ -36,7 +36,12 @@ test('the real migrations apply to an empty database, once', (t) => {
   assert.deepEqual(tables(db), [
     'audit_log',
     'clubs',
+    'member_cars',
+    'members',
     'schema_migrations',
+    'season_classes',
+    'season_points_table',
+    'seasons',
     'sessions',
     'settings',
     'users',

@@ -3,6 +3,7 @@
 // Test data builders (AGENTS.md §9): short, readable tests with only the fields that matter.
 // Names and addresses are invented; never put real people's data here.
 import { clubsRepo } from '../src/db/repos/clubs.js';
+import { seasonsRepo } from '../src/db/repos/seasons.js';
 import { usersRepo } from '../src/db/repos/users.js';
 
 let sequence = 0;
@@ -39,4 +40,14 @@ export function aUser(db, overrides = {}) {
     displayName: `Test User ${n}`,
     ...overrides,
   });
+}
+
+/**
+ * Insert a season for a club.
+ * @param {import('../src/db/sqlite.js').Db} db
+ * @param {number} clubId
+ * @param {Partial<{ year: number } & import('../src/db/repos/seasons.js').SeasonSettings>} [overrides]
+ */
+export function aSeason(db, clubId, overrides = {}) {
+  return seasonsRepo(db).create({ clubId, year: 2000 + next(), ...overrides });
 }
