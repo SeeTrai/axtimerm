@@ -104,7 +104,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/club/:clubname/login` | GET/POST | P1.2 | ☑ |
 | `/club/:clubname/manageseasons` | GET | P2.2 | ☑ |
 | `/club/:clubname/member/:mid` | GET/POST | P2.5 | ☑ |
-| `/club/:clubname/memberimport` | GET/POST | P2 (members) | ☐ |
+| `/club/:clubname/memberimport` | GET/POST | P2.6 | ☑ |
 | `/club/:clubname/membermerge/:mid` | GET | P2.5 | ☑ |
 | `/club/:clubname/members` | GET | P2.5 | ☑ |
 | `/club/:clubname/msrimport` | GET | P11 | ☐ |

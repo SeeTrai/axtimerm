@@ -243,8 +243,111 @@ test('export.csv lists the club’s members for members.manage only', async (t) 
   assert.match(String(res.headers.get('content-disposition')), /home-members\.csv/);
   const lines = (await res.text()).replace(/^﻿/, '').split('\r\n');
   assert.equal(lines[0].split(',')[0], 'First name');
-  assert.equal(lines[1], `'=cmd,"Baker, Jr",,no,,,,,,,,,,,,,,,,,0,0`);
+  assert.equal(lines[1], `"'=cmd","Baker, Jr",,no,,,,,,,,,,,,,,,,,0,0`);
   assert.match(lines[2], /^Avery,Sample,,yes,,42,,,,555-0100,1 Test Lane,Exampleville,EX,00000,/);
   assert.equal(lines.at(-1), '');
   assert.equal(audits('member.export'), 1);
+});
+
+test('import: preview changes nothing, apply saves the same plan', async (t) => {
+  const { url, db, club, loginAs, audits } = await setup(t);
+  aMember(db, club.id, { firstName: 'Avery', lastName: 'Sample', clubMemberNo: 'M1' });
+  const csv = [
+    'First Name\tLast Name\tMember #\tEmail\tCell\tCar Model\tPaid',
+    'Avery\tSample\tM1\tavery@example.test\t\t\tyes',
+    'Jo\tSmith\t\t\t555-0100\t2019 Testmake Roadster\tno',
+    '\tNameless\t\t\t\t\t',
+  ].join('\r\n');
+  const path = `/clubs/${club.id}/members/import`;
+  assert.equal((await apiClient(url).post(path, { csv })).status, 401);
+  assert.equal((await (await loginAs('tk')).post(path, { csv })).status, 403);
+
+  const reg = await loginAs('reg');
+  const preview = await reg.post(`${path}?mode=preview`, { csv });
+  assert.equal(preview.status, 200);
+  assert.equal(preview.body.separator, '\t');
+  assert.deepEqual(preview.body.mapping, [
+    'firstName',
+    'lastName',
+    'clubMemberNo',
+    'email',
+    'phoneMobile',
+    'carModel',
+    null,
+  ]);
+  assert.deepEqual(preview.body.sample[0], 'Avery');
+  assert.deepEqual(preview.body.counts, { create: 1, update: 1, skip: 1 });
+  assert.equal(preview.body.items[0].changes[0], 'email');
+  assert.equal(preview.body.items[0].member, undefined, 'only the summary is sent back');
+  assert.ok(preview.body.fields.length > 20);
+  assert.equal((await reg.get(`/clubs/${club.id}/members`)).body.total, 1, 'nothing saved');
+
+  // The mapping can be changed: here the email column is left out.
+  const remapped = await reg.post(path, {
+    csv,
+    mapping: ['firstName', 'lastName', 'clubMemberNo', null, 'phoneMobile', 'carModel', null],
+  });
+  assert.deepEqual(remapped.body.counts, { create: 1, update: 0, skip: 2 });
+
+  const applied = await reg.post(`${path}?mode=apply`, { csv });
+  assert.equal(applied.status, 200);
+  assert.deepEqual(applied.body.counts, { create: 1, update: 1, skip: 1 });
+  assert.equal(audits('member.import'), 1);
+  const list = (await reg.get(`/clubs/${club.id}/members`)).body;
+  assert.equal(list.total, 2);
+  const jo = list.items.find((/** @type {any} */ m) => m.lastName === 'Smith');
+  assert.deepEqual(jo.contact.phones, [{ label: 'Mobile', number: '555-0100' }]);
+  assert.equal(jo.cars[0].make, 'Testmake');
+  const avery = list.items.find((/** @type {any} */ m) => m.lastName === 'Sample');
+  assert.equal(avery.email, 'avery@example.test');
+
+  // Running it again finds nothing to do.
+  const again = await reg.post(`${path}?mode=apply`, { csv });
+  assert.deepEqual(again.body.counts, { create: 0, update: 0, skip: 3 });
+});
+
+test('import: bad files and mappings are refused', async (t) => {
+  const { club, loginAs } = await setup(t);
+  const reg = await loginAs('reg');
+  const path = `/clubs/${club.id}/members/import`;
+  const csv = 'First,Last\nAvery,Sample';
+  const cases = [
+    [{}, 'csv'],
+    [{ csv: '' }, 'csv'],
+    [{ csv: 'First,Last' }, 'csv'],
+    [{ csv, mapping: ['firstName'] }, 'mapping'],
+    [{ csv, mapping: ['firstName', 'shoeSize'] }, 'mapping'],
+    [{ csv, mapping: ['firstName', 'firstName'] }, 'mapping'],
+  ];
+  for (const [body, field] of cases) {
+    const res = await reg.post(path, body);
+    assert.equal(res.status, 400, JSON.stringify(body));
+    assert.ok(res.body.error.fields[/** @type {string} */ (field)], JSON.stringify(res.body));
+  }
+  assert.equal((await reg.post(`${path}?mode=later`, { csv })).status, 400);
+
+  // Unfamiliar headers: the preview still shows the columns so the names can be chosen, but
+  // nothing can be applied until they are.
+  const unknown = { csv: 'Driver first,Driver last\nAvery,Sample' };
+  const preview = await reg.post(`${path}?mode=preview`, unknown);
+  assert.equal(preview.status, 200);
+  assert.deepEqual(preview.body.headers, ['Driver first', 'Driver last']);
+  assert.deepEqual(preview.body.items, []);
+  assert.equal(preview.body.mappingProblem, 'Choose the first name and last name columns');
+  const apply = await reg.post(`${path}?mode=apply`, unknown);
+  assert.equal(apply.status, 400);
+  assert.ok(apply.body.error.fields.mapping);
+});
+
+test('import: apply saves every row or none', async (t) => {
+  const { db, club, loginAs, audits } = await setup(t);
+  // Make the database refuse one row, as a disk or constraint error would.
+  db.exec(`CREATE TRIGGER refuse_boom BEFORE INSERT ON members WHEN NEW.first_name = 'Boom'
+    BEGIN SELECT RAISE(ABORT, 'refused'); END`);
+  const reg = await loginAs('reg');
+  const csv = 'First,Last\nAvery,Sample\nBoom,Driver\nJo,Smith';
+  const res = await reg.post(`/clubs/${club.id}/members/import?mode=apply`, { csv });
+  assert.equal(res.status, 500);
+  assert.equal((await reg.get(`/clubs/${club.id}/members`)).body.total, 0);
+  assert.equal(audits('member.import'), 0);
 });

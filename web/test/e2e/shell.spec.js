@@ -108,6 +108,7 @@ test('pages fit phone, tablet and desktop widths without sideways scrolling', as
   const paths = [
     `/c/${CLUB.shortName}`,
     `/c/${CLUB.shortName}/admin/members`,
+    `/c/${CLUB.shortName}/admin/members/import`,
     `/c/${CLUB.shortName}/admin/seasons`,
     `/c/${CLUB.shortName}/admin/users`,
     `/c/${CLUB.shortName}/admin/settings`,

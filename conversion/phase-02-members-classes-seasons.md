@@ -95,6 +95,8 @@
 
 **Tests:** CSV parser edge cases; header alias mapping; match logic; apply is atomic (all or nothing).
 
+**As built:** the file is read in the browser and sent as text in a JSON body (`{ csv, mapping? }`), not multipart, so no upload library is needed; the API's 1 MB body limit allows thousands of members, and the route takes at most 5000 rows. `preview` returns the headers, the first row, the auto-mapping and a summary per line; `apply` repeats the same plan inside one transaction. Rows update a member only by adding: filled-in cells replace that field, and new phones, an address or a car are added without repeats; empty cells never clear anything. A name shared by several members is skipped ("merge them first") rather than guessed, and a second row for the same driver is skipped. Values longer than the API allows skip the row; bad yes/no, dates (ISO or US `m/d/yyyy`) and emails are left out with a warning. "Class" maps to the usual class (as in our export) and "Last class" to the last class. The AXware-specific header set is on hold with P2.3, but the common AXware names (Class, Number, First Name, Last Name, Car Model, Car Color, Member, Member #, Expires) are already aliases; "Car Model" with a leading year (`2019 …` or `'08 …`) is split as rm did.
+
 ---
 
 ## Done when

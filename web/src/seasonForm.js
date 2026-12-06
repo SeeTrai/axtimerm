@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
+import Papa from 'papaparse';
+
 // Conversions between what people type on the season screens and what the API stores. PAX indexes
 // are typed as decimals (0.840) and stored as integer ten-thousandths (8400); penalties are typed
 // in seconds and stored in milliseconds (AGENTS.md rule 3).
@@ -72,44 +74,16 @@ export function fromClassRows(rows) {
 }
 
 /**
- * Splits one pasted line into trimmed cells. Spreadsheets copy as tab-separated text; a line with
- * no tab is read as CSV. Either way a cell may be quoted ("Street, modified"), with "" for a quote.
+ * Splits one pasted line into trimmed cells, with Papa Parse (conventions §2). Spreadsheets copy
+ * as tab-separated text; a line with no tab is read as CSV. Either way a cell may be quoted
+ * ("Street, modified"), with "" for a quote.
  * @param {string} line
  * @returns {string[]}
  */
 export function splitPastedLine(line) {
-  const sep = line.includes('\t') ? '\t' : ',';
-  /** @type {string[]} */
-  const cells = [];
-  let cell = '';
-  let quoted = false;
-  let atStart = true;
-  for (let i = 0; i < line.length; i += 1) {
-    const ch = line[i];
-    if (quoted) {
-      if (ch === '"' && line[i + 1] === '"') {
-        cell += '"';
-        i += 1;
-      } else if (ch === '"') {
-        quoted = false;
-      } else {
-        cell += ch;
-      }
-    } else if (ch === sep) {
-      cells.push(cell.trim());
-      cell = '';
-      atStart = true;
-    } else if (ch === '"' && atStart && cell.trim() === '') {
-      quoted = true;
-      cell = '';
-      atStart = false;
-    } else {
-      cell += ch;
-      if (ch.trim() !== '') atStart = false;
-    }
-  }
-  cells.push(cell.trim());
-  return cells;
+  const { data } = Papa.parse(line, { delimiter: line.includes('\t') ? '\t' : ',' });
+  const [cells = []] = /** @type {string[][]} */ (data);
+  return cells.map((cell) => cell.trim());
 }
 
 /**
