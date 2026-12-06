@@ -67,3 +67,11 @@ test('the separator is detected from the first line, outside quotes', () => {
   assert.equal(parseCsv('a\tb').separator, '\t');
   assert.deepEqual(parseCsv('a;b', { separator: ',' }).rows, [['a;b']]);
 });
+
+test('blank lines before the header don’t hide its separator', () => {
+  assert.equal(detectSeparator('\n\r\nFirst\tLast\nJo\tSmith'), '\t');
+  assert.deepEqual(parseCsv('\n\nFirst;Last\nJo;Smith\n').rows, [
+    ['First', 'Last'],
+    ['Jo', 'Smith'],
+  ]);
+});

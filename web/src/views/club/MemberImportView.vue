@@ -49,38 +49,54 @@ function showError(err) {
   else error.value = err instanceof ApiError && err.fields?.csv ? err.fields.csv : String(err instanceof Error ? err.message : err);
 }
 
-/** @param {(string | null)[] | undefined} withMapping */
-async function runPreview(withMapping) {
+// Every new file or column choice starts a new preview. Only the newest one may show its result,
+// and Import is only offered for a preview that matches the file and columns on screen.
+let generation = 0;
+const previewFresh = ref(false);
+
+/** @param {(string | null)[] | undefined} withMapping @param {number} gen */
+async function runPreview(withMapping, gen) {
   const target = club.value;
   if (!target) return;
   busy.value = true;
   error.value = '';
   mappingError.value = '';
+  previewFresh.value = false;
   try {
     const result = await membersApi.previewImport(target.id, { csv: csv.value, mapping: withMapping });
+    if (gen !== generation) return;
     preview.value = result;
     mapping.value = result.mapping.map((field) => field ?? '');
+    // Headers the server didn't recognise: show the columns so the names can be chosen.
+    mappingError.value = result.mappingProblem ?? '';
+    previewFresh.value = !result.mappingProblem;
   } catch (err) {
-    showError(err);
+    if (gen === generation) showError(err);
   } finally {
-    busy.value = false;
+    if (gen === generation) busy.value = false;
   }
 }
 
 /** @param {Event} event */
 async function chooseFile(event) {
+  const gen = ++generation;
   const file = /** @type {HTMLInputElement} */ (event.target).files?.[0];
   preview.value = null;
+  previewFresh.value = false;
   error.value = '';
+  mappingError.value = '';
   if (!file) return;
   if (file.size > MAX_FILE_BYTES) {
     error.value = 'That file is over 1 MB. Split it into smaller files and import them one by one.';
     return;
   }
+  busy.value = true;
   await clubs.load();
+  const text = await file.text();
+  if (gen !== generation) return;
   fileName.value = file.name;
-  csv.value = await file.text();
-  await runPreview(undefined);
+  csv.value = text;
+  await runPreview(undefined, gen);
 }
 
 /** @param {number} index @param {string} value */
@@ -93,7 +109,10 @@ function setField(index, value) {
   }
   next[index] = value;
   mapping.value = next;
-  runPreview(next.map((field) => field || null));
+  runPreview(
+    next.map((field) => field || null),
+    ++generation,
+  );
 }
 
 /** @param {number} index @param {Event} event */
@@ -103,7 +122,7 @@ function onFieldChange(index, event) {
 
 async function apply() {
   const target = club.value;
-  if (!target || !preview.value) return;
+  if (!target || !preview.value || !previewFresh.value) return;
   busy.value = true;
   error.value = '';
   try {
@@ -142,7 +161,12 @@ function outcome(item) {
     <template v-else>
       <label class="file">
         <span>Spreadsheet file</span>
-        <input type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" @change="chooseFile" />
+        <input
+          type="file"
+          accept=".csv,.tsv,.txt,text/csv,text/plain"
+          :disabled="busy"
+          @change="chooseFile"
+        />
       </label>
       <p v-if="error" class="alert" role="alert">{{ error }}</p>
 
@@ -210,7 +234,7 @@ function outcome(item) {
 
         <div class="form-actions">
           <RouterLink class="btn" :to="listPath">Cancel</RouterLink>
-          <button class="btn btn-primary" type="button" :disabled="busy || toImport === 0 || Boolean(mappingError)" @click="apply">
+          <button class="btn btn-primary" type="button" :disabled="busy || !previewFresh || toImport === 0 || Boolean(mappingError)" @click="apply">
             <Upload :size="18" aria-hidden="true" />
             {{ toImport === 1 ? 'Import 1 member' : `Import ${toImport} members` }}
           </button>

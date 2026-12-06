@@ -177,3 +177,21 @@ test('search keeps focus while typing and follows Back and Forward', async ({ pa
   await expect(page).toHaveURL(/q=abc/);
   await expect(search).toHaveValue('abc');
 });
+
+test('import: unfamiliar headers can be mapped by hand', async ({ page }, testInfo) => {
+  const last = testInfo.project.name === 'phone' ? 'Mapphone' : 'Mapdesk';
+  await logInAsAdmin(page);
+  await page.goto(`/c/${CLUB.shortName}/admin/members/import`);
+  await page.getByLabel('Spreadsheet file').setInputFiles({
+    name: 'drivers.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(`Driver first,Driver last\nQuinn,${last}\n`),
+  });
+  await expect(page.getByText('Choose the first name and last name columns')).toBeVisible();
+  const importButton = page.getByRole('button', { name: /^Import \d+ members?$/ });
+  await expect(importButton).toBeDisabled();
+  await page.getByLabel('Import Driver first as').selectOption('firstName');
+  await page.getByLabel('Import Driver last as').selectOption('lastName');
+  await expect(page.getByTestId('import-counts')).toHaveText('1 new, 0 updated, 0 skipped');
+  await expect(page.getByRole('button', { name: 'Import 1 member' })).toBeEnabled();
+});
