@@ -27,16 +27,23 @@ const error = ref('');
 /** @type {import('vue').Ref<import('../../api/users.js').User[]>} */
 const users = ref([]);
 
+/** Ignores a slow response for a club the page has already left. */
+let loadCount = 0;
+
 async function load() {
+  const count = ++loadCount;
   loading.value = true;
   error.value = '';
+  users.value = [];
   try {
     await clubs.load();
-    if (club.value) users.value = (await usersApi.listUsers(club.value.id)).items;
+    if (!club.value) return;
+    const { items } = await usersApi.listUsers(club.value.id);
+    if (count === loadCount) users.value = items;
   } catch (err) {
-    error.value = err instanceof Error ? err.message : String(err);
+    if (count === loadCount) error.value = err instanceof Error ? err.message : String(err);
   } finally {
-    loading.value = false;
+    if (count === loadCount) loading.value = false;
   }
 }
 onMounted(load);
