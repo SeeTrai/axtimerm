@@ -38,7 +38,7 @@ Useful scripts:
 | `npm run test:e2e` | Playwright tests (builds the app first) |
 | `npm run lint` / `npm run format` | Biome |
 | `npm run typecheck` | `tsc --noEmit` over JSDoc types |
-| `npm run check` | lint + typecheck + tests (what CI runs) |
+| `npm run check` | lint, SPDX headers, typecheck, tests and dependency licenses (what CI runs) |
 | `npm run build` | Production build of the web app |
 
 No timing hardware? Use **replay mode** with the recorded captures in `server/test/fixtures/hardware/` (Phase 5), or the manual timer page.

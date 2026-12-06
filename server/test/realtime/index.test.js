@@ -2,21 +2,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { io as connect } from 'socket.io-client';
-import { startServer } from '../../src/index.js';
 import { EVENTS } from '../../src/realtime/events.js';
 import { isSameOrigin } from '../../src/realtime/index.js';
 import { VERSION } from '../../src/version.js';
-import { tempDir } from '../helpers/tmp.js';
+import { startTestServer } from '../helpers/server.js';
 
 /** @param {import('node:test').TestContext} t */
-async function start(t) {
-  const running = await startServer({
-    env: { AXTIME_DATA_DIR: tempDir(t), AXTIME_PORT: '0', AXTIME_HOST: '127.0.0.1' },
-    stdout: null,
-  });
-  t.after(() => running.stop());
-  return { running, url: `http://127.0.0.1:${running.port}` };
-}
+const start = (t) => startTestServer(t);
 
 /**
  * @param {import('node:test').TestContext} t

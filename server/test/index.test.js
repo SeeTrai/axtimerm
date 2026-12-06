@@ -6,17 +6,13 @@ import { test } from 'node:test';
 import { MigrationError, migrate } from '../src/db/migrate.js';
 import { openDatabase } from '../src/db/sqlite.js';
 import { lanUrls, startServer } from '../src/index.js';
+import { startTestServer } from './helpers/server.js';
 import { tempDir } from './helpers/tmp.js';
 
 test('startServer boots, answers health checks and stops cleanly', async (t) => {
-  const dataDir = tempDir(t);
-  const running = await startServer({
-    env: { AXTIME_DATA_DIR: dataDir, AXTIME_PORT: '0', AXTIME_HOST: '127.0.0.1' },
-    stdout: null,
-  });
-  t.after(() => running.stop());
+  const { running, url, dataDir } = await startTestServer(t);
 
-  const res = await fetch(`http://127.0.0.1:${running.port}/api/v1/health`);
+  const res = await fetch(`${url}/api/v1/health`);
   assert.equal(res.status, 200);
   const health = /** @type {any} */ (await res.json());
   assert.equal(health.status, 'ok');

@@ -82,6 +82,8 @@
 - Dependabot (or Renovate) for npm and GitHub Actions, weekly, grouped.
 - License check: fail CI if any production dependency has a license that isn't GPL-3.0-compatible (a small script reading `node_modules/*/package.json`, or `license-checker-rseidelsohn`), and check that source files carry the SPDX header.
 
+*As built:* the license check walks `dependencies` from the `server` and `web` workspaces itself (`npm query .prod` also counted workspace dev dependencies), so it needs no extra package. Both the license and SPDX checks run inside `npm run check`, so contributors see the same failures locally.
+
 **Acceptance:** a PR shows green checks on all four platforms.
 
 ### P0.7 — Spike: single executable, serialport, Pi performance
