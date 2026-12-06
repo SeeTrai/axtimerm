@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <script setup>
-import { computed, onMounted, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ApiError } from '../../api/client.js';
 import { getClub, updateClub } from '../../api/clubs.js';
@@ -20,21 +20,41 @@ const error = ref('');
 const saved = ref(false);
 /** @type {import('vue').Ref<Record<string, string>>} */
 const fields = ref({});
+/** The club whose settings are in the form; null until they have loaded. */
+/** @type {import('vue').Ref<number | null>} */
+const loadedId = ref(null);
+/** Ignores a slow response for a club the page has already left. */
+let loadCount = 0;
 
-onMounted(async () => {
+// The form only shows once this club's own settings have loaded, so a failed or stale load can
+// never be saved over the real settings. Reloads when the router reuses the page for another club.
+async function load() {
+  const count = ++loadCount;
+  loading.value = true;
+  loadedId.value = null;
+  error.value = '';
+  saved.value = false;
+  fields.value = {};
   try {
     await clubs.load();
-    if (summary.value) form.value = toClubForm((await getClub(summary.value.id)).club);
+    const target = summary.value;
+    if (!target) return;
+    const { club } = await getClub(target.id);
+    if (count !== loadCount) return;
+    form.value = toClubForm(club);
+    loadedId.value = club.id;
   } catch (err) {
-    error.value = err instanceof Error ? err.message : String(err);
+    if (count === loadCount) error.value = err instanceof Error ? err.message : String(err);
   } finally {
-    loading.value = false;
+    if (count === loadCount) loading.value = false;
   }
-});
+}
+
+watch(() => route.params.clubShort, load, { immediate: true });
 
 async function save() {
   const target = summary.value;
-  if (!target) return;
+  if (!target || loadedId.value !== target.id) return;
   error.value = '';
   saved.value = false;
   const { body, fields: problems } = fromClubForm(form.value);
@@ -44,6 +64,7 @@ async function save() {
   try {
     const { club } = await updateClub(target.id, body);
     form.value = toClubForm(club);
+    loadedId.value = club.id;
     await clubs.load({ force: true });
     saved.value = true;
     // A new short name changes this page's address.
@@ -66,6 +87,9 @@ async function save() {
     <p v-if="saved" class="saved" role="status">Saved.</p>
     <p v-if="loading" class="muted">Loading…</p>
     <p v-else-if="!summary" class="alert" role="alert">There is no club with this address.</p>
+    <p v-else-if="loadedId !== summary.id">
+      <button class="btn" type="button" @click="load">Try again</button>
+    </p>
     <ClubForm v-else v-model="form" :fields="fields" :busy="busy" submit-label="Save" @submit="save">
       <template #actions>
         <RouterLink class="btn" :to="`/c/${summary.shortName}`">Back to club</RouterLink>
