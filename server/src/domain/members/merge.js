@@ -59,6 +59,41 @@ const TEXT_FIELDS = /** @type {const} */ ([
   'msrId',
 ]);
 
+/**
+ * How many of each a member may have. The edit API enforces these, so a merge must stay within
+ * them too, or the merged member could no longer be saved.
+ */
+export const MEMBER_LIMITS = Object.freeze({
+  addresses: 5,
+  phones: 5,
+  cars: 20,
+  notesLength: 2000,
+});
+
+/**
+ * What a planned merge would put over MEMBER_LIMITS, as messages for the person merging (empty
+ * when it fits). Refusing the merge keeps every detail; the person trims the records first.
+ * @param {Pick<MergeableMember, 'contact' | 'cars'>} plan
+ * @returns {string[]}
+ */
+export function mergeLimitProblems(plan) {
+  const problems = [];
+  const { addresses, phones, notes } = plan.contact;
+  if (phones.length > MEMBER_LIMITS.phones) {
+    problems.push(`${phones.length} phone numbers (at most ${MEMBER_LIMITS.phones})`);
+  }
+  if (addresses.length > MEMBER_LIMITS.addresses) {
+    problems.push(`${addresses.length} addresses (at most ${MEMBER_LIMITS.addresses})`);
+  }
+  if (plan.cars.length > MEMBER_LIMITS.cars) {
+    problems.push(`${plan.cars.length} cars (at most ${MEMBER_LIMITS.cars})`);
+  }
+  if (notes.length > MEMBER_LIMITS.notesLength) {
+    problems.push(`${notes.length} characters of notes (at most ${MEMBER_LIMITS.notesLength})`);
+  }
+  return problems;
+}
+
 /** @param {MemberCar} car */
 const carKey = (car) =>
   [car.year ?? '', car.make, car.model, car.color]
