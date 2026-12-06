@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import * as seasonsApi from '../../api/seasons.js';
 import EmptyState from '../../components/EmptyState.vue';
@@ -29,31 +29,36 @@ const classes = ref([]);
 /** @type {import('vue').Ref<import('../../api/seasons.js').PointsTables>} */
 const pointsTables = ref({ class: [], pax: [] });
 
+// Route changes can overlap a slow load; only the newest load may write its results.
+let loadCount = 0;
 async function load() {
+  const count = ++loadCount;
+  const wantedYear = year.value;
   loading.value = true;
   error.value = '';
   season.value = null;
   try {
     await clubs.load();
-    if (!club.value) return;
-    const { items } = await seasonsApi.listSeasons(club.value.id);
-    const found = items.find((s) => s.year === year.value) ?? null;
-    if (!found) return;
+    const target = club.value;
+    if (count !== loadCount || !target) return;
+    const { items } = await seasonsApi.listSeasons(target.id);
+    const found = items.find((s) => s.year === wantedYear) ?? null;
+    if (count !== loadCount || !found) return;
     const [classList, points] = await Promise.all([
       seasonsApi.listClasses(found.id),
       seasonsApi.getPointsTables(found.id),
     ]);
+    if (count !== loadCount) return;
     season.value = found;
     classes.value = classList.items;
     pointsTables.value = points.pointsTables;
   } catch (err) {
-    error.value = err instanceof Error ? err.message : String(err);
+    if (count === loadCount) error.value = err instanceof Error ? err.message : String(err);
   } finally {
-    loading.value = false;
+    if (count === loadCount) loading.value = false;
   }
 }
-onMounted(load);
-watch(() => [route.params.clubShort, route.params.year], load);
+watch(() => [route.params.clubShort, route.params.year], load, { immediate: true });
 
 async function remove() {
   const target = season.value;

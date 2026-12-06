@@ -9,6 +9,7 @@ import {
   fromSettingsForm,
   parsePastedClasses,
   parsePaxIndex,
+  splitPastedLine,
   toSettingsForm,
 } from '../../../web/src/seasonForm.js';
 
@@ -64,6 +65,38 @@ test('parsePastedClasses reads spreadsheet rows and skips headers and blanks', (
   assert.deepEqual(
     parsePastedClasses('AS,0.830').map((r) => r.name),
     ['AS'],
+  );
+});
+
+test('splitPastedLine handles quoted cells, escaped quotes and tabs', () => {
+  assert.deepEqual(splitPastedLine('SS,"0.840","Street, modified","Say ""hi"""'), [
+    'SS',
+    '0.840',
+    'Street, modified',
+    'Say "hi"',
+  ]);
+  assert.deepEqual(splitPastedLine('SS\t"0,840"\t\t"a\tb"'), ['SS', '0,840', '', 'a\tb']);
+  assert.deepEqual(splitPastedLine(' "AS" , 0.83 ,'), ['AS', '0.83', '']);
+  assert.deepEqual(splitPastedLine('6" lift,1'), ['6" lift', '1']);
+});
+
+test('parsePastedClasses keeps malformed rows so the editor flags them', () => {
+  const rows = parsePastedClasses('Class,Index\nSS,"0.840"\nBS,oops\n,0.8\n');
+  assert.deepEqual(
+    rows.map((r) => [r.name, r.paxIndexText]),
+    [
+      ['SS', '0.840'],
+      ['BS', 'oops'],
+      ['', '0.800'],
+    ],
+  );
+  assert.deepEqual(fromClassRows(rows).fields, {
+    'classes.1.paxIndexE4': 'Enter a number like 0.840',
+  });
+  // Only the first line can be a header.
+  assert.deepEqual(
+    parsePastedClasses('SS,0.84\nName,Index').map((r) => r.paxIndexText),
+    ['0.840', 'Index'],
   );
 });
 
