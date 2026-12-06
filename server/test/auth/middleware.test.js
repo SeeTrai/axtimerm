@@ -1,0 +1,159 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import express from 'express';
+import { HttpError } from '../../src/api/errors.js';
+import { toErrorResponse } from '../../src/app.js';
+import {
+  authOf,
+  loadSession,
+  readCookie,
+  requireAuth,
+  requirePermission,
+} from '../../src/auth/middleware.js';
+import { SESSION_COOKIE, sessionStore } from '../../src/auth/sessions.js';
+import { usersRepo } from '../../src/db/repos/users.js';
+import { aClub, aUser } from '../builders.js';
+import { testDb } from '../helpers/db.js';
+import { listen } from '../helpers/http.js';
+
+/** @param {import('node:test').TestContext} t */
+async function setup(t) {
+  const db = testDb(t);
+  const clubA = aClub(db);
+  const clubB = aClub(db);
+  const app = express();
+  app.use(loadSession(db));
+  app.get('/whoami', (req, res) => {
+    const auth = authOf(req);
+    res.json(auth && { role: auth.role, clubId: auth.clubId, userId: auth.user?.id ?? null });
+  });
+  app.get('/private', requireAuth, (_req, res) => res.json({ ok: true }));
+  app.get('/clubs/:clubId/settings', requirePermission('club.manage'), (_req, res) =>
+    res.json({ ok: true }),
+  );
+  app.get('/events/:eventId/cones', requirePermission('cones.enter'), (_req, res) =>
+    res.json({ ok: true }),
+  );
+  app.get(
+    '/users/:id',
+    requirePermission('club.manage', {
+      resolve: (req) => {
+        const user = usersRepo(db).getById(Number(req.params.id));
+        if (!user) throw new HttpError('not_found', 'No such user');
+        return { clubId: user.clubId };
+      },
+    }),
+    (_req, res) => res.json({ ok: true }),
+  );
+  app.use(
+    /** @type {any} */ (
+      (
+        /** @type {unknown} */ err,
+        /** @type {any} */ _req,
+        /** @type {import('express').Response} */ res,
+        /** @type {any} */ _next,
+      ) => {
+        const { status, body } = toErrorResponse(err);
+        res.status(status).json(body);
+      }
+    ),
+  );
+  const base = await listen(t, app);
+  const store = sessionStore(db);
+  /** @param {Parameters<typeof store.create>[0]} s */
+  const cookieFor = (s) => `${SESSION_COOKIE}=${store.create(s).token}`;
+  /** @param {string} path @param {string} [cookie] */
+  const get = (path, cookie) => fetch(`${base}${path}`, { headers: cookie ? { cookie } : {} });
+  return { db, clubA, clubB, cookieFor, get, store };
+}
+
+test('readCookie finds one cookie among several', () => {
+  assert.equal(readCookie('a=1; axt_sid=tok%2Ben; b=2', 'axt_sid'), 'tok+en');
+  assert.equal(readCookie('a=1', 'axt_sid'), null);
+  assert.equal(readCookie(undefined, 'axt_sid'), null);
+  assert.equal(readCookie('axt_sid=%E0%A4%A', 'axt_sid'), null);
+});
+
+test('loadSession sets req.auth from the cookie, or null', async (t) => {
+  const { db, clubA, cookieFor, get } = await setup(t);
+  const user = aUser(db, { clubId: clubA.id, role: 'registrar' });
+  assert.equal(await (await get('/whoami')).json(), null);
+  assert.equal(await (await get('/whoami', `${SESSION_COOKIE}=bogus`)).json(), null);
+  const cookie = cookieFor({ userId: user.id, role: 'registrar', clubId: clubA.id });
+  assert.deepEqual(await (await get('/whoami', cookie)).json(), {
+    role: 'registrar',
+    clubId: clubA.id,
+    userId: user.id,
+  });
+});
+
+test('a disabled user’s session stops working and is removed', async (t) => {
+  const { db, clubA, cookieFor, get } = await setup(t);
+  const user = aUser(db, { clubId: clubA.id, role: 'registrar' });
+  const cookie = cookieFor({ userId: user.id, role: 'registrar', clubId: clubA.id });
+  db.prepare('UPDATE users SET disabled = 1 WHERE id = ?').run(user.id);
+  assert.equal(await (await get('/whoami', cookie)).json(), null);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM sessions').get()?.n, 0);
+});
+
+test('requireAuth returns 401 without a session', async (t) => {
+  const { db, clubA, cookieFor, get } = await setup(t);
+  const res = await get('/private');
+  assert.equal(res.status, 401);
+  assert.equal(/** @type {any} */ (await res.json()).error.code, 'unauthorized');
+  const user = aUser(db, { clubId: clubA.id });
+  const ok = await get(
+    '/private',
+    cookieFor({ userId: user.id, role: 'club_admin', clubId: clubA.id }),
+  );
+  assert.equal(ok.status, 200);
+});
+
+test('requirePermission: 401 anonymous, 403 wrong role or club, 200 allowed', async (t) => {
+  const { db, clubA, clubB, cookieFor, get } = await setup(t);
+  const admin = aUser(db, { clubId: clubA.id, role: 'club_admin' });
+  const keeper = aUser(db, { clubId: clubA.id, role: 'time_keeper' });
+  const owner = aUser(db, { clubId: null, role: 'owner' });
+  const adminCookie = cookieFor({ userId: admin.id, role: 'club_admin', clubId: clubA.id });
+  const keeperCookie = cookieFor({ userId: keeper.id, role: 'time_keeper', clubId: clubA.id });
+  const ownerCookie = cookieFor({ userId: owner.id, role: 'owner', clubId: null });
+
+  const cases = [
+    { path: `/clubs/${clubA.id}/settings`, cookie: undefined, status: 401 },
+    { path: `/clubs/${clubA.id}/settings`, cookie: keeperCookie, status: 403 },
+    { path: `/clubs/${clubB.id}/settings`, cookie: adminCookie, status: 403 },
+    { path: `/clubs/${clubA.id}/settings`, cookie: adminCookie, status: 200 },
+    { path: `/clubs/${clubB.id}/settings`, cookie: ownerCookie, status: 200 },
+  ];
+  for (const c of cases) {
+    const res = await get(c.path, c.cookie);
+    assert.equal(res.status, c.status, `${c.path} ${c.cookie ? 'with session' : 'anonymous'}`);
+    if (c.status === 403)
+      assert.equal(/** @type {any} */ (await res.json()).error.code, 'forbidden');
+  }
+});
+
+test('requirePermission scopes event worker sessions to their event', async (t) => {
+  const { clubA, cookieFor, get } = await setup(t);
+  const cookie = cookieFor({
+    userId: null,
+    workerPinId: 1,
+    role: 'cone_counter',
+    clubId: clubA.id,
+    eventId: 7,
+  });
+  assert.equal((await get('/events/7/cones', cookie)).status, 200);
+  assert.equal((await get('/events/8/cones', cookie)).status, 403);
+});
+
+test('requirePermission with resolve finds the club from the record', async (t) => {
+  const { db, clubA, clubB, cookieFor, get } = await setup(t);
+  const admin = aUser(db, { clubId: clubA.id, role: 'club_admin' });
+  const mine = aUser(db, { clubId: clubA.id, role: 'registrar' });
+  const theirs = aUser(db, { clubId: clubB.id, role: 'registrar' });
+  const cookie = cookieFor({ userId: admin.id, role: 'club_admin', clubId: clubA.id });
+  assert.equal((await get(`/users/${mine.id}`, cookie)).status, 200);
+  assert.equal((await get(`/users/${theirs.id}`, cookie)).status, 403);
+  assert.equal((await get('/users/9999', cookie)).status, 404);
+});

@@ -48,6 +48,7 @@ CREATE INDEX audit_log_event ON audit_log(event_id, at);
 ```
 
 ## Migration 002 — clubs, users, sessions (Phase 1)
+*As built (P1.1):* `sessions.id` stores the SHA-256 of the cookie token, never the token itself; a partial unique index `users_owner_username` keeps owner usernames unique (UNIQUE treats NULL `club_id`s as distinct); and `sessions_user` indexes `user_id` for "log out everywhere". Role keys are snake_case (`club_admin`, `time_keeper`, … plus `owner`).
 ```sql
 CREATE TABLE clubs (
   id                 INTEGER PRIMARY KEY,

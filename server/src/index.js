@@ -4,6 +4,7 @@ import http from 'node:http';
 import { networkInterfaces } from 'node:os';
 import path from 'node:path';
 import { createApp } from './app.js';
+import { sessionStore } from './auth/sessions.js';
 import { ConfigError, loadConfig } from './config.js';
 import { MigrationError, migrate } from './db/migrate.js';
 import { DB_FILE_NAME, openDatabase } from './db/sqlite.js';
@@ -58,6 +59,17 @@ export async function startServer({ env = process.env, cwd = process.cwd(), stdo
   }
   const openDb = db;
 
+  // Expired sessions are only removed on use; sweep the rest hourly.
+  const sessions = sessionStore(openDb);
+  const purge = setInterval(
+    () => {
+      const removed = sessions.purgeExpired();
+      if (removed > 0) log.debug(`Removed ${removed} expired sessions`);
+    },
+    60 * 60 * 1000,
+  );
+  purge.unref();
+
   const app = createApp({
     log,
     version: VERSION,
@@ -70,6 +82,7 @@ export async function startServer({ env = process.env, cwd = process.cwd(), stdo
     await once(server, 'listening');
   } catch (err) {
     log.error(`Cannot listen on ${config.host}:${config.port}`, { err });
+    clearInterval(purge);
     openDb.close();
     log.close();
     throw err;
@@ -80,6 +93,7 @@ export async function startServer({ env = process.env, cwd = process.cwd(), stdo
   async function stop() {
     stopping ??= (async () => {
       log.info('Shutting down');
+      clearInterval(purge);
       const closed = once(server, 'close');
       // Closes every socket.io connection, then the HTTP server.
       io.close();

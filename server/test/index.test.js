@@ -16,7 +16,7 @@ test('startServer boots, answers health checks and stops cleanly', async (t) => 
   assert.equal(res.status, 200);
   const health = /** @type {any} */ (await res.json());
   assert.equal(health.status, 'ok');
-  assert.deepEqual(health.db, { path: path.join(dataDir, 'axtime.db'), schemaVersion: 1 });
+  assert.deepEqual(health.db, { path: path.join(dataDir, 'axtime.db'), schemaVersion: 2 });
   assert.ok(existsSync(path.join(dataDir, 'axtime.config.json')));
   assert.ok(existsSync(path.join(dataDir, 'logs', 'axtime.log')));
 

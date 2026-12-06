@@ -1,0 +1,127 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import { HttpError } from '../api/errors.js';
+import { usersRepo } from '../db/repos/users.js';
+import { can } from './permissions.js';
+import { SESSION_COOKIE, sessionStore } from './sessions.js';
+
+/**
+ * What a request knows about who sent it.
+ * @typedef {object} Auth
+ * @property {import('./sessions.js').Session} session
+ * @property {import('../db/repos/users.js').User | null} user Null for event worker sessions.
+ * @property {string} role
+ * @property {number | null} clubId
+ * @property {number | null} eventId
+ */
+
+/**
+ * The request's auth, set by `loadSession`, or null when nobody is logged in.
+ * @param {import('express').Request} req
+ * @returns {Auth | null}
+ */
+export function authOf(req) {
+  return /** @type {any} */ (req).auth ?? null;
+}
+
+/**
+ * Read one cookie from the Cookie header (no dependency needed for one cookie).
+ * @param {string | undefined} header
+ * @param {string} name
+ * @returns {string | null}
+ */
+export function readCookie(header, name) {
+  if (!header) return null;
+  for (const part of header.split(';')) {
+    const eq = part.indexOf('=');
+    if (eq === -1) continue;
+    if (part.slice(0, eq).trim() === name) {
+      try {
+        return decodeURIComponent(part.slice(eq + 1).trim());
+      } catch {
+        return null;
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Middleware: look up the session cookie and set `req.auth` (null when absent, expired, or the
+ * user was disabled or deleted, in which case the session is removed).
+ * @param {import('../db/sqlite.js').Db} db
+ * @returns {import('express').RequestHandler}
+ */
+export function loadSession(db) {
+  const sessions = sessionStore(db);
+  const users = usersRepo(db);
+  return (req, _res, next) => {
+    /** @type {Auth | null} */
+    let auth = null;
+    const session = sessions.load(readCookie(req.headers.cookie, SESSION_COOKIE));
+    if (session) {
+      const user = session.userId == null ? null : users.getById(session.userId);
+      if (session.userId != null && (!user || user.disabled)) {
+        sessions.destroy(session.id);
+      } else {
+        auth = {
+          session,
+          user,
+          role: session.role,
+          clubId: session.clubId,
+          eventId: session.eventId,
+        };
+      }
+    }
+    /** @type {any} */ (req).auth = auth;
+    next();
+  };
+}
+
+/** Middleware: 401 unless someone is logged in. @type {import('express').RequestHandler} */
+export function requireAuth(req, _res, next) {
+  if (!authOf(req)) {
+    next(new HttpError('unauthorized', 'Please log in'));
+    return;
+  }
+  next();
+}
+
+/**
+ * Middleware: 401 when not logged in, 403 without the permission. The club and event come from
+ * `:clubId` / `:eventId` route params, or from `resolve` for routes like `/users/:id` whose club
+ * is found from the record. `resolve` may throw an `HttpError` (for example not_found).
+ *
+ * @param {import('./permissions.js').Permission} permission
+ * @param {{ resolve?: (req: import('express').Request) => { clubId?: number | null, eventId?: number | null } }} [options]
+ * @returns {import('express').RequestHandler}
+ */
+export function requirePermission(permission, { resolve } = {}) {
+  return (req, _res, next) => {
+    const auth = authOf(req);
+    if (!auth) {
+      next(new HttpError('unauthorized', 'Please log in'));
+      return;
+    }
+    let scope;
+    try {
+      scope = resolve ? resolve(req) : scopeFromParams(req.params);
+    } catch (err) {
+      next(err);
+      return;
+    }
+    if (!can(auth, permission, scope)) {
+      next(new HttpError('forbidden', 'You do not have permission to do that'));
+      return;
+    }
+    next();
+  };
+}
+
+/** @param {Record<string, unknown>} params */
+function scopeFromParams(params) {
+  /** @type {{ clubId?: number, eventId?: number }} */
+  const scope = {};
+  if (params.clubId !== undefined) scope.clubId = Number(params.clubId);
+  if (params.eventId !== undefined) scope.eventId = Number(params.eventId);
+  return scope;
+}
