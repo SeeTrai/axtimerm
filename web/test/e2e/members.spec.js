@@ -112,7 +112,7 @@ test('import members from a spreadsheet: preview, remap, apply', async ({
   const last = testInfo.project.name === 'phone' ? 'Importphone' : 'Importdesk';
   await logInAsAdmin(page);
   await page.goto(`/c/${CLUB.shortName}/admin/members`);
-  await page.getByRole('link', { name: 'Import' }).click();
+  await page.getByRole('link', { name: 'Import', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Import members', level: 1 })).toBeVisible();
 
   const csv = [
