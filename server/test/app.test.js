@@ -70,7 +70,10 @@ test('errors thrown by routes use the conventions §5 shape', async (t) => {
     },
   });
 
-  const conflict = await fetch(`${base}/api/v1/conflict`, { method: 'POST' });
+  const conflict = await fetch(`${base}/api/v1/conflict`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+  });
   assert.equal(conflict.status, 409);
   assert.deepEqual(await conflict.json(), {
     error: { code: 'conflict', message: 'Car number 42 is taken', fields: { number: 'taken' } },
@@ -122,6 +125,30 @@ test('invalid and oversized JSON bodies are validation errors', async (t) => {
   const tooBig = await fetch(`${base}/api/v1/echo`, { method: 'POST', headers, body: big });
   assert.equal(tooBig.status, 413);
   assert.equal(/** @type {any} */ (await tooBig.json()).error.code, 'validation');
+});
+
+test('writes without a JSON content type are refused (CSRF protection)', async (t) => {
+  const { base } = await start(t, {
+    mountApi(api) {
+      api.post('/echo', (_req, res) => {
+        res.json({ ok: true });
+      });
+    },
+  });
+  const form = await fetch(`${base}/api/v1/echo`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: 'a=1',
+  });
+  assert.equal(form.status, 415);
+  assert.equal(/** @type {any} */ (await form.json()).error.code, 'validation');
+  const empty = await fetch(`${base}/api/v1/echo`, { method: 'POST' });
+  assert.equal(empty.status, 415);
+  const json = await fetch(`${base}/api/v1/echo`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json; charset=utf-8' },
+  });
+  assert.equal(json.status, 200);
 });
 
 test('serves the built web app with cache headers and an SPA fallback', async (t) => {

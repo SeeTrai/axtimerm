@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import { defineStore } from 'pinia';
+import { computed, ref } from 'vue';
+import { can as canDo } from '../../../server/src/auth/permissions.js';
+import * as authApi from '../api/auth.js';
+
+/** Who is logged in, and whether the install still needs its first-run setup. */
+export const useAuthStore = defineStore('auth', () => {
+  /** @type {import('vue').Ref<import('../api/auth.js').Me>} */
+  const me = ref({ user: null });
+  const needsSetup = ref(false);
+  const loaded = ref(false);
+  /** @type {Promise<void> | null} */
+  let loading = null;
+
+  const loggedIn = computed(() => Boolean(me.value.role));
+
+  /**
+   * Load setup status and the session once; later calls reuse the answer. A failed load isn't
+   * kept, so the next navigation tries again (a fresh install must still reach setup once the
+   * Wi-Fi is back).
+   */
+  function ensureLoaded() {
+    loading ??= (async () => {
+      try {
+        const [status, current] = await Promise.all([
+          authApi.fetchSetupStatus(),
+          authApi.fetchMe(),
+        ]);
+        needsSetup.value = status.needsSetup;
+        me.value = current;
+        loaded.value = true;
+      } catch {
+        // Server unreachable: treat as logged out for now; pages show their own connection errors.
+        me.value = { user: null };
+        loading = null;
+      }
+    })();
+    return loading;
+  }
+
+  /** The server said this session is gone (expired, or logged out from elsewhere). */
+  function sessionEnded() {
+    me.value = { user: null };
+  }
+
+  /** @param {Parameters<typeof authApi.login>[0]} credentials */
+  async function login(credentials) {
+    me.value = await authApi.login(credentials);
+  }
+
+  async function logout() {
+    await authApi.logout();
+    me.value = { user: null };
+  }
+
+  /** @param {Parameters<typeof authApi.runSetup>[0]} body */
+  async function setup(body) {
+    const result = await authApi.runSetup(body);
+    me.value = result.me;
+    needsSetup.value = false;
+    return result;
+  }
+
+  /** @param {Parameters<typeof authApi.changePassword>[0]} body */
+  async function changePassword(body) {
+    me.value = await authApi.changePassword(body);
+  }
+
+  /**
+   * Whether to show a control. The server checks again on every request.
+   * @param {import('../../../server/src/auth/permissions.js').Permission} permission
+   * @param {{ clubId?: number | null, eventId?: number | null }} [scope]
+   */
+  function can(permission, scope) {
+    const { role, clubId = null, eventId = null } = me.value;
+    return role ? canDo({ role, clubId, eventId }, permission, scope) : false;
+  }
+
+  return {
+    me,
+    needsSetup,
+    loaded,
+    loggedIn,
+    ensureLoaded,
+    sessionEnded,
+    login,
+    logout,
+    setup,
+    changePassword,
+    can,
+  };
+});
