@@ -88,6 +88,22 @@ test('errors thrown by routes use the conventions §5 shape', async (t) => {
   );
 });
 
+test('a route that fails after starting its response breaks the connection', async (t) => {
+  const { base } = await start(t, {
+    mountApi(api) {
+      api.get('/partial', async (_req, res) => {
+        res.write('first part of a long export');
+        throw new Error('export failed halfway');
+      });
+    },
+  });
+  // A truncated body that ends normally would look like a complete download.
+  await assert.rejects(async () => {
+    const res = await fetch(`${base}/api/v1/partial`);
+    await res.text();
+  });
+});
+
 test('invalid and oversized JSON bodies are validation errors', async (t) => {
   const { base } = await start(t, {
     mountApi(api) {

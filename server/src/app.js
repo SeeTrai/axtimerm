@@ -77,15 +77,17 @@ export function createApp({
      * @param {unknown} err
      * @param {import('express').Request} req
      * @param {import('express').Response} res
-     * @param {import('express').NextFunction} _next
+     * @param {import('express').NextFunction} next
      */
-    (err, req, res, _next) => {
+    (err, req, res, next) => {
       const { status, body } = toErrorResponse(err);
       if (status >= 500) {
         log.error(`${req.method} ${req.originalUrl} failed`, { err });
       }
       if (res.headersSent) {
-        res.end();
+        // Part of the body is already out. Express's default handler then destroys the socket,
+        // so the client sees a broken response instead of a truncated one that looks complete.
+        next(err);
         return;
       }
       res.status(status).json(body);

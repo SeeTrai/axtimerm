@@ -121,7 +121,10 @@ export async function startServer({ env = process.env, cwd = process.cwd(), stdo
  * @returns {string[]}
  */
 export function lanUrls(host, port, interfaces = networkInterfaces()) {
-  if (host !== '0.0.0.0' && host !== '::') return [`http://${host}:${port}`];
+  if (host !== '0.0.0.0' && host !== '::') {
+    // IPv6 literals need brackets in a URL: http://[::1]:3000
+    return [`http://${host.includes(':') ? `[${host}]` : host}:${port}`];
+  }
   const urls = [`http://localhost:${port}`];
   for (const list of Object.values(interfaces)) {
     for (const item of list ?? []) {
