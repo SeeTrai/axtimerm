@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <script setup>
 import { CalendarPlus } from '@lucide/vue';
-import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ApiError } from '../../api/client.js';
 import * as seasonsApi from '../../api/seasons.js';
@@ -26,26 +26,32 @@ const seasons = ref([]);
 /** @type {import('vue').Ref<import('../../api/seasons.js').ClassPreset[]>} */
 const presets = ref([]);
 
+// Switching clubs can overlap a slow load; only the newest load may write its results, and the
+// old club's seasons are cleared at once so they never show under the new club.
+let loadCount = 0;
 async function load() {
+  const count = ++loadCount;
   loading.value = true;
   error.value = '';
+  seasons.value = [];
   try {
     await clubs.load();
-    if (!club.value) return;
+    const target = club.value;
+    if (count !== loadCount || !target) return;
     const [list, presetList] = await Promise.all([
-      seasonsApi.listSeasons(club.value.id),
+      seasonsApi.listSeasons(target.id),
       seasonsApi.listClassPresets(),
     ]);
+    if (count !== loadCount) return;
     seasons.value = list.items;
     presets.value = presetList.items;
   } catch (err) {
-    error.value = err instanceof Error ? err.message : String(err);
+    if (count === loadCount) error.value = err instanceof Error ? err.message : String(err);
   } finally {
-    loading.value = false;
+    if (count === loadCount) loading.value = false;
   }
 }
-onMounted(load);
-watch(() => route.params.clubShort, load);
+watch(() => route.params.clubShort, load, { immediate: true });
 
 const POINTS_METHODS = { table: 'Points table', besttimediffpct: 'Best time %' };
 

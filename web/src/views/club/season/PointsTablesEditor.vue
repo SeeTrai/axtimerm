@@ -63,7 +63,7 @@ async function save() {
   <div class="stack">
     <p v-if="state.error" class="alert" role="alert">{{ state.error }}</p>
     <div class="boards">
-      <fieldset v-for="board in BOARDS" :key="board.key" class="board" :data-testid="`points-${board.key}`">
+      <fieldset v-for="board in BOARDS" :key="board.key" class="board" :disabled="state.busy" :data-testid="`points-${board.key}`">
         <legend>{{ board.title }}</legend>
         <ol v-if="draft[board.key].length > 0" class="positions">
           <li v-for="(_, i) in draft[board.key]" :key="i">
