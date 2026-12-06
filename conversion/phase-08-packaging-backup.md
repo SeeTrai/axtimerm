@@ -2,7 +2,7 @@
 
 **Goal:** a non-developer downloads one file, runs it on Windows, macOS, Linux or a Raspberry Pi, and reaches it from a phone. Data is easy to back up and restore.
 
-**Outcome you can demo:** on a fresh Pi with Raspberry Pi OS, download `axtime-linux-arm64`, run `./axtime install-service`, reboot, and open `http://axtime.local:3000` from a phone. Back up from the web UI and restore onto a Windows laptop.
+**Outcome you can demo:** on a fresh Pi with Raspberry Pi OS, download `axtime-linux-arm64`, run `./axtime install-service`, reboot, and open `http://axtime.local:5181` from a phone. Back up from the web UI and restore onto a Windows laptop.
 
 **Depends on:** Phases 0 (ADRs 001–002), 5 and 6. **rm reference:** `setup.js` and `SETUP.bat` (node-windows service), `lib/backupRestore.js`, `lib/upgrade.js` (auto-upgrade, dropped), `gulpfile.js` and `gulp.config.js` (old release packaging), views `backup`, `restore*`.
 

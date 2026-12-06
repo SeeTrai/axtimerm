@@ -27,7 +27,7 @@ Requirements: Node.js (version in `.node-version`; use [fnm](https://github.com/
 git clone https://github.com/SeeTrai/axtimerm.git
 cd axtimerm
 npm ci
-npm run dev      # server on :3000 and the Vite dev server with hot reload
+npm run dev      # server on :5181 and the Vite dev server with hot reload
 ```
 
 Useful scripts:

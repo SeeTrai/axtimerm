@@ -2,7 +2,7 @@
 
 **Goal:** everything spectators, drivers and announcers look at, plus result exports. At the end of this phase a club can run a real event start to finish on the new app. That's the **3.0.0-beta** milestone and the first field test.
 
-**Outcome you can demo:** at an event, drivers open `http://<laptop-ip>:3000` on their phones and see live results by class, PAX and overall; a TV shows the big timer display; the announcer has the run-by-run feed; after the event, the results are exported as CSV and a self-contained HTML page.
+**Outcome you can demo:** at an event, drivers open `http://<laptop-ip>:5181` on their phones and see live results by class, PAX and overall; a TV shows the big timer display; the announcer has the run-by-run feed; after the event, the results are exported as CSV and a self-contained HTML page.
 
 **Depends on:** Phase 4B (Phase 5 for hardware-driven displays, but every screen works with manual timing). **rm reference:** views `liveresults`, `event_leaderboard`, `announcer`, `event_oncourse`, `event_timerdisplay`, `event_chrono`, `report_event_results`, `event_exports`, `event_postresults`; `public/newlr.html`, `public/Results.html`, `public/tk.html`; scripts `liveresults.js`, `announcer.js`, `eventOncourse.js`, `eventChrono.js`, `timerdisplay.js`; `lib/data-export.js`; routes `/event/liveresults/:id`, `/event/results/:id`, `/event/leaderboard/:id` and `/export/:board/:type`, `/event/announcer/:id`, `/event/oncourse/:id`, `/event/chrono/:id`, `/api/event/:eid/reports/full`, `/api/event/export/:id`, `/api/announcer/:runid`.
 
