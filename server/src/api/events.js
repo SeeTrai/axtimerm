@@ -8,6 +8,7 @@ import { can } from '../auth/permissions.js';
 import { auditRepo } from '../db/repos/audit.js';
 import { clubsRepo } from '../db/repos/clubs.js';
 import { eventsRepo } from '../db/repos/events.js';
+import { participantsRepo } from '../db/repos/participants.js';
 import { runGroupsRepo } from '../db/repos/runGroups.js';
 import { seasonsRepo } from '../db/repos/seasons.js';
 import { HttpError } from './errors.js';
@@ -69,6 +70,7 @@ export function eventsRouter({ db, uploadsDir }) {
   const events = eventsRepo(db);
   const runGroups = runGroupsRepo(db);
   const audit = auditRepo(db);
+  const participants = participantsRepo(db);
 
   /** @param {import('express').Request} req */
   const actorOf = (req) => {
@@ -145,7 +147,8 @@ export function eventsRouter({ db, uploadsDir }) {
   });
 
   router.get('/events/:id', (req, res) => {
-    res.json({ event: withGroups(eventOf(req)) });
+    const event = eventOf(req);
+    res.json({ event: withGroups(event), counts: participants.countsByEvent(event.id) });
   });
 
   router.patch('/events/:id', manageEvent, (req, res) => {
@@ -235,7 +238,7 @@ export function eventsRouter({ db, uploadsDir }) {
             mayEnd
               ? `${live.name} is live now. Make this event live instead?`
               : `${live.name} is live now; it has to end first`,
-            { fields: { liveEventId: String(live.id) } },
+            { fields: { liveEventId: String(live.id), canReplace: mayEnd ? 'yes' : 'no' } },
           );
         }
       }

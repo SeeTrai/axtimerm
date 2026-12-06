@@ -31,6 +31,27 @@ export function participantsRepo(db) {
       );
     },
 
+    /**
+     * The event home counters.
+     * @param {number} eventId
+     * @returns {{ registered: number, checkedIn: number, teched: number, paid: number }}
+     */
+    countsByEvent(eventId) {
+      const row = db
+        .prepare(
+          `SELECT COUNT(*) AS registered, COALESCE(SUM(checked_in), 0) AS checked_in,
+             COALESCE(SUM(teched), 0) AS teched, COALESCE(SUM(paid), 0) AS paid
+           FROM participants WHERE event_id = ?`,
+        )
+        .get(eventId);
+      return {
+        registered: Number(row?.registered ?? 0),
+        checkedIn: Number(row?.checked_in ?? 0),
+        teched: Number(row?.teched ?? 0),
+        paid: Number(row?.paid ?? 0),
+      };
+    },
+
     /** How many event entries a member has. @param {number} memberId @returns {number} */
     countByMember(memberId) {
       return Number(

@@ -1,10 +1,13 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!-- The club's front page. Sections fill in as later phases land; until then they say when. -->
 <script setup>
-import { CalendarDays, ListOrdered, Settings, Trophy, UserCog, Users } from '@lucide/vue';
-import { computed, onMounted, ref } from 'vue';
+import { CalendarPlus, ListOrdered, Radio, Settings, Trophy, UserCog, Users } from '@lucide/vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
+import * as eventsApi from '../../api/events.js';
 import EmptyState from '../../components/EmptyState.vue';
+import { formatEventDate, splitByDate } from '../../eventForm.js';
+import { localDate } from '../../memberForm.js';
 import { useAuthStore } from '../../stores/auth.js';
 import { useClubsStore } from '../../stores/clubs.js';
 
@@ -21,13 +24,35 @@ const canManageMembers = computed(() =>
   club.value ? auth.can('members.manage', { clubId: club.value.id }) : false,
 );
 
-onMounted(async () => {
+const canManageEvents = computed(() =>
+  club.value ? auth.can('events.manage', { clubId: club.value.id }) : false,
+);
+
+/** @type {import('vue').Ref<import('../../api/events.js').Event[]>} */
+const events = ref([]);
+const eventsError = ref('');
+const showAllPast = ref(false);
+const PAST_SHOWN = 5;
+const byDate = computed(() => splitByDate(events.value, localDate(new Date())));
+const pastShown = computed(() =>
+  showAllPast.value ? byDate.value.past : byDate.value.past.slice(0, PAST_SHOWN),
+);
+
+async function load() {
   await clubs.load().catch(() => {});
   loaded.value = true;
-});
+  eventsError.value = '';
+  if (!club.value) return;
+  try {
+    events.value = (await eventsApi.listEvents(club.value.id)).items;
+  } catch (err) {
+    eventsError.value = err instanceof Error ? err.message : String(err);
+  }
+}
+onMounted(load);
+watch(() => route.params.clubShort, load);
 
 const SECTIONS = [
-  { title: 'Events', icon: CalendarDays, text: 'Event schedule, registration and results.', phase: 3 },
   { title: 'Leaderboard', icon: Trophy, text: 'Season points standings.', phase: 7 },
 ];
 </script>
@@ -38,7 +63,54 @@ const SECTIONS = [
       <RouterLink class="btn" to="/">Choose a club</RouterLink>
     </EmptyState>
     <template v-else-if="club">
-      <h1>{{ club.name }}</h1>
+      <div class="title-row">
+        <h1>{{ club.name }}</h1>
+        <RouterLink v-if="canManageEvents" class="btn btn-primary" :to="`/c/${club.shortName}/events/new`">
+          <CalendarPlus :size="18" aria-hidden="true" /> New event
+        </RouterLink>
+      </div>
+
+      <section class="stack" aria-labelledby="events-heading">
+        <h2 id="events-heading">Events</h2>
+        <p v-if="eventsError" class="alert" role="alert">{{ eventsError }}</p>
+        <EmptyState
+          v-else-if="events.length === 0"
+          title="No events yet"
+          :text="canManageEvents ? 'Create the first event of the season.' : 'Events will be listed here.'"
+        />
+        <template v-else>
+          <ul v-if="byDate.upcoming.length > 0" class="events" data-testid="upcoming-events">
+            <li v-for="(ev, i) in byDate.upcoming" :key="ev.id">
+              <RouterLink class="card event-link" :class="{ next: i === 0 }" :to="`/c/${club.shortName}/events/${ev.id}`">
+                <span class="event-name">{{ ev.name }}</span>
+                <span class="muted">{{ formatEventDate(ev.date) }}<template v-if="ev.locationName"> · {{ ev.locationName }}</template></span>
+                <span v-if="ev.isLive" class="live"><Radio :size="14" aria-hidden="true" /> Live</span>
+                <span v-else-if="i === 0" class="tag">Next event</span>
+              </RouterLink>
+            </li>
+          </ul>
+          <template v-if="byDate.past.length > 0">
+            <h3>Past events</h3>
+            <ul class="events" data-testid="past-events">
+              <li v-for="ev in pastShown" :key="ev.id">
+                <RouterLink class="card event-link" :to="`/c/${club.shortName}/events/${ev.id}`">
+                  <span class="event-name">{{ ev.name }}</span>
+                  <span class="muted">{{ formatEventDate(ev.date) }}</span>
+                  <span v-if="ev.isLive" class="live"><Radio :size="14" aria-hidden="true" /> Live</span>
+                </RouterLink>
+              </li>
+            </ul>
+            <button
+              v-if="byDate.past.length > PAST_SHOWN && !showAllPast"
+              class="btn-link"
+              type="button"
+              @click="showAllPast = true"
+            >
+              Show all {{ byDate.past.length }} past events
+            </button>
+          </template>
+        </template>
+      </section>
 
       <ul class="sections">
         <li v-for="section in SECTIONS" :key="section.title" class="card section" aria-disabled="true">
@@ -90,6 +162,48 @@ const SECTIONS = [
 </template>
 
 <style scoped>
+.title-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+}
+.events {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.event-link {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  align-items: baseline;
+  color: var(--color-text);
+  text-decoration: none;
+}
+.event-link:hover,
+.event-link.next {
+  border-color: var(--color-accent);
+}
+.event-name {
+  font-weight: 600;
+}
+.tag {
+  font-size: var(--font-size-1);
+  color: var(--color-accent);
+  font-weight: 600;
+}
+.live {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  font-size: var(--font-size-1);
+  color: var(--color-danger);
+  font-weight: 600;
+}
 .sections {
   display: grid;
   gap: var(--space-3);

@@ -43,6 +43,24 @@ export const routes = [
     meta: { layout: 'public', title: 'Club' },
   },
   {
+    path: '/c/:clubShort/events/new',
+    name: 'event-new',
+    component: () => import('./views/club/NewEventView.vue'),
+    meta: { layout: 'admin', title: 'New event', permission: 'events.manage' },
+  },
+  {
+    path: '/c/:clubShort/events/:id(\\d+)',
+    name: 'event-home',
+    component: () => import('./views/club/EventHomeView.vue'),
+    meta: { layout: 'public', title: 'Event' },
+  },
+  {
+    path: '/c/:clubShort/events/:id(\\d+)/setup',
+    name: 'event-setup',
+    component: () => import('./views/club/EventSetupView.vue'),
+    meta: { layout: 'admin', title: 'Event setup', permission: 'events.manage' },
+  },
+  {
     path: '/c/:clubShort/admin/settings',
     name: 'club-settings',
     component: () => import('./views/club/ClubSettingsView.vue'),

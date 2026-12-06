@@ -32,10 +32,11 @@ export function setUnauthorizedHandler(handler) {
  * @param {string} method
  * @param {string} path Relative to /api/v1, for example '/health'.
  * @param {unknown} [body]
- * @param {{ signal?: AbortSignal, fetch?: typeof fetch }} [options]
+ * @param {{ signal?: AbortSignal, fetch?: typeof fetch, file?: Blob }} [options] `file` sends a
+ *   file as the raw body instead of JSON.
  * @returns {Promise<any>}
  */
-export async function request(method, path, body, { signal, fetch: doFetch = fetch } = {}) {
+export async function request(method, path, body, { signal, fetch: doFetch = fetch, file } = {}) {
   /** @type {RequestInit} */
   const init = {
     method,
@@ -45,8 +46,18 @@ export async function request(method, path, body, { signal, fetch: doFetch = fet
   };
   // Every write is JSON, even without a body: the server refuses other content types as a CSRF
   // guard (phase-01 "Sessions").
-  if (method !== 'GET') init.headers = { ...init.headers, 'content-type': 'application/json' };
-  if (body !== undefined) init.body = JSON.stringify(body);
+  if (file) {
+    // Uploads send the file itself; the custom header is the server's CSRF check for them.
+    init.headers = {
+      ...init.headers,
+      'content-type': file.type || 'application/octet-stream',
+      'x-axtime-upload': '1',
+    };
+    init.body = file;
+  } else {
+    if (method !== 'GET') init.headers = { ...init.headers, 'content-type': 'application/json' };
+    if (body !== undefined) init.body = JSON.stringify(body);
+  }
 
   let res;
   /** @type {string} */
@@ -103,3 +114,11 @@ export const patch = (path, body, options) => request('PATCH', path, body, optio
 export const put = (path, body, options) => request('PUT', path, body, options);
 /** @param {string} path @param {{ signal?: AbortSignal }} [options] */
 export const del = (path, options) => request('DELETE', path, undefined, options);
+/**
+ * Send a file as the raw request body.
+ * @param {string} path
+ * @param {Blob} file
+ * @param {{ signal?: AbortSignal }} [options]
+ */
+export const upload = (path, file, options) =>
+  request('POST', path, undefined, { ...options, file });
