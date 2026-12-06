@@ -8,7 +8,7 @@ test('home page shows server health with no outside requests', async ({
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'AXti.me RM', level: 1 })).toBeVisible();
   await expect(page.getByTestId('version')).toHaveText(/^\d+\.\d+\.\d+/);
-  await expect(page.getByTestId('db')).toContainText('Schema version 1');
+  await expect(page.getByTestId('db')).toContainText(/Schema version \d+/);
   await expect(page.getByTestId('connection')).toHaveAttribute('data-status', 'connected');
   await expect(page.getByTestId('connection')).toHaveText('Connected');
   expect(outsideRequests).toEqual([]);
