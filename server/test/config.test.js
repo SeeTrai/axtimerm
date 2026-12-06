@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import assert from 'node:assert/strict';
+import { readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { test } from 'node:test';
+import { CONFIG_FILE_NAME, ConfigError, DEFAULTS, loadConfig } from '../src/config.js';
+import { tempDir } from './helpers/tmp.js';
+
+test('first run creates the config file with defaults in ./data', (t) => {
+  const cwd = tempDir(t);
+  const config = loadConfig({ env: {}, cwd });
+  assert.deepEqual(config, { ...DEFAULTS, dataDir: path.join(cwd, 'data') });
+  const written = JSON.parse(readFileSync(path.join(cwd, 'data', CONFIG_FILE_NAME), 'utf8'));
+  assert.deepEqual(written, DEFAULTS);
+});
+
+test('the config file overrides defaults and env vars override the file', (t) => {
+  const dataDir = tempDir(t);
+  writeFileSync(
+    path.join(dataDir, CONFIG_FILE_NAME),
+    JSON.stringify({ port: 8080, host: '127.0.0.1', logLevel: 'warn' }),
+  );
+  const env = { AXTIME_DATA_DIR: dataDir };
+  assert.deepEqual(loadConfig({ env }), {
+    port: 8080,
+    host: '127.0.0.1',
+    logLevel: 'warn',
+    dataDir,
+  });
+
+  const overridden = loadConfig({
+    env: { ...env, AXTIME_PORT: '80', AXTIME_HOST: '192.168.1.5', AXTIME_LOG_LEVEL: 'debug' },
+  });
+  assert.deepEqual(overridden, { port: 80, host: '192.168.1.5', logLevel: 'debug', dataDir });
+});
+
+test('a relative AXTIME_DATA_DIR resolves against the working folder', (t) => {
+  const cwd = tempDir(t);
+  const config = loadConfig({ env: { AXTIME_DATA_DIR: 'club-data' }, cwd });
+  assert.equal(config.dataDir, path.join(cwd, 'club-data'));
+});
+
+test('invalid settings fail with a readable message', async (t) => {
+  const cases = [
+    { name: 'port out of range', file: { port: 70000 }, env: {}, match: /port must be between/ },
+    {
+      name: 'unknown log level',
+      file: { logLevel: 'loud' },
+      env: {},
+      match: /logLevel must be one of/,
+    },
+    {
+      name: 'non-numeric env port',
+      file: {},
+      env: { AXTIME_PORT: 'abc' },
+      match: /AXTIME_PORT must be a number/,
+    },
+    {
+      name: 'bad env log level',
+      file: {},
+      env: { AXTIME_LOG_LEVEL: 'x' },
+      match: /AXTIME_LOG_LEVEL/,
+    },
+  ];
+  for (const c of cases) {
+    await t.test(c.name, (t) => {
+      const dataDir = tempDir(t);
+      writeFileSync(path.join(dataDir, CONFIG_FILE_NAME), JSON.stringify(c.file));
+      assert.throws(
+        () => loadConfig({ env: { AXTIME_DATA_DIR: dataDir, ...c.env } }),
+        (err) => err instanceof ConfigError && c.match.test(err.message),
+      );
+    });
+  }
+});
+
+test('a config file that is not JSON fails with the file name', (t) => {
+  const dataDir = tempDir(t);
+  writeFileSync(path.join(dataDir, CONFIG_FILE_NAME), '{ port: 3000 ');
+  assert.throws(
+    () => loadConfig({ env: { AXTIME_DATA_DIR: dataDir } }),
+    (err) => err instanceof ConfigError && err.message.includes(CONFIG_FILE_NAME),
+  );
+});

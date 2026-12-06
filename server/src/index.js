@@ -1,4 +1,121 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import { once } from 'node:events';
+import http from 'node:http';
+import { networkInterfaces } from 'node:os';
+import path from 'node:path';
+import { createApp } from './app.js';
+import { ConfigError, loadConfig } from './config.js';
+import { createLogger } from './log.js';
+import { VERSION } from './version.js';
 
-// The server boot sequence arrives in chunk P0.2.
-console.log('AXti.me RM server: nothing to run yet (chunk P0.2).');
+/**
+ * @typedef {object} RunningServer
+ * @property {import('./config.js').Config} config
+ * @property {import('./log.js').Logger} log
+ * @property {http.Server} server
+ * @property {number} port The port actually bound (useful when the config asks for 0).
+ * @property {() => Promise<void>} stop Graceful shutdown.
+ */
+
+/**
+ * Boot the server: config → logger → (db, P0.3) → Express app → HTTP server → (socket.io, P0.5)
+ * → listen.
+ *
+ * @param {object} [options]
+ * @param {Record<string, string | undefined>} [options.env]
+ * @param {string} [options.cwd]
+ * @param {{ write: (line: string) => unknown } | null} [options.stdout]
+ * @returns {Promise<RunningServer>}
+ */
+export async function startServer({ env = process.env, cwd = process.cwd(), stdout } = {}) {
+  const config = loadConfig({ env, cwd });
+  const log = createLogger({
+    level: config.logLevel,
+    file: path.join(config.dataDir, 'logs', 'axtime.log'),
+    stdout,
+  });
+  log.info(`AXti.me RM ${VERSION} starting on Node ${process.version}`, {
+    dataDir: config.dataDir,
+  });
+
+  const app = createApp({ log, version: VERSION });
+  const server = http.createServer(app);
+  server.listen(config.port, config.host);
+  try {
+    await once(server, 'listening');
+  } catch (err) {
+    log.error(`Cannot listen on ${config.host}:${config.port}`, { err });
+    log.close();
+    throw err;
+  }
+  const address = /** @type {import('node:net').AddressInfo} */ (server.address());
+
+  let stopping;
+  async function stop() {
+    stopping ??= (async () => {
+      log.info('Shutting down');
+      const closed = once(server, 'close');
+      server.close();
+      server.closeIdleConnections();
+      // Give in-flight requests a moment, then drop whatever is left.
+      const force = setTimeout(() => server.closeAllConnections(), 3000);
+      force.unref();
+      await closed;
+      clearTimeout(force);
+      log.info('Stopped');
+      log.close();
+    })();
+    return stopping;
+  }
+
+  return { config, log, server, port: address.port, stop };
+}
+
+/**
+ * URLs people can type on a phone or laptop to reach the server.
+ * @param {string} host The bind address.
+ * @param {number} port
+ * @param {ReturnType<typeof networkInterfaces>} [interfaces]
+ * @returns {string[]}
+ */
+export function lanUrls(host, port, interfaces = networkInterfaces()) {
+  if (host !== '0.0.0.0' && host !== '::') return [`http://${host}:${port}`];
+  const urls = [`http://localhost:${port}`];
+  for (const list of Object.values(interfaces)) {
+    for (const item of list ?? []) {
+      if (item.family === 'IPv4' && !item.internal) urls.push(`http://${item.address}:${port}`);
+    }
+  }
+  return urls;
+}
+
+async function main() {
+  let running;
+  try {
+    running = await startServer();
+  } catch (err) {
+    if (err instanceof ConfigError) {
+      console.error(`Configuration problem: ${err.message}`);
+    } else {
+      console.error(err);
+    }
+    process.exitCode = 1;
+    return;
+  }
+  const { config, log, port, stop } = running;
+  log.info('Open AXti.me RM at:');
+  for (const url of lanUrls(config.host, port)) log.info(`  ${url}`);
+
+  const onSignal = () => {
+    stop().then(
+      () => process.exit(0),
+      () => process.exit(1),
+    );
+  };
+  process.once('SIGINT', onSignal);
+  process.once('SIGTERM', onSignal);
+}
+
+if (import.meta.main) {
+  await main();
+}
