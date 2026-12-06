@@ -19,6 +19,8 @@ import {
 } from './schemas/members.js';
 import { parseBody } from './validate.js';
 
+const NAMES_MISSING = 'Choose the first name and last name columns';
+
 const SearchQuerySchema = v.object({
   q: v.optional(v.pipe(v.string(), v.maxLength(100, 'Use at most 100 characters')), ''),
   limit: v.optional(
@@ -261,15 +263,30 @@ export function membersRouter({ db }) {
           : new Set(used).size !== used.length
             ? 'Each field can only come from one column'
             : !used.includes('firstName') || !used.includes('lastName')
-              ? 'Choose the first name and last name columns'
+              ? NAMES_MISSING
               : '';
+    const typedMapping =
+      /** @type {(import('../domain/importers/memberCsv.js').ImportField | null)[]} */ (mapping);
+    // Headers we don't recognise leave the name columns unchosen. The preview still returns the
+    // columns so the person can pick them; nothing is planned or saved until they do.
+    if (mode === 'preview' && mappingProblem === NAMES_MISSING) {
+      res.json({
+        headers,
+        sample: dataRows[0],
+        separator,
+        mapping: typedMapping,
+        fields: IMPORT_FIELDS,
+        counts: { create: 0, update: 0, skip: 0 },
+        items: [],
+        mappingProblem,
+      });
+      return;
+    }
     if (mappingProblem) {
       throw new HttpError('validation', 'Please check the column mapping', {
         fields: { mapping: mappingProblem },
       });
     }
-    const typedMapping =
-      /** @type {(import('../domain/importers/memberCsv.js').ImportField | null)[]} */ (mapping);
 
     if (mode === 'preview') {
       const plan = planImport(dataRows, typedMapping, members.listAll(club.id));
