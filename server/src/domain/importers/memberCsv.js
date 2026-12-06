@@ -3,6 +3,8 @@
 // Member import: map spreadsheet columns to member fields, then work out what each row would do
 // (create a member, update one, or be skipped). Pure: the API applies the plan.
 
+import { MEMBER_LIMITS } from '../members/merge.js';
+
 /** @typedef {import('../members/merge.js').MergeableMember} MergeableMember */
 /** @typedef {import('../members/merge.js').MemberCar} MemberCar */
 /** @typedef {import('../members/merge.js').MemberAddress} MemberAddress */
@@ -281,7 +283,10 @@ export function readRow(cells, mapping) {
     ['phoneMobile', 'Mobile'],
   ])) {
     const number = raw[key];
-    if (number !== undefined) phones.push({ label, number });
+    // The same number in two columns (however it's written) is one phone.
+    if (number !== undefined && !phones.some((p) => phoneKey(p.number) === phoneKey(number))) {
+      phones.push({ label, number });
+    }
   }
 
   const hasAddress = ['street', 'city', 'state', 'postalCode', 'country'].some(
@@ -308,16 +313,20 @@ export function readRow(cells, mapping) {
       const parsed = Number(raw.carYear);
       if (Number.isInteger(parsed) && parsed >= 1900 && parsed <= 2100) year = parsed;
       else warnings.push(`Car year “${raw.carYear}” isn’t a year, so it was left out`);
-    } else if (model !== '') {
-      // One column with the whole car, as in AXware's "Car Model": '2019 Testmake Roadster'.
+    } else if (model !== '' && !mapping.includes('carYear') && !mapping.includes('carMake')) {
+      // One column with the whole car, as in AXware's "Car Model": '2019 Testmake Roadster'. Only
+      // when the file has no year or make column, and the make is only split off after a year, so
+      // a model like 'Model 3' stays whole.
       const split = splitCarYear(model);
-      year = split.year;
-      model = split.rest;
-    }
-    if (make === '' && raw.carYear === undefined && /\s/.test(model)) {
-      const [first, ...rest] = model.split(/\s+/);
-      make = first;
-      model = rest.join(' ');
+      if (split.year !== null && /\s/.test(split.rest)) {
+        const [first, ...rest] = split.rest.split(/\s+/);
+        year = split.year;
+        make = first;
+        model = rest.join(' ');
+      } else if (split.year !== null) {
+        year = split.year;
+        model = split.rest;
+      }
     }
     car = { year, make, model, color: raw.carColor ?? '', description: '' };
   }
@@ -355,13 +364,13 @@ const carKey = (car) => [car.year ?? '', car.make, car.model].map((p) => key(Str
 /** @param {string} number */
 const phoneKey = (number) => number.replace(/\D/g, '') || key(number);
 /** @param {MemberAddress} a */
-const addressKey = (a) => [a.street, a.city, a.postalCode].map(key).join('|');
+const addressKey = (a) => [a.street, a.city, a.region, a.postalCode, a.country].map(key).join('|');
 
 /**
  * What would change if this row were applied to an existing member, as the member's new values.
  * @param {MergeableMember} existing
  * @param {ImportedMember} row
- * @returns {{ changes: string[], update: Partial<MergeableMember> }}
+ * @returns {{ changes: string[], update: Partial<MergeableMember>, warnings: string[] }}
  */
 export function rowChanges(existing, row) {
   /** @type {string[]} */
@@ -375,30 +384,43 @@ export function rowChanges(existing, row) {
       /** @type {any} */ (update)[name] = value;
     }
   }
+  /** @type {string[]} */
+  const warnings = [];
   const phones = existing.contact.phones.map((p) => phoneKey(p.number));
-  const newPhones = row.phones.filter((p) => !phones.includes(phoneKey(p.number)));
+  const incomingPhones = row.phones.filter((p) => !phones.includes(phoneKey(p.number)));
+  // Only what fits within the member limits counts as a change; the rest is reported, so a
+  // re-import doesn't keep promising an update it can't save.
+  const newPhones = incomingPhones.slice(0, Math.max(0, MEMBER_LIMITS.phones - phones.length));
+  if (newPhones.length < incomingPhones.length) {
+    warnings.push(`Already has ${MEMBER_LIMITS.phones} phone numbers, so new ones were left out`);
+  }
   const addresses = existing.contact.addresses.map(addressKey);
-  const newAddress =
-    row.address && !addresses.includes(addressKey(row.address)) ? row.address : null;
+  let newAddress = row.address && !addresses.includes(addressKey(row.address)) ? row.address : null;
+  if (newAddress && addresses.length >= MEMBER_LIMITS.addresses) {
+    warnings.push(`Already has ${MEMBER_LIMITS.addresses} addresses, so the address was left out`);
+    newAddress = null;
+  }
   if (newPhones.length > 0 || newAddress) {
     if (newPhones.length > 0) changes.push('phone');
     if (newAddress) changes.push('address');
     update.contact = {
       ...existing.contact,
-      phones: [...existing.contact.phones, ...newPhones].slice(0, 5),
+      phones: [...existing.contact.phones, ...newPhones],
       addresses: newAddress
-        ? [...existing.contact.addresses, newAddress].slice(0, 5)
+        ? [...existing.contact.addresses, newAddress]
         : existing.contact.addresses,
     };
   }
-  if (
-    row.car &&
-    !existing.cars.some((car) => carKey(car) === carKey(/** @type {MemberCar} */ (row.car)))
-  ) {
-    changes.push('car');
-    update.cars = [...existing.cars, row.car].slice(0, 20);
+  const car = row.car;
+  if (car && !existing.cars.some((c) => carKey(c) === carKey(car))) {
+    if (existing.cars.length >= MEMBER_LIMITS.cars) {
+      warnings.push(`Already has ${MEMBER_LIMITS.cars} cars, so the car was left out`);
+    } else {
+      changes.push('car');
+      update.cars = [...existing.cars, car];
+    }
   }
-  return { changes, update };
+  return { changes, update, warnings };
 }
 
 /**
@@ -412,16 +434,20 @@ export function rowChanges(existing, row) {
  * @returns {{ items: ImportItem[], counts: { create: number, update: number, skip: number } }}
  */
 export function planImport(dataRows, mapping, existing) {
-  /** @type {Map<string, MergeableMember>} */
+  // Member numbers aren't unique in the database, so keep every member with each number.
+  /** @type {Map<string, MergeableMember[]>} */
   const byNumber = new Map();
   /** @type {Map<string, MergeableMember[]>} */
   const byName = new Map();
   for (const member of existing) {
-    if (member.clubMemberNo.trim() !== '') byNumber.set(key(member.clubMemberNo), member);
+    if (member.clubMemberNo.trim() !== '') {
+      const number = key(member.clubMemberNo);
+      byNumber.set(number, [...(byNumber.get(number) ?? []), member]);
+    }
     const name = `${key(member.firstName)} ${key(member.lastName)}`;
     byName.set(name, [...(byName.get(name) ?? []), member]);
   }
-  /** @type {Map<string, number>} line that first used a member id or new name */
+  /** @type {Map<string, number>} line that first used a member id, new name or member number */
   const seen = new Map();
   const counts = { create: 0, update: 0, skip: 0 };
 
@@ -446,24 +472,46 @@ export function planImport(dataRows, mapping, existing) {
       item.reason = error;
     } else {
       const number = member.fields.clubMemberNo;
-      const nameMatches = byName.get(`${key(member.firstName)} ${key(member.lastName)}`) ?? [];
+      const numberKey = number !== undefined ? `number:${key(number)}` : null;
+      const nameKey = `${key(member.firstName)} ${key(member.lastName)}`;
+      const nameMatches = byName.get(nameKey) ?? [];
+      const numberMatches = number !== undefined ? (byNumber.get(key(number)) ?? []) : [];
+      // A number shared by several members only identifies one of them if the name agrees.
+      const numberMatch =
+        numberMatches.length === 1
+          ? numberMatches[0]
+          : numberMatches.find((m) => `${key(m.firstName)} ${key(m.lastName)}` === nameKey);
       const match =
-        (number !== undefined ? byNumber.get(key(number)) : undefined) ??
-        (nameMatches.length === 1 ? nameMatches[0] : undefined);
+        numberMatch ??
+        (numberMatches.length > 1
+          ? undefined
+          : nameMatches.length === 1
+            ? nameMatches[0]
+            : undefined);
       const seenKey = match ? `id:${match.id}` : `name:${key(name)}`;
-      const firstLine = seen.get(seenKey);
+      const firstLine = seen.get(seenKey) ?? (numberKey ? seen.get(numberKey) : undefined);
       item.memberId = match ? match.id : null;
+      const reserve = () => {
+        seen.set(seenKey, line);
+        if (numberKey) seen.set(numberKey, line);
+      };
       if (firstLine !== undefined) {
-        item.reason = `Same driver as line ${firstLine}`;
+        item.reason =
+          seen.get(seenKey) !== undefined
+            ? `Same driver as line ${firstLine}`
+            : `Same member number as line ${firstLine}`;
+      } else if (!match && numberMatches.length > 1) {
+        item.reason = `${numberMatches.length} members have member number ${number}; merge them first`;
       } else if (!match && nameMatches.length > 1) {
         item.reason = `${nameMatches.length} members have this name; merge them first`;
       } else if (match) {
-        seen.set(seenKey, line);
-        const { changes } = rowChanges(match, member);
-        if (changes.length === 0) item.reason = 'Already up to date';
-        else Object.assign(item, { action: 'update', changes });
+        reserve();
+        const result = rowChanges(match, member);
+        item.warnings.push(...result.warnings);
+        if (result.changes.length === 0) item.reason = 'Already up to date';
+        else Object.assign(item, { action: 'update', changes: result.changes });
       } else {
-        seen.set(seenKey, line);
+        reserve();
         item.action = 'create';
       }
     }
