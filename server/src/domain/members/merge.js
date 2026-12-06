@@ -167,7 +167,7 @@ export function planMerge(keep, duplicates) {
     contact: {
       addresses: unique(
         all.flatMap((m) => m.contact.addresses).map((a) => ({ ...a })),
-        (a) => [a.street, a.city, a.postalCode].join('|'),
+        (a) => [a.street, a.city, a.region, a.postalCode, a.country].join('|'),
       ),
       phones: unique(
         all.flatMap((m) => m.contact.phones).map((p) => ({ ...p })),
