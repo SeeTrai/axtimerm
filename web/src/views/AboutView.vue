@@ -19,8 +19,8 @@ onMounted(async () => {
 
 <template>
   <section class="stack">
-    <h1>AXti.me RM</h1>
-    <p class="muted">Registration, timing and live results for autocross.</p>
+    <h1>About this server</h1>
+    <p class="muted">AXti.me RM: registration, timing and live results for autocross.</p>
 
     <div class="card" aria-live="polite">
       <h2 class="card-title">Server status</h2>

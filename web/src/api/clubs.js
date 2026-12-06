@@ -1,7 +1,27 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { get } from './client.js';
+import { get, patch, post } from './client.js';
 
 /** @typedef {{ id: number, name: string, shortName: string }} ClubSummary */
 
 /** @returns {Promise<{ items: ClubSummary[] }>} */
 export const listClubs = () => get('/clubs');
+
+/**
+ * @typedef {object} Club
+ * @property {number} id
+ * @property {string} name
+ * @property {string} shortName
+ * @property {boolean} uniqueNumberPerClass
+ * @property {number} defaultConePenaltyMs
+ */
+
+/** @typedef {{ name?: string, shortName?: string, defaultConePenaltyMs?: number, uniqueNumberPerClass?: boolean }} ClubChanges */
+
+/** @param {number} id @returns {Promise<{ club: Club }>} */
+export const getClub = (id) => get(`/clubs/${id}`);
+
+/** @param {ClubChanges} body @returns {Promise<{ club: Club }>} */
+export const createClub = (body) => post('/clubs', body);
+
+/** @param {number} id @param {ClubChanges} changes @returns {Promise<{ club: Club }>} */
+export const updateClub = (id, changes) => patch(`/clubs/${id}`, changes);

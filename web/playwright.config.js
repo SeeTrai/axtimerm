@@ -33,15 +33,23 @@ export default defineConfig({
     },
     {
       name: 'desktop',
-      testIgnore: /setup\.spec\.js$/,
+      testIgnore: /(setup|clubs)\.spec\.js$/,
       dependencies: ['setup'],
       use: { ...devices['Desktop Chrome'], launchOptions: { executablePath } },
     },
     {
       name: 'phone',
-      testIgnore: /setup\.spec\.js$/,
+      testIgnore: /(setup|clubs)\.spec\.js$/,
       dependencies: ['setup'],
       use: { ...devices['Pixel 7'], launchOptions: { executablePath } },
+    },
+    // Changes club settings and adds a second club, which would disturb the device projects'
+    // single-club expectations, so it runs once after them.
+    {
+      name: 'clubs',
+      testMatch: /clubs\.spec\.js$/,
+      dependencies: ['desktop', 'phone'],
+      use: { ...devices['Desktop Chrome'], launchOptions: { executablePath } },
     },
   ],
   webServer: {

@@ -27,9 +27,9 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 ## Routes
 | rm route | Methods | Replaced in | Status |
 |---|---|---|---|
-| `/` | GET | P1 | ☐ |
+| `/` | GET | P1.4 | ☑ |
 | `/admin/:clubname/dbupgrade` | GET/POST | Drop (auto-upgrade); notify-only in P8 | ☐ |
-| `/admin/:clubname/settings` | GET | P1 | ☐ |
+| `/admin/:clubname/settings` | GET | P1.4 | ☑ |
 | `/admin/:clubname/upgrade` | GET | Drop (auto-upgrade); notify-only in P8 | ☐ |
 | `/admin/hardware` | GET | P5 | ☐ |
 | `/api/:clubname/backup/cloud/:cloudKey` | GET | Drop (cloud backup) | ☐ |
@@ -38,13 +38,13 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/api/:clubname/members/export` | GET | P2 (members) | ☐ |
 | `/api/:clubname/members/numexists` | GET | P2 (members) | ☐ |
 | `/api/:clubname/restore` | POST | P8.5 | ☐ |
-| `/api/:clubname/settings` | POST | P1 | ☐ |
+| `/api/:clubname/settings` | POST | P1.4 | ☑ |
 | `/api/announcer/:runid` | GET | P6 | ☐ |
 | `/api/checkLatestVersion` | GET | Drop (auto-upgrade); notify-only in P8 | ☐ |
 | `/api/club/:clubname/events` | GET | P3 (events) | ☐ |
 | `/api/club/:clubname/getliveevent` | GET | P10 (live.axti.me); interim HTML export P6.6 | ☐ |
 | `/api/club/:clubname/importmsr` | POST | P11 | ☐ |
-| `/api/clubs` | GET | P1 | ☐ |
+| `/api/clubs` | GET | P1.4 | ☑ |
 | `/api/driver/:pid` | GET | P3 (registration) | ☐ |
 | `/api/drivercheckin/:eventid` | POST | P3 (registration) | ☐ |
 | `/api/driverinfo/:eventid` | GET | P3 (registration) | ☐ |
@@ -117,7 +117,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/club/:clubname/restore/local` | GET/POST | P8.5 | ☐ |
 | `/club/:clubname/restore/local/:filename` | GET | P8.5 | ☐ |
 | `/club/:clubname/season/:year` | GET | P2 (seasons/classes) | ☐ |
-| `/club/:clubname/settings` | GET/POST | P1 | ☐ |
+| `/club/:clubname/settings` | GET/POST | P1.4 | ☑ |
 | `/club/:clubname/upload` | GET | P9.5 (import past events: AXware/CSV), confirm need | ☐ |
 | `/club/:clubname/user` | GET/POST | P1.3 | ☑ |
 | `/club/:clubname/user/:username` | GET | P1.3 | ☑ |

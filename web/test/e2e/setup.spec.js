@@ -28,12 +28,12 @@ test('a fresh install runs the setup wizard, then logs out and back in', async (
   await expect(done).toContainText('http://');
 
   await page.getByRole('button', { name: 'Continue' }).click();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(`/c/${CLUB.shortName}`);
   await expect(page.getByTestId('user-name')).toHaveText(ADMIN.displayName);
 
   // The wizard can't be run twice.
   await page.goto('/setup');
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(`/c/${CLUB.shortName}`);
 
   await page.getByRole('button', { name: 'Log out' }).click();
   await expect(page.getByTestId('user-name')).toHaveCount(0);

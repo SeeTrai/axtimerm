@@ -51,6 +51,32 @@ export function clubsRepo(db) {
         .map((row) => /** @type {Club} */ (toClub(row)));
     },
 
+    /**
+     * Change club settings. Fields left undefined keep their value.
+     * @param {number} id
+     * @param {{ name?: string, shortName?: string, uniqueNumberPerClass?: boolean, defaultConePenaltyMs?: number }} changes
+     * @returns {Club | null}
+     */
+    update(id, { name, shortName, uniqueNumberPerClass, defaultConePenaltyMs }) {
+      db.prepare(
+        `UPDATE clubs SET
+           name = COALESCE(?, name),
+           short_name = COALESCE(?, short_name),
+           unique_number_per_class = COALESCE(?, unique_number_per_class),
+           default_cone_penalty_ms = COALESCE(?, default_cone_penalty_ms),
+           updated_at = ?
+         WHERE id = ?`,
+      ).run(
+        name ?? null,
+        shortName ?? null,
+        uniqueNumberPerClass === undefined ? null : uniqueNumberPerClass ? 1 : 0,
+        defaultConePenaltyMs ?? null,
+        db.clock(),
+        id,
+      );
+      return this.getById(id);
+    },
+
     /** @returns {number} */
     count() {
       return Number(db.prepare('SELECT COUNT(*) AS n FROM clubs').get()?.n ?? 0);
