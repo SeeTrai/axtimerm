@@ -34,9 +34,9 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/admin/hardware` | GET | P5 | ☐ |
 | `/api/:clubname/backup/cloud/:cloudKey` | GET | Drop (cloud backup) | ☐ |
 | `/api/:clubname/liveevent/login/:role` | POST | P10 (live.axti.me); interim HTML export P6.6 | ☐ |
-| `/api/:clubname/members` | GET | P2 (members) | ☐ |
-| `/api/:clubname/members/export` | GET | P2 (members) | ☐ |
-| `/api/:clubname/members/numexists` | GET | P2 (members) | ☐ |
+| `/api/:clubname/members` | GET | P2.4 | ☑ |
+| `/api/:clubname/members/export` | GET | P2.4 | ☑ |
+| `/api/:clubname/members/numexists` | GET | P2.4 | ☑ |
 | `/api/:clubname/restore` | POST | P8.5 | ☐ |
 | `/api/:clubname/settings` | POST | P1.4 | ☑ |
 | `/api/announcer/:runid` | GET | P6 | ☐ |
@@ -48,7 +48,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/api/driver/:pid` | GET | P3 (registration) | ☐ |
 | `/api/drivercheckin/:eventid` | POST | P3 (registration) | ☐ |
 | `/api/driverinfo/:eventid` | GET | P3 (registration) | ☐ |
-| `/api/drivers/:clubname` | GET | P2 (members) | ☐ |
+| `/api/drivers/:clubname` | GET | P2.4 | ☑ |
 | `/api/event/:eid/participants` | GET | P3 (registration) | ☐ |
 | `/api/event/:eid/recalcEvent` | GET | P4B | ☐ |
 | `/api/event/:eid/reports/full` | GET | P6 | ☐ |
@@ -75,8 +75,8 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/api/hardware/start` | GET | P5 | ☐ |
 | `/api/initclasses/:clubname` | GET | P2.2 | ☑ |
 | `/api/liveevent/login` | POST | P10 (live.axti.me); interim HTML export P6.6 | ☐ |
-| `/api/member/:id` | POST | P2 (members) | ☐ |
-| `/api/membermerge` | POST | P2 (members) | ☐ |
+| `/api/member/:id` | POST | P2.4 | ☑ |
+| `/api/membermerge` | POST | P2.4 | ☑ |
 | `/api/participants/:eventid` | POST | P3 (registration) | ☐ |
 | `/api/participants/:pid` | DELETE | P3 (registration) | ☐ |
 | `/api/registration/:eventid` | GET | P3 (registration) | ☐ |

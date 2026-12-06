@@ -91,7 +91,8 @@ export function requireAuth(req, _res, next) {
  * `:clubId` / `:eventId` route params, or from `resolve` for routes like `/users/:id` whose club
  * is found from the record. `resolve` may throw an `HttpError` (for example not_found).
  *
- * @param {import('./permissions.js').Permission} permission
+ * @param {import('./permissions.js').Permission | import('./permissions.js').Permission[]} permission
+ *   One permission, or a list of which any one is enough.
  * @param {{ resolve?: (req: import('express').Request) => { clubId?: number | null, eventId?: number | null } }} [options]
  * @returns {import('express').RequestHandler}
  */
@@ -109,7 +110,8 @@ export function requirePermission(permission, { resolve } = {}) {
       next(err);
       return;
     }
-    if (!can(auth, permission, scope)) {
+    const wanted = Array.isArray(permission) ? permission : [permission];
+    if (!wanted.some((perm) => can(auth, perm, scope))) {
       next(new HttpError('forbidden', 'You do not have permission to do that'));
       return;
     }

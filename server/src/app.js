@@ -8,6 +8,7 @@ import { authRouter } from './api/auth.js';
 import { clubsRouter } from './api/clubs.js';
 import { errorBody, HttpError } from './api/errors.js';
 import { healthRouter } from './api/health.js';
+import { membersRouter } from './api/members.js';
 import { seasonsRouter } from './api/seasons.js';
 import { setupRouter } from './api/setup.js';
 import { usersRouter } from './api/users.js';
@@ -83,6 +84,7 @@ export function createApp({
     api.use(clubsRouter({ db }));
     api.use(usersRouter({ db }));
     api.use(seasonsRouter({ db }));
+    api.use(membersRouter({ db }));
   }
   mountApi?.(api);
   app.use('/api/v1', api);
