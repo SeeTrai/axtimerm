@@ -76,11 +76,13 @@ export function authResolver(db) {
       sessions.destroy(session.id);
       return null;
     }
+    // A user's role and club come from the user record, so a demotion or a move to another club
+    // takes effect on the next request. Worker sessions have no user; theirs come from the session.
     return {
       session,
       user,
-      role: session.role,
-      clubId: session.clubId,
+      role: user ? user.role : session.role,
+      clubId: user ? user.clubId : session.clubId,
       eventId: session.eventId,
     };
   };
@@ -115,6 +117,13 @@ export function requirePermission(permission, { resolve } = {}) {
     let scope;
     try {
       scope = resolve ? resolve(req) : scopeFromParams(req.params);
+      // An event alone doesn't say whose it is: without its club, a user of another club would
+      // pass. Event routes must resolve the event's club; fail closed if one doesn't.
+      if (scope.eventId != null && scope.clubId === undefined) {
+        throw new Error(
+          `requirePermission on ${req.route?.path ?? req.path} needs the event's club`,
+        );
+      }
     } catch (err) {
       next(err);
       return;
