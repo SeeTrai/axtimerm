@@ -39,6 +39,25 @@ test('tokens, small borders, layout widths and opt-outs pass', () => {
   assert.deepEqual(lines(css), []);
 });
 
+test('case, fractions, signs, percentages and layout do not slip past', () => {
+  const css = [
+    '.a { color: #fff; }', // 1: one-line rule
+    '.b {',
+    '  background:', // 3: value on the next line
+    '    rgb(0 0 0);',
+    '  color: RED;', // 5
+    '  border-color: RGB(255 0 0);', // 6
+    '  width: 4.5px;', // 7
+    '  padding: 5%;', // 8
+    '  font-size: 5vw;', // 9
+    '  margin-top: -2rem;', // 10
+    '  margin-left: -1px; /* tokens-ok: optical alignment */',
+    '  border: 0.5px solid var(--color-border);',
+    '}',
+  ].join('\n');
+  assert.deepEqual(lines(css), [1, 3, 5, 6, 7, 8, 9, 10]);
+});
+
 test('styleBlocks finds every <style> block in a .vue file with its line offset', () => {
   const vue =
     '<template>\n  <a href="#abc" />\n</template>\n\n<style scoped>\n.x { color: red; }\n</style>\n';
