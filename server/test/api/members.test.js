@@ -318,7 +318,6 @@ test('import: bad files and mappings are refused', async (t) => {
     [{ csv, mapping: ['firstName'] }, 'mapping'],
     [{ csv, mapping: ['firstName', 'shoeSize'] }, 'mapping'],
     [{ csv, mapping: ['firstName', 'firstName'] }, 'mapping'],
-    [{ csv: 'Number,Class\n1,SS' }, 'mapping'],
   ];
   for (const [body, field] of cases) {
     const res = await reg.post(path, body);
@@ -326,6 +325,18 @@ test('import: bad files and mappings are refused', async (t) => {
     assert.ok(res.body.error.fields[/** @type {string} */ (field)], JSON.stringify(res.body));
   }
   assert.equal((await reg.post(`${path}?mode=later`, { csv })).status, 400);
+
+  // Unfamiliar headers: the preview still shows the columns so the names can be chosen, but
+  // nothing can be applied until they are.
+  const unknown = { csv: 'Driver first,Driver last\nAvery,Sample' };
+  const preview = await reg.post(`${path}?mode=preview`, unknown);
+  assert.equal(preview.status, 200);
+  assert.deepEqual(preview.body.headers, ['Driver first', 'Driver last']);
+  assert.deepEqual(preview.body.items, []);
+  assert.equal(preview.body.mappingProblem, 'Choose the first name and last name columns');
+  const apply = await reg.post(`${path}?mode=apply`, unknown);
+  assert.equal(apply.status, 400);
+  assert.ok(apply.body.error.fields.mapping);
 });
 
 test('import: apply saves every row or none', async (t) => {

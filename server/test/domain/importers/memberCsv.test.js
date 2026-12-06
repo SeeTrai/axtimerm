@@ -250,10 +250,95 @@ test('rowChanges only adds new phones, addresses and cars, and keeps the limits'
     ['555-0199', '1 Test Lane', '2019 Testmake Roadster'],
     ['phone', 'street', 'carModel'],
   );
-  const { changes, update } = rowChanges(member, row);
-  assert.deepEqual(changes, ['phone', 'address', 'car']);
+  const { changes, update, warnings } = rowChanges(member, row);
+  // A sixth phone doesn't fit: it is reported, not counted as a change that is never saved.
+  assert.deepEqual(changes, ['address', 'car']);
+  assert.deepEqual(warnings, ['Already has 5 phone numbers, so new ones were left out']);
   assert.equal(update.contact?.phones.length, 5, 'at most five phones');
   assert.equal(update.contact?.notes, 'keep');
   assert.equal(update.contact?.addresses[0].street, '1 Test Lane');
   assert.equal(update.cars?.length, 1);
+});
+
+test('rowChanges reports a full address list and car list instead of a change', () => {
+  const address = (/** @type {number} */ i) => ({
+    label: '',
+    street: `${i} Test Lane`,
+    city: '',
+    region: '',
+    postalCode: '',
+    country: '',
+  });
+  const member = existing({
+    contact: { addresses: [1, 2, 3, 4, 5].map(address), phones: [], notes: '' },
+    cars: Array.from({ length: 20 }, (_, i) => ({
+      year: 2000 + i,
+      make: 'Testmake',
+      model: 'Roadster',
+      color: '',
+      description: '',
+    })),
+  });
+  const { member: row } = readRow(['9 Test Lane', '2024 Testmake Coupe'], ['street', 'carModel']);
+  const { changes, warnings } = rowChanges(member, row);
+  assert.deepEqual(changes, []);
+  assert.equal(warnings.length, 2);
+});
+
+test('readRow keeps one of a repeated phone number', () => {
+  const { member } = readRow(['555-0100', '(555) 0100'], ['phoneHome', 'phoneMobile']);
+  assert.deepEqual(member.phones, [{ label: 'Home', number: '555-0100' }]);
+});
+
+test('readRow only splits a whole-car column when there are no year or make columns', () => {
+  const car = (/** @type {string[]} */ cells, /** @type {any[]} */ mapping) =>
+    readRow(cells, mapping).member.car;
+  assert.deepEqual(car(['Testmake', '86 GT', ''], ['carMake', 'carModel', 'carYear']), {
+    year: null,
+    make: 'Testmake',
+    model: '86 GT',
+    color: '',
+    description: '',
+  });
+  assert.deepEqual(car(['Model 3'], ['carModel']), {
+    year: null,
+    make: '',
+    model: 'Model 3',
+    color: '',
+    description: '',
+  });
+  assert.deepEqual(car(['2019 Testmake Roadster'], ['carModel']), {
+    year: 2019,
+    make: 'Testmake',
+    model: 'Roadster',
+    color: '',
+    description: '',
+  });
+});
+
+test('planImport handles shared member numbers and numbers repeated within the file', () => {
+  const members = [
+    existing({ id: 1, firstName: 'Avery', lastName: 'Sample', clubMemberNo: '42' }),
+    existing({ id: 2, firstName: 'Robin', lastName: 'Sample', clubMemberNo: '42' }),
+  ];
+  const mapping = /** @type {any} */ (['firstName', 'lastName', 'clubMemberNo', 'email']);
+  const { items } = planImport(
+    [
+      ['Casey', 'Sample', '42', 'casey@example.test'],
+      ['Robin', 'Sample', '42', 'robin@example.test'],
+      ['Jo', 'Newcomer', '77', ''],
+      ['Joe', 'Newcomer', '77', ''],
+    ],
+    mapping,
+    members,
+  );
+  assert.deepEqual(
+    items.map((i) => [i.action, i.memberId, i.reason]),
+    [
+      ['skip', null, '2 members have member number 42; merge them first'],
+      ['update', 2, ''],
+      ['create', null, ''],
+      ['skip', null, 'Same member number as line 4'],
+    ],
+  );
 });
