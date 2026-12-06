@@ -70,13 +70,14 @@ export function loadSession(db) {
  * Turn a Cookie header into who is asking (or null). Shared by HTTP requests and socket joins.
  * A session whose user was disabled or deleted is removed.
  * @param {import('../db/sqlite.js').Db} db
- * @returns {(cookieHeader: string | undefined) => Auth | null}
+ * @returns {(cookieHeader: string | undefined, options?: { touch?: boolean }) => Auth | null}
+ *   `touch: false` checks the session without sliding its expiry.
  */
 export function authResolver(db) {
   const sessions = sessionStore(db);
   const users = usersRepo(db);
-  return (cookieHeader) => {
-    const session = sessions.load(readCookie(cookieHeader, SESSION_COOKIE));
+  return (cookieHeader, options) => {
+    const session = sessions.load(readCookie(cookieHeader, SESSION_COOKIE), options);
     if (!session) return null;
     const user = session.userId == null ? null : users.getById(session.userId);
     if (session.userId != null && (!user || user.disabled)) {

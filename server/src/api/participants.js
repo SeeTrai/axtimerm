@@ -255,8 +255,9 @@ export function participantsRouter({ db, hub }) {
         participants.getById(id)
       );
     });
-    hub.publish(event.id, STREAMS.REG, EVENTS.REG_UPSERT, { participant });
-    res.status(201).json({ participant });
+    // `seq` lets the client tell whether the live stream already brought something newer.
+    const seq = hub.publish(event.id, STREAMS.REG, EVENTS.REG_UPSERT, { participant });
+    res.status(201).json({ participant, seq });
   });
 
   router.get('/events/:id/car-number-check', onEvent, (req, res) => {
@@ -291,7 +292,12 @@ export function participantsRouter({ db, hub }) {
       /** @type {import('../db/repos/participants.js').ParticipantFields} */
       const update = { ...changes };
       let className = current.className;
-      if (changes.className !== undefined) {
+      // Edit forms send the class every time. Only a real change re-snapshots: the season's
+      // index or flags may have changed since registration, and an unrelated edit (paid, notes)
+      // must not quietly move this entry to the new values or fail because the class was removed.
+      if (changes.className?.trim().toUpperCase() === current.className.toUpperCase()) {
+        delete update.className;
+      } else if (changes.className !== undefined) {
         // A class change copies the class details again. Results are recalculated from Phase 4.
         const snapshot = classSnapshot(classOf(event, changes.className));
         Object.assign(update, snapshot);
@@ -320,8 +326,8 @@ export function participantsRouter({ db, hub }) {
       });
       return { participant: updated, eventId: event.id };
     });
-    hub.publish(eventId, STREAMS.REG, EVENTS.REG_UPSERT, { participant });
-    res.json({ participant });
+    const seq = hub.publish(eventId, STREAMS.REG, EVENTS.REG_UPSERT, { participant });
+    res.json({ participant, seq });
   });
 
   // TODO(P4B): refuse once the driver has finished runs, unless `?force=1` by events.manage
@@ -345,8 +351,8 @@ export function participantsRouter({ db, hub }) {
       });
       return { id: current.id, eventId: event.id };
     });
-    hub.publish(eventId, STREAMS.REG, EVENTS.REG_REMOVE, { id });
-    res.status(204).end();
+    const seq = hub.publish(eventId, STREAMS.REG, EVENTS.REG_REMOVE, { id });
+    res.json({ id, seq });
   });
 
   return router;

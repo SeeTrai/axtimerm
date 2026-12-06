@@ -58,10 +58,33 @@ export function attachRealtime(httpServer, { log, version, clock = Date.now, db,
     allowRequest: (req, callback) => callback(null, isSameOrigin(req)),
   });
 
-  hub?.attach(io);
   const resolveAuth = db ? authResolver(db) : () => null;
   const events = db ? eventsRepo(db) : null;
   const streams = db ? streamDefs(db) : {};
+
+  /**
+   * Why a socket may not have a stream of this event, or null when it may.
+   * @param {import('socket.io').Socket} socket
+   * @param {StreamDef} def
+   * @param {{ id: number, clubId: number }} event
+   * @param {{ touch?: boolean }} [options]
+   * @returns {string | null}
+   */
+  function refusal(socket, def, event, options) {
+    // The cookie comes from the handshake; logging in or out reconnects the socket (web
+    // realtime/socket.js), and an expired or revoked session no longer resolves.
+    const auth = resolveAuth(socket.request.headers.cookie, options);
+    const scope = { clubId: event.clubId, eventId: event.id };
+    if (def.permissions.some((perm) => can(auth, perm, scope))) return null;
+    return auth ? 'forbidden' : 'unauthorized';
+  }
+
+  hub?.attach(io, (eventId, stream) => {
+    const def = Object.hasOwn(streams, stream) ? streams[stream] : undefined;
+    const event = events?.getById(eventId);
+    if (!def || !event) return () => 'not_found';
+    return (socket) => refusal(socket, def, event, { touch: false });
+  });
 
   io.on('connection', (socket) => {
     log.debug(`socket connected ${socket.id}`, { address: socket.handshake.address });
@@ -74,18 +97,20 @@ export function attachRealtime(httpServer, { log, version, clock = Date.now, db,
     socket.on(EVENTS.STREAM_JOIN, (request, ack) => {
       const reply = typeof ack === 'function' ? ack : () => {};
       const { eventId, stream, seq } = request ?? {};
-      const def = typeof stream === 'string' ? streams[stream] : undefined;
+      // Own properties only: `toString` or `__proto__` would otherwise find an inherited value.
+      const def =
+        typeof stream === 'string' && Object.hasOwn(streams, stream) ? streams[stream] : undefined;
       const event = Number.isInteger(eventId) ? events?.getById(eventId) : null;
       if (!def || !event || !hub) {
         reply({ ok: false, error: 'not_found' });
         return;
       }
-      // The cookie is read again on every join: logging in or out changes it, and a session can
-      // expire while the socket stays open.
-      const auth = resolveAuth(socket.request.headers.cookie);
-      const scope = { clubId: event.clubId, eventId: event.id };
-      if (!def.permissions.some((perm) => can(auth, perm, scope))) {
-        reply({ ok: false, error: auth ? 'forbidden' : 'unauthorized' });
+      // Checked again on every join, since a session can expire while the socket stays open.
+      const error = refusal(socket, def, event);
+      if (error) {
+        // A refused rejoin also ends any earlier subscription to the same stream.
+        socket.leave(roomFor(event.id, stream));
+        reply({ ok: false, error });
         return;
       }
       socket.join(roomFor(event.id, stream));

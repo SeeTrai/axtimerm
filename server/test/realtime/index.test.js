@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { io as connect } from 'socket.io-client';
 import { hashPassword } from '../../src/auth/password.js';
+import { sessionStore, tokenToId } from '../../src/auth/sessions.js';
 import { EVENTS, STREAMS } from '../../src/realtime/events.js';
 import { isSameOrigin } from '../../src/realtime/index.js';
 import { VERSION } from '../../src/version.js';
@@ -227,4 +228,89 @@ test('rejoining with the current seq skips the snapshot; a stale seq gets one', 
   const [snapshot] = await init;
   assert.equal(snapshot.items.length, 1);
   assert.equal(snapshot.items[0].carNumber, '3');
+});
+
+test('inherited property names are unknown streams, not a crash', async (t) => {
+  const { url, event } = await regSetup(t);
+  const anonymous = client(t, url);
+  await waitFor(anonymous, 'connect');
+  for (const stream of ['toString', 'constructor', '__proto__', 'hasOwnProperty']) {
+    const reply = await anonymous.timeout(2000).emitWithAck(EVENTS.STREAM_JOIN, {
+      eventId: event.id,
+      stream,
+    });
+    assert.deepEqual(reply, { ok: false, error: 'not_found' }, stream);
+  }
+  // Still serving.
+  const pong = await anonymous.timeout(2000).emitWithAck(EVENTS.SYSTEM_PING);
+  assert.equal(typeof pong.serverTime, 'number');
+});
+
+test('a revoked session stops getting registration updates', async (t) => {
+  const { url, db, event, regCookie, reg } = await regSetup(t);
+  const tablet = client(t, url, { extraHeaders: { cookie: regCookie } });
+  await waitFor(tablet, 'connect');
+  const joined = await tablet.timeout(2000).emitWithAck(EVENTS.STREAM_JOIN, {
+    eventId: event.id,
+    stream: STREAMS.REG,
+  });
+  assert.equal(joined.ok, true);
+  /** @type {string[]} */
+  const got = [];
+  tablet.on(EVENTS.REG_UPSERT, () => got.push('upsert'));
+
+  // Logged out elsewhere (or expired, or the user was disabled): the session row is gone.
+  sessionStore(db).destroy(tokenToId(regCookie.split('=')[1]));
+  const closed = waitFor(tablet, EVENTS.STREAM_CLOSED);
+  const created = await reg.post(`/events/${event.id}/participants`, {
+    firstName: 'Cy',
+    lastName: 'Tester',
+    carNumber: '9',
+    className: 'SS',
+  });
+  assert.equal(created.status, 201);
+  const [message] = await closed;
+  assert.deepEqual(message, { eventId: event.id, stream: STREAMS.REG, error: 'unauthorized' });
+
+  // Out of the room for good: the next change doesn't arrive either.
+  await reg.post(`/events/${event.id}/participants`, {
+    firstName: 'Di',
+    lastName: 'Tester',
+    carNumber: '10',
+    className: 'SS',
+  });
+  const pong = await tablet.timeout(2000).emitWithAck(EVENTS.SYSTEM_PING);
+  assert.equal(typeof pong.serverTime, 'number');
+  assert.deepEqual(got, []);
+});
+
+test('a refused rejoin also ends the earlier subscription', async (t) => {
+  const { url, db, club, event, reg } = await regSetup(t);
+  const tabletCookie = await cookieFor(url, db, { role: 'tech_inspector', clubId: club.id });
+  const tablet = client(t, url, { extraHeaders: { cookie: tabletCookie } });
+  await waitFor(tablet, 'connect');
+  const joined = await tablet.timeout(2000).emitWithAck(EVENTS.STREAM_JOIN, {
+    eventId: event.id,
+    stream: STREAMS.REG,
+  });
+  assert.equal(joined.ok, true);
+  sessionStore(db).destroy(tokenToId(tabletCookie.split('=')[1]));
+  const refused = await tablet.timeout(2000).emitWithAck(EVENTS.STREAM_JOIN, {
+    eventId: event.id,
+    stream: STREAMS.REG,
+  });
+  assert.deepEqual(refused, { ok: false, error: 'unauthorized' });
+  /** @type {string[]} */
+  const got = [];
+  tablet.on(EVENTS.REG_UPSERT, () => got.push('upsert'));
+  tablet.on(EVENTS.STREAM_CLOSED, () => got.push('closed'));
+  await reg.post(`/events/${event.id}/participants`, {
+    firstName: 'Ed',
+    lastName: 'Tester',
+    carNumber: '11',
+    className: 'SS',
+  });
+  const pong = await tablet.timeout(2000).emitWithAck(EVENTS.SYSTEM_PING);
+  assert.equal(typeof pong.serverTime, 'number');
+  assert.deepEqual(got, []);
 });
