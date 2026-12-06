@@ -39,7 +39,7 @@ watch(
   color: var(--color-text);
 }
 .app-dialog::backdrop {
-  background: rgb(0 0 0 / 0.45);
+  background: var(--color-backdrop);
 }
 h2 {
   margin-top: 0;

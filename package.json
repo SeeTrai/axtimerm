@@ -21,9 +21,10 @@
     "lint": "biome check .",
     "format": "biome check --write .",
     "typecheck": "tsc -p server/jsconfig.json && tsc -p server/src/domain/jsconfig.json && tsc -p web/jsconfig.json",
-    "check": "npm run lint && npm run check:spdx && npm run typecheck && npm test && npm run check:licenses",
+    "check": "npm run lint && npm run check:spdx && npm run check:tokens && npm run typecheck && npm test && npm run check:licenses",
     "check:licenses": "node scripts/check-licenses.js",
-    "check:spdx": "node scripts/check-spdx.js"
+    "check:spdx": "node scripts/check-spdx.js",
+    "check:tokens": "node scripts/check-css-tokens.js"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",

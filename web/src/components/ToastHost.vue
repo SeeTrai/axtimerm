@@ -48,7 +48,7 @@ const ICONS = { info: Info, success: CircleCheck, error: CircleAlert };
   border-left: 4px solid var(--color-focus);
   border-radius: var(--radius-2);
   background: var(--color-surface);
-  box-shadow: 0 4px 16px rgb(0 0 0 / 0.15);
+  box-shadow: var(--shadow-2);
   pointer-events: auto;
 }
 .toast-success {
