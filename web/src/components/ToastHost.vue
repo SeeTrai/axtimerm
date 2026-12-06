@@ -59,5 +59,8 @@ const ICONS = { info: Info, success: CircleCheck, error: CircleAlert };
 }
 .toast-message {
   flex: 1;
+  /* Long unbroken text (a 40-character username) wraps instead of pushing Dismiss away. */
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 </style>
