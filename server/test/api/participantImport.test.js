@@ -65,12 +65,33 @@ test('import preview: permissions, validation and the plan', async (t) => {
   const reg = await loginAs('reg');
   assert.equal((await reg.post(path, { csv: '' })).status, 400);
   assert.equal((await reg.post(path, { csv: 'First Name,Last Name' })).status, 400);
-  const badMapping = await reg.post(path, {
+  // A missing required column still previews, so the page can show the mapping controls, but
+  // nothing is planned, and applying is refused.
+  const partial = ['firstName', 'lastName', null, null, null, null, null];
+  const badMapping = await reg.post(path, { csv: CSV, mapping: partial });
+  assert.equal(badMapping.status, 200);
+  assert.match(badMapping.body.mappingProblem, /car number and class/);
+  assert.deepEqual(badMapping.body.items, []);
+  assert.equal(badMapping.body.headers.length, 7);
+  const applyPartial = await reg.post(path.replace('preview', 'apply'), {
     csv: CSV,
-    mapping: ['firstName', 'lastName', null, null, null, null, null],
+    mapping: partial,
   });
-  assert.equal(badMapping.status, 400);
-  assert.match(badMapping.body.error.fields.mapping, /car number and class/);
+  assert.equal(applyPartial.status, 400);
+  assert.match(applyPartial.body.error.fields.mapping, /car number and class/);
+  // Headers it doesn't know (here "Given name") give the same preview with a suggested mapping.
+  const unknown = await reg.post(path, {
+    csv: 'Given name,Surname,No.,Class\nAvery,Sample,12,SS\n',
+  });
+  assert.equal(unknown.status, 200);
+  assert.ok(unknown.body.mappingProblem);
+  assert.deepEqual(unknown.body.mapping.slice(2), ['carNumber', 'className']);
+  // A mapping that names an unknown field is still a 400.
+  const wrong = await reg.post(path, {
+    csv: CSV,
+    mapping: ['firstName', 'lastName', 'carNumber', 'className', 'nope', null, null],
+  });
+  assert.equal(wrong.status, 400);
 
   const preview = await reg.post(path, { csv: CSV });
   assert.equal(preview.status, 200);

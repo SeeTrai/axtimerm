@@ -77,6 +77,8 @@ export function checkCarNumber(eventId, { number, className = '', excludeId, mem
  * @property {{ id: string, label: string }[]} fields
  * @property {{ register: number, skip: number, newMembers: number }} counts
  * @property {{ line: number, action: 'register' | 'skip', name: string, carNumber: string, className: string, memberId: number | null, newMember: boolean, addCar: boolean, reason: string, warnings: string[] }[]} items
+ * @property {string} [mappingProblem] Set when required columns aren't chosen yet; nothing is
+ *   planned until they are.
  */
 
 /**

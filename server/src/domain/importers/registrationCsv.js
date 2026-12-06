@@ -4,7 +4,7 @@
 // work out what each row would do (register the driver, or be skipped and why). Pure: the API
 // applies the plan.
 
-import { normalizeHeader, splitCarYear } from './memberCsv.js';
+import { normalizeHeader, readCar } from './memberCsv.js';
 
 /** @typedef {import('../members/merge.js').MergeableMember} MergeableMember */
 /** @typedef {import('../members/merge.js').MemberCar} MemberCar */
@@ -142,35 +142,9 @@ export function readRegistrationRow(cells, mapping) {
       warnings.push(`Paid “${raw.paid}” isn’t yes or no, so it’s no`);
   }
 
+  const read = readCar(raw, mapping, warnings);
   /** @type {MemberCar | null} */
-  let car = null;
-  if (raw.carYear || raw.carMake || raw.carModel || raw.carColor) {
-    let year = null;
-    let make = raw.carMake ?? '';
-    let model = raw.carModel ?? '';
-    if (raw.carYear !== undefined) {
-      const parsed = Number(raw.carYear);
-      if (Number.isInteger(parsed) && parsed >= 1900 && parsed <= 2100) year = parsed;
-      else warnings.push(`Car year “${raw.carYear}” isn’t a year, so it was left out`);
-    } else if (model !== '') {
-      // One column with the whole car, as AXware writes it: '2019 Testmake Roadster'.
-      const split = splitCarYear(model);
-      year = split.year;
-      model = split.rest;
-    }
-    if (make === '' && raw.carYear === undefined && /\s/.test(model)) {
-      const [first, ...rest] = model.split(/\s+/);
-      make = first;
-      model = rest.join(' ');
-    }
-    car = {
-      year,
-      make: make.slice(0, 40),
-      model: model.slice(0, 40),
-      color: raw.carColor ?? '',
-      description: '',
-    };
-  }
+  const car = read && { ...read, make: read.make.slice(0, 40), model: read.model.slice(0, 40) };
 
   return {
     error,
@@ -258,17 +232,48 @@ const carKey = (car) => [car.year ?? '', car.make, car.model].map((p) => key(Str
  */
 export function planRegistrationImport(dataRows, mapping, context) {
   const { classes, members, entries, uniquePerClass } = context;
-  /** @type {Map<string, MergeableMember>} */
+  // Lists, not single members: MotorsportReg IDs and member numbers aren't unique in the data,
+  // and picking one by database order could register the wrong driver and edit their record.
+  /** @type {Map<string, MergeableMember[]>} */
   const byMsr = new Map();
-  /** @type {Map<string, MergeableMember>} */
+  /** @type {Map<string, MergeableMember[]>} */
   const byNumber = new Map();
   /** @type {Map<string, MergeableMember[]>} */
   const byName = new Map();
+  /** @param {Map<string, MergeableMember[]>} map @param {string} k @param {MergeableMember} m */
+  const add = (map, k, m) => map.set(k, [...(map.get(k) ?? []), m]);
   for (const member of members) {
-    if (member.msrId.trim() !== '') byMsr.set(key(member.msrId), member);
-    if (member.clubMemberNo.trim() !== '') byNumber.set(key(member.clubMemberNo), member);
-    const name = `${key(member.firstName)} ${key(member.lastName)}`;
-    byName.set(name, [...(byName.get(name) ?? []), member]);
+    if (member.msrId.trim() !== '') add(byMsr, key(member.msrId), member);
+    if (member.clubMemberNo.trim() !== '') add(byNumber, key(member.clubMemberNo), member);
+    add(byName, `${key(member.firstName)} ${key(member.lastName)}`, member);
+  }
+
+  /**
+   * The member a row means: by MotorsportReg ID, then member number, then a unique name. When an
+   * ID is shared, only the one of those members with the row's name counts; otherwise the row is
+   * ambiguous and skipped.
+   * @param {ImportedEntry} entry
+   * @param {string} nameKey
+   * @returns {{ member?: MergeableMember, ambiguous?: string }}
+   */
+  function matchMember(entry, nameKey) {
+    for (const [value, map, label] of /** @type {const} */ ([
+      [entry.msrId, byMsr, 'MotorsportReg ID'],
+      [entry.clubMemberNo, byNumber, 'member number'],
+    ])) {
+      const found = value ? (map.get(key(value)) ?? []) : [];
+      if (found.length === 1) return { member: found[0] };
+      if (found.length > 1) {
+        const named = found.filter((m) => `${key(m.firstName)} ${key(m.lastName)}` === nameKey);
+        if (named.length === 1) return { member: named[0] };
+        return { ambiguous: `${found.length} members have ${label} ${value}; fix them first` };
+      }
+    }
+    const named = byName.get(nameKey) ?? [];
+    if (named.length === 1) return { member: named[0] };
+    if (named.length > 1)
+      return { ambiguous: `${named.length} members have this name; merge them first` };
+    return {};
   }
 
   /** @param {string} number @param {string} className */
@@ -287,6 +292,8 @@ export function planRegistrationImport(dataRows, mapping, context) {
   const seen = new Map();
   /** @type {Map<string, number>} number key → first line */
   const fileNumbers = new Map();
+  /** @type {Map<string, number>} MotorsportReg ID → first line (catches one new driver twice) */
+  const fileMsrIds = new Map();
   const counts = { register: 0, skip: 0, newMembers: 0 };
 
   const items = dataRows.map((cells, index) => {
@@ -308,11 +315,8 @@ export function planRegistrationImport(dataRows, mapping, context) {
       entry,
     };
     const nameKey = `${key(entry.firstName)} ${key(entry.lastName)}`;
-    const nameMatches = byName.get(nameKey) ?? [];
-    const member =
-      (entry.msrId ? byMsr.get(key(entry.msrId)) : undefined) ??
-      (entry.clubMemberNo ? byNumber.get(key(entry.clubMemberNo)) : undefined) ??
-      (nameMatches.length === 1 ? nameMatches[0] : undefined);
+    const { member, ambiguous } = matchMember(entry, nameKey);
+    const msrKey = key(entry.msrId);
     const driverKey = member ? `id:${member.id}` : `name:${nameKey}`;
     const numKey = cls ? numberKey(entry.carNumber, cls.name) : '';
 
@@ -321,11 +325,13 @@ export function planRegistrationImport(dataRows, mapping, context) {
     else if (entry.className === '') item.reason = 'No class';
     else if (error) item.reason = error;
     else if (!cls) item.reason = `${entry.className} is not a class in this event’s season`;
-    else if (member ? registered.has(member.id) : registeredNames.has(nameKey))
+    // A guest entry (no member) also counts when the driver has since become a member.
+    else if ((member && registered.has(member.id)) || registeredNames.has(nameKey))
       item.reason = 'Already registered';
     else if (seen.has(driverKey)) item.reason = `Same driver as line ${seen.get(driverKey)}`;
-    else if (!member && nameMatches.length > 1)
-      item.reason = `${nameMatches.length} members have this name; merge them first`;
+    else if (msrKey !== '' && fileMsrIds.has(msrKey))
+      item.reason = `Same MotorsportReg ID as line ${fileMsrIds.get(msrKey)}`;
+    else if (ambiguous) item.reason = ambiguous;
     else if (numbers.has(numKey))
       item.reason = `Car ${entry.carNumber} is used by ${numbers.get(numKey)}`;
     else if (fileNumbers.has(numKey))
@@ -334,6 +340,8 @@ export function planRegistrationImport(dataRows, mapping, context) {
       item.action = 'register';
       seen.set(driverKey, line);
       fileNumbers.set(numKey, line);
+      // Members are already told apart by id; this is for a new driver listed twice.
+      if (msrKey !== '' && !member) fileMsrIds.set(msrKey, line);
       item.memberId = member?.id ?? null;
       item.newMember = !member;
       item.addCar =

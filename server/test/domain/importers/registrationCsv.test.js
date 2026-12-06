@@ -217,3 +217,86 @@ test('another member’s usual number is a warning, not a skip', () => {
   assert.equal(items[0].action, 'register');
   assert.deepEqual(items[0].warnings, ['Car 12 is Owner Ofnumber’s usual number']);
 });
+
+test('a car column is only split when it starts with a year and nothing else holds the year or make', () => {
+  /** @param {string[]} headers @param {string[]} cells */
+  const carOf = (headers, cells) =>
+    readRegistrationRow(cells, autoMapRegistration(headers)).entry.car;
+  const car = (/** @type {number | null} */ year, make = '', model = '') => ({
+    year,
+    make,
+    model,
+    color: '',
+    description: '',
+  });
+  assert.deepEqual(carOf(['Car Model'], ['Model 3']), car(null, '', 'Model 3'));
+  assert.deepEqual(
+    carOf(['Car Model'], ['2019 Testmake Roadster']),
+    car(2019, 'Testmake', 'Roadster'),
+  );
+  // Separate columns: the model is taken as written, even with an empty year.
+  assert.deepEqual(
+    carOf(['Year', 'Make', 'Model'], ['', 'Testmake', '86 GT']),
+    car(null, 'Testmake', '86 GT'),
+  );
+});
+
+test('a shared member number or MotorsportReg ID matches only the member with that name', () => {
+  const members = [
+    member({ id: 1, clubMemberNo: '42', msrId: 'X9', firstName: 'Avery', lastName: 'Sample' }),
+    member({ id: 2, clubMemberNo: '42', msrId: 'X9', firstName: 'Robin', lastName: 'Sample' }),
+  ];
+  const headers = ['First Name', 'Last Name', 'No.', 'Class', 'Member #', 'MSR ID'];
+  const run = (/** @type {string[][]} */ rows) =>
+    planRegistrationImport(rows, autoMapRegistration(headers), {
+      classes: CLASSES,
+      members,
+      entries: [],
+      uniquePerClass: false,
+    }).items;
+  const items = run([
+    ['Avery', 'Sample', '1', 'SS', '42', ''],
+    ['Robin', 'Sample', '2', 'SS', '', 'x9'],
+    ['Casey', 'Sample', '3', 'SS', '42', ''],
+    ['Casey', 'Sample', '4', 'SS', '', 'X9'],
+  ]);
+  assert.deepEqual(
+    items.map((i) => [i.action, i.memberId]),
+    [
+      ['register', 1],
+      ['register', 2],
+      ['skip', null],
+      ['skip', null],
+    ],
+  );
+  assert.match(items[2].reason, /2 members have member number 42/);
+  assert.match(items[3].reason, /2 members have MotorsportReg ID X9/);
+});
+
+test('one new driver twice under one MotorsportReg ID is caught', () => {
+  const headers = ['First Name', 'Last Name', 'No.', 'Class', 'MSR ID'];
+  const { items } = planRegistrationImport(
+    [
+      ['Jo', 'Newdriver', '7', 'SS', 'M77'],
+      ['Joanne', 'Newdriver', '8', 'STR', 'm77'],
+    ],
+    autoMapRegistration(headers),
+    { classes: CLASSES, members: [], entries: [], uniquePerClass: false },
+  );
+  assert.deepEqual(
+    items.map((i) => i.action),
+    ['register', 'skip'],
+  );
+  assert.equal(items[1].reason, 'Same MotorsportReg ID as line 2');
+});
+
+test('a guest entry still counts after the driver became a member', () => {
+  const { items } = plan([['Avery', 'Sample', '12', 'SS', '', '', '']], {
+    members: [member({ id: 9 })],
+    entries: [
+      { memberId: null, carNumber: '5', className: 'SS', firstName: 'Avery', lastName: 'Sample' },
+    ],
+  });
+  assert.equal(items[0].action, 'skip');
+  assert.equal(items[0].reason, 'Already registered');
+});

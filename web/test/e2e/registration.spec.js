@@ -192,7 +192,8 @@ test('import registrations from a CSV with a preview first', async ({
   await page.getByRole('link', { name: 'Import', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Import registrations' })).toBeVisible();
   const csv = [
-    'First Name,Last Name,No.,Class,Paid,Car Model',
+    // "Given name" isn't a header the importer knows, so the first name has to be chosen.
+    'Given name,Last Name,No.,Class,Paid,Car Model',
     `Avery,${last},12,ss,yes,2019 Testmake Roadster`,
     `Blake,${last},12,STR,no,`,
     `Casey,${last},30,ZZ,yes,`,
@@ -203,6 +204,9 @@ test('import registrations from a CSV with a preview first', async ({
     buffer: Buffer.from(csv),
   });
   await expect(page.getByLabel('Import No. as')).toHaveValue('carNumber');
+  await expect(page.getByRole('alert')).toContainText('Choose the first name');
+  await expect(page.getByRole('button', { name: /^Register/ })).toBeDisabled();
+  await page.getByLabel('Import Given name as').selectOption('firstName');
   await expect(page.getByTestId('import-counts')).toHaveText(
     '1 to register (1 not yet members), 2 skipped',
   );

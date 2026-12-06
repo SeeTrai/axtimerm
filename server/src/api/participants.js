@@ -45,6 +45,7 @@ const VALIDATION = 'Please check the highlighted fields';
 
 /** The most data rows one import takes. */
 const MAX_IMPORT_ROWS = 2000;
+const REQUIRED_MISSING = 'Choose the first name, last name, car number and class columns';
 
 /**
  * Event registration (phase-03 P3.3). Every change is audited and pushed to the event's `reg`
@@ -299,15 +300,31 @@ export function participantsRouter({ db, hub }) {
           : new Set(used).size !== used.length
             ? 'Each field can only come from one column'
             : required.some((field) => !used.includes(field))
-              ? 'Choose the first name, last name, car number and class columns'
+              ? REQUIRED_MISSING
               : '';
+    const typedMapping =
+      /** @type {(import('../domain/importers/registrationCsv.js').RegField | null)[]} */ (mapping);
+    // Headers we don't recognise leave required columns unchosen. The preview still returns the
+    // columns so the person can pick them (as the member import does); nothing is planned or
+    // saved until the mapping is complete.
+    if (mode === 'preview' && mappingProblem === REQUIRED_MISSING) {
+      res.json({
+        headers,
+        sample: dataRows[0],
+        separator,
+        mapping: typedMapping,
+        fields: REG_FIELDS,
+        counts: { register: 0, skip: 0, newMembers: 0 },
+        items: [],
+        mappingProblem,
+      });
+      return;
+    }
     if (mappingProblem) {
       throw new HttpError('validation', 'Please check the column mapping', {
         fields: { mapping: mappingProblem },
       });
     }
-    const typedMapping =
-      /** @type {(import('../domain/importers/registrationCsv.js').RegField | null)[]} */ (mapping);
     const plan = () =>
       planRegistrationImport(dataRows, typedMapping, {
         classes: seasonClasses.list(event.seasonId),

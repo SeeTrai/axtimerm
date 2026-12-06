@@ -35,6 +35,12 @@ const updateMemberCars = ref(true);
 const busy = ref(false);
 const error = ref('');
 const mappingError = ref('');
+// Every file read and preview takes a new number; a reply for an older one is ignored, so a slow
+// response can't pair one file's text with another file's preview, or an old mapping with a new one.
+let generation = 0;
+// True only while the shown preview is for the current file and mapping and has nothing missing.
+// Register needs it, so what gets registered is always what the person just saw.
+const previewFresh = ref(false);
 
 onMounted(async () => {
   try {
@@ -61,35 +67,45 @@ const currentMapping = () => mapping.value.map((field) => field || null);
 
 /** @param {(string | null)[] | undefined} withMapping */
 async function runPreview(withMapping) {
+  const gen = ++generation;
   busy.value = true;
   error.value = '';
   mappingError.value = '';
+  previewFresh.value = false;
   try {
     const result = await participantsApi.previewImport(eventId.value, {
       csv: csv.value,
       mapping: withMapping,
     });
+    if (gen !== generation) return;
     preview.value = result;
     mapping.value = result.mapping.map((field) => field ?? '');
+    mappingError.value = result.mappingProblem ?? '';
+    previewFresh.value = !result.mappingProblem;
   } catch (err) {
-    showError(err);
+    if (gen === generation) showError(err);
   } finally {
-    busy.value = false;
+    if (gen === generation) busy.value = false;
   }
 }
 
 /** @param {Event} event */
 async function chooseFile(event) {
   const file = /** @type {HTMLInputElement} */ (event.target).files?.[0];
+  const gen = ++generation;
   preview.value = null;
+  previewFresh.value = false;
   error.value = '';
+  mappingError.value = '';
   if (!file) return;
   if (file.size > MAX_FILE_BYTES) {
     error.value = 'That file is over 1 MB. Split it into smaller files and import them one by one.';
     return;
   }
+  const text = await file.text();
+  if (gen !== generation) return;
   fileName.value = file.name;
-  csv.value = await file.text();
+  csv.value = text;
   await runPreview(undefined);
 }
 
@@ -108,7 +124,7 @@ function onFieldChange(index, event) {
 }
 
 async function apply() {
-  if (!preview.value) return;
+  if (!preview.value || !previewFresh.value) return;
   busy.value = true;
   error.value = '';
   try {
@@ -232,7 +248,7 @@ function outcome(item) {
         <button
           class="btn btn-primary"
           type="button"
-          :disabled="busy || toRegister === 0 || Boolean(mappingError)"
+          :disabled="busy || !previewFresh || toRegister === 0"
           @click="apply"
         >
           <Upload :size="18" aria-hidden="true" />
