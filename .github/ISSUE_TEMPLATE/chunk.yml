@@ -1,0 +1,36 @@
+name: Plan chunk (maintainers)
+description: A chunk of work from a phase plan in /conversion
+labels: ["chunk"]
+body:
+  - type: input
+    id: chunk
+    attributes:
+      label: Chunk ID
+      placeholder: "P4A.3"
+    validations:
+      required: true
+  - type: input
+    id: plan
+    attributes:
+      label: Plan section
+      placeholder: "conversion/phase-04a-scoring-engine.md#p4a3--rankings-and-points"
+    validations:
+      required: true
+  - type: textarea
+    id: tasks
+    attributes:
+      label: Tasks
+      description: Copied from the phase plan.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria and tests
+    validations:
+      required: true
+  - type: input
+    id: depends
+    attributes:
+      label: Depends on
+      placeholder: "#12, #15"

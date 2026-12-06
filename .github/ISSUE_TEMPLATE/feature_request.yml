@@ -1,0 +1,31 @@
+name: Feature request
+description: Suggest an idea or improvement
+labels: ["enhancement", "triage"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: Describe the situation at an event (or before/after one) where this would help.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you like to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives or workarounds you use today
+  - type: input
+    id: club
+    attributes:
+      label: How many clubs or events would use this? (optional)
+  - type: checkboxes
+    id: offline
+    attributes:
+      label: Offline check
+      options:
+        - label: This works without internet at the event, or is clearly an optional online feature.

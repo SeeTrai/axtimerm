@@ -1,0 +1,15 @@
+node_modules/
+dist/
+coverage/
+data/
+*.db
+*.db-wal
+*.db-shm
+axtime.config.json
+*.axtbak
+.env
+.env.*
+.DS_Store
+Thumbs.db
+playwright-report/
+test-results/

@@ -1,0 +1,100 @@
+# Phase 2 — Members, classes and PAX, seasons
+
+**Goal:** everything a club sets up before its first event: the season, its classes and PAX indexes, its points tables, and its member list.
+
+**Outcome you can demo:** create the 2027 season → load a class/PAX list from a file → set points tables → import 200 members from CSV → search, edit and merge duplicates.
+
+**Depends on:** Phase 1. **rm reference:** `models/member.js`, `models/season.js`, `models/clubClass.js`; `routes/routes.js` members (`/club/:clubname/members`, `/member/:mid`, `/newmember`, `/memberimport` ~line 2573, `/membermerge/:mid`), seasons (`/newseason`, `/season/:year`, `/manageseasons`, `/copyseason`), AXware class import (~line 2214); `routes/api.js` (`/api/:clubname/members`, `/members/export`, `/members/numexists`, `/api/membermerge` line 460, `/api/season/*`, `/api/initclasses` line 3106); `lib/importer.js` (`parseCSVLine`, `parseCsvData`); views `members`, `member*`, `memberimport`, `club_newseason`, `club_season*`, `club_manageseasons`, `classimport_axware`, `classimport_complete`.
+
+---
+
+## Design notes
+- **Classes belong to a season** (as in rm's `season.classes`), so changing next year's PAX values never rewrites last year's results. Participants snapshot their class name, PAX class and index at registration (Phase 3).
+- **"PAX class" grouping**, kept from rm: a class with a `pax_class` set competes in that group on PAX time (for example several Street sub-classes in one "STR" group). A class with no `pax_class` competes on raw time within itself.
+- **FUN class** gets an explicit `is_fun` flag instead of rm's "name contains fun" check. The class importer sets it when the name contains "fun", so behaviour matches.
+- PAX index stored as `pax_index_e4` (rm's default class list uses four decimals, for example `0.9930`).
+- **Default class list:** rm hard-coded an old list in `/api/initclasses`. Instead we ship `server/src/domain/classes/presets/*.json` (for example `scca-2026.json`), which Chris can update each year, and the UI offers "start from preset". The preset files are data, so updating them doesn't need code changes.
+
+---
+
+## Chunks
+
+### P2.1 — Seasons and classes data layer
+**Tasks**
+- Migration `003_members_seasons.sql`: `members`, `member_cars`, `seasons`, `season_classes`, `season_points_table` (see [data-model.md](data-model.md)).
+- Repos: `seasons.js` (CRUD, `getWithClasses`, `copyFrom(seasonId, newYear)`), `seasonClasses.js` (bulk replace in a transaction, reorder), `pointsTables.js`.
+- Domain: `domain/classes/validate.js` (names unique per season, PAX index between 0.5000 and 1.5000, `pax_class` must refer to a real grouping name or be empty).
+
+**Tests:** season copy duplicates classes and points tables; class validation; unique `(club, year)`.
+
+### P2.2 — Seasons and classes API and UI
+**API**
+| Method | Route | Permission |
+|---|---|---|
+| GET | `/api/v1/clubs/:clubId/seasons` | public (needed by results pages) |
+| POST | `/api/v1/clubs/:clubId/seasons` | `club.manage` (`{ year, copyFromSeasonId?, preset? }`) |
+| GET/PATCH/DELETE | `/api/v1/seasons/:id` | GET public, others `club.manage` (delete blocked if events exist) |
+| GET/PUT | `/api/v1/seasons/:id/classes` | GET public, PUT `club.manage` (whole list, so edits are atomic) |
+| GET/PUT | `/api/v1/seasons/:id/points-tables` | GET public, PUT `club.manage` |
+| GET | `/api/v1/class-presets` | `club.manage` |
+
+**UI**
+- Seasons list, with "new season" (blank, copy from last year, or from a preset).
+- Season settings form: cone penalty, best-N events for class and PAX, events to qualify, class points method (table or best-time %), minimum participation points.
+- Classes editor: an editable table (name, PAX class, index, category, ladies, stock, FUN, include in points), sortable, with add, remove and paste-from-spreadsheet (tab-separated paste is the fastest way to enter 80 classes).
+- Points tables editor: two columns (class, PAX), position → points, with "fill with the usual 20/17/15… table" helpers.
+
+**Tests:** API permission and validation; Playwright: create a season from a preset and edit an index.
+
+### P2.3 — Class import from AXware
+**Tasks**
+- `domain/importers/axwareClasses.js`: parse AXware's tab-separated class export. Format from rm (`routes.js` ~2240): column 0 name, 1 index, 3 description, 4 `pax` marks a PAX grouping row, 6 `exclude` skips the row, 7 category. Names are uppercased with `-` removed. "ladies" in the description sets `is_ladies`.
+- A preview step: upload → parsed classes shown with warnings → confirm to replace or merge into the season's classes.
+- `POST /api/v1/seasons/:id/classes/import` (`club.manage`, multipart, `?mode=preview|apply&merge=replace|merge`).
+
+**Tests:** parser against a real AXware export (get a sample file from Chris for `server/test/fixtures/axware/`) plus edge cases (blank lines, Windows line endings, excluded rows).
+
+### P2.4 — Members data layer and API
+**Tasks**
+- Repos: `members.js` (CRUD; search by name, number or member number using `LIKE` with an index on name; `numberInUse(clubId, number, { seasonId, className })` that honours "unique number per class"), `memberCars.js`.
+- `domain/members/merge.js`: merge plan (which member survives, cars combined without duplicates, participant rows re-pointed, counts recalculated).
+
+**API**
+| Method | Route | Permission |
+|---|---|---|
+| GET | `/api/v1/clubs/:clubId/members?q=&limit=&offset=` | `members.manage` or `registration.manage` |
+| POST | `/api/v1/clubs/:clubId/members` | `members.manage` |
+| GET/PATCH/DELETE | `/api/v1/members/:id` | `members.manage` |
+| GET | `/api/v1/clubs/:clubId/members/number-in-use?number=&className=` | `registration.manage` |
+| POST | `/api/v1/clubs/:clubId/members/merge` | `club.manage` (`{ keepId, mergeIds[] }`) |
+| GET | `/api/v1/clubs/:clubId/members/export.csv` | `members.manage` |
+
+**Tests:** search; number-in-use with and without unique-per-class; merge moves participants and cars inside one transaction and writes an audit entry.
+
+### P2.5 — Members UI
+**UI**
+- Members list: instant search, columns (name, number, class, member #, member yes/no and expiry, events, runs), pagination, and "export CSV".
+- Member page: details, cars (add, edit, remove), contact info, history (events attended, filled in by Phase 3+), and a "merge with…" action that shows a side-by-side preview.
+- New member form, also usable as a dialog from registration in Phase 3.
+
+### P2.6 — Member import (CSV and AXware)
+**Tasks**
+- `domain/importers/csv.js`: a small RFC 4180 CSV parser (quoted fields, embedded commas and newlines, BOM, `,` `;` or tab separator detection). This replaces rm's `parseCSVLine`, which didn't handle all of these.
+- `domain/importers/memberCsv.js`: header mapping with aliases (rm accepted `first name`/`firstname`, `car color`/`color`, and so on; reuse that list from `lib/importer.js`), producing new/updated/skipped rows. The AXware member export (`axware-rgg.txt` in rm shows the columns: Class, Number, First Name, Last Name, Car Model, Car Color, Member, Member #, Expires, Paid…) is just another header alias set.
+- Matching existing members: by member number, then by first + last name (case-insensitive). The preview shows what will happen to each row.
+- `POST /api/v1/clubs/:clubId/members/import?mode=preview|apply` (`members.manage`, multipart).
+- UI: upload → column-mapping screen (auto-mapped, adjustable) → preview with counts → apply.
+
+**Tests:** CSV parser edge cases; header alias mapping; match logic; apply is atomic (all or nothing).
+
+---
+
+## Done when
+- [ ] A club can be fully configured for a season with no rm involvement.
+- [ ] Importers tested against real sample files from Chris.
+- [ ] Feature inventory rows for members, seasons, classes and imports ticked.
+
+## Open questions
+1. Which class list should the first preset be (SCCA national for the current year, or Chris's club's list)?
+2. Do clubs still use AXware exports? If not, P2.3 and the AXware member aliases can be dropped.
+3. Member contact details (addresses, phones, newsletter flags) were in rm's model but barely used. Keep them, or keep only email? **Recommendation: email plus one free-text notes field; addresses only if a club needs them.**
