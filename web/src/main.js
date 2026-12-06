@@ -2,11 +2,28 @@
 import { createPinia } from 'pinia';
 import { createApp } from 'vue';
 import App from './App.vue';
+import { setUnauthorizedHandler } from './api/client.js';
 import { connectSocket } from './realtime/socket.js';
 import { router } from './router.js';
+import { useAuthStore } from './stores/auth.js';
 import './styles/tokens.css';
 import './styles/base.css';
 import './styles/utilities.css';
 
-createApp(App).use(createPinia()).use(router).mount('#app');
+const app = createApp(App).use(createPinia()).use(router);
+
+// A 401 while logged in means the session ended (it expired, or the password was changed on
+// another device). Forget it, and send pages that need a login back to the login page. A failed
+// login attempt also answers 401, but nobody is logged in then, so it stays on the page.
+setUnauthorizedHandler(() => {
+  const auth = useAuthStore();
+  if (!auth.loggedIn) return;
+  auth.sessionEnded();
+  const route = router.currentRoute.value;
+  if (route.meta.requiresAuth || route.meta.permission) {
+    router.replace({ name: 'login', query: { next: route.fullPath } });
+  }
+});
+
+app.mount('#app');
 connectSocket();
