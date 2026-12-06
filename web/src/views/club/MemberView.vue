@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <script setup>
 import { Merge, Trash2 } from '@lucide/vue';
-import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ApiError } from '../../api/client.js';
 import * as membersApi from '../../api/members.js';
@@ -43,25 +43,33 @@ function show(value) {
   saved.value = JSON.stringify(form);
 }
 
+// The page is reused when the address changes to another member, so a slow load (or save) for the
+// previous member must not replace the one now shown, or Save and Delete would target it.
+let loadCount = 0;
 async function load() {
+  const count = ++loadCount;
+  const id = Number(route.params.id);
   loading.value = true;
   error.value = '';
   member.value = null;
   try {
     await clubs.load();
-    const { member: found } = await membersApi.getMember(Number(route.params.id));
+    const { member: found } = await membersApi.getMember(id);
     // A member of another club only shows under its own club's address.
-    if (found.clubId === club.value?.id) show(found);
+    if (count === loadCount && found.clubId === club.value?.id) show(found);
   } catch (err) {
-    if (!(err instanceof ApiError && err.status === 404)) {
+    if (count === loadCount && !(err instanceof ApiError && err.status === 404)) {
       error.value = err instanceof Error ? err.message : String(err);
     }
   } finally {
-    loading.value = false;
+    if (count === loadCount) loading.value = false;
   }
 }
-onMounted(load);
-watch(() => [route.params.clubShort, route.params.id], load);
+watch(() => [route.params.clubShort, route.params.id], load, { immediate: true });
+
+/** Whether `id` is still the member on screen (the address may have changed while waiting). */
+const isShown = (/** @type {number} */ id) =>
+  member.value?.id === id && Number(route.params.id) === id;
 
 const busy = ref(false);
 const formError = ref('');
@@ -71,7 +79,7 @@ const fields = ref({});
 async function save() {
   const current = member.value;
   if (!current) return;
-  const { body, errors } = fromMemberForm(form);
+  const { body, errors, formFields } = fromMemberForm(form);
   fields.value = errors;
   if (Object.keys(errors).length > 0) {
     formError.value = 'Please check the highlighted fields';
@@ -81,10 +89,11 @@ async function save() {
   formError.value = '';
   try {
     const res = await membersApi.updateMember(current.id, body);
-    show(res.member);
     toasts.success('Saved');
+    if (isShown(current.id)) show(res.member);
   } catch (err) {
-    if (err instanceof ApiError && err.fields) fields.value = err.fields;
+    if (!isShown(current.id)) return;
+    if (err instanceof ApiError && err.fields) fields.value = formFields(err.fields);
     formError.value = err instanceof Error ? err.message : String(err);
   } finally {
     busy.value = false;
@@ -113,8 +122,8 @@ async function remove() {
 const merging = ref(false);
 /** @param {import('../../api/members.js').Member} merged */
 function onMerged(merged) {
-  show(merged);
   merging.value = false;
+  if (isShown(merged.id)) show(merged);
 }
 </script>
 
@@ -133,7 +142,15 @@ function onMerged(merged) {
           {{ member.totalEvents }} events, {{ member.totalRuns }} runs
         </template>
         <template #actions>
-          <button v-if="canMerge" class="btn" type="button" @click="merging = true">
+          <!-- Merging reloads the member, so unsaved edits would be lost: save them first. -->
+          <button
+            v-if="canMerge"
+            class="btn"
+            type="button"
+            :disabled="dirty"
+            :title="dirty ? 'Save or undo your changes before merging' : undefined"
+            @click="merging = true"
+          >
             <Merge :size="18" aria-hidden="true" /> Merge with…
           </button>
           <button class="btn btn-danger" type="button" @click="remove">
