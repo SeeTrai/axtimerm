@@ -228,13 +228,41 @@ test('editing an entry: class change re-snapshots, numbers stay unique', async (
   assert.equal((await reg.patch('/participants/9999', { paid: true })).status, 404);
 });
 
+test('editing an entry with its own class keeps the class snapshot', async (t) => {
+  const { db, season, event, loginAs } = await setup(t);
+  const reg = await loginAs('reg');
+  const entry = (
+    await reg.post(`/events/${event.id}/participants`, {
+      firstName: 'A',
+      lastName: 'T',
+      carNumber: '1',
+      className: 'SS',
+    })
+  ).body.participant;
+  assert.equal(entry.paxIndexE4, 8570);
+  // The season's index changes after registration, and STR is dropped.
+  someClasses(db, season.id, [['SS', 8600]]);
+
+  const res = await reg.patch(`/participants/${entry.id}`, { className: 'ss', paid: true });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.participant.className, 'SS');
+  assert.equal(res.body.participant.paxIndexE4, 8570, 'snapshot kept');
+  assert.equal(res.body.participant.paid, true);
+
+  // A real class change still checks the class and copies the current values.
+  assert.equal((await reg.patch(`/participants/${entry.id}`, { className: 'STR' })).status, 400);
+});
+
 test('deleting an entry', async (t) => {
   const { db, url, event, loginAs, audits } = await setup(t);
   const id = aParticipant(db, event.id);
   assert.equal((await apiClient(url).del(`/participants/${id}`)).status, 401);
   assert.equal((await (await loginAs('tech')).del(`/participants/${id}`)).status, 403);
   const reg = await loginAs('reg');
-  assert.equal((await reg.del(`/participants/${id}`)).status, 204);
+  const removed = await reg.del(`/participants/${id}`);
+  assert.equal(removed.status, 200);
+  assert.equal(removed.body.id, id);
+  assert.equal(typeof removed.body.seq, 'number');
   assert.equal((await reg.del(`/participants/${id}`)).status, 404);
   assert.equal(audits('participant.delete'), 1);
 });
