@@ -67,24 +67,35 @@ try {
   );
   const asset = html.match(/src="(\/assets\/[^"]+\.js)"/)?.[1];
   const js = asset ? await fetch(`${base}${asset}`) : null;
-  report('web app script', js ? `${js.status} ${js.headers.get('cache-control')}` : 'missing');
-  if (!asset || js?.status !== 200 || !html.includes('<div id="app">')) failed = true;
+  // The app falls back to index.html for unknown paths, so a missing bundle would still be 200.
+  const jsType = js?.headers.get('content-type') ?? '';
+  report(
+    'web app script',
+    js ? `${js.status} ${jsType} ${js.headers.get('cache-control')}` : 'missing',
+  );
+  if (!asset || js?.status !== 200 || !jsType.includes('javascript')) failed = true;
+  if (!html.includes('<div id="app">')) failed = true;
 
   await sleep(2500);
   report('idle RSS', `${lastRss()} MB`);
 
   const clients = spawn(exe, ['clients', base, '30']);
-  let clientLog = '';
-  clients.stdout.on('data', (d) => {
-    clientLog += d;
-  });
-  for (let i = 0; i < 200 && !clientLog.includes('30 clients connected'); i++) await sleep(50);
-  report('30 socket clients', clientLog.includes('30 clients connected') ? 'connected' : 'FAILED');
-  if (!clientLog.includes('30 clients connected')) failed = true;
-  for (let i = 0; i < 100; i++) await fetch(`${base}/api/v1/health`).then((r) => r.arrayBuffer());
-  await sleep(2500);
-  report('RSS with 30 clients + 100 requests', `${lastRss()} MB`);
-  clients.kill();
+  try {
+    let clientLog = '';
+    clients.stdout.on('data', (d) => {
+      clientLog += d;
+    });
+    for (let i = 0; i < 200 && !clientLog.includes('30 clients connected'); i++) await sleep(50);
+    const connected = clientLog.includes('30 clients connected');
+    report('30 socket clients', connected ? 'connected' : 'FAILED');
+    if (!connected) failed = true;
+    for (let i = 0; i < 100; i++) await fetch(`${base}/api/v1/health`).then((r) => r.arrayBuffer());
+    await sleep(2500);
+    report('RSS with 30 clients + 100 requests', `${lastRss()} MB`);
+  } finally {
+    // Otherwise a failed request leaves the clients reconnecting and the script never exits.
+    clients.kill();
+  }
 } catch (err) {
   console.error(err);
   failed = true;
