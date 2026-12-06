@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# P0.7 spike: build the single executable natively on each platform, smoke test it and keep it
+# as an artifact for trying on real hardware (Pi, timing laptops). Phase 8 replaces this.
+name: Spike SEA
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - scripts/spike/**
+      - .github/workflows/spike-sea.yml
+
+permissions:
+  contents: read
+
+jobs:
+  sea:
+    name: sea (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, target: linux-x64 }
+          - { os: ubuntu-24.04-arm, target: linux-arm64 }
+          - { os: windows-latest, target: win-x64 }
+          - { os: macos-latest, target: darwin-arm64 }
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Build the executable
+        shell: bash
+        run: node scripts/spike/build-sea.js --target ${{ matrix.target }} --node "$(node -p process.execPath)"
+      - name: Sign (macOS requires a signature to run)
+        if: runner.os == 'macOS'
+        run: codesign --sign - --force dist/spike/axtimerm-spike-${{ matrix.target }}
+      - name: Smoke test
+        shell: bash
+        run: node scripts/spike/smoke.js dist/spike/axtimerm-spike-${{ matrix.target }}${{ runner.os == 'Windows' && '.exe' || '' }}
+      - uses: actions/upload-artifact@v5
+        with:
+          name: axtimerm-spike-${{ matrix.target }}
+          path: dist/spike/axtimerm-spike-${{ matrix.target }}*
+          retention-days: 14
