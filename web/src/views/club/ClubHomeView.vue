@@ -17,6 +17,8 @@ const clubs = useClubsStore();
 const loaded = ref(false);
 
 const club = computed(() => clubs.byShort(String(route.params.clubShort)));
+// On a one-club install `/` comes straight here, so this is where the owner finds "Add a club".
+const canAddClub = computed(() => auth.can('clubs.create'));
 const canManage = computed(() => (club.value ? auth.can('club.manage', { clubId: club.value.id }) : false));
 const canManageMembers = computed(() =>
   club.value ? auth.can('members.manage', { clubId: club.value.id }) : false,
@@ -153,6 +155,7 @@ const SECTIONS = [
         </ul>
       </template>
 
+      <p v-if="canAddClub"><RouterLink to="/clubs/new">Add another club</RouterLink></p>
       <p class="muted"><RouterLink to="/about">About this server</RouterLink></p>
     </template>
   </section>
