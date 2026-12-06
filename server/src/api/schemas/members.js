@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import * as v from 'valibot';
+import { MEMBER_LIMITS } from '../../domain/members/merge.js';
 
 /** @param {number} max */
 const text = (max) =>
@@ -41,14 +42,20 @@ const PhoneSchema = v.object({
 
 const ContactSchema = v.object({
   addresses: v.optional(
-    v.pipe(v.array(AddressSchema), v.maxLength(5, 'Use at most 5 addresses')),
+    v.pipe(
+      v.array(AddressSchema),
+      v.maxLength(MEMBER_LIMITS.addresses, `Use at most ${MEMBER_LIMITS.addresses} addresses`),
+    ),
     [],
   ),
   phones: v.optional(
-    v.pipe(v.array(PhoneSchema), v.maxLength(5, 'Use at most 5 phone numbers')),
+    v.pipe(
+      v.array(PhoneSchema),
+      v.maxLength(MEMBER_LIMITS.phones, `Use at most ${MEMBER_LIMITS.phones} phone numbers`),
+    ),
     [],
   ),
-  notes: optionalText(2000),
+  notes: optionalText(MEMBER_LIMITS.notesLength),
 });
 
 const CarSchema = v.object({
@@ -80,7 +87,10 @@ const Fields = {
   region: text(60),
   msrId: text(60),
   contact: ContactSchema,
-  cars: v.pipe(v.array(CarSchema), v.maxLength(20, 'Use at most 20 cars')),
+  cars: v.pipe(
+    v.array(CarSchema),
+    v.maxLength(MEMBER_LIMITS.cars, `Use at most ${MEMBER_LIMITS.cars} cars`),
+  ),
 };
 
 export const CreateMemberSchema = v.object({

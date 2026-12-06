@@ -65,7 +65,22 @@ onBeforeUnmount(() => inFlight?.abort());
 // Instant search: update the URL a moment after typing stops.
 /** @type {ReturnType<typeof setTimeout> | undefined} */
 let typing;
+// Back and Forward change the URL's search; show it in the box without searching again.
+let fromUrl = false;
+watch(
+  () => String(route.query.q ?? ''),
+  (q) => {
+    if (q === query.value.trim()) return;
+    fromUrl = true;
+    clearTimeout(typing);
+    query.value = q;
+  },
+);
 watch(query, (text) => {
+  if (fromUrl) {
+    fromUrl = false;
+    return;
+  }
   clearTimeout(typing);
   typing = setTimeout(() => {
     router.replace({ query: { ...route.query, q: text.trim() || undefined, page: undefined } });
@@ -96,7 +111,7 @@ function startAdd() {
 async function saveNew() {
   const target = club.value;
   if (!target) return;
-  const { body, errors } = fromMemberForm(draft);
+  const { body, errors, formFields } = fromMemberForm(draft);
   fields.value = errors;
   if (Object.keys(errors).length > 0) {
     formError.value = 'Please check the highlighted fields';
@@ -110,7 +125,7 @@ async function saveNew() {
     toasts.success(`Added ${member.firstName} ${member.lastName}`);
     await router.push(`/c/${target.shortName}/admin/members/${member.id}`);
   } catch (err) {
-    if (err instanceof ApiError && err.fields) fields.value = err.fields;
+    if (err instanceof ApiError && err.fields) fields.value = formFields(err.fields);
     formError.value = err instanceof Error ? err.message : String(err);
   } finally {
     busy.value = false;
