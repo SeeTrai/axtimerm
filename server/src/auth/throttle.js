@@ -29,7 +29,7 @@ export function createLoginThrottle({
   return {
     /**
      * @param {string} key
-     * @returns {{ allowed: true } | { allowed: false, retryAfterMs: number }}
+     * @returns {{ allowed: boolean, retryAfterMs: number }} `retryAfterMs` is 0 when allowed.
      */
     check(key) {
       const entry = entries.get(key);
@@ -37,7 +37,7 @@ export function createLoginThrottle({
       if (entry && entry.lockedUntil > now) {
         return { allowed: false, retryAfterMs: entry.lockedUntil - now };
       }
-      return { allowed: true };
+      return { allowed: true, retryAfterMs: 0 };
     },
 
     /** @param {string} key */

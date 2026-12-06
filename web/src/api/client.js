@@ -43,10 +43,10 @@ export async function request(method, path, body, { signal, fetch: doFetch = fet
     credentials: 'same-origin',
     headers: { accept: 'application/json' },
   };
-  if (body !== undefined) {
-    init.headers = { ...init.headers, 'content-type': 'application/json' };
-    init.body = JSON.stringify(body);
-  }
+  // Every write is JSON, even without a body: the server refuses other content types as a CSRF
+  // guard (phase-01 "Sessions").
+  if (method !== 'GET') init.headers = { ...init.headers, 'content-type': 'application/json' };
+  if (body !== undefined) init.body = JSON.stringify(body);
 
   let res;
   try {

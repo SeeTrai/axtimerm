@@ -91,7 +91,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/api/workercheckin/:eventid/:checkinid` | DELETE | P3 (registration) | ☐ |
 | `/audit` | GET | P4B | ☐ |
 | `/club/:clubname` | GET | P3 (events) | ☐ |
-| `/club/:clubname/admin/changepassword` | GET/POST | P1 | ☐ |
+| `/club/:clubname/admin/changepassword` | GET/POST | P1.2 | ☑ |
 | `/club/:clubname/backup` | GET/POST | P8.5 | ☐ |
 | `/club/:clubname/classimport_axware` | GET/POST | P2 (seasons/classes) | ☐ |
 | `/club/:clubname/copyseason` | GET/POST | P2 (seasons/classes) | ☐ |
@@ -101,7 +101,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/club/:clubname/importhome` | GET | P9.5 (import past events: AXware/CSV), confirm need | ☐ |
 | `/club/:clubname/leaderboard` | GET | P7 | ☐ |
 | `/club/:clubname/leaderboard/recalc/:year?` | GET | P7 | ☐ |
-| `/club/:clubname/login` | GET/POST | P1 | ☐ |
+| `/club/:clubname/login` | GET/POST | P1.2 | ☑ |
 | `/club/:clubname/manageseasons` | GET | P2 (seasons/classes) | ☐ |
 | `/club/:clubname/member/:mid` | GET/POST | P2 (members) | ☐ |
 | `/club/:clubname/memberimport` | GET/POST | P2 (members) | ☐ |
@@ -163,7 +163,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/help/:clubname/faqs` | GET | P1 (roles help) / docs | ☐ |
 | `/help/:clubname/roles` | GET | P1 (roles help) / docs | ☐ |
 | `/init/loadscca` | GET | Drop (dev/test). Demo data → P6.8 | ☐ |
-| `/initialsetup` | POST | P1 | ☐ |
+| `/initialsetup` | POST | P1.2 | ☑ |
 | `/newgrid` | GET | Drop (dev/test). Demo data → P6.8 | ☐ |
 | `/participant/:pid` | GET | P3 (registration) | ☐ |
 | `/resetit` | GET | Drop (dev/test). Demo data → P6.8 | ☐ |

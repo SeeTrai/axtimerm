@@ -78,6 +78,18 @@ export function sessionsRepo(db) {
       return Number(db.prepare('DELETE FROM sessions WHERE user_id = ?').run(userId).changes);
     },
 
+    /**
+     * @param {number} userId
+     * @param {string} keepId Session to keep (the one making the request).
+     * @returns {number} Sessions removed.
+     */
+    removeForUserExcept(userId, keepId) {
+      return Number(
+        db.prepare('DELETE FROM sessions WHERE user_id = ? AND id <> ?').run(userId, keepId)
+          .changes,
+      );
+    },
+
     /** @param {number} now @returns {number} Sessions removed. */
     removeExpired(now) {
       return Number(db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(now).changes);

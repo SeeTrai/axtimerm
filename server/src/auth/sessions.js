@@ -97,9 +97,43 @@ export function sessionStore(db) {
       return repo.removeForUser(userId);
     },
 
+    /**
+     * Log a user out everywhere except the given session (after a password change).
+     * @param {number} userId
+     * @param {string} keepId
+     * @returns {number}
+     */
+    destroyOthersForUser(userId, keepId) {
+      return repo.removeForUserExcept(userId, keepId);
+    },
+
     /** @returns {number} Expired sessions removed. */
     purgeExpired() {
       return repo.removeExpired(db.clock());
     },
   };
+}
+
+/**
+ * `Set-Cookie` value for a session. HttpOnly so scripts can't read it; SameSite=Lax against
+ * cross-site posts; no Secure flag because the app is plain HTTP on a LAN (phase-01).
+ * @param {string} token
+ * @param {number} maxAgeMs
+ */
+export function sessionCookie(token, maxAgeMs) {
+  return `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${Math.floor(maxAgeMs / 1000)}`;
+}
+
+/** `Set-Cookie` value that removes the session cookie. */
+export function clearSessionCookie() {
+  return `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
+}
+
+/**
+ * Per-session token for multipart uploads (sent back as `X-AXT-CSRF`). Derived from the session
+ * id, which only the server knows, so nothing extra is stored.
+ * @param {string} sessionId
+ */
+export function csrfTokenFor(sessionId) {
+  return createHash('sha256').update(`csrf|${sessionId}`).digest('base64url');
 }

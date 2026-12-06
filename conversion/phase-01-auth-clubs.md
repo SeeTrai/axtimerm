@@ -88,6 +88,8 @@ Club pages live under `/c/:clubShort/...` in the SPA, and the API under `/api/v1
 
 **Tests:** API tests for each route including setup-twice rejection; Playwright: fresh install → setup → logout → login.
 
+*As built:* every non-GET request under `/api` must send `Content-Type: application/json` or gets 415; together with the `SameSite=Lax` cookie this is the CSRF defence, and `csrfToken` (derived from the session) is returned for later use in forms that can't send JSON. Login without `clubShort` tries the owner first, then a single matching user; if the username exists in more than one club it answers 400 with `fields.clubShort` and the login page asks for the club. Wrong username and wrong password give the same 401 and take the same time (a dummy hash is verified for unknown users). Changing the password signs out the user's other sessions. The Pinia store is `useAuthStore()` in `web/src/stores/auth.js` (the plan called it `useAuth()`). Playwright has a `setup` project that runs the wizard once; the device projects depend on it.
+
 ### P1.3 — User management
 **API**
 | Method | Route | Permission |

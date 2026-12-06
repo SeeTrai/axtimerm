@@ -24,8 +24,25 @@ export default defineConfig({
     launchOptions: { executablePath },
   },
   projects: [
-    { name: 'desktop', use: { ...devices['Desktop Chrome'], launchOptions: { executablePath } } },
-    { name: 'phone', use: { ...devices['Pixel 7'], launchOptions: { executablePath } } },
+    // Runs the first-run wizard once against the fresh data folder; every other test needs a
+    // set-up install, so the device projects depend on it.
+    {
+      name: 'setup',
+      testMatch: /setup\.spec\.js$/,
+      use: { ...devices['Desktop Chrome'], launchOptions: { executablePath } },
+    },
+    {
+      name: 'desktop',
+      testIgnore: /setup\.spec\.js$/,
+      dependencies: ['setup'],
+      use: { ...devices['Desktop Chrome'], launchOptions: { executablePath } },
+    },
+    {
+      name: 'phone',
+      testIgnore: /setup\.spec\.js$/,
+      dependencies: ['setup'],
+      use: { ...devices['Pixel 7'], launchOptions: { executablePath } },
+    },
   ],
   webServer: {
     // Serves the already built web/dist (test:e2e runs `vite build` first).

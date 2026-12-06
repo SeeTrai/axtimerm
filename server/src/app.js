@@ -4,8 +4,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import compression from 'compression';
 import express from 'express';
+import { authRouter } from './api/auth.js';
 import { errorBody, HttpError } from './api/errors.js';
 import { healthRouter } from './api/health.js';
+import { setupRouter } from './api/setup.js';
+import { requireJsonWrites } from './api/validate.js';
+import { loadSession } from './auth/middleware.js';
+import { createLoginThrottle } from './auth/throttle.js';
 
 /** Where `npm run build` puts the web app. */
 export const DEFAULT_WEB_DIST = fileURLToPath(new URL('../../web/dist', import.meta.url));
@@ -30,6 +35,9 @@ const CONTENT_SECURITY_POLICY = [
  * @param {string} deps.version
  * @param {() => number} [deps.clock] Epoch ms.
  * @param {() => import('./api/health.js').DbInfo | null} [deps.getDbInfo]
+ * @param {import('./db/sqlite.js').Db} [deps.db] Without it, only health and static files are
+ *   served (handy for tests of the HTTP plumbing).
+ * @param {() => string[]} [deps.getLanUrls] Addresses shown at the end of setup.
  * @param {string} [deps.webDist] Folder with the built web app.
  * @param {(api: import('express').Router) => void} [deps.mountApi] Hook for later chunks and tests
  *   to add routes under `/api/v1`.
@@ -40,6 +48,8 @@ export function createApp({
   version,
   clock = Date.now,
   getDbInfo = () => null,
+  db,
+  getLanUrls = () => [],
   webDist = DEFAULT_WEB_DIST,
   mountApi,
 }) {
@@ -61,7 +71,13 @@ export function createApp({
 
   const api = express.Router();
   api.use(express.json({ limit: '1mb' }));
+  api.use(requireJsonWrites);
   api.use(healthRouter({ version, clock, startedAt, getDbInfo }));
+  if (db) {
+    api.use(loadSession(db));
+    api.use(setupRouter({ db, getLanUrls }));
+    api.use(authRouter({ db, throttle: createLoginThrottle({ clock }), log }));
+  }
   mountApi?.(api);
   app.use('/api/v1', api);
 
