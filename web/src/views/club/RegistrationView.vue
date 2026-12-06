@@ -458,7 +458,7 @@ const summary = computed(() => {
   align-items: center;
   max-width: 30rem;
   padding: 0 var(--space-3);
-  border: 1px solid var(--color-border);
+  border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-1);
   background: var(--color-surface);
 }
@@ -485,7 +485,7 @@ const summary = computed(() => {
   align-items: center;
   justify-content: space-between;
   padding: var(--space-1) 0;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--border-width) solid var(--color-border);
 }
 .results li > span:first-child {
   display: grid;
@@ -505,7 +505,7 @@ const summary = computed(() => {
 .select {
   min-height: var(--tap-target);
   padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--color-border);
+  border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-1);
   background: var(--color-surface);
   color: var(--color-text);
@@ -523,7 +523,7 @@ const summary = computed(() => {
 .entries th,
 .entries td {
   padding: var(--space-1) var(--space-2);
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--border-width) solid var(--color-border);
   text-align: left;
   white-space: nowrap;
 }
@@ -538,7 +538,7 @@ const summary = computed(() => {
 .tag {
   margin-left: var(--space-1);
   padding: 0 var(--space-1);
-  border: 1px solid var(--color-border);
+  border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-1);
   font-size: var(--font-size-1);
   font-weight: 600;

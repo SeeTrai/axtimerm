@@ -15,20 +15,57 @@ test('the header shows the club name and the theme choice sticks', async ({ page
   await page.goto('/about');
   await expect(page.getByTestId('header-club')).toHaveText(CLUB.name);
 
-  const toggle = page.getByTestId('theme-toggle');
+  const button = page.getByTestId('theme-menu');
   const html = page.locator('html');
-  await expect(toggle).toHaveAttribute('data-theme-choice', 'system');
+  /** @param {string} name */
+  const choose = async (name) => {
+    await button.click();
+    await page.getByRole('menuitemradio', { name: new RegExp(`^${name}`) }).click();
+    await expect(page.getByRole('menu', { name: 'Theme' })).toHaveCount(0);
+  };
+  await expect(button).toHaveAttribute('data-theme-choice', 'system');
   await expect(html).not.toHaveAttribute('data-theme', /.+/);
-  await toggle.click();
-  await expect(html).toHaveAttribute('data-theme', 'light');
-  await toggle.click();
+
+  await choose('Dark');
   await expect(html).toHaveAttribute('data-theme', 'dark');
-  await expect(toggle).toHaveAccessibleName('Theme: dark');
+  await expect(button).toHaveAccessibleName('Theme: Dark');
+
+  // Sunlight: black on white, larger text.
+  await choose('Sunlight');
+  await expect(html).toHaveAttribute('data-theme', 'sun');
+  const look = await page.evaluate(() => ({
+    bg: getComputedStyle(document.body).backgroundColor,
+    text: getComputedStyle(document.body).color,
+    rootPx: Number.parseFloat(getComputedStyle(document.documentElement).fontSize),
+  }));
+  expect(look).toEqual({ bg: 'rgb(255, 255, 255)', text: 'rgb(0, 0, 0)', rootPx: 18 });
 
   await page.reload();
-  await expect(html).toHaveAttribute('data-theme', 'dark');
-  await toggle.click();
+  await expect(html).toHaveAttribute('data-theme', 'sun');
+  await button.click();
+  await expect(page.getByRole('menuitemradio', { name: /Sunlight/ })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu', { name: 'Theme' })).toHaveCount(0);
+
+  await choose('Match device');
   await expect(html).not.toHaveAttribute('data-theme', /.+/);
+});
+
+test('every theme keeps the page within the screen', async ({ page }) => {
+  await page.goto('/about');
+  for (const theme of ['sun', 'contrast']) {
+    await page.getByTestId('theme-menu').click();
+    await page.locator(`[data-theme-option="${theme}"]`).click();
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow, theme).toBeLessThanOrEqual(0);
+  }
+  await page.getByTestId('theme-menu').click();
+  await page.locator('[data-theme-option="system"]').click();
 });
 
 test('keyboard users can skip to the content', async ({ page }, testInfo) => {

@@ -368,7 +368,7 @@ async function removeUser(user) {
 .users th,
 .users td {
   padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--border-width) solid var(--color-border);
   text-align: left;
   vertical-align: middle;
 }
@@ -381,7 +381,7 @@ async function removeUser(user) {
 .badge {
   display: inline-block;
   padding: 0 var(--space-2);
-  border: 1px solid var(--color-border);
+  border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-pill);
   font-size: var(--font-size-1);
   white-space: nowrap;
@@ -434,7 +434,7 @@ async function removeUser(user) {
     display: grid;
     grid-template-columns: 1fr auto;
     padding: var(--space-2) 0;
-    border-bottom: 1px solid var(--color-border);
+    border-bottom: var(--border-width) solid var(--color-border);
   }
   .users td {
     border: 0;

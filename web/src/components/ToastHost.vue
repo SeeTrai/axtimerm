@@ -44,7 +44,7 @@ const ICONS = { info: Info, success: CircleCheck, error: CircleAlert };
   gap: var(--space-2);
   width: min(28rem, 100%);
   padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border);
+  border: var(--border-width) solid var(--color-border);
   border-left: 4px solid var(--color-focus);
   border-radius: var(--radius-2);
   background: var(--color-surface);

@@ -233,14 +233,14 @@ async function save() {
 .classes th,
 .classes td {
   padding: var(--space-1) var(--space-2);
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--border-width) solid var(--color-border);
   text-align: left;
   white-space: nowrap;
 }
 .classes input:not([type='checkbox']) {
   min-height: var(--tap-target);
   padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--color-border);
+  border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-1);
   background: var(--color-surface);
   color: var(--color-text);
@@ -258,7 +258,7 @@ async function save() {
 .paste textarea {
   width: 100%;
   padding: var(--space-2);
-  border: 1px solid var(--color-border);
+  border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-1);
   background: var(--color-surface);
   color: var(--color-text);

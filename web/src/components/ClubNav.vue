@@ -61,7 +61,7 @@ const items = computed(() => (club.value ? clubNav(club.value, auth.can) : []));
   overflow-x: auto;
   padding: var(--space-1) var(--space-3);
   background: var(--color-surface);
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--border-width) solid var(--color-border);
 }
 
 /* Narrow: bottom tab bar for one-handed use. */
@@ -72,7 +72,7 @@ const items = computed(() => (club.value ? clubNav(club.value, auth.can) : []));
   bottom: 0;
   padding-bottom: env(safe-area-inset-bottom);
   background: var(--color-surface);
-  border-top: 1px solid var(--color-border);
+  border-top: var(--border-width) solid var(--color-border);
 }
 .club-nav-bottom ul {
   justify-content: space-around;
