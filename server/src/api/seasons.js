@@ -7,7 +7,7 @@ import { pointsTablesRepo } from '../db/repos/pointsTables.js';
 import { seasonClassesRepo } from '../db/repos/seasonClasses.js';
 import { seasonsRepo } from '../db/repos/seasons.js';
 import { classPreset, listClassPresets } from '../domain/classes/presets.js';
-import { normalizeClass, validateClasses } from '../domain/classes/validate.js';
+import { normalizeClassList, validateClasses } from '../domain/classes/validate.js';
 import { HttpError } from './errors.js';
 import {
   CreateSeasonSchema,
@@ -150,7 +150,7 @@ export function seasonsRouter({ db }) {
   });
 
   router.put('/seasons/:id/classes', manageSeason, (req, res) => {
-    const list = parseBody(ReplaceClassesSchema, req.body).classes.map(normalizeClass);
+    const list = normalizeClassList(parseBody(ReplaceClassesSchema, req.body).classes);
     const problems = validateClasses(list);
     if (problems.length > 0) {
       /** @type {Record<string, string>} */
