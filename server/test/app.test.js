@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { HttpError } from '../src/api/errors.js';
-import { createApp } from '../src/app.js';
+import { createApp, logPath } from '../src/app.js';
 import { listen } from './helpers/http.js';
 import { memoryLogger } from './helpers/log.js';
 import { tempDir } from './helpers/tmp.js';
@@ -178,4 +178,14 @@ test('explains how to build when the web app is missing', async (t) => {
   const res = await fetch(`${base}/`);
   assert.equal(res.status, 503);
   assert.match(await res.text(), /npm run build/);
+});
+
+test('logPath leaves search text (names, emails) out of logs', () => {
+  const req = (/** @type {string} */ originalUrl) =>
+    /** @type {import('express').Request} */ (/** @type {unknown} */ ({ originalUrl }));
+  assert.equal(
+    logPath(req('/api/v1/clubs/1/members?q=jo%40example.test')),
+    '/api/v1/clubs/1/members?…',
+  );
+  assert.equal(logPath(req('/api/v1/health')), '/api/v1/health');
 });
