@@ -21,6 +21,7 @@ settings (key/value)   audit_log   schema_migrations
 ```
 
 ## Migration 001 — foundations (Phase 0)
+`schema_migrations` is created by the migration runner (`server/src/db/migrate.js`) before any migration runs, so `001_foundations.sql` holds only `settings` and `audit_log`.
 ```sql
 CREATE TABLE schema_migrations (
   version     INTEGER PRIMARY KEY,
