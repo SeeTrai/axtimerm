@@ -110,5 +110,5 @@ Not code in this repo, but should happen now:
 - [ ] `npm run dev` demo works on Chris's machine and on a Pi.
 
 ## Open questions
-1. Node floor: 24 LTS (wider OS support, `node:sqlite` stable enough) or 26 LTS (newer `node:sqlite`)? **Recommendation: develop on 26, keep CI passing on 24 until Phase 8, then decide.**
+1. Node floor: 24 LTS (wider OS support, `node:sqlite` stable enough) or 26 LTS (newer `node:sqlite`)? **Recommendation: develop on 26, keep CI passing on 24 until Phase 8, then decide.** *P0.1 applied this: `.node-version` is 26.14.0 and `engines.node` is `>=24.11.0`.*
 2. Default port: 80 lets phones use `http://<ip>` with no port, but needs admin rights on macOS/Linux. **Recommendation: 3000 by default, with an option for 80 and the service installer in Phase 8 handling the privileges.**

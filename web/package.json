@@ -1,0 +1,11 @@
+{
+  "name": "@axtimerm/web",
+  "version": "3.0.0-alpha.0",
+  "private": true,
+  "license": "GPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "build": "node -e \"console.log('The web app build arrives in chunk P0.4.')\"",
+    "test:e2e": "node -e \"console.log('Playwright tests arrive in chunk P0.4.')\""
+  }
+}
