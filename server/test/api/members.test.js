@@ -243,7 +243,7 @@ test('export.csv lists the club’s members for members.manage only', async (t) 
   assert.match(String(res.headers.get('content-disposition')), /home-members\.csv/);
   const lines = (await res.text()).replace(/^﻿/, '').split('\r\n');
   assert.equal(lines[0].split(',')[0], 'First name');
-  assert.equal(lines[1], `'=cmd,"Baker, Jr",,no,,,,,,,,,,,,,,,,,0,0`);
+  assert.equal(lines[1], `"'=cmd","Baker, Jr",,no,,,,,,,,,,,,,,,,,0,0`);
   assert.match(lines[2], /^Avery,Sample,,yes,,42,,,,555-0100,1 Test Lane,Exampleville,EX,00000,/);
   assert.equal(lines.at(-1), '');
   assert.equal(audits('member.export'), 1);
