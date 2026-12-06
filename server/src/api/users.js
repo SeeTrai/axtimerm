@@ -7,7 +7,7 @@ import { auditRepo } from '../db/repos/audit.js';
 import { clubsRepo } from '../db/repos/clubs.js';
 import { usersRepo } from '../db/repos/users.js';
 import { HttpError } from './errors.js';
-import { CreateUserSchema, UpdateUserSchema } from './schemas/users.js';
+import { CreateUserSchema, EmptyBodySchema, UpdateUserSchema } from './schemas/users.js';
 import { parseBody } from './validate.js';
 
 const LAST_ADMIN = 'A club needs at least one enabled Club Admin';
@@ -149,13 +149,27 @@ export function usersRouter({ db }) {
     '/users/:id/reset-password',
     requirePermission('club.manage', { resolve: resolveUser }),
     async (req, res) => {
+      parseBody(EmptyBodySchema, req.body);
       const target = targetOf(req);
       if (target.id === authOf(req)?.user?.id) {
         throw new HttpError('conflict', 'Use “Change password” for your own account');
       }
+      const storedBefore = users.getPasswordHash(target.id);
       const temporaryPassword = generateTemporaryPassword();
       const passwordHash = await hashPassword(temporaryPassword);
       db.transaction(() => {
+        // Hashing yields to other requests. Only write if this is still the same account: same
+        // club and username, and nobody changed its password meanwhile (an id freed by a delete
+        // could otherwise belong to someone else by now).
+        const current = users.getById(target.id);
+        if (
+          !current ||
+          current.clubId !== target.clubId ||
+          current.username !== target.username ||
+          users.getPasswordHash(target.id) !== storedBefore
+        ) {
+          throw new HttpError('conflict', 'This account changed meanwhile. Reload and try again.');
+        }
         users.setPasswordHash(target.id, passwordHash, { mustChangePassword: true });
         sessions.destroyForUser(target.id);
         audit.record({
@@ -173,6 +187,7 @@ export function usersRouter({ db }) {
     '/users/:id',
     requirePermission('club.manage', { resolve: resolveUser }),
     (req, res) => {
+      parseBody(EmptyBodySchema, req.body);
       const target = targetOf(req);
       if (target.id === authOf(req)?.user?.id) {
         throw new HttpError('conflict', 'You can’t delete your own account');
