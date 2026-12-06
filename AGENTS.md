@@ -22,7 +22,7 @@ Breaking any of these will get a PR rejected. Check your diff against this list 
 6. **Every API write route has validation (valibot schema) and a permission check (`requirePermission(...)`), and tests for both** (a valid request, an invalid body → 400, a user without permission → 403).
 7. **State changes go through the HTTP API, never through socket messages from clients.** Sockets only push updates from server to clients.
 8. **Domain code is pure.** Files in `server/src/domain/` do no I/O, don't read the clock (take a `now` or `clock` argument), don't use randomness, and don't mutate their inputs.
-9. **No new runtime dependency without justification** in the PR (purpose, install size, maintenance status, native code yes/no). No new native modules besides `serialport` without an ADR. Prefer Node built-ins (`node:sqlite`, `node:test`, `node:crypto`, `fetch`).
+9. **No new runtime dependency without justification** in the PR (purpose, install size, maintenance status, native code yes/no, license). The project is **GPL-3.0-only**, so dependencies must be GPL-3.0-compatible (MIT, BSD, ISC, Apache-2.0, LGPL, GPL-3.0); never GPL-2.0-only, SSPL or proprietary. No new native modules besides `serialport` without an ADR. Prefer Node built-ins (`node:sqlite`, `node:test`, `node:crypto`, `fetch`).
 10. **No secrets or real personal data** in code, tests, fixtures, logs or screenshots. Use the test data builders and anonymized fixtures.
 11. **Don't change scoring rules silently.** Anything that changes how times, ranks or points are computed must update the golden tests and explain the change in the PR. These results decide real championships.
 
@@ -130,6 +130,7 @@ Get these right; they appear in names, UI text and tests.
 - **Web:** Vue 3 SPA (plain JS `<script setup>`), Vue Router (lazy routes), Pinia stores, plain CSS with tokens, three layouts (Public, Operator, Admin). Public screens must stay small and work on weak Wi-Fi.
 
 ## 8. Coding style quick reference
+- Start every new source file with `// SPDX-License-Identifier: GPL-3.0-only` (or `<!-- … -->` in `.vue`/HTML, `--` in SQL).
 - ES modules, `async`/`await`, named exports only (except Vue SFCs), `node:` prefix for built-ins.
 - JSDoc types on every export. Strict type checking in `server/src/domain`.
 - Biome formatting: 2 spaces, single quotes, semicolons, width 100. Run `npm run format`; don't hand-format.

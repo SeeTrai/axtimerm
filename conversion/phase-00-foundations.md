@@ -77,6 +77,7 @@
 - A separate job for Playwright (Ubuntu only) using the pre-built app.
 - Branch protection on `main` requiring CI (Chris sets this in GitHub settings).
 - Dependabot (or Renovate) for npm and GitHub Actions, weekly, grouped.
+- License check: fail CI if any production dependency has a license that isn't GPL-3.0-compatible (a small script reading `node_modules/*/package.json`, or `license-checker-rseidelsohn`), and check that source files carry the SPDX header.
 
 **Acceptance:** a PR shows green checks on all four platforms.
 

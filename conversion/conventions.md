@@ -40,6 +40,8 @@ axtimerm/
 - JSDoc on every exported function, with `@param` and `@returns` types. CI runs `tsc --noEmit --checkJs` (a `jsconfig.json` with `strict: true` for `server/src/domain`, looser elsewhere).
 - Biome for lint and format (2-space indent, single quotes, semicolons, line width 100). `npm run check` runs Biome, `tsc` and the tests.
 - No default exports, except Vue single-file components.
+- Every source file starts with an SPDX header: `// SPDX-License-Identifier: GPL-3.0-only`.
+- The project is GPL-3.0-only: dependencies must have GPL-3.0-compatible licenses. CI checks this with a license checker in Phase 0 (P0.6).
 - Keep dependencies few. A new runtime dependency needs a line in the PR saying why, its install size, and whether it has native code. Native code beyond `serialport` needs an ADR.
 
 ## 3. Time and numbers (important for scoring)

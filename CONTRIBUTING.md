@@ -68,4 +68,4 @@ You're welcome to use them. Point your tool at [AGENTS.md](AGENTS.md), which exp
 Significant technical decisions are recorded as ADRs in `conversion/adr/`. To propose a change to the plan or conventions, open a PR that edits the relevant file in `/conversion` and explains why. See [GOVERNANCE.md](GOVERNANCE.md) for how decisions are made.
 
 ## Licensing of contributions
-By contributing, you agree that your contributions are licensed under the project's [license](LICENSE). We don't require a CLA. Please sign off your commits (`git commit -s`) to certify the [Developer Certificate of Origin](https://developercertificate.org/).
+By contributing, you agree that your contributions are licensed under the project's license, the [GNU GPL v3.0](LICENSE). New source files should start with the SPDX header `// SPDX-License-Identifier: GPL-3.0-only`. Only add dependencies whose licenses are GPL-3.0-compatible (MIT, BSD, ISC, Apache-2.0, LGPL and GPL-3.0 are fine; GPL-2.0-only, SSPL and proprietary licenses are not). We don't require a CLA. Please sign off your commits (`git commit -s`) to certify the [Developer Certificate of Origin](https://developercertificate.org/).

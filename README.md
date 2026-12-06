@@ -45,4 +45,4 @@ Please follow our [Code of Conduct](CODE_OF_CONDUCT.md). Security issues: see [S
 AXti.me RM was created by Chris ([@SeeTrai](https://github.com/SeeTrai)) and used by autocross clubs from 2014. The 2.x code lives at [SeeTrai/rm](https://github.com/SeeTrai/rm) and is retired; it is used only as a reference for the rebuild.
 
 ## License
-[MIT](LICENSE)
+AXti.me RM is free software, licensed under the [GNU General Public License v3.0](LICENSE) (GPL-3.0-only). You can use, study, share and modify it; if you distribute a modified version, you must release its source under the same license.
