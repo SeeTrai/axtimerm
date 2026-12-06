@@ -57,6 +57,6 @@ const model = defineModel({
   align-items: flex-start;
 }
 .check input {
-  margin-top: 0.3em;
+  margin-top: var(--space-1);
 }
 </style>

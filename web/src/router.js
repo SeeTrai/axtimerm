@@ -79,6 +79,12 @@ export const routes = [
     meta: { layout: 'public', title: 'Roles explained' },
   },
   {
+    path: '/dev/ui',
+    name: 'ui-kit',
+    component: () => import('./views/dev/UiKitView.vue'),
+    meta: { layout: 'public', title: 'UI kit' },
+  },
+  {
     path: '/not-allowed',
     name: 'forbidden',
     component: () => import('./views/ForbiddenView.vue'),

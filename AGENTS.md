@@ -69,6 +69,7 @@ web/test/e2e/  Playwright
 | Build web app | `npm run build` |
 | Offline check of the build | `node scripts/check-offline.js` |
 | Dependency licenses / SPDX headers (both part of `check`) | `npm run check:licenses` / `npm run check:spdx` |
+| Styles use design tokens only (part of `check`) | `npm run check:tokens` |
 
 Before saying a task is done, run `npm run check`. If the commands above don't exist yet, you're in Phase 0. Creating them is chunk P0.1.
 
@@ -130,7 +131,7 @@ Get these right; they appear in names, UI text and tests.
 - **Realtime:** clients join streams (`queue`, `runs`, `results`, `reg`, `chrono`, `manualtimer`, `admin`) for an event; they get `<stream>:init` then incremental messages. Clients send their last `seq` on reconnect and get a fresh snapshot if they missed anything. Event names come only from `server/src/realtime/events.js`.
 - **Auth:** scrypt password hashes, `axt_sid` HttpOnly session cookie stored in SQLite, permissions (not role names) checked via `server/src/auth/permissions.js`. Event-day volunteers log in with per-event role PINs that create event-scoped sessions.
 - **Hardware:** bytes → `framing` → device `parsers` → `timer` state machine (all pure) → `manager` (I/O) → timing service. Replay files (`.axtcap`) feed the same path for tests and demos.
-- **Web:** Vue 3 SPA (plain JS `<script setup>`), Vue Router (lazy routes), Pinia stores, plain CSS with tokens, three layouts (Public, Operator, Admin). Public screens must stay small and work on weak Wi-Fi.
+- **Web:** Vue 3 SPA (plain JS `<script setup>`), Vue Router (lazy routes), Pinia stores, plain CSS with tokens, three layouts (Public, Operator, Admin). Public screens must stay small and work on weak Wi-Fi. UI rules (reuse the shared components, tokens only, UI kit at `/dev/ui`) are in conventions §7.
 
 ## 8. Coding style quick reference
 - Start every new source file with `// SPDX-License-Identifier: GPL-3.0-only` (or `<!-- … -->` in `.vue`/HTML, `--` in SQL).

@@ -85,6 +85,14 @@ axtimerm/
 - Accessibility basics: real buttons and labels, focus states, color is never the only signal (run groups show the name as well as the color).
 - **Offline rule:** no `http(s)://` URLs to outside hosts in the built app. CI greps `web/dist` for external URLs and fails if any are found.
 
+### UI rules (consistency)
+No CSS or component framework: shared Vue components plus design tokens. To keep screens consistent:
+- **Reuse before you build.** Open `/dev/ui` (the UI kit page) first. Use `FormField`/`SelectField` for inputs, `AppDialog` for dialogs, `useConfirmStore().ask()` before destructive actions, `useToastsStore()` for "saved"/"failed" feedback, `PageHeader` at the top of every page, `EmptyState` for empty lists and missing records, and the `.btn`, `.btn-primary`, `.btn-danger`, `.btn-link`, `.icon-btn`, `.card`, `.alert`, `.form` utilities.
+- **Tokens only.** Colors, spacing (margin, padding, gap), font sizes, radii and shadows come from `styles/tokens.css`. `npm run check:tokens` (part of `check`) fails on raw colors, pixel sizes over 4px and numeric spacing or font sizes in `.css` files and `<style>` blocks. Need a new value? Add a token. A real exception gets `/* tokens-ok: reason */` on that line.
+- **A new shared component** goes in `web/src/components/`, gets a section on the UI kit page, and is used by at least two screens (otherwise keep it local to its view).
+- **Navigation** comes from `web/src/navigation.js`; don't hand-build nav links in views.
+- Destructive buttons use `.btn-danger` and always ask first. Primary action on the right in dialogs and forms. Icons from `@lucide/vue` sit beside text, never instead of it (except `.icon-btn`, which needs an `aria-label`).
+
 ## 8. Testing
 | Layer | Tool | Where | Expectation |
 |---|---|---|---|

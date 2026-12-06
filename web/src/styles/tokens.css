@@ -26,8 +26,13 @@
 
   --radius-1: 4px;
   --radius-2: 8px;
+  --radius-pill: 999px;
   --tap-target: 44px;
   --bottom-nav-height: 56px;
+
+  /* Overlays: same in both themes. */
+  --shadow-2: 0 4px 16px rgb(0 0 0 / 0.15);
+  --color-backdrop: rgb(0 0 0 / 0.45);
 
   /* Light theme (default; high contrast for outdoor screens). */
   --color-bg: #f6f7f9;

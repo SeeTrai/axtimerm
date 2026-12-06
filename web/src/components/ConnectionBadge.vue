@@ -36,7 +36,7 @@ const view = computed(
   gap: var(--space-1);
   padding: var(--space-1) var(--space-2);
   border: 1px solid currentColor;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   font-size: var(--font-size-1);
   font-weight: 600;
   white-space: nowrap;
