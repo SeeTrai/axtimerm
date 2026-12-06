@@ -40,57 +40,89 @@ export function authRouter({ db, throttle, log }) {
   router.post('/auth/login', async (req, res) => {
     const { username, password, clubShort } = parseBody(LoginSchema, req.body);
     const key = `${req.ip}|${username.toLowerCase()}`;
-    const gate = throttle.check(key);
-    if (!gate.allowed) {
+    const gate = throttle.reserve(key);
+    if ('retryAfterMs' in gate) {
       const seconds = Math.ceil(gate.retryAfterMs / 1000);
       res.setHeader('Retry-After', String(seconds));
       throw new HttpError('unauthorized', `Too many failed attempts. Try again in ${seconds} s.`, {
         status: 429,
       });
     }
+    try {
+      await login(req, res, { username, password, clubShort, key });
+    } finally {
+      throttle.release(key);
+    }
+  });
 
-    let user;
+  /**
+   * @param {import('express').Request} req
+   * @param {import('express').Response} res
+   * @param {{ username: string, password: string, clubShort?: string, key: string }} attempt
+   */
+  async function login(req, res, { username, password, clubShort, key }) {
+    // Who this could be. With a club, that club's user (or the owner); without one, everyone
+    // with the username, and the password decides. The owner and a club user can share a
+    // username, so picking the owner first would lock the club user out.
+    /** @type {import('../db/repos/users.js').User[]} */
+    let candidates;
     if (clubShort) {
       const club = clubs.getByShortName(clubShort);
-      user = club
+      const found = club
         ? (users.findByUsername(club.id, username) ?? users.findByUsername(null, username))
         : null;
+      candidates = found ? [found] : [];
     } else {
-      const matches = users.listByUsername(username);
-      const owner = matches.find((u) => u.clubId === null);
-      if (owner) user = owner;
-      else if (matches.length === 1) user = matches[0];
-      else if (matches.length > 1) {
-        throw new HttpError('validation', 'That username exists in more than one club', {
-          fields: { clubShort: 'Enter your club’s short name' },
-        });
-      }
+      candidates = users.listByUsername(username);
     }
 
-    const stored = user ? users.getPasswordHash(user.id) : null;
-    const ok = await verifyPassword(password, stored ?? (await dummyHash));
-    if (!user || !stored || !ok || user.disabled) {
+    /** @type {{ user: import('../db/repos/users.js').User, stored: string }[]} */
+    const matches = [];
+    for (const candidate of candidates) {
+      const stored = users.getPasswordHash(candidate.id);
+      if (stored && !candidate.disabled && (await verifyPassword(password, stored))) {
+        matches.push({ user: candidate, stored });
+      }
+    }
+    if (candidates.length === 0) await verifyPassword(password, await dummyHash);
+    if (matches.length > 1) {
+      throw new HttpError('validation', 'That username exists in more than one club', {
+        fields: { clubShort: 'Enter your club’s short name' },
+      });
+    }
+    const [match] = matches;
+    if (!match) {
       throttle.fail(key);
       log.info('Failed login', { username, ip: req.ip });
       throw new HttpError('unauthorized', BAD_LOGIN);
     }
     throttle.succeed(key);
 
-    if (needsRehash(stored))
-      users.setPasswordHash(user.id, await hashPassword(password), {
-        mustChangePassword: user.mustChangePassword,
+    const rehash = needsRehash(match.stored) ? await hashPassword(password) : null;
+    // Hashing takes a moment: if the password was changed (or the user disabled) meanwhile,
+    // this login used the old password and must not undo that change or outlive it.
+    const { user, session, token } = db.transaction(() => {
+      const current = users.getById(match.user.id);
+      if (!current || current.disabled || users.getPasswordHash(current.id) !== match.stored) {
+        throw new HttpError('unauthorized', BAD_LOGIN);
+      }
+      if (rehash) {
+        users.setPasswordHash(current.id, rehash, {
+          mustChangePassword: current.mustChangePassword,
+        });
+      }
+      const created = sessions.create({
+        userId: current.id,
+        role: current.role,
+        clubId: current.clubId,
+        userAgent: req.get('user-agent') ?? null,
       });
-
-    const { token, session } = sessions.create({
-      userId: user.id,
-      role: user.role,
-      clubId: user.clubId,
-      userAgent: req.get('user-agent') ?? null,
+      audit.record({ actor: current.username, clubId: current.clubId, action: 'auth.login' });
+      return { user: current, ...created };
     });
-    audit.record({ actor: user.username, clubId: user.clubId, action: 'auth.login' });
     res.setHeader('Set-Cookie', sessionCookie(token, USER_SESSION_TTL_MS));
     res.json(meFor({ session, user, role: user.role, clubId: user.clubId, eventId: null }));
-  });
+  }
 
   router.post('/auth/logout', (req, res) => {
     const auth = authOf(req);
@@ -108,7 +140,8 @@ export function authRouter({ db, throttle, log }) {
     const auth = /** @type {import('../auth/middleware.js').Auth} */ (authOf(req));
     if (!auth.user) throw new HttpError('forbidden', 'Event worker logins have no password');
     const { currentPassword, newPassword } = parseBody(ChangePasswordSchema, req.body);
-    if (!(await verifyPassword(currentPassword, users.getPasswordHash(auth.user.id)))) {
+    const stored = users.getPasswordHash(auth.user.id);
+    if (!(await verifyPassword(currentPassword, stored))) {
       throw new HttpError('validation', 'Please check the highlighted fields', {
         fields: { currentPassword: 'That isn’t your current password' },
       });
@@ -116,6 +149,14 @@ export function authRouter({ db, throttle, log }) {
     const hash = await hashPassword(newPassword);
     const userId = auth.user.id;
     db.transaction(() => {
+      // Changed somewhere else while this request was hashing: that change wins, and it has
+      // already logged this browser out.
+      if (users.getPasswordHash(userId) !== stored) {
+        throw new HttpError(
+          'conflict',
+          'Your password was just changed somewhere else. Log in again.',
+        );
+      }
       users.setPasswordHash(userId, hash);
       // Anyone else using the old password is logged out; this browser stays logged in.
       sessions.destroyOthersForUser(userId, auth.session.id);
