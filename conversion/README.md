@@ -12,6 +12,7 @@ The old app ([SeeTrai/rm](https://github.com/SeeTrai/rm), v2.3.7) is **reference
 | [data-model.md](data-model.md) | The SQLite schema, built up migration by migration |
 | [rm-findings.md](rm-findings.md) | What we learned reading rm: behaviours to keep, bugs not to copy, features that were never finished |
 | [feature-inventory.md](feature-inventory.md) | Every rm route mapped to the phase that replaces it (or marked dropped) |
+| [feature-parity.md](feature-parity.md) | Every rm feature, screen by screen, mapped to the chunk that rebuilds it, with status and the gaps still to decide |
 | [adr/](adr/README.md) | Architecture decision records (packaging, serialport, …) |
 | [../AGENTS.md](../AGENTS.md) | Rules and context for AI coding agents (and a good summary for humans) |
 
@@ -47,4 +48,4 @@ P4A (the pure scoring engine) has no dependency on the database or UI, so it can
 1. Create a GitHub milestone for the phase and one issue per chunk, copying the chunk's tasks and acceptance criteria.
 2. Work chunks in order unless the plan says they can run in parallel.
 3. Every chunk PR meets the definition of done in [conventions.md](conventions.md).
-4. When a phase finishes, tick its rows in [feature-inventory.md](feature-inventory.md).
+4. When a phase finishes, tick its rows in [feature-inventory.md](feature-inventory.md) and update their status in [feature-parity.md](feature-parity.md).

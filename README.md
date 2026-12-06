@@ -15,6 +15,8 @@
 - **Runs anywhere:** Windows, macOS, Linux and Raspberry Pi, as a single download with no database to install.
 - **Works offline:** nothing at the event needs the internet. Online results (a new live.axti.me) are an optional add-on.
 
+The full feature list, screen by screen for each event-day role, is in [docs/features.md](docs/features.md).
+
 ## Tech stack
 Node.js (LTS) · Express 5 · SQLite (built-in `node:sqlite`) · socket.io 4 · Vue 3 + Vite · `node:test` and Playwright · Biome. See the [master plan](conversion/00-master-plan.md) for the reasons behind each choice.
 
