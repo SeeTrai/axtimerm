@@ -5,6 +5,8 @@ import { networkInterfaces } from 'node:os';
 import path from 'node:path';
 import { createApp } from './app.js';
 import { ConfigError, loadConfig } from './config.js';
+import { MigrationError, migrate } from './db/migrate.js';
+import { DB_FILE_NAME, openDatabase } from './db/sqlite.js';
 import { createLogger } from './log.js';
 import { VERSION } from './version.js';
 
@@ -12,13 +14,14 @@ import { VERSION } from './version.js';
  * @typedef {object} RunningServer
  * @property {import('./config.js').Config} config
  * @property {import('./log.js').Logger} log
+ * @property {import('./db/sqlite.js').Db} db
  * @property {http.Server} server
  * @property {number} port The port actually bound (useful when the config asks for 0).
  * @property {() => Promise<void>} stop Graceful shutdown.
  */
 
 /**
- * Boot the server: config → logger → (db, P0.3) → Express app → HTTP server → (socket.io, P0.5)
+ * Boot the server: config → logger → db + migrations → Express app → HTTP server → (socket.io, P0.5)
  * → listen.
  *
  * @param {object} [options]
@@ -38,13 +41,33 @@ export async function startServer({ env = process.env, cwd = process.cwd(), stdo
     dataDir: config.dataDir,
   });
 
-  const app = createApp({ log, version: VERSION });
+  const dbPath = path.join(config.dataDir, DB_FILE_NAME);
+  /** @type {import('./db/sqlite.js').Db | undefined} */
+  let db;
+  let schemaVersion;
+  try {
+    db = openDatabase(dbPath);
+    ({ version: schemaVersion } = migrate(db, { log }));
+  } catch (err) {
+    log.error(`Cannot open the database ${dbPath}`, { err });
+    db?.close();
+    log.close();
+    throw err;
+  }
+  const openDb = db;
+
+  const app = createApp({
+    log,
+    version: VERSION,
+    getDbInfo: () => ({ path: dbPath, schemaVersion }),
+  });
   const server = http.createServer(app);
   server.listen(config.port, config.host);
   try {
     await once(server, 'listening');
   } catch (err) {
     log.error(`Cannot listen on ${config.host}:${config.port}`, { err });
+    openDb.close();
     log.close();
     throw err;
   }
@@ -62,13 +85,14 @@ export async function startServer({ env = process.env, cwd = process.cwd(), stdo
       force.unref();
       await closed;
       clearTimeout(force);
+      openDb.close();
       log.info('Stopped');
       log.close();
     })();
     return stopping;
   }
 
-  return { config, log, server, port: address.port, stop };
+  return { config, log, db: openDb, server, port: address.port, stop };
 }
 
 /**
@@ -96,6 +120,8 @@ async function main() {
   } catch (err) {
     if (err instanceof ConfigError) {
       console.error(`Configuration problem: ${err.message}`);
+    } else if (err instanceof MigrationError) {
+      console.error(`Database problem: ${err.message}`);
     } else {
       console.error(err);
     }

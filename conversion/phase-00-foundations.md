@@ -45,6 +45,7 @@
 - Migration `001_foundations.sql` (see [data-model.md](data-model.md)).
 - `server/src/db/repos/settings.js` (get/set JSON values) and `repos/audit.js` (`record({ actor, clubId, eventId, action, detail })`, `listForEvent`).
 - Test helper `server/test/helpers/db.js`: creates a temp-dir database, migrates it, and deletes it after the test.
+- *As built:* `openDatabase(file)` returns a handle (`prepare`, `exec`, `transaction`, `clock`, `close`) instead of a module-level `db`, so tests and tools can open their own. Nested transactions use savepoints. Repos are factories (`settingsRepo(db)`, `auditRepo(db)`) and take timestamps from `db.clock`. `scripts/bench-sqlite.js` runs the speed check below on any machine.
 - Spike note: measure `node:sqlite` insert and query speed on the Pi (10k rows insert in a transaction, 1k-row select) and record numbers in the ADR from P0.7.
 
 **Tests:** migrations apply once and are idempotent; a failing migration rolls back and stops boot; transaction helper commits and rolls back, including nested calls; settings and audit repos.

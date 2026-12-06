@@ -1,0 +1,102 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { test } from 'node:test';
+import { listMigrations, MigrationError, migrate, schemaVersion } from '../../src/db/migrate.js';
+import { testDb } from '../helpers/db.js';
+import { tempDir } from '../helpers/tmp.js';
+
+/** @param {import('../../src/db/sqlite.js').Db} db */
+function tables(db) {
+  return db
+    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
+    .all()
+    .map((r) => r.name);
+}
+
+/**
+ * @param {import('node:test').TestContext} t
+ * @param {Record<string, string>} files
+ */
+function migrationsDir(t, files) {
+  const dir = tempDir(t);
+  for (const [name, sql] of Object.entries(files)) writeFileSync(path.join(dir, name), sql);
+  return dir;
+}
+
+test('the real migrations apply to an empty database, once', (t) => {
+  const db = testDb(t, { migrated: false, clock: () => 42 });
+  const first = migrate(db);
+  assert.deepEqual(
+    first.applied.map((m) => m.version),
+    listMigrations().map((m) => m.version),
+  );
+  assert.ok(first.version >= 1);
+  assert.deepEqual(tables(db), ['audit_log', 'schema_migrations', 'settings']);
+  const row = db.prepare('SELECT name, applied_at FROM schema_migrations WHERE version = 1').get();
+  assert.deepEqual({ ...row }, { name: 'foundations', applied_at: 42 });
+
+  const second = migrate(db);
+  assert.deepEqual(second.applied, []);
+  assert.equal(second.version, first.version);
+});
+
+test('only unapplied migrations run, in number order', (t) => {
+  const db = testDb(t, { migrated: false });
+  const dir = migrationsDir(t, {
+    '002_b.sql': 'CREATE TABLE b (id INTEGER PRIMARY KEY);',
+    '001_a.sql': 'CREATE TABLE a (id INTEGER PRIMARY KEY);',
+  });
+  assert.deepEqual(
+    migrate(db, { dir }).applied.map((m) => m.name),
+    ['a', 'b'],
+  );
+  writeFileSync(path.join(dir, '003_c.sql'), 'CREATE TABLE c (id INTEGER PRIMARY KEY);');
+  assert.deepEqual(
+    migrate(db, { dir }).applied.map((m) => m.name),
+    ['c'],
+  );
+  assert.equal(schemaVersion(db), 3);
+});
+
+test('a failing migration is rolled back and stops the run', (t) => {
+  const db = testDb(t, { migrated: false });
+  const dir = migrationsDir(t, {
+    '001_ok.sql': 'CREATE TABLE ok (id INTEGER PRIMARY KEY);',
+    '002_bad.sql': 'CREATE TABLE half (id INTEGER PRIMARY KEY);\nCREATE TABLE ok (id INTEGER);',
+    '003_never.sql': 'CREATE TABLE never (id INTEGER PRIMARY KEY);',
+  });
+  assert.throws(
+    () => migrate(db, { dir }),
+    (err) =>
+      err instanceof MigrationError && /002_bad\.sql failed and was rolled back/.test(err.message),
+  );
+  assert.deepEqual(tables(db), ['ok', 'schema_migrations']);
+  assert.equal(schemaVersion(db), 1);
+});
+
+test('refuses a database made by a newer version', (t) => {
+  const db = testDb(t, { migrated: false });
+  const newer = migrationsDir(t, {
+    '001_a.sql': 'CREATE TABLE a (id INTEGER PRIMARY KEY);',
+    '002_b.sql': 'CREATE TABLE b (id INTEGER PRIMARY KEY);',
+  });
+  migrate(db, { dir: newer });
+  const older = migrationsDir(t, { '001_a.sql': 'CREATE TABLE a (id INTEGER PRIMARY KEY);' });
+  assert.throws(
+    () => migrate(db, { dir: older }),
+    (err) => err instanceof MigrationError && /schema version 2/.test(err.message),
+  );
+});
+
+test('rejects badly named or duplicate migration files', (t) => {
+  assert.throws(
+    () => listMigrations(migrationsDir(t, { '1_short.sql': '' })),
+    /must look like 001_name\.sql/,
+  );
+  assert.throws(
+    () => listMigrations(migrationsDir(t, { '001_a.sql': '', '001_b.sql': '' })),
+    /share number 1/,
+  );
+});
