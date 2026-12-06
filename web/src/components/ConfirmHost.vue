@@ -1,10 +1,21 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <script setup>
-import { computed } from 'vue';
+import { computed, watch } from 'vue';
+import { useRoute } from 'vue-router';
 import { useConfirmStore } from '../stores/confirm.js';
 import AppDialog from './AppDialog.vue';
 
 const confirm = useConfirmStore();
+const route = useRoute();
+
+// A question belongs to the page that asked it. Leaving the page cancels it, so a confirm can
+// never act for a page that is gone.
+watch(
+  () => route.fullPath,
+  () => {
+    if (confirm.current) confirm.answer(false);
+  },
+);
 const open = computed({
   get: () => confirm.current !== null,
   set: (value) => {
