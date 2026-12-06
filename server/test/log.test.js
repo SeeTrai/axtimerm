@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { createLogger } from '../src/log.js';
@@ -41,4 +41,30 @@ test('rotates the log file by size and keeps a fixed number of old files', (t) =
   assert.ok(!existsSync(`${file}.3`));
   assert.ok(readFileSync(file, 'utf8').length <= 100);
   assert.match(readFileSync(file, 'utf8'), /line 9/);
+});
+
+test('a failing log file is disabled with one notice instead of throwing', (t) => {
+  const file = path.join(tempDir(t), 'axtime.log');
+  // A non-empty directory where the rotated file must go makes rotation fail on every platform.
+  mkdirSync(`${file}.1`);
+  writeFileSync(path.join(`${file}.1`, 'keep'), 'x');
+  /** @type {string[]} */
+  const errors = [];
+  /** @type {string[]} */
+  const lines = [];
+  const log = createLogger({
+    file,
+    maxBytes: 50,
+    keep: 1,
+    stdout: { write: (l) => lines.push(l) },
+    stderr: { write: (l) => errors.push(l) },
+    clock,
+  });
+  assert.doesNotThrow(() => {
+    for (let i = 0; i < 5; i++) log.info(`line ${i} ${'x'.repeat(30)}`);
+  });
+  log.close();
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /disabled after an error/);
+  assert.equal(lines.length, 5, 'console logging keeps working');
 });
