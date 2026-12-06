@@ -4,6 +4,8 @@ Every route in rm 2.3.7 (from `server.js`, `routes/routes.js`, `routes/api.js`, 
 
 New URLs don't match the old ones (the new app is a Vue SPA with a `/api/v1` JSON API), so this list tracks **features**, not URL compatibility.
 
+For the behaviours inside each screen (what volunteers actually use), see [feature-parity.md](feature-parity.md).
+
 Dropped features are also explained in [rm-findings.md](rm-findings.md) or the phase plan that drops them.
 
 ## Features that aren't routes

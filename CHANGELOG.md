@@ -4,6 +4,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 ### Added
+- `docs/features.md`: user-facing list of every RM feature, organized by event-day role and screen, with what changes in RM 3; `conversion/feature-parity.md`: the same features mapped to RM 3 chunks with status and open gaps.
 - Rebuild plan for RM 3 in `/conversion`: master plan, conventions, data model, findings from rm 2.3.7, feature inventory, and detailed plans for Phases 0–11.
 - Open-source project files: README, LICENSE (GPL-3.0-only), CONTRIBUTING, CODE_OF_CONDUCT, SECURITY, SUPPORT, GOVERNANCE, AGENTS.md, issue and PR templates.
 - Repository scaffold (P0.1): npm workspaces `server` and `web`, Node 26.14.0 for development (`engines` floor 24.11), Biome lint and format, JSDoc type check with `tsc` (strict in `server/src/domain`), `node:test`, and the `dev`, `build`, `start`, `test`, `test:e2e`, `lint`, `format`, `typecheck` and `check` scripts.

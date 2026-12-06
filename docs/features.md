@@ -1,0 +1,412 @@
+# AXti.me RM features
+
+AXti.me RM runs registration, timing and live results for an autocross (solo) event. It runs on a laptop or Raspberry Pi at the site, needs no internet, and serves every screen to phones, tablets and laptops on the local Wi-Fi.
+
+This page lists what RM does, screen by screen, organized around the people who use it on event day. It describes the feature set of RM 2.3 (the version clubs use today), which is the baseline RM 3 is being rebuilt to match. Where RM 3 deliberately does something differently, the last section says so.
+
+- [How RM is organized](#how-rm-is-organized)
+- [Event-day roles at a glance](#event-day-roles-at-a-glance)
+- [Event-day screens](#event-day-screens): [Time Keeper](#time-keeper) · [Car Queuer](#car-queuer) · [Cone Counter](#cone-counter) · [Manual Timer](#manual-timer) · [Registration](#registration) · [Driver Check-in](#driver-check-in) · [Tech Inspector](#tech-inspector) · [Worker Check-in](#worker-check-in) · [Announcer](#announcer)
+- [Screens for drivers and spectators](#screens-for-drivers-and-spectators)
+- [Event administration](#event-administration)
+- [Club administration](#club-administration)
+- [Timing hardware](#timing-hardware)
+- [How results are calculated](#how-results-are-calculated)
+- [What changes in RM 3](#what-changes-in-rm-3)
+
+---
+
+## How RM is organized
+
+- **Club.** One install can hold more than one club. Each club has its own members, seasons, events, admin users and leaderboards.
+- **Season.** A year of events with its own class list, PAX indexes, points tables and championship rules.
+- **Event.** One autocross day. Each event has sessions (heats), run groups, worker stations, a cone penalty and optional run limits.
+- **Live event.** The event that the timing hardware and the manual timer feed right now.
+- **Everything is live.** Every screen updates within a second when anyone changes something: a car added to the queue on one phone appears on the Time Keeper laptop, the announcer screen and every driver's results page at once. If a device loses Wi-Fi it shows a "reconnecting" notice and catches up when it's back.
+
+## Event-day roles at a glance
+
+RM splits the old "one timer does everything" job into roles. Each role logs in on its own device and sees only the screens it needs.
+
+| Role | What they do | Screens they can open |
+|---|---|---|
+| **Club Admin** | Runs the club's RM: members, seasons, events, users, backups, hardware | Everything |
+| **Event Admin** | Sets up and runs one event | Everything for that event |
+| **Time Keeper** | Oversees timing: makes sure the right car gets the right time, fixes mistakes | Time Keeper, Cone Counter, Car Queuer, Worker Check-in, Tech Inspector, Registration, Raw Times, Manual Timer, run editing |
+| **Car Queuer** | At the start line, enters each car as it lines up | Car Queuer |
+| **Cone Counter** | Records cones and penalties as course workers radio them in | Cone Counter |
+| **Registrar** | Registers drivers and checks them in | Registration, Driver Check-in, Worker Check-in |
+| **Tech Inspector** | Marks cars as passed tech | Tech Inspector |
+| **Worker Check-in** | Records who is working which station in each session | Worker Check-in |
+| Anyone (no login) | Drivers, spectators, announcer | Event home, Live Results, All Runs, Announcer, Leaderboards, On Course, Chrono display, course map |
+
+Event-day volunteers log in from the event's home page with **Role Login**, choosing their role and the event's password for that role. Club admins log in with a username and password.
+
+---
+
+## Event-day screens
+
+### Time Keeper
+
+The master screen, normally on the timing laptop. A **Help** popup explains the role: make sure the car crossing the finish is the one RM shows, watch that times are arriving from the hardware, keep the queue order sensible, and handle problems.
+
+**Header**
+- Event name and date.
+- **Battery levels** for each TLink timing sensor (when TLink hardware is connected).
+- A warning banner when RM can't reach the online results service (after 5 failures in a row), which can be dismissed.
+
+**Session and run group**
+- Shows the current session and current run group (with the run group's color and label).
+- **Start Session or Run Group** opens a picker to switch to another session number or run group. New cars added to the queue take the current session.
+
+**Queue and runs, side by side**
+- **In Queue:** cars waiting to run, in order, each with run group color, car number, class, driver, car and the driver's run number.
+- **Recent Runs:** finished runs, newest first, with time, cones and penalty (DNF, OFF, RERUN). **Show All Runs** loads the full list.
+- **Add Driver to Queue:** a number pad (0–9, Del, Clr) and a searchable list of registered drivers (filter by car number, name or class). Each entry shows run group, name, car number, class, car and how many counted runs the driver has so far.
+
+**Finishing and editing a run** (tap a run)
+- Edit screen with a number pad to type the raw time.
+- **+1 Cone / −1 Cone.**
+- Result: **None, DNF, RERUN, OFF** (off course).
+- **Finish & Save Run**, **Delete**, **Cancel**.
+
+**Fixing problems** (Run Options on a run)
+- **View Driver Info:** the driver's page with all their runs.
+- **Edit Run:** change time, cones and result.
+- **Permanently Delete Run.**
+- **Remove Driver but Keep Times:** an extra car was put in the queue by mistake but the times are right. The run is removed and every later time shifts down to the next car.
+- **Swap the car/driver of this run:** the wrong car was queued. Search for the right driver and the run (and its PAX time) moves to them.
+- **Someone tripped the finish line:** erase this run's time and send the driver back to the front of the queue. The timer's last start is put back on course.
+- **Change this driver's time and move the times up:** the hardware missed a time. Type the correct time for this run; the existing times move up one run.
+
+**Timing hardware menu** (when TLink buttons are enabled)
+- **Reset Finish** and **Reset Start** on the timing hardware from the screen.
+
+**Other**
+- Cone and penalty entries from the Cone Counter appear on the runs instantly.
+- New registrations and changes from the registration table appear in the Add Driver list without reloading.
+- Every change is recorded in the audit log with the role that made it.
+
+### Car Queuer
+
+A phone screen for the volunteer at the start line. Built for big thumbs and quick entry.
+
+- **Add Driver to Queue** opens a full-screen pad:
+  - **Number pad** (0–9, blank, X) to type a car number. As you type, matching drivers appear. When exactly one driver matches, they are added straight away.
+  - **Letter pad** (A–Z, `_`, del, clr), switched with the **abc** button, to search by driver name, first name, last name or class (from 2 letters).
+  - Results show run group color and label, car number, class, driver name and car. Drivers already in the queue are left out.
+  - **Add Unknown / Missing Driver** when nobody matches: queues a placeholder ("UNKNOWN DRIVER") that the Time Keeper fixes later with Swap Driver.
+- **Where the car goes:** choose **START LINE – insert here**, **LAST IN LINE – insert here**, or any point between two cars. Arrow keys move the insertion point.
+- **The queue** shows each car with run group color, car number, class, driver, car and run number, and **up**, **down** and **remove** buttons (remove asks for confirmation).
+- **Keyboard support** for a laptop at the start: type numbers, Backspace/Delete to edit, Enter to add, Esc to close, arrow keys to move the insertion point.
+- **Reconnect** prompt if the phone loses its connection.
+- Help text: queue at most 3 cars from the start line, so cars that pull out of line (tires, bathroom, mechanical) don't cause out-of-order runs.
+
+### Cone Counter
+
+A phone screen for the person taking cone calls from course workers.
+
+- Shows a box for every car in the queue plus the last 3 finished runs. Boxes stay in place as a car moves from queue to finished, so you don't lose your place.
+- Tap a car to open **Enter Cones**:
+  - **Station:** `??` (unknown) or the course station number (stations come from the event setup).
+  - **Cones hit:** 0–7.
+  - **Result:** None, DNF, RERUN or OFF.
+  - **Save** (to record cones at several stations, save each station separately).
+- Each cone hit is stored with its station, so the announcer and driver pages can show where cones were hit.
+- Works alongside the Time Keeper and other cone counters at the same time.
+- A link to the **older cone counter layout**: queue and recent-runs lists side by side, with the same station / cones / result dialog. It also has a basic mode with a +1 button per run and no stations, which RM 2.3 no longer offers when creating an event (new events always use stations and penalties).
+
+### Manual Timer
+
+A software stopwatch for clubs without timing hardware, for testing, and for demos. Times go to the live event exactly like hardware times.
+
+- **Start**, **Split**, **Finish** buttons.
+- **Reset Finish** and **Reset Start** (same meaning as the hardware buttons).
+- **Clear All** to clear the on-screen timers.
+- Running timers for every car on course, plus lists of times, splits and runs.
+
+### Registration
+
+For the registration table (Registrar, Event Admin, Club Admin, Time Keeper).
+
+**Finding and adding drivers**
+- **Lookup:** search the club's member directory and register a member in one tap.
+- **New:** register a new driver: first and last name, member number, email, car number, car (pick one of the member's saved cars, or enter year, make, model, color), PAX class, class, run group, worker role ("No role, just having fun" or one of the event's roles), **Paid**, **Check in**, **Rookie**.
+- **Apply to existing runs:** when you change a driver's class after they've already run, choose whether their existing runs are rescored in the new class.
+- **Save and Print Label** prints a car label straight away.
+- **Delete** a registration (with confirmation).
+- Car number check: a number can't be used twice in the event, or twice in the same class if the event uses unique numbers per class.
+- When a driver's class is chosen, RM picks the run group already assigned to that class (see [Assign Run Groups by Class](#run-groups-by-class)).
+
+**The participant list**
+- Count of registered drivers.
+- **Sort by** car number, name or run group.
+- **Filters:** checked in / not checked in, paid / not paid, teched / not teched, and each run group. Combine filters; clear them with one button.
+- Type-ahead search box.
+- **Import** registrations from a file or MotorsportReg (see [Registration import](#registration-import)).
+- **Assign Run Groups by Class** (admins).
+
+### Driver Check-in
+
+For checking drivers in as they arrive (Registrar, Event Admin, Club Admin).
+
+- Searchable list of all registered drivers with name, car, class and car number. Checked-in drivers are highlighted with a check mark.
+- Tap a driver to open **Check-in**, where you can also fix anything that changed since registration:
+  - New car number.
+  - New car (year, make, model, color).
+  - PAX class and class.
+  - Run group.
+  - Worker role, and the worker station they're assigned to (shows who is already assigned to each station).
+- **Save & Check-in**, or **Save & Print Label**.
+
+### Tech Inspector
+
+- A checklist of every registered car: car number, driver and car.
+- Tick a car to mark it as passed tech; untick to undo. Saves immediately.
+
+### Worker Check-in
+
+Records who worked where, per session.
+
+- Choose the **run group** and **session** you're checking in for.
+- The event's **worker stations** are listed (for example Gate Keeper, Starter, Course #1–#12), each showing who is already checked in there, by session.
+- Tap a station to pick a driver from a searchable list, which also shows who is currently checked in.
+- Tap an existing check-in to delete it (with confirmation).
+
+### Announcer
+
+A laptop screen for the PA announcer. Public, no login needed.
+
+- **Top Times of the Day** strip.
+- **Up next:** the cars in the queue, in order.
+- **Next to Finish:** the car about to finish, with their current overall, class and PAX rank and gaps, their previous runs, and their class standings.
+- **Just Finished:** the last finished run with driver, car number, car, class, time, cones (by station), penalty, raw and indexed totals, and the class standings after that run, including gap to first and to the driver ahead.
+- **Class list** down the side: tap a class to see its full standings.
+- Tap any driver for their details and runs.
+
+---
+
+## Screens for drivers and spectators
+
+All of these are open to anyone on the Wi-Fi, no login needed. They update live.
+
+### Event home
+
+- Club, location, date, whether the event counts for points, number of sessions, run groups, number of drivers and runs.
+- Current session and run group while the event is live.
+- **Course map** (image, or a PDF download).
+- Links to every screen the visitor is allowed to use: roles (after login), administration (for admins) and all results screens.
+- **Role Login** for event-day volunteers.
+
+### Live Results
+
+- Three views: **Raw Time** (overall), **Class** and **PAX**.
+- In Class view, a class picker (**Choose a Different Class**).
+- Each driver row: rank (overall, PAX or class), car number, class, name, best time with cones and penalties, gaps, and a **Details** toggle showing DNFs, reruns and cones.
+- Filter box (car number or name), and **Car Search**.
+- **Top Times of the Day:** Overall, PAX, Men's, Women's, FUN class, Cone Killer (most cones), Lost (most DNFs) and most Reruns.
+- Shows run count and last update time. Updates automatically.
+- Tap a driver to see all their runs, grouped by session.
+- After the event, the same page shows final results.
+
+### All Runs
+
+- Every run in the event, in order, with driver, class, raw time, cones, penalty, total and PAX time.
+- Admins can open a run to change its driver, time, cones or result, or delete it.
+
+### Driver page
+
+- One driver's event: total runs, overall/class/PAX rank, and every run with session, run group, time, cones by station and splits. Best run, DNFs and reruns are marked.
+
+### On Course Live
+
+- **On Course:** cars currently on course with a running clock, split times and cones as they're called in.
+- **Most Recent Finishes:** time, splits, cones and penalty for the last few runs.
+- **At the Start Line:** the next cars in the queue.
+
+### Chrono display
+
+- A big-screen layout for a TV or projector: up to four timer boxes showing cars on course with a running time, split, cones and penalty, plus a list of recent runs.
+- A second layout (timer display) with a **Change Theme** button (dark or light).
+
+### Event leaderboard
+
+- Class standings and PAX standings for the season, as of this event: rank, previous rank, total points and total with drops.
+- Switch between the season's events to see standings as of any event.
+- **Print or Export** each board as printer-friendly HTML, CSV or tab-separated text.
+
+---
+
+## Event administration
+
+For Event Admins and Club Admins.
+
+### Creating and editing an event
+
+Fields:
+- Date, event number, location.
+- **Sessions** (how many heats).
+- **Cone penalty** in seconds (defaults from the season).
+- **Max runs to count** per driver (0 = no limit).
+- **Timer splits** (0–3).
+- **Counts toward season points.**
+- **Unique car number per class.**
+- **Online live results** (send results to the AXti.me online service).
+- **Run groups:** choose which of Red, Blue, Green, Yellow, Orange, Purple and Cyan the event uses, each with an optional one-letter label shown on screens and labels.
+- **Worker roles:** turn on the roles the event uses and set a password for each.
+- **Worker stations:** pick from Gate Keeper, Time Keeper, Cone Counter, Car Queuer, Announcer, Course Setup, Starter, Timing Slips, Grid or Paddock, Other, and Course #1–#12.
+- **Delete event** (with confirmation).
+
+### Course map
+
+Upload a JPG, PNG or PDF. It appears on the event home page for everyone.
+
+### Run groups by class
+
+- Pick a run group, then click each class that runs in it (shift-click to select a range). Every class must be assigned.
+- **Apply to existing?** Yes overwrites the run group of everyone already registered; No only affects new registrations and check-ins.
+
+### Raw Times
+
+- Every time received from the timer or manual timer, with its timestamp, and a link to the run it was given to. Times that weren't matched to any run are listed too, which helps when sorting out a missed or extra time.
+
+### Recalculate Event
+
+- Rescores every run and ranking in the event from scratch.
+
+### Audit Report
+
+- Every timing change made during the event (queue additions, deletions, finishes, edits, cones, swaps), with the time, the role that made it and the details. A printable report lists runs with car number, class, time and penalty.
+
+### Results output
+
+- **Print Results:** a printer-friendly page with Class, Overall and PAX tables. Class results show position, driver, car, best time, gap to first, gap to the driver ahead and every raw time. Includes driver and run counts.
+- **Export CSV:** one row per driver with first name, last name, member number, car number, car, class, best time, best indexed time, class rank, PAX rank, overall rank, rookie, and one column per run. A second option puts each run's penalty in its own column.
+- **Post Results** to the AXti.me online results site.
+- **Sync with RM Live** to send the event to the online live results service.
+- **Print a car label** for any driver.
+
+---
+
+## Club administration
+
+For Club Admins.
+
+### First-time setup
+
+- Club name, abbreviation, whether car numbers are unique per class, admin password, and an optional cloud key for the online services.
+
+### Club home
+
+- Events grouped as **Future**, **Today** and **Past**, by season, with location, date, number of drivers and runs.
+- Shortcuts to everything below, plus **Create Event**.
+- A notice when a new RM version is available.
+
+### Members
+
+- **Member directory** with count, search, **New Member**, **Export** (CSV) and **Import**.
+- **Member record:** first and last name, member number, current email, MotorsportReg ID, dedicated car number, dedicated class and PAX class, club region, mail and email newsletter preferences.
+- Lists on the member record: other email addresses, phone numbers, addresses, sponsors, cars (year, make, model, color), and every event they've entered (with links).
+- **Delete member.**
+- **Clean up / Merge:** combine duplicate member records into one. The kept record takes over all event history from the ones removed.
+- **Import members** from a CSV file (with a list of supported column names), or from MotorsportReg.
+
+### Seasons and classes
+
+- **New season**, **Copy existing season** into a new year, and a list of seasons to edit.
+- **Season settings:** year, events to qualify, max indexed (PAX) events, max class events (best N count; the rest are drops), cone penalty.
+- **Class points method:** points table by position, or class best time ÷ driver's best time × 1000.
+- **Minimum participation points** for class and PAX.
+- **PAX classes (rollups):** group small classes so they compete together on indexed time. Each can be ladies-only.
+- **Classes:** name, PAX index, description, category, ladies-only, stock. Add, remove, import from AXware's `class.def` file, or fill from a built-in standard set (SCCA 2012 or 2013, with or without ladies classes, or PCA GGR 2013). Class changes apply going forward, not to past events.
+- **Class points** and **index points** tables: points by finishing position.
+
+### Season leaderboards
+
+- Pick an event to see the class championship and PAX standings as of that event.
+- **Recalc Leaderboards** rebuilds a season's standings from all its events.
+- Drops: only each driver's best N events count.
+
+### Admin users
+
+- List, add and edit club admin users (first name, last name, email, username, password).
+- Change the admin password.
+
+### Importing data
+
+- Past events from a CSV file (full name, car number, class, car) or an AXware `.rgg` file.
+- Members from MotorsportReg or a text file.
+- Class definitions from AXware.
+
+### Registration import
+
+- From a **CSV or tab-separated file** (for example a MotorsportReg export), with a list of the column headers RM understands.
+- Directly from **MotorsportReg** with the club's MSR login and organization ID: pick the event and import.
+- A confirmation step lists every driver to be imported (car number, car, class, paid), new classes found, and any errors, before anything is saved.
+
+### Backup and restore
+
+- **Backup** all data to a file on the computer, with a label. Recommended after every event.
+- **Cloud backup** to AXti.me servers with the club's key.
+- **Restore** from a local backup or from a cloud backup.
+
+### System configuration
+
+- Database name and web port.
+- Timing hardware (see below).
+- Cloud key for the online services.
+- **System upgrade:** download and install a newer RM version, keeping a backup and the old version.
+
+### Help
+
+- **Roles:** what each event-day role does.
+- **FAQs / How-tos / Getting started.**
+
+---
+
+## Timing hardware
+
+RM reads timing equipment over a serial (COM/USB) port.
+
+| Interface | What it sends |
+|---|---|
+| **JaCircuits Normal** | Finished times only. Each time goes to the next car in the queue. |
+| **JaCircuits Chrono** | Start, finish, up to 2 splits, and the timer's own reset buttons. RM tracks every car on course. |
+| **TLink Direct (Chrono)** | Start and finish from Race America TLink sensors, with battery levels and error reporting. |
+
+- **Timing Hardware page:** turn hardware on or off, choose the interface and COM port (detected ports are listed), set the number of splits (0 or 1), choose a scoreboard display, and restart the connection.
+- **Reset start / reset finish** from the Time Keeper screen (TLink), plus a full reset.
+- **Battery levels** for TLink sensors on the Time Keeper screen.
+- **Scoreboard output:** send finish times to a Race America RA6X80 display.
+- A finish time always goes to the first car still waiting in the queue. With chrono hardware, starts form a list of cars on course, and each finish pairs with the oldest start.
+
+---
+
+## How results are calculated
+
+- **Total time** = raw time + cones × the event's cone penalty.
+- **PAX time** = total time × the class's PAX index.
+- A run **counts** toward a driver's best time if it has a time, isn't a DNF, off course or rerun, and is within the event's max runs per driver.
+- **DNF and off course** use up a run. **Reruns** don't: the driver's run number doesn't go up.
+- **Overall ranking:** by best total time. Gap to first and to the driver ahead are shown.
+- **PAX ranking:** by best PAX time. FUN classes are left out.
+- **Class ranking:** within the class, or within the PAX class (rollup) on PAX time if the class belongs to one.
+- **Points:** from the season's points tables by position (class and PAX), or by best-time percentage for class points, with minimum participation points.
+- **After every run** RM records the driver's overall, class and PAX rank and how it changed, which the announcer screen uses.
+- **Season standings:** points from each counting event, keeping each driver's best N events (drops).
+
+---
+
+## What changes in RM 3
+
+RM 3 is a rebuild of RM on current technology. It aims to keep every feature above, with these deliberate changes:
+
+- **Timing fixes.** Times are stored as exact milliseconds, so the same run always gives the same result. RM 2.3 could show a total a thousandth off, or a wrong total after a cone change in basic mode, until the event was recalculated.
+- **Going live is a switch.** You choose which event the timer feeds, instead of RM guessing from today's date (which failed with two clubs on one day).
+- **Role PINs.** Event-day roles log in with a PIN per role (stored securely, with an expiry, and printable as QR cards) instead of a stored password.
+- **Passwords are stored as one-way hashes.** After moving from RM 2.3, users set a new password.
+- **No automatic upgrades.** RM 3 tells you when a new version is out; you install it yourself.
+- **Cloud backup is gone.** Backups are local files (with automatic daily backups), which you can copy anywhere.
+- **Online results come later.** Posting results online returns with a new live results service. Until then, RM 3 can export a single self-contained HTML results page to email or put on your website.
+- **Themes for outdoor use.** Every screen can switch between themes, including a high-contrast one for phones, tablets and laptops in direct sun. The switch is one tap away on every screen and each device remembers its choice. (RM 2.3 only had a dark/light switch on the timer display.)
+- **Debug timer removed.** Hardware is tested with recorded timing files instead.
