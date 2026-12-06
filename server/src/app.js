@@ -1,0 +1,168 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import compression from 'compression';
+import express from 'express';
+import { errorBody, HttpError } from './api/errors.js';
+import { healthRouter } from './api/health.js';
+
+/** Where `npm run build` puts the web app. */
+export const DEFAULT_WEB_DIST = fileURLToPath(new URL('../../web/dist', import.meta.url));
+
+// Only our own origin. 'self' covers same-origin WebSocket connections for socket.io. data: images
+// cover small inline SVG/PNG assets that Vite inlines. No outside host is ever allowed (offline rule).
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "img-src 'self' data:",
+  "connect-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'self'",
+].join('; ');
+
+/**
+ * Build the Express app. It does not listen; `index.js` (or a test) does that.
+ *
+ * @param {object} deps
+ * @param {import('./log.js').Logger} deps.log
+ * @param {string} deps.version
+ * @param {() => number} [deps.clock] Epoch ms.
+ * @param {() => import('./api/health.js').DbInfo | null} [deps.getDbInfo]
+ * @param {string} [deps.webDist] Folder with the built web app.
+ * @param {(api: import('express').Router) => void} [deps.mountApi] Hook for later chunks and tests
+ *   to add routes under `/api/v1`.
+ * @returns {import('express').Express}
+ */
+export function createApp({
+  log,
+  version,
+  clock = Date.now,
+  getDbInfo = () => null,
+  webDist = DEFAULT_WEB_DIST,
+  mountApi,
+}) {
+  const startedAt = clock();
+  const app = express();
+  app.disable('x-powered-by');
+  app.set('trust proxy', false);
+
+  app.use(securityHeaders);
+  app.use(compression());
+  app.use((req, res, next) => {
+    const start = performance.now();
+    res.on('finish', () => {
+      const ms = Math.round(performance.now() - start);
+      log.debug(`${req.method} ${req.originalUrl} ${res.statusCode} ${ms}ms`);
+    });
+    next();
+  });
+
+  const api = express.Router();
+  api.use(express.json({ limit: '1mb' }));
+  api.use(healthRouter({ version, clock, startedAt, getDbInfo }));
+  mountApi?.(api);
+  app.use('/api/v1', api);
+
+  // Anything else under /api is an unknown endpoint, never the SPA.
+  app.use('/api', (_req, _res, next) => {
+    next(new HttpError('not_found', 'No such API endpoint'));
+  });
+
+  mountWebApp(app, webDist);
+
+  app.use(
+    /**
+     * @param {unknown} err
+     * @param {import('express').Request} req
+     * @param {import('express').Response} res
+     * @param {import('express').NextFunction} next
+     */
+    (err, req, res, next) => {
+      const { status, body } = toErrorResponse(err);
+      if (status >= 500) {
+        log.error(`${req.method} ${req.originalUrl} failed`, { err });
+      }
+      if (res.headersSent) {
+        // Part of the body is already out. Express's default handler then destroys the socket,
+        // so the client sees a broken response instead of a truncated one that looks complete.
+        next(err);
+        return;
+      }
+      res.status(status).json(body);
+    },
+  );
+
+  return app;
+}
+
+/**
+ * Serve the built SPA: hashed files under /assets are cached for a year, everything else is
+ * revalidated, and unknown GET paths fall back to index.html so Vue Router can handle them.
+ *
+ * @param {import('express').Express} app
+ * @param {string} webDist
+ */
+function mountWebApp(app, webDist) {
+  const indexHtml = path.join(webDist, 'index.html');
+  app.use(
+    express.static(webDist, {
+      index: false,
+      setHeaders(res, filePath) {
+        const relative = path.relative(webDist, filePath).split(path.sep).join('/');
+        res.setHeader(
+          'Cache-Control',
+          relative.startsWith('assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
+        );
+      },
+    }),
+  );
+  app.use((req, res, next) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+    if (!existsSync(indexHtml)) {
+      res
+        .status(503)
+        .type('text/plain')
+        .send('The web app is not built. Run "npm run build", or use "npm run dev".\n');
+      return;
+    }
+    res.setHeader('Cache-Control', 'no-cache');
+    res.sendFile(indexHtml);
+  });
+}
+
+/**
+ * @param {import('express').Request} _req
+ * @param {import('express').Response} res
+ * @param {import('express').NextFunction} next
+ */
+function securityHeaders(_req, res, next) {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Content-Security-Policy', CONTENT_SECURITY_POLICY);
+  next();
+}
+
+/**
+ * Map any thrown value to a status and the API error body.
+ * @param {any} err
+ * @returns {{ status: number, body: ReturnType<typeof errorBody> }}
+ */
+export function toErrorResponse(err) {
+  if (err instanceof HttpError) {
+    return { status: err.status, body: errorBody(err.code, err.message, err.fields) };
+  }
+  // Errors raised by express.json() carry a `type`.
+  if (err?.type === 'entity.parse.failed') {
+    return { status: 400, body: errorBody('validation', 'Request body is not valid JSON') };
+  }
+  if (err?.type === 'entity.too.large') {
+    return { status: 413, body: errorBody('validation', 'Request body is too large') };
+  }
+  if (typeof err?.status === 'number' && err.status >= 400 && err.status < 500) {
+    return { status: err.status, body: errorBody('validation', 'Bad request') };
+  }
+  return { status: 500, body: errorBody('internal', 'Something went wrong on the server') };
+}

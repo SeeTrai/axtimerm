@@ -1,0 +1,118 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import * as v from 'valibot';
+
+export const CONFIG_FILE_NAME = 'axtime.config.json';
+
+export const LOG_LEVELS = /** @type {const} */ (['debug', 'info', 'warn', 'error']);
+
+/**
+ * @typedef {object} Config
+ * @property {number} port TCP port the HTTP server listens on.
+ * @property {string} host Address to bind; 0.0.0.0 lets phones on the LAN connect.
+ * @property {string} dataDir Absolute path of the folder holding the database, logs and config.
+ * @property {'debug'|'info'|'warn'|'error'} logLevel Lowest level that gets logged.
+ */
+
+/** Values written to a new config file on first run. The data dir is never stored in the file. */
+export const DEFAULTS = Object.freeze({
+  // 3000 rather than 80 so no admin rights are needed (phase-00 open question 2).
+  port: 3000,
+  host: '0.0.0.0',
+  logLevel: 'info',
+});
+
+const PortSchema = v.pipe(
+  v.number('must be a number'),
+  v.integer('must be a whole number'),
+  v.minValue(0, 'must be between 0 and 65535 (0 picks any free port)'),
+  v.maxValue(65535, 'must be between 0 and 65535 (0 picks any free port)'),
+);
+
+const FileSchema = v.object({
+  port: v.optional(PortSchema),
+  host: v.optional(v.pipe(v.string('must be text'), v.nonEmpty('must not be empty'))),
+  logLevel: v.optional(v.picklist(LOG_LEVELS, `must be one of ${LOG_LEVELS.join(', ')}`)),
+});
+
+/** Thrown for any config problem; the message is written for the person running the server. */
+export class ConfigError extends Error {
+  name = 'ConfigError';
+}
+
+/**
+ * Load the config: defaults, then `axtime.config.json` in the data dir (created with defaults on
+ * first run), then `AXTIME_*` environment variables. Throws `ConfigError` with a readable message.
+ *
+ * @param {object} [options]
+ * @param {Record<string, string | undefined>} [options.env] Environment, default `process.env`.
+ * @param {string} [options.cwd] Folder that a relative data dir is resolved against.
+ * @returns {Config}
+ */
+export function loadConfig({ env = process.env, cwd = process.cwd() } = {}) {
+  const dataDir = path.resolve(cwd, env.AXTIME_DATA_DIR || 'data');
+  try {
+    mkdirSync(dataDir, { recursive: true });
+  } catch (err) {
+    throw new ConfigError(`Cannot create the data folder ${dataDir}: ${errorMessage(err)}`);
+  }
+
+  const file = path.join(dataDir, CONFIG_FILE_NAME);
+  if (!existsSync(file)) {
+    writeFileSync(file, `${JSON.stringify(DEFAULTS, null, 2)}\n`);
+  }
+
+  let fromFile;
+  try {
+    fromFile = JSON.parse(readFileSync(file, 'utf8'));
+  } catch (err) {
+    throw new ConfigError(`${file} is not valid JSON: ${errorMessage(err)}`);
+  }
+  const parsedFile = v.safeParse(FileSchema, fromFile);
+  if (!parsedFile.success) {
+    throw new ConfigError(`${file} has invalid settings:\n${describeIssues(parsedFile.issues)}`);
+  }
+
+  /** @type {Record<string, unknown>} */
+  const fromEnv = {};
+  if (env.AXTIME_PORT !== undefined && env.AXTIME_PORT !== '') {
+    fromEnv.port = /^\d+$/.test(env.AXTIME_PORT) ? Number(env.AXTIME_PORT) : env.AXTIME_PORT;
+  }
+  if (env.AXTIME_HOST) fromEnv.host = env.AXTIME_HOST;
+  if (env.AXTIME_LOG_LEVEL) fromEnv.logLevel = env.AXTIME_LOG_LEVEL;
+  const parsedEnv = v.safeParse(FileSchema, fromEnv);
+  if (!parsedEnv.success) {
+    const issues = describeIssues(parsedEnv.issues, {
+      port: 'AXTIME_PORT',
+      host: 'AXTIME_HOST',
+      logLevel: 'AXTIME_LOG_LEVEL',
+    });
+    throw new ConfigError(`Invalid environment variables:\n${issues}`);
+  }
+
+  return /** @type {Config} */ ({
+    ...DEFAULTS,
+    ...parsedFile.output,
+    ...parsedEnv.output,
+    dataDir,
+  });
+}
+
+/**
+ * @param {v.BaseIssue<unknown>[]} issues
+ * @param {Record<string, string>} [names] Maps setting keys to the names shown to the user.
+ */
+function describeIssues(issues, names = {}) {
+  return issues
+    .map((issue) => {
+      const key = v.getDotPath(issue) ?? '(root)';
+      return `  - ${names[key] ?? key} ${issue.message}`;
+    })
+    .join('\n');
+}
+
+/** @param {unknown} err */
+function errorMessage(err) {
+  return err instanceof Error ? err.message : String(err);
+}
