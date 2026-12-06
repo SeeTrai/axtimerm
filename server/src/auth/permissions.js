@@ -63,6 +63,9 @@ export function can(principal, permission, scope = {}) {
   if (principal.role === 'owner') return true;
   const roles = /** @type {readonly string[] | undefined} */ (PERMISSIONS[permission]);
   if (!roles?.includes(principal.role)) return false;
+  // An omitted club means "role check only"; an explicit null is the install owner's own
+  // resource (for example the owner's account), which only the owner may touch.
+  if (Object.hasOwn(scope, 'clubId') && scope.clubId === null) return false;
   if (scope.clubId != null && principal.clubId !== scope.clubId) return false;
   if (principal.eventId != null && principal.eventId !== scope.eventId) return false;
   return true;
