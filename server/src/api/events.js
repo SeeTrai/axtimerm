@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import { randomUUID } from 'node:crypto';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import express, { Router } from 'express';
@@ -310,7 +311,12 @@ export function eventsRouter({ db, uploadsDir }) {
     manageEvent,
     express.raw({ type: () => true, limit: MAX_COURSE_MAP_BYTES }),
     (req, res) => {
+      // Check again now that the body is in: while it uploaded, the event could have been deleted
+      // and its id reused by another club's event.
       const event = eventOf(req);
+      if (!can(authOf(req), 'events.manage', { clubId: event.clubId, eventId: event.id })) {
+        throw new HttpError('forbidden', 'You do not have permission to do that');
+      }
       const body = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
       const kind = COURSE_MAP_TYPES.find((t) => t.test(body));
       if (!kind) {
@@ -318,22 +324,39 @@ export function eventsRouter({ db, uploadsDir }) {
           fields: { file: 'Choose a PNG, JPEG, WebP or PDF file' },
         });
       }
-      // A generated name in the event's own folder; the client's file name is never used.
-      const relative = path.join('events', String(event.id), `course-map.${kind.ext}`);
-      const folder = path.join(uploadsDir, 'events', String(event.id));
-      rmSync(folder, { recursive: true, force: true });
-      mkdirSync(folder, { recursive: true });
-      writeFileSync(path.join(uploadsDir, relative), body);
-      db.transaction(() => {
-        events.setCourseMapPath(event.id, relative.split(path.sep).join('/'));
-        audit.record({
-          actor: actorOf(req),
-          clubId: event.clubId,
-          eventId: event.id,
-          action: 'event.course_map.upload',
-          detail: { type: kind.type, bytes: body.length },
+      // A new generated name in the event's own folder (the client's file name is never used),
+      // so the old map stays until the new one is saved, and is only removed after the commit.
+      const relative = ['events', String(event.id), `course-map-${randomUUID()}.${kind.ext}`].join(
+        '/',
+      );
+      const file = path.join(uploadsDir, ...relative.split('/'));
+      mkdirSync(path.dirname(file), { recursive: true });
+      /** @type {string | null} */
+      let previous = null;
+      try {
+        writeFileSync(file, body);
+        db.transaction(() => {
+          const current = events.getById(event.id);
+          if (!current || current.clubId !== event.clubId) {
+            throw new HttpError('not_found', 'Event not found');
+          }
+          previous = events.courseMapPath(event.id);
+          events.setCourseMapPath(event.id, relative);
+          audit.record({
+            actor: actorOf(req),
+            clubId: event.clubId,
+            eventId: event.id,
+            action: 'event.course_map.upload',
+            detail: { type: kind.type, bytes: body.length },
+          });
         });
-      });
+      } catch (err) {
+        rmSync(file, { force: true });
+        throw err;
+      }
+      if (previous && previous !== relative) {
+        rmSync(path.join(uploadsDir, ...String(previous).split('/')), { force: true });
+      }
       res.status(201).json({ event: withGroups(/** @type {any} */ (events.getById(event.id))) });
     },
   );
