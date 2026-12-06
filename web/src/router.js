@@ -122,9 +122,18 @@ router.beforeEach(async (to) => {
   return true;
 });
 
-router.afterEach((to) => {
+let firstNavigation = true;
+router.afterEach((to, _from, failure) => {
+  if (failure) return;
   const title = /** @type {string | undefined} */ (to.meta.title);
   document.title = title && title !== 'AXti.me RM' ? `${title} · AXti.me RM` : 'AXti.me RM';
+  // After a client-side navigation, move focus to the new page so keyboard and screen reader
+  // users start at its content (a full page load already starts at the top).
+  if (firstNavigation) {
+    firstNavigation = false;
+    return;
+  }
+  requestAnimationFrame(() => document.getElementById('main')?.focus({ preventScroll: true }));
 });
 
 /**

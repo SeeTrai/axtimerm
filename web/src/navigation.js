@@ -1,0 +1,29 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import { House, Settings, UserCog } from '@lucide/vue';
+
+// The club navigation, in one place. Later phases add their sections here (Members, Seasons,
+// Events, and the event-day screens) with the permission each needs.
+
+/**
+ * @typedef {object} NavItem
+ * @property {string} label
+ * @property {string} to
+ * @property {import('vue').Component} icon
+ * @property {import('../../server/src/auth/permissions.js').Permission} [permission]
+ */
+
+/**
+ * @param {{ id: number, shortName: string }} club
+ * @param {(permission: import('../../server/src/auth/permissions.js').Permission, scope?: { clubId?: number }) => boolean} can
+ * @returns {NavItem[]}
+ */
+export function clubNav(club, can) {
+  const base = `/c/${club.shortName}`;
+  /** @type {NavItem[]} */
+  const items = [
+    { label: 'Club home', to: base, icon: House },
+    { label: 'Users', to: `${base}/admin/users`, icon: UserCog, permission: 'club.manage' },
+    { label: 'Settings', to: `${base}/admin/settings`, icon: Settings, permission: 'club.manage' },
+  ];
+  return items.filter((item) => !item.permission || can(item.permission, { clubId: club.id }));
+}

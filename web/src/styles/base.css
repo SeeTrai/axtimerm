@@ -72,8 +72,21 @@ a {
   flex-direction: column;
 }
 
+.layout-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+@media (min-width: 64rem) {
+  .layout-body {
+    flex-direction: row;
+  }
+}
+
 .layout-main {
   flex: 1;
+  min-width: 0;
   width: 100%;
   margin-inline: auto;
   padding: var(--space-4);
@@ -85,4 +98,16 @@ a {
 
 .layout-operator .layout-main {
   max-width: 40rem;
+  /* Room for the bottom tab bar on phones. */
+  padding-bottom: calc(var(--bottom-nav-height) + var(--space-4) + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 64rem) {
+  .layout-operator .layout-main {
+    padding-bottom: var(--space-4);
+  }
+}
+
+.layout-main:focus {
+  outline: none;
 }

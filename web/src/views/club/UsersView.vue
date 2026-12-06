@@ -1,19 +1,26 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <script setup>
+import { UserPlus } from '@lucide/vue';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { ROLES } from '../../../../server/src/auth/permissions.js';
 import { ApiError } from '../../api/client.js';
 import * as usersApi from '../../api/users.js';
 import AppDialog from '../../components/AppDialog.vue';
+import EmptyState from '../../components/EmptyState.vue';
 import FormField from '../../components/FormField.vue';
+import PageHeader from '../../components/PageHeader.vue';
 import SelectField from '../../components/SelectField.vue';
 import { useAuthStore } from '../../stores/auth.js';
 import { useClubsStore } from '../../stores/clubs.js';
+import { useConfirmStore } from '../../stores/confirm.js';
+import { useToastsStore } from '../../stores/toasts.js';
 
 const route = useRoute();
 const auth = useAuthStore();
 const clubs = useClubsStore();
+const confirm = useConfirmStore();
+const toasts = useToastsStore();
 
 /** @type {Record<string, string>} */
 const roleNames = ROLES;
@@ -116,9 +123,10 @@ async function saveNew() {
       target.id,
       passwordMode === 'set' ? { ...rest, password } : rest,
     );
-    users.value = [...users.value, res.user].sort((a, b) => a.username.localeCompare(b.username));
+    upsert(res.user);
     adding.value = false;
     if (res.temporaryPassword) reveal(res.user.username, res.temporaryPassword);
+    else toasts.success(`Added ${res.user.username}`);
   });
 }
 
@@ -155,6 +163,7 @@ async function saveEdit() {
     } : { ...edit });
     replace(res.user);
     editing.value = null;
+    toasts.success(`Saved ${res.user.username}`);
   });
 }
 
@@ -163,53 +172,79 @@ function replace(user) {
   users.value = users.value.map((u) => (u.id === user.id ? user : u));
 }
 
-// Reset password and delete both ask first.
-/** @type {import('vue').Ref<{ kind: 'reset' | 'delete', user: import('../../api/users.js').User } | null>} */
-const confirming = ref(null);
-const confirmOpen = computed({
-  get: () => confirming.value !== null,
-  set: (value) => {
-    if (!value) confirming.value = null;
-  },
-});
-async function confirmAction() {
-  const action = confirming.value;
-  if (!action) return;
-  await attempt(async () => {
-    if (action.kind === 'reset') {
-      const { temporaryPassword } = await usersApi.resetPassword(action.user.id);
-      replace({ ...action.user, mustChangePassword: true });
-      confirming.value = null;
-      reveal(action.user.username, temporaryPassword);
-    } else {
-      await usersApi.deleteUser(action.user.id);
-      users.value = users.value.filter((u) => u.id !== action.user.id);
-      confirming.value = null;
-    }
-  });
+/**
+ * Add or replace by id. A list load that finishes after an add may already contain the new user,
+ * so never append blindly.
+ * @param {import('../../api/users.js').User} user
+ */
+function upsert(user) {
+  users.value = [...users.value.filter((u) => u.id !== user.id), user].sort((a, b) =>
+    a.username.localeCompare(b.username),
+  );
 }
-/** @param {'reset' | 'delete'} kind @param {import('../../api/users.js').User} user */
-function ask(kind, user) {
-  formError.value = '';
-  confirming.value = { kind, user };
+
+// Reset password and delete both ask first.
+/** @param {import('../../api/users.js').User} user */
+async function resetUserPassword(user) {
+  const ok = await confirm.ask({
+    title: 'Reset password?',
+    message: `${user.username} will be logged out everywhere and get a temporary password to replace at the next login.`,
+    confirmLabel: 'Reset password',
+  });
+  if (!ok) return;
+  try {
+    const { temporaryPassword } = await usersApi.resetPassword(user.id);
+    // Only this flag: the row may have been edited while the reset was running.
+    users.value = users.value.map((u) =>
+      u.id === user.id ? { ...u, mustChangePassword: true } : u,
+    );
+    reveal(user.username, temporaryPassword);
+  } catch (err) {
+    toasts.error(err);
+  }
+}
+
+/** @param {import('../../api/users.js').User} user */
+async function removeUser(user) {
+  const ok = await confirm.ask({
+    title: 'Delete user?',
+    message: `${user.username} will no longer be able to log in. This can’t be undone.`,
+    confirmLabel: 'Delete',
+    danger: true,
+  });
+  if (!ok) return;
+  try {
+    await usersApi.deleteUser(user.id);
+    users.value = users.value.filter((u) => u.id !== user.id);
+    toasts.success(`Deleted ${user.username}`);
+  } catch (err) {
+    toasts.error(err);
+  }
 }
 </script>
 
 <template>
   <section class="stack">
-    <div class="page-head">
-      <h1>Users</h1>
-      <button v-if="club" class="btn btn-primary" type="button" @click="startAdd">Add user</button>
-    </div>
-    <p class="muted">
-      Logins for this club. Each role sees only its own screens.
-      <RouterLink to="/help/roles">Roles explained</RouterLink>
-    </p>
+    <PageHeader title="Users">
+      <template #description>
+        Logins for this club. Each role sees only its own screens.
+        <RouterLink to="/help/roles">Roles explained</RouterLink>
+      </template>
+      <template v-if="club" #actions>
+        <button class="btn btn-primary" type="button" :disabled="loading" @click="startAdd">
+          <UserPlus :size="18" aria-hidden="true" /> Add user
+        </button>
+      </template>
+    </PageHeader>
 
     <p v-if="error" class="alert" role="alert">{{ error }}</p>
     <p v-else-if="loading" class="muted">Loading…</p>
-    <p v-else-if="!club" class="alert" role="alert">There is no club with this address.</p>
-    <p v-else-if="users.length === 0" class="muted">No users in this club yet.</p>
+    <EmptyState v-else-if="!club" title="No club here" text="There is no club with this address." />
+    <EmptyState
+      v-else-if="users.length === 0"
+      title="No users yet"
+      text="Add logins for the people who run your events."
+    />
 
     <table v-else class="users" data-testid="users">
       <thead>
@@ -231,16 +266,18 @@ function ask(kind, user) {
             <span v-else-if="user.mustChangePassword" class="status">Temporary password</span>
             <span v-else class="status status-ok">Active</span>
           </td>
-          <td class="actions">
+          <td class="actions-cell">
+            <div class="actions">
             <button class="btn-link" type="button" @click="startEdit(user)">Edit</button>
             <template v-if="user.id !== auth.me.user?.id">
-              <button class="btn-link" type="button" @click="ask('reset', user)">
+              <button class="btn-link" type="button" @click="resetUserPassword(user)">
                 Reset password
               </button>
-              <button class="btn-link danger" type="button" @click="ask('delete', user)">
+              <button class="btn-link danger" type="button" @click="removeUser(user)">
                 Delete
               </button>
             </template>
+            </div>
           </td>
         </tr>
       </tbody>
@@ -314,29 +351,6 @@ function ask(kind, user) {
       </form>
     </AppDialog>
 
-    <AppDialog
-      v-model:open="confirmOpen"
-      :title="confirming?.kind === 'delete' ? 'Delete user?' : 'Reset password?'"
-    >
-      <div class="stack">
-        <p v-if="formError" class="alert" role="alert">{{ formError }}</p>
-        <p v-if="confirming?.kind === 'delete'">
-          <strong>{{ confirming.user.username }}</strong> will no longer be able to log in. This
-          can’t be undone.
-        </p>
-        <p v-else-if="confirming">
-          <strong>{{ confirming.user.username }}</strong> will be logged out everywhere and get a
-          temporary password to replace at the next login.
-        </p>
-        <div class="form-actions">
-          <button class="btn" type="button" @click="confirming = null">Cancel</button>
-          <button class="btn btn-primary" type="button" :disabled="busy" @click="confirmAction">
-            {{ confirming?.kind === 'delete' ? 'Delete' : 'Reset password' }}
-          </button>
-        </div>
-      </div>
-    </AppDialog>
-
     <AppDialog v-model:open="revealed.open" title="Temporary password">
       <div class="stack">
         <p>
@@ -353,16 +367,6 @@ function ask(kind, user) {
 </template>
 
 <style scoped>
-.page-head {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  align-items: center;
-  justify-content: space-between;
-}
-.page-head h1 {
-  margin: 0;
-}
 .users {
   width: 100%;
   border-collapse: collapse;
@@ -442,8 +446,10 @@ function ask(kind, user) {
     border: 0;
     padding: var(--space-1) 0;
   }
-  .actions {
+  .actions-cell {
     grid-column: 1 / -1;
+  }
+  .actions {
     justify-content: flex-start;
   }
 }

@@ -120,6 +120,8 @@ const rows = Object.entries(LABELS).map(([permission, label]) => ({
   margin: var(--space-1) 0 0;
 }
 .table-scroll {
+  /* Positioned so the visually hidden "Yes/No" text is clipped with the table, not the page. */
+  position: relative;
   overflow-x: auto;
 }
 .matrix {

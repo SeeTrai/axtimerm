@@ -1,19 +1,34 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <script setup>
 import { Timer } from '@lucide/vue';
+import { useCurrentClub } from '../composables/useCurrentClub.js';
 import ConnectionBadge from './ConnectionBadge.vue';
+import ThemeToggle from './ThemeToggle.vue';
 import UserMenu from './UserMenu.vue';
+
+const club = useCurrentClub();
 </script>
 
 <template>
   <header class="app-header">
-    <RouterLink to="/" class="app-header-brand">
-      <Timer :size="22" aria-hidden="true" />
-      <span>AXti.me RM</span>
-    </RouterLink>
+    <div class="app-header-start">
+      <RouterLink to="/" class="app-header-brand" aria-label="AXti.me RM home">
+        <Timer :size="22" aria-hidden="true" />
+        <span class="app-header-product" :class="{ 'has-club': club }">AXti.me RM</span>
+      </RouterLink>
+      <RouterLink
+        v-if="club"
+        :to="`/c/${club.shortName}`"
+        class="app-header-club"
+        data-testid="header-club"
+      >
+        {{ club.name }}
+      </RouterLink>
+    </div>
     <div class="app-header-end">
       <slot />
       <ConnectionBadge />
+      <ThemeToggle />
       <UserMenu />
     </div>
   </header>
@@ -25,9 +40,17 @@ import UserMenu from './UserMenu.vue';
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  padding: var(--space-2) var(--space-4);
+  min-height: 3.5rem;
+  padding: var(--space-1) var(--space-4);
+  padding-top: max(var(--space-1), env(safe-area-inset-top));
   background: var(--color-surface);
   border-bottom: 1px solid var(--color-border);
+}
+.app-header-start {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
 }
 .app-header-brand {
   display: inline-flex;
@@ -36,10 +59,29 @@ import UserMenu from './UserMenu.vue';
   font-weight: 700;
   color: var(--color-text);
   text-decoration: none;
+  flex-shrink: 0;
+}
+.app-header-club {
+  overflow: hidden;
+  font-weight: 600;
+  color: var(--color-text);
+  text-decoration: none;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .app-header-end {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  flex-shrink: 0;
+}
+/* Phones: the club name matters more than the product name. */
+@media (max-width: 40rem) {
+  .app-header {
+    padding-inline: var(--space-3);
+  }
+  .app-header-product.has-club {
+    display: none;
+  }
 }
 </style>

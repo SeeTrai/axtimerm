@@ -6,10 +6,12 @@ import { setUnauthorizedHandler } from './api/client.js';
 import { connectSocket } from './realtime/socket.js';
 import { router } from './router.js';
 import { useAuthStore } from './stores/auth.js';
+import { initTheme } from './theme.js';
 import './styles/tokens.css';
 import './styles/base.css';
 import './styles/utilities.css';
 
+initTheme();
 const app = createApp(App).use(createPinia()).use(router);
 
 // A 401 while logged in means the session ended (it expired, or the password was changed on

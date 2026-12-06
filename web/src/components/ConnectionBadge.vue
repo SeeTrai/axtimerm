@@ -25,7 +25,7 @@ const view = computed(
     :data-status="status"
   >
     <component :is="view.icon" :size="16" aria-hidden="true" />
-    {{ view.label }}
+    <span class="connection-badge-label">{{ view.label }}</span>
   </span>
 </template>
 
@@ -49,5 +49,19 @@ const view = computed(
 }
 .connection-badge-offline {
   color: var(--color-danger);
+}
+/* Phones: the icon and color carry it; the label stays for screen readers and tests. */
+@media (max-width: 40rem) {
+  .connection-badge {
+    padding: var(--space-1);
+  }
+  .connection-badge-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
 }
 </style>
