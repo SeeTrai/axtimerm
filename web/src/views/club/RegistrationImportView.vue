@@ -1,0 +1,303 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- Import an event's registrations from a spreadsheet (a MotorsportReg or similar export): choose
+     a file, check the columns, see what each row will do, then import. Nothing is saved until
+     "Register". -->
+<script setup>
+import { Upload } from '@lucide/vue';
+import { computed, onMounted, ref } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import { ApiError } from '../../api/client.js';
+import * as eventsApi from '../../api/events.js';
+import * as participantsApi from '../../api/participants.js';
+import PageHeader from '../../components/PageHeader.vue';
+import { useToastsStore } from '../../stores/toasts.js';
+
+/** The API takes JSON bodies up to 1 MB. */
+const MAX_FILE_BYTES = 1_000_000;
+
+const route = useRoute();
+const router = useRouter();
+const toasts = useToastsStore();
+const eventId = computed(() => Number(route.params.id));
+const listPath = computed(
+  () => `/c/${route.params.clubShort}/events/${route.params.id}/registration`,
+);
+
+const eventName = ref('');
+const fileName = ref('');
+const csv = ref('');
+/** @type {import('vue').Ref<import('../../api/participants.js').RegImportPreview | null>} */
+const preview = ref(null);
+/** @type {import('vue').Ref<string[]>} */
+const mapping = ref([]);
+const createMembers = ref(true);
+const updateMemberCars = ref(true);
+const busy = ref(false);
+const error = ref('');
+const mappingError = ref('');
+
+onMounted(async () => {
+  try {
+    eventName.value = (await eventsApi.getEvent(eventId.value)).event.name;
+  } catch {
+    // The back link just says "Registration" then.
+  }
+});
+
+const fieldOptions = computed(() => [
+  { value: '', label: '— Don’t import —' },
+  ...(preview.value?.fields ?? []).map((f) => ({ value: f.id, label: f.label })),
+]);
+const toRegister = computed(() => preview.value?.counts.register ?? 0);
+
+/** @param {unknown} err */
+function showError(err) {
+  if (err instanceof ApiError && err.fields?.mapping) mappingError.value = err.fields.mapping;
+  else if (err instanceof ApiError && err.fields?.csv) error.value = err.fields.csv;
+  else error.value = String(err instanceof Error ? err.message : err);
+}
+
+const currentMapping = () => mapping.value.map((field) => field || null);
+
+/** @param {(string | null)[] | undefined} withMapping */
+async function runPreview(withMapping) {
+  busy.value = true;
+  error.value = '';
+  mappingError.value = '';
+  try {
+    const result = await participantsApi.previewImport(eventId.value, {
+      csv: csv.value,
+      mapping: withMapping,
+    });
+    preview.value = result;
+    mapping.value = result.mapping.map((field) => field ?? '');
+  } catch (err) {
+    showError(err);
+  } finally {
+    busy.value = false;
+  }
+}
+
+/** @param {Event} event */
+async function chooseFile(event) {
+  const file = /** @type {HTMLInputElement} */ (event.target).files?.[0];
+  preview.value = null;
+  error.value = '';
+  if (!file) return;
+  if (file.size > MAX_FILE_BYTES) {
+    error.value = 'That file is over 1 MB. Split it into smaller files and import them one by one.';
+    return;
+  }
+  fileName.value = file.name;
+  csv.value = await file.text();
+  await runPreview(undefined);
+}
+
+/** @param {number} index @param {Event} event */
+function onFieldChange(index, event) {
+  const value = /** @type {HTMLSelectElement} */ (event.target).value;
+  const next = [...mapping.value];
+  // A field comes from one column only, so choosing it again moves it here.
+  if (value !== '') {
+    const other = next.indexOf(value);
+    if (other !== -1) next[other] = '';
+  }
+  next[index] = value;
+  mapping.value = next;
+  runPreview(currentMapping());
+}
+
+async function apply() {
+  if (!preview.value) return;
+  busy.value = true;
+  error.value = '';
+  try {
+    const { counts } = await participantsApi.applyImport(eventId.value, {
+      csv: csv.value,
+      mapping: currentMapping(),
+      createMembers: createMembers.value,
+      updateMemberCars: updateMemberCars.value,
+    });
+    toasts.success(
+      `Registered ${counts.registered} ${counts.registered === 1 ? 'driver' : 'drivers'}` +
+        (counts.skipped > 0 ? `, skipped ${counts.skipped}` : ''),
+    );
+    await router.push(listPath.value);
+  } catch (err) {
+    showError(err);
+  } finally {
+    busy.value = false;
+  }
+}
+
+/** @param {import('../../api/participants.js').RegImportPreview['items'][number]} item */
+function outcome(item) {
+  if (item.action === 'skip') return `Skip: ${item.reason}`;
+  if (item.newMember) return createMembers.value ? 'Register, new member' : 'Register';
+  return item.addCar && updateMemberCars.value ? 'Register member, add car' : 'Register member';
+}
+</script>
+
+<template>
+  <section class="stack">
+    <p><RouterLink :to="listPath">← {{ eventName ? `${eventName} registration` : 'Registration' }}</RouterLink></p>
+    <PageHeader
+      title="Import registrations"
+      description="From a registration export saved as CSV (comma, semicolon or tab separated). Drivers are matched to members by MotorsportReg ID, member number, then name."
+    />
+
+    <label class="file">
+      <span>Registration file</span>
+      <input type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" @change="chooseFile" />
+    </label>
+    <p v-if="error" class="alert" role="alert">{{ error }}</p>
+
+    <template v-if="preview">
+      <h2>Columns in {{ fileName }}</h2>
+      <p v-if="mappingError" class="alert" role="alert">{{ mappingError }}</p>
+      <div class="table-scroll">
+        <table class="grid" data-testid="import-mapping">
+          <thead>
+            <tr>
+              <th scope="col">Column</th>
+              <th scope="col">First row</th>
+              <th scope="col">Imports as</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="(header, i) in preview.headers" :key="i">
+              <th scope="row">{{ header }}</th>
+              <td class="sample">{{ preview.sample[i] }}</td>
+              <td>
+                <select
+                  :value="mapping[i]"
+                  :aria-label="`Import ${header} as`"
+                  :disabled="busy"
+                  @change="onFieldChange(i, $event)"
+                >
+                  <option v-for="option in fieldOptions" :key="option.value" :value="option.value">
+                    {{ option.label }}
+                  </option>
+                </select>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="checks">
+        <label class="check">
+          <input v-model="createMembers" type="checkbox" /> Add new drivers to the club’s members
+        </label>
+        <label class="check">
+          <input v-model="updateMemberCars" type="checkbox" /> Add new cars to members’ records
+        </label>
+      </div>
+
+      <h2>What will happen</h2>
+      <p data-testid="import-counts" aria-live="polite">
+        {{ preview.counts.register }} to register ({{ preview.counts.newMembers }} not yet members),
+        {{ preview.counts.skip }} skipped
+      </p>
+      <div class="table-scroll">
+        <table class="grid" data-testid="import-rows">
+          <thead>
+            <tr>
+              <th scope="col">Line</th>
+              <th scope="col">Name</th>
+              <th scope="col">Car</th>
+              <th scope="col">Class</th>
+              <th scope="col">Result</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="item in preview.items" :key="item.line" :class="item.action">
+              <td>{{ item.line }}</td>
+              <td>{{ item.name }}</td>
+              <td>{{ item.carNumber }}</td>
+              <td>{{ item.className }}</td>
+              <td>
+                {{ outcome(item) }}
+                <ul v-if="item.warnings.length > 0" class="warnings">
+                  <li v-for="warning in item.warnings" :key="warning">{{ warning }}</li>
+                </ul>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="form-actions">
+        <RouterLink class="btn" :to="listPath">Cancel</RouterLink>
+        <button
+          class="btn btn-primary"
+          type="button"
+          :disabled="busy || toRegister === 0 || Boolean(mappingError)"
+          @click="apply"
+        >
+          <Upload :size="18" aria-hidden="true" />
+          {{ toRegister === 1 ? 'Register 1 driver' : `Register ${toRegister} drivers` }}
+        </button>
+      </div>
+    </template>
+  </section>
+</template>
+
+<style scoped>
+.file {
+  display: grid;
+  gap: var(--space-1);
+  font-weight: 600;
+  justify-items: start;
+}
+.file input {
+  font-weight: normal;
+  max-width: 100%;
+}
+/* Positioned, so hidden labels inside can't widen the page on phones. */
+.table-scroll {
+  position: relative;
+  overflow-x: auto;
+}
+.grid {
+  border-collapse: collapse;
+}
+.grid th,
+.grid td {
+  padding: var(--space-1) var(--space-3);
+  border-bottom: var(--border-width) solid var(--color-border);
+  text-align: left;
+  vertical-align: top;
+}
+.grid select {
+  min-height: var(--tap-target);
+  padding: var(--space-1) var(--space-2);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-1);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+.sample {
+  color: var(--color-text-muted);
+}
+.skip td {
+  color: var(--color-text-muted);
+}
+.warnings {
+  margin: var(--space-1) 0 0;
+  padding-left: var(--space-4);
+  font-size: var(--font-size-1);
+}
+.checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+.check {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  font-weight: 600;
+  min-height: var(--tap-target);
+}
+</style>

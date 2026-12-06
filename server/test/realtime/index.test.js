@@ -228,3 +228,23 @@ test('rejoining with the current seq skips the snapshot; a stale seq gets one', 
   assert.equal(snapshot.items.length, 1);
   assert.equal(snapshot.items[0].carNumber, '3');
 });
+
+test('an import sends one fresh reg snapshot', async (t) => {
+  const { url, event, regCookie, reg } = await regSetup(t);
+  const tablet = client(t, url, { extraHeaders: { cookie: regCookie } });
+  await waitFor(tablet, 'connect');
+  const first = waitFor(tablet, EVENTS.REG_INIT);
+  const joined = await tablet.timeout(2000).emitWithAck(EVENTS.STREAM_JOIN, {
+    eventId: event.id,
+    stream: STREAMS.REG,
+  });
+  await first;
+  const snapshot = waitFor(tablet, EVENTS.REG_INIT);
+  const res = await reg.post(`/events/${event.id}/participants/import?mode=apply`, {
+    csv: 'First,Last,Number,Class\nAda,Tester,12,SS\nBo,Tester,13,STR\n',
+  });
+  assert.equal(res.status, 200);
+  const [message] = await snapshot;
+  assert.equal(message.seq, joined.seq + 1);
+  assert.equal(message.items.length, 2);
+});

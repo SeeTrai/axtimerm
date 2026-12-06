@@ -88,6 +88,8 @@
 
 **Tests:** fixture CSVs (including a real export Chris provides from his registration source).
 
+**As built:** page at `/c/:club/events/:id/registration/import`. The body is JSON (`{ csv, mapping?, createMembers = true, updateMemberCars = true }`), as for member import, to avoid an upload dependency. Matching adds MotorsportReg ID first (rm did the same), and member number no longer also needs the last name to match. A number that is another member's dedicated number is a warning, not a skip, the same as at the registration desk (P3.3); rm refused it. Duplicate numbers in the file skip the later row and keep the first (rm rejected both). Members already registered, or a driver twice in the file, are skipped, so running the same file again is safe. Still waiting for a real export from Chris's registration source to add as a fixture.
+
 ### P3.5 — Run groups by class, and run-group tools
 **Tasks:** the "assign run groups by class" screen (rm's `event_rungroupbyclass`): a grid of classes × run groups. Applying it updates every participant in those classes. `PUT /api/v1/events/:id/class-run-groups` plus `POST …/apply`. Counts per run group shown live so groups can be balanced.
 

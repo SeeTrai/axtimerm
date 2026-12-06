@@ -8,11 +8,19 @@ import { membersRepo } from '../db/repos/members.js';
 import { participantsRepo } from '../db/repos/participants.js';
 import { runGroupsRepo } from '../db/repos/runGroups.js';
 import { seasonClassesRepo } from '../db/repos/seasonClasses.js';
+import { parseCsv } from '../domain/importers/csv.js';
+import {
+  autoMapRegistration,
+  planRegistrationImport,
+  REG_FIELDS,
+} from '../domain/importers/registrationCsv.js';
 import { EVENTS, STREAMS } from '../realtime/events.js';
 import { HttpError } from './errors.js';
+import { ImportModeSchema } from './schemas/members.js';
 import {
   CarNumberCheckQuerySchema,
   CreateParticipantSchema,
+  ImportParticipantsSchema,
   UpdateParticipantSchema,
 } from './schemas/participants.js';
 import { parseBody } from './validate.js';
@@ -34,6 +42,9 @@ export const publicEntry = (p) => ({
 });
 
 const VALIDATION = 'Please check the highlighted fields';
+
+/** The most data rows one import takes. */
+const MAX_IMPORT_ROWS = 2000;
 
 /**
  * Event registration (phase-03 P3.3). Every change is audited and pushed to the event's `reg`
@@ -257,6 +268,136 @@ export function participantsRouter({ db, hub }) {
     });
     hub.publish(event.id, STREAMS.REG, EVENTS.REG_UPSERT, { participant });
     res.status(201).json({ participant });
+  });
+
+  router.post('/events/:id/participants/import', onEvent, (req, res) => {
+    const { mode } = parseBody(ImportModeSchema, req.query);
+    const body = parseBody(ImportParticipantsSchema, req.body);
+    const event = eventById(Number(req.params.id));
+    const { rows, separator } = parseCsv(body.csv);
+    const [headers = [], ...dataRows] = rows;
+    if (dataRows.length === 0) {
+      throw new HttpError('validation', 'Please check the file', {
+        fields: { csv: 'The file needs a header row and at least one driver' },
+      });
+    }
+    if (dataRows.length > MAX_IMPORT_ROWS) {
+      throw new HttpError('validation', 'Please check the file', {
+        fields: { csv: `Import at most ${MAX_IMPORT_ROWS} drivers at a time` },
+      });
+    }
+    const mapping = body.mapping ?? autoMapRegistration(headers);
+    const fieldIds = new Set(REG_FIELDS.map((f) => f.id));
+    const used = mapping.filter((field) => field !== null);
+    const required = /** @type {const} */ (['firstName', 'lastName', 'carNumber', 'className']);
+    const mappingProblem =
+      mapping.length !== headers.length
+        ? 'Choose a field for each column of the file'
+        : used.some((field) => !fieldIds.has(/** @type {any} */ (field)))
+          ? 'Unknown field'
+          : new Set(used).size !== used.length
+            ? 'Each field can only come from one column'
+            : required.some((field) => !used.includes(field))
+              ? 'Choose the first name, last name, car number and class columns'
+              : '';
+    if (mappingProblem) {
+      throw new HttpError('validation', 'Please check the column mapping', {
+        fields: { mapping: mappingProblem },
+      });
+    }
+    const typedMapping =
+      /** @type {(import('../domain/importers/registrationCsv.js').RegField | null)[]} */ (mapping);
+    const plan = () =>
+      planRegistrationImport(dataRows, typedMapping, {
+        classes: seasonClasses.list(event.seasonId),
+        members: members.listAll(event.clubId),
+        entries: participants.listByEvent(event.id),
+        uniquePerClass: event.uniqueNumberPerClass,
+      });
+
+    if (mode === 'preview') {
+      const { items, counts } = plan();
+      res.json({
+        headers,
+        sample: dataRows[0],
+        separator,
+        mapping: typedMapping,
+        fields: REG_FIELDS,
+        counts,
+        items: items.map(({ entry: _entry, ...item }) => item),
+      });
+      return;
+    }
+
+    const counts = db.transaction(() => {
+      // Planned again inside the transaction, so the checks see the current entries.
+      const { items } = plan();
+      const classes = seasonClasses.list(event.seasonId);
+      const done = { registered: 0, skipped: 0, membersCreated: 0, carsAdded: 0 };
+      for (const item of items) {
+        if (item.action !== 'register') {
+          done.skipped += 1;
+          continue;
+        }
+        const { entry } = item;
+        const cls = /** @type {import('../db/repos/seasonClasses.js').SeasonClass} */ (
+          classes.find((c) => c.name === item.className)
+        );
+        const snapshot = classSnapshot(cls);
+        let memberId = item.memberId;
+        if (memberId === null && body.createMembers) {
+          memberId = members.create({
+            clubId: event.clubId,
+            firstName: entry.firstName,
+            lastName: entry.lastName,
+            clubMemberNo: entry.clubMemberNo,
+            msrId: entry.msrId,
+            lastClass: snapshot.className,
+            cars: entry.car ? [entry.car] : [],
+          }).id;
+          done.membersCreated += 1;
+        } else if (memberId !== null) {
+          const member = /** @type {import('../db/repos/members.js').Member} */ (
+            members.getById(memberId)
+          );
+          const addCar = body.updateMemberCars && item.addCar && entry.car !== null;
+          members.update(memberId, {
+            lastClass: snapshot.className,
+            ...(addCar ? { cars: [...member.cars, entry.car].slice(0, 20) } : {}),
+          });
+          if (addCar) done.carsAdded += 1;
+        }
+        participants.create({
+          eventId: event.id,
+          memberId,
+          firstName: entry.firstName,
+          lastName: entry.lastName,
+          carNumber: entry.carNumber,
+          carYear: entry.car?.year ?? null,
+          carMake: entry.car?.make ?? '',
+          carModel: entry.car?.model ?? '',
+          carColor: entry.car?.color ?? '',
+          ...snapshot,
+          runGroupId: runGroups.groupForClass(event.id, snapshot.className),
+          paid: entry.paid,
+          notes: entry.notes,
+        });
+        done.registered += 1;
+      }
+      audit.record({
+        actor: actorOf(req),
+        clubId: event.clubId,
+        eventId: event.id,
+        action: 'participant.import',
+        detail: done,
+      });
+      return done;
+    });
+    // One fresh snapshot instead of an upsert per row.
+    hub.publish(event.id, STREAMS.REG, EVENTS.REG_INIT, {
+      items: participants.listByEvent(event.id),
+    });
+    res.json({ counts });
   });
 
   router.get('/events/:id/car-number-check', onEvent, (req, res) => {

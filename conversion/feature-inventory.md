@@ -15,7 +15,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | RA6X80 scoreboard output | `lib/hardwareEvents.js` | P5.6 (optional) | ☐ |
 | Season leaderboards with drops | `lib/leaderboard2.js` | P7 | ☐ |
 | Member totals (events, runs) | `engine.updateMemberTotals` | P7.2 | ☐ |
-| CSV / AXware importers | `lib/importer.js` | P2.6, P3.4 | ☐ |
+| CSV / AXware importers | `lib/importer.js` | P2.6, P3.4 | ☑ CSV (AXware on hold) |
 | Backup / restore (local) | `lib/backupRestore.js` | P8.5 | ☐ |
 | Live results upload | `lib/olr.js` | P10 | ☐ |
 | MotorsportReg client | `lib/msr.js` | P11 | ☐ |
@@ -127,9 +127,9 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/event/:eventid/printlabel/:pid` | GET | P3 (registration) | ☐ |
 | `/event/:id` | GET | P3.2 | ☑ |
 | `/event/:id/importmsr` | GET | P11 | ☐ |
-| `/event/:id/importreg` | GET/POST | P3 (registration) | ☐ |
+| `/event/:id/importreg` | GET/POST | P3 (registration) | ☑ P3.4 |
 | `/event/:id/postresults` | GET | P10 (live.axti.me); interim HTML export P6.6 | ☐ |
-| `/event/:id/registrationimport` | GET | P3 (registration) | ☐ |
+| `/event/:id/registrationimport` | GET | P3 (registration) | ☑ P3.4 |
 | `/event/:id/rungroupbyclass` | GET | P3 (registration) | ☐ |
 | `/event/announcer/:id` | GET | P6 | ☐ |
 | `/event/carqueuer/:id` | GET | P4B | ☐ |
@@ -152,7 +152,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/event/queue/:id` | GET | P4B | ☐ |
 | `/event/registration/:id` | GET | P3 (registration) | ☑ P3.3 |
 | `/event/registration2/:id` | GET | P3 (registration) | ☑ P3.3 |
-| `/event/registrationimport/:id` | GET/POST | P3 (registration) | ☐ |
+| `/event/registrationimport/:id` | GET/POST | P3 (registration) | ☑ P3.4 |
 | `/event/reports/audit/:id` | GET | P4B | ☐ |
 | `/event/results/:id` | GET | P6 | ☐ |
 | `/event/runs/:eventid` | GET | P4B | ☐ |
