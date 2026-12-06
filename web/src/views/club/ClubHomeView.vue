@@ -24,7 +24,6 @@ onMounted(async () => {
 const SECTIONS = [
   { title: 'Events', icon: CalendarDays, text: 'Event schedule, registration and results.', phase: 3 },
   { title: 'Members', icon: Users, text: 'Drivers, car numbers and member records.', phase: 2 },
-  { title: 'Seasons and classes', icon: ListOrdered, text: 'Classes, PAX indexes and points tables.', phase: 2 },
   { title: 'Leaderboard', icon: Trophy, text: 'Season points standings.', phase: 7 },
 ];
 </script>
@@ -49,6 +48,13 @@ const SECTIONS = [
       <template v-if="canManage">
         <h2>Club admin</h2>
         <ul class="sections">
+          <li>
+            <RouterLink class="card section link" :to="`/c/${club.shortName}/admin/seasons`">
+              <ListOrdered :size="22" aria-hidden="true" />
+              <h3>Seasons and classes</h3>
+              <p class="muted">Classes, PAX indexes and points tables.</p>
+            </RouterLink>
+          </li>
           <li>
             <RouterLink class="card section link" :to="`/c/${club.shortName}/admin/users`">
               <UserCog :size="22" aria-hidden="true" />

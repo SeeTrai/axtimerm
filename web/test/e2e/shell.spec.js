@@ -88,6 +88,7 @@ test('pages fit phone, tablet and desktop widths without sideways scrolling', as
   await logInAsAdmin(page);
   const paths = [
     `/c/${CLUB.shortName}`,
+    `/c/${CLUB.shortName}/admin/seasons`,
     `/c/${CLUB.shortName}/admin/users`,
     `/c/${CLUB.shortName}/admin/settings`,
     '/help/roles',

@@ -67,6 +67,18 @@ export const routes = [
     meta: { layout: 'admin', title: 'Change password', requiresAuth: true },
   },
   {
+    path: '/c/:clubShort/admin/seasons',
+    name: 'club-seasons',
+    component: () => import('./views/club/SeasonsView.vue'),
+    meta: { layout: 'admin', title: 'Seasons', permission: 'club.manage' },
+  },
+  {
+    path: '/c/:clubShort/admin/seasons/:year(\\d{4})',
+    name: 'club-season',
+    component: () => import('./views/club/SeasonView.vue'),
+    meta: { layout: 'admin', title: 'Season', permission: 'club.manage' },
+  },
+  {
     path: '/c/:clubShort/admin/users',
     name: 'club-users',
     component: () => import('./views/club/UsersView.vue'),
