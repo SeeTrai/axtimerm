@@ -8,6 +8,7 @@ import { authRouter } from './api/auth.js';
 import { clubsRouter } from './api/clubs.js';
 import { errorBody, HttpError } from './api/errors.js';
 import { healthRouter } from './api/health.js';
+import { membersRouter } from './api/members.js';
 import { seasonsRouter } from './api/seasons.js';
 import { setupRouter } from './api/setup.js';
 import { usersRouter } from './api/users.js';
@@ -67,7 +68,7 @@ export function createApp({
     const start = performance.now();
     res.on('finish', () => {
       const ms = Math.round(performance.now() - start);
-      log.debug(`${req.method} ${req.originalUrl} ${res.statusCode} ${ms}ms`);
+      log.debug(`${req.method} ${logPath(req)} ${res.statusCode} ${ms}ms`);
     });
     next();
   });
@@ -83,6 +84,7 @@ export function createApp({
     api.use(clubsRouter({ db }));
     api.use(usersRouter({ db }));
     api.use(seasonsRouter({ db }));
+    api.use(membersRouter({ db }));
   }
   mountApi?.(api);
   app.use('/api/v1', api);
@@ -104,7 +106,7 @@ export function createApp({
     (err, req, res, next) => {
       const { status, body } = toErrorResponse(err);
       if (status >= 500) {
-        log.error(`${req.method} ${req.originalUrl} failed`, { err });
+        log.error(`${req.method} ${logPath(req)} failed`, { err });
       }
       if (res.headersSent) {
         // Part of the body is already out. Express's default handler then destroys the socket,
@@ -187,4 +189,15 @@ export function toErrorResponse(err) {
     return { status: err.status, body: errorBody('validation', 'Bad request') };
   }
   return { status: 500, body: errorBody('internal', 'Something went wrong on the server') };
+}
+
+/**
+ * The request path for logs, without its query string: searches put names and emails there, and
+ * logs must not hold personal data (AGENTS.md §10).
+ * @param {import('express').Request} req
+ * @returns {string}
+ */
+export function logPath(req) {
+  const [path, query] = req.originalUrl.split('?', 2);
+  return query === undefined ? path : `${path}?…`;
 }

@@ -75,6 +75,8 @@
 
 **Tests:** search; number-in-use with and without unique-per-class; merge moves participants and cars inside one transaction and writes an audit entry.
 
+**As built:** search matches every word against a first or last name prefix, or exactly against the car number, member number or email. `numberInUse` takes the club's `uniqueNumberPerClass` and an `exceptId` (the member being edited) instead of a season, because members don't belong to a season. Merge keeps the chosen member's name and non-empty fields, fills blanks from the duplicates, combines cars, addresses and phones without repeats, joins notes and adds up the totals; participants don't exist until Phase 3, so P3.x must re-point `participants.member_id` inside the same transaction (marked in `api/members.js`). Deleting a member isn't blocked yet; P3.x must refuse it when the member has event entries. The CSV export includes contact details (first phone, first address, first car), starts with a BOM for Excel, defuses cells that look like formulas, and is audited. Member updates are audited by field name only, so personal details stay out of the audit log.
+
 ### P2.5 — Members UI
 **UI**
 - Members list: instant search, columns (name, number, class, member #, member yes/no and expiry, events, runs), pagination, and "export CSV".
