@@ -7,7 +7,7 @@
 const SEPARATORS = /** @type {const} */ ([',', ';', '\t']);
 
 /**
- * Guess the separator from the first line: the one that appears most often outside quotes.
+ * Guess the separator from the first non-blank line: the one that appears most often outside quotes.
  * Ties go to comma, then semicolon.
  * @param {string} text
  * @returns {',' | ';' | '\t'}
@@ -16,7 +16,8 @@ export function detectSeparator(text) {
   /** @type {Record<string, number>} */
   const counts = { ',': 0, ';': 0, '\t': 0 };
   let quoted = false;
-  for (const char of text) {
+  // Blank lines before the header are dropped by the parser, so skip them here too.
+  for (const char of text.replace(/^(?:[ ]*(?:\r\n|\r|\n))+/, '')) {
     if (char === '"') quoted = !quoted;
     else if (!quoted && (char === '\n' || char === '\r')) break;
     else if (!quoted && char in counts) counts[char] += 1;

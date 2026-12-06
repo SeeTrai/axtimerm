@@ -65,6 +65,7 @@ export const membersExportUrl = (/** @type {number} */ clubId) =>
  * @property {{ id: string, label: string }[]} fields
  * @property {{ create: number, update: number, skip: number }} counts
  * @property {{ line: number, action: 'create' | 'update' | 'skip', name: string, memberId: number | null, changes: string[], reason: string, warnings: string[] }[]} items
+ * @property {string} [mappingProblem] Set when the name columns aren't chosen yet; nothing is planned.
  */
 
 /**
