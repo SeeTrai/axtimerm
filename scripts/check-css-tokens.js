@@ -14,58 +14,57 @@ const TOKENS_FILE = path.join('styles', 'tokens.css');
 /** Properties whose lengths must come from --space-* or --font-size-* tokens. */
 const SCALED = /^(margin|padding|gap|row-gap|column-gap|font-size)(-[a-z-]+)?$/;
 
-const RULES = [
-  {
-    // Checked against declaration values only, so selectors like #main never match.
-    // Named colors too, except inside token names like var(--run-group-red).
-    test: /#[0-9a-fA-F]{3,8}\b|\b(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(|(?<![\w-])(white|black|red|green|blue|yellow|orange|purple|pink|gray|grey|silver)(?![\w-])/,
-    message: 'raw color: use a --color-* token (add one to tokens.css if needed)',
-  },
-  {
-    test: /(?<![\w.-])(?:[5-9]|\d{2,})(?:\.\d+)?px\b/,
-    message: 'pixel size over 4px: use a token (--space-*, --radius-*, --tap-target) or rem',
-  },
-];
+/** CSS color functions and the named colors people reach for. CSS names are case-insensitive. */
+const RAW_COLOR =
+  /#[0-9a-f]{3,8}\b|\b(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(|(?<![\w-])(white|black|red|green|blue|yellow|orange|purple|pink|gray|grey|silver)(?![\w-])/i;
+const RAW_COLOR_MESSAGE = 'raw color: use a --color-* token (add one to tokens.css if needed)';
+
+/** Every pixel length in a value, with its size. */
+const PIXELS = /(?<![\w.-])[-+]?(\d*\.?\d+)px(?![\w-])/g;
+const PIXEL_MESSAGE =
+  'pixel size over 4px: use a token (--space-*, --radius-*, --tap-target) or rem';
+
+/** A nonzero length or percentage, signed or not (0, 0px and 0% are fine). */
+const NUMBER_LENGTH =
+  /(?<![\w.-])[-+]?(?:\d*\.)?\d*[1-9]\d*(?:\.\d+)?(?:px|r?em|ch|ex|vw|vh|vmin|vmax|svh|dvh|lvh|%)(?![\w-])/i;
 
 /**
- * Find token violations in one stylesheet's text.
+ * Find token violations in one stylesheet's text. Declarations are read whole, so one-line rules
+ * (`.a { color: #fff; }`) and values split over several lines are checked too; a problem is
+ * reported at the line where its property starts.
  * @param {string} css
  * @returns {{ line: number, message: string, text: string }[]}
  */
 export function findViolations(css) {
   /** @type {{ line: number, message: string, text: string }[]} */
   const problems = [];
-  const lines = css.split('\n');
-  let inComment = false;
-  lines.forEach((raw, index) => {
-    if (raw.includes('tokens-ok:')) return;
-    // Drop comments so prose like "4 px steps" doesn't count.
-    let text = raw;
-    if (inComment) {
-      const end = text.indexOf('*/');
-      if (end === -1) return;
-      text = text.slice(end + 2);
-      inComment = false;
-    }
-    text = text.replace(/\/\*.*?\*\//g, '');
-    const start = text.indexOf('/*');
-    if (start !== -1) {
-      text = text.slice(0, start);
-      inComment = true;
-    }
-    const decl = /^\s*([a-z-]+)\s*:\s*(.+?);?\s*$/.exec(text);
-    if (!decl || decl[1].startsWith('--')) return; // only declarations; custom properties are free
-    const [, property, value] = decl;
+  const sourceLines = css.split('\n');
+  // Comments become spaces (keeping line breaks), so prose like "4 px steps" doesn't count and
+  // positions still map to lines.
+  const text = css.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, ' '));
+  const lineAt = (/** @type {number} */ index) => text.slice(0, index).split('\n').length;
+
+  // Declarations sit between `{`, `;` and `}`.
+  const chunk = /[^{};]+/g;
+  for (let m = chunk.exec(text); m; m = chunk.exec(text)) {
+    const decl = /^(\s*)([a-zA-Z-]+)\s*:([\s\S]*)$/.exec(m[0]);
+    if (!decl) continue; // a selector or an at-rule prelude
+    const [, lead, name, value] = decl;
+    const property = name.toLowerCase();
+    if (property.startsWith('--')) continue; // custom properties are free
+    const first = lineAt(m.index + lead.length);
+    const last = lineAt(m.index + m[0].trimEnd().length);
+    const lines = sourceLines.slice(first - 1, last);
+    if (lines.some((line) => line.includes('tokens-ok:'))) continue;
     const push = (/** @type {string} */ message) =>
-      problems.push({ line: index + 1, message, text: raw.trim() });
-    for (const rule of RULES) if (rule.test.test(value)) push(rule.message);
-    if (
-      SCALED.test(property) &&
-      /(?<![\w.-])(?:\d*\.)?\d*[1-9]\d*(?:\.\d+)?(px|r?em)\b/.test(value)
-    ) {
+      problems.push({ line: first, message, text: lines.map((l) => l.trim()).join(' ') });
+
+    if (RAW_COLOR.test(value)) push(RAW_COLOR_MESSAGE);
+    if ([...value.matchAll(PIXELS)].some((px) => Number(px[1]) > 4)) push(PIXEL_MESSAGE);
+    if (SCALED.test(property) && NUMBER_LENGTH.test(value)) {
       push(`${property}: use --space-* or --font-size-* tokens instead of a number`);
     }
-  });
+  }
   return problems;
 }
 
