@@ -25,6 +25,9 @@ export function createLoginThrottle({
    * @type {Map<string, { failures: number, lockouts: number, lockedUntil: number, lastAt: number }>}
    */
   const entries = new Map();
+  /** Logins being checked right now, per key: they count against the remaining attempts. */
+  /** @type {Map<string, number>} */
+  const inFlight = new Map();
   let lastPrune = -Infinity;
 
   function prune() {
@@ -59,6 +62,30 @@ export function createLoginThrottle({
         return { allowed: false, retryAfterMs: entry.lockedUntil - now };
       }
       return { allowed: true, retryAfterMs: 0 };
+    },
+
+    /**
+     * Like `check`, but also holds one of the remaining attempts until `release`. Password checks
+     * take a moment, so without this a burst of parallel guesses would all start before the
+     * first failure is counted.
+     * @param {string} key
+     * @returns {{ allowed: true } | { allowed: false, retryAfterMs: number }}
+     */
+    reserve(key) {
+      const gate = this.check(key);
+      if (!gate.allowed) return gate;
+      const pending = inFlight.get(key) ?? 0;
+      const failures = entries.get(key)?.failures ?? 0;
+      if (failures + pending >= maxFailures) return { allowed: false, retryAfterMs: 1000 };
+      inFlight.set(key, pending + 1);
+      return { allowed: true };
+    },
+
+    /** Give back an attempt held by `reserve` (call in `finally`). @param {string} key */
+    release(key) {
+      const pending = (inFlight.get(key) ?? 0) - 1;
+      if (pending > 0) inFlight.set(key, pending);
+      else inFlight.delete(key);
     },
 
     /** @param {string} key */
