@@ -48,6 +48,8 @@
 
 **Tests:** API permission and validation; Playwright: create a season from a preset and edit an index.
 
+**As built:** season pages live at `/c/:club/admin/seasons` and `/c/:club/admin/seasons/:year` (the year is the URL, as in rm). New seasons default to copying the newest season, or the first preset when there is none. Class list errors come back as `classes.N.field`, and the editor lists them by row and outlines the bad cells. Paste accepts tab- or comma-separated `class, index, PAX class, category, description` and skips a header row. "Delete season" isn't blocked yet because events don't exist until Phase 3; P3.1 must add the "season has events" check.
+
 ### P2.3 — Class import from AXware
 **Tasks**
 - `domain/importers/axwareClasses.js`: parse AXware's tab-separated class export. Format from rm (`routes.js` ~2240): column 0 name, 1 index, 3 description, 4 `pax` marks a PAX grouping row, 6 `exclude` skips the row, 7 category. Names are uppercased with `-` removed. "ladies" in the description sets `is_ladies`.

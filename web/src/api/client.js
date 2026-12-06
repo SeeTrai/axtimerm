@@ -99,5 +99,7 @@ export const get = (path, options) => request('GET', path, undefined, options);
 export const post = (path, body, options) => request('POST', path, body, options);
 /** @param {string} path @param {unknown} [body] @param {{ signal?: AbortSignal }} [options] */
 export const patch = (path, body, options) => request('PATCH', path, body, options);
+/** @param {string} path @param {unknown} [body] @param {{ signal?: AbortSignal }} [options] */
+export const put = (path, body, options) => request('PUT', path, body, options);
 /** @param {string} path @param {{ signal?: AbortSignal }} [options] */
 export const del = (path, options) => request('DELETE', path, undefined, options);

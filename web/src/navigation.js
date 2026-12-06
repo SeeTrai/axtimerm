@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { House, Settings, UserCog } from '@lucide/vue';
+import { House, ListOrdered, Settings, UserCog } from '@lucide/vue';
 
 // The club navigation, in one place. Later phases add their sections here (Members, Seasons,
 // Events, and the event-day screens) with the permission each needs.
@@ -22,6 +22,7 @@ export function clubNav(club, can) {
   /** @type {NavItem[]} */
   const items = [
     { label: 'Club home', to: base, icon: House },
+    { label: 'Seasons', to: `${base}/admin/seasons`, icon: ListOrdered, permission: 'club.manage' },
     { label: 'Users', to: `${base}/admin/users`, icon: UserCog, permission: 'club.manage' },
     { label: 'Settings', to: `${base}/admin/settings`, icon: Settings, permission: 'club.manage' },
   ];

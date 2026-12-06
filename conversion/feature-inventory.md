@@ -73,7 +73,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/api/hardware/resetstart` | POST | P5 | ☐ |
 | `/api/hardware/restart` | GET | P5 | ☐ |
 | `/api/hardware/start` | GET | P5 | ☐ |
-| `/api/initclasses/:clubname` | GET | P2 (seasons/classes) | ☐ |
+| `/api/initclasses/:clubname` | GET | P2.2 | ☑ |
 | `/api/liveevent/login` | POST | P10 (live.axti.me); interim HTML export P6.6 | ☐ |
 | `/api/member/:id` | POST | P2 (members) | ☐ |
 | `/api/membermerge` | POST | P2 (members) | ☐ |
@@ -81,8 +81,8 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/api/participants/:pid` | DELETE | P3 (registration) | ☐ |
 | `/api/registration/:eventid` | GET | P3 (registration) | ☐ |
 | `/api/runs/:clubname/:eventnumber` | POST/PUT | P4B.3 | ☐ |
-| `/api/season/:clubid` | POST | P2 (seasons/classes) | ☐ |
-| `/api/season/:year` | DELETE | P2 (seasons/classes) | ☐ |
+| `/api/season/:clubid` | POST | P2.2 | ☑ |
+| `/api/season/:year` | DELETE | P2.2 | ☑ |
 | `/api/techinspector/:eventid` | PUT | P3 (registration) | ☐ |
 | `/api/test/data/:eid` | GET | Drop (dev/test). Demo data → P6.8 | ☐ |
 | `/api/upgrade/:buildId` | POST | Drop (auto-upgrade); notify-only in P8 | ☐ |
@@ -93,8 +93,8 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/club/:clubname` | GET | P3 (events) | ☐ |
 | `/club/:clubname/admin/changepassword` | GET/POST | P1.2 | ☑ |
 | `/club/:clubname/backup` | GET/POST | P8.5 | ☐ |
-| `/club/:clubname/classimport_axware` | GET/POST | P2 (seasons/classes) | ☐ |
-| `/club/:clubname/copyseason` | GET/POST | P2 (seasons/classes) | ☐ |
+| `/club/:clubname/classimport_axware` | GET/POST | P2.3 (on hold: AXware on the back burner) | ☐ |
+| `/club/:clubname/copyseason` | GET/POST | P2.2 | ☑ |
 | `/club/:clubname/datawipe` | GET | P8.5 (admin data wipe, behind typed confirmation) | ☐ |
 | `/club/:clubname/import` | GET/POST | P9.5 (import past events: AXware/CSV), confirm need | ☐ |
 | `/club/:clubname/importevent/csv` | GET/POST | P9.5 (import past events: AXware/CSV), confirm need | ☐ |
@@ -102,7 +102,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/club/:clubname/leaderboard` | GET | P7 | ☐ |
 | `/club/:clubname/leaderboard/recalc/:year?` | GET | P7 | ☐ |
 | `/club/:clubname/login` | GET/POST | P1.2 | ☑ |
-| `/club/:clubname/manageseasons` | GET | P2 (seasons/classes) | ☐ |
+| `/club/:clubname/manageseasons` | GET | P2.2 | ☑ |
 | `/club/:clubname/member/:mid` | GET/POST | P2 (members) | ☐ |
 | `/club/:clubname/memberimport` | GET/POST | P2 (members) | ☐ |
 | `/club/:clubname/membermerge/:mid` | GET | P2 (members) | ☐ |
@@ -110,13 +110,13 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/club/:clubname/msrimport` | GET | P11 | ☐ |
 | `/club/:clubname/newevent` | GET | P3 (events) | ☐ |
 | `/club/:clubname/newmember` | GET | P2 (members) | ☐ |
-| `/club/:clubname/newseason` | GET | P2 (seasons/classes) | ☐ |
+| `/club/:clubname/newseason` | GET | P2.2 | ☑ |
 | `/club/:clubname/restore` | GET | P8.5 | ☐ |
 | `/club/:clubname/restore/cloud` | GET | Drop (cloud backup) | ☐ |
 | `/club/:clubname/restore/cloud/:clubkey/:filename` | GET | Drop (cloud backup) | ☐ |
 | `/club/:clubname/restore/local` | GET/POST | P8.5 | ☐ |
 | `/club/:clubname/restore/local/:filename` | GET | P8.5 | ☐ |
-| `/club/:clubname/season/:year` | GET | P2 (seasons/classes) | ☐ |
+| `/club/:clubname/season/:year` | GET | P2.2 | ☑ |
 | `/club/:clubname/settings` | GET/POST | P1.4 | ☑ |
 | `/club/:clubname/upload` | GET | P9.5 (import past events: AXware/CSV), confirm need | ☐ |
 | `/club/:clubname/user` | GET/POST | P1.3 | ☑ |
