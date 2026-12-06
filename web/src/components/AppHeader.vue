@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <script setup>
 import { Timer } from '@lucide/vue';
+import ConnectionBadge from './ConnectionBadge.vue';
 </script>
 
 <template>
@@ -11,6 +12,7 @@ import { Timer } from '@lucide/vue';
     </RouterLink>
     <div class="app-header-end">
       <slot />
+      <ConnectionBadge />
     </div>
   </header>
 </template>

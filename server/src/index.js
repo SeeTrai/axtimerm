@@ -8,6 +8,7 @@ import { ConfigError, loadConfig } from './config.js';
 import { MigrationError, migrate } from './db/migrate.js';
 import { DB_FILE_NAME, openDatabase } from './db/sqlite.js';
 import { createLogger } from './log.js';
+import { attachRealtime } from './realtime/index.js';
 import { VERSION } from './version.js';
 
 /**
@@ -16,12 +17,13 @@ import { VERSION } from './version.js';
  * @property {import('./log.js').Logger} log
  * @property {import('./db/sqlite.js').Db} db
  * @property {http.Server} server
+ * @property {import('socket.io').Server} io
  * @property {number} port The port actually bound (useful when the config asks for 0).
  * @property {() => Promise<void>} stop Graceful shutdown.
  */
 
 /**
- * Boot the server: config → logger → db + migrations → Express app → HTTP server → (socket.io, P0.5)
+ * Boot the server: config → logger → db + migrations → Express app → HTTP server → socket.io
  * → listen.
  *
  * @param {object} [options]
@@ -62,6 +64,7 @@ export async function startServer({ env = process.env, cwd = process.cwd(), stdo
     getDbInfo: () => ({ path: dbPath, schemaVersion }),
   });
   const server = http.createServer(app);
+  const io = attachRealtime(server, { log, version: VERSION });
   server.listen(config.port, config.host);
   try {
     await once(server, 'listening');
@@ -78,7 +81,8 @@ export async function startServer({ env = process.env, cwd = process.cwd(), stdo
     stopping ??= (async () => {
       log.info('Shutting down');
       const closed = once(server, 'close');
-      server.close();
+      // Closes every socket.io connection, then the HTTP server.
+      io.close();
       server.closeIdleConnections();
       // Give in-flight requests a moment, then drop whatever is left.
       const force = setTimeout(() => server.closeAllConnections(), 3000);
@@ -92,7 +96,7 @@ export async function startServer({ env = process.env, cwd = process.cwd(), stdo
     return stopping;
   }
 
-  return { config, log, db: openDb, server, port: address.port, stop };
+  return { config, log, db: openDb, server, io, port: address.port, stop };
 }
 
 /**

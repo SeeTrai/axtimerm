@@ -2,9 +2,11 @@
 import { createPinia } from 'pinia';
 import { createApp } from 'vue';
 import App from './App.vue';
+import { connectSocket } from './realtime/socket.js';
 import { router } from './router.js';
 import './styles/tokens.css';
 import './styles/base.css';
 import './styles/utilities.css';
 
 createApp(App).use(createPinia()).use(router).mount('#app');
+connectSocket();

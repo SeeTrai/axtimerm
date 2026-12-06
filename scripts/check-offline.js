@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 const ALLOWED_PREFIXES = [
   'http://www.w3.org/', // XML namespaces (SVG, MathML, XLink) used by Vue and icons
   'https://vuejs.org/error-reference/', // text in Vue's production error messages
+  'https://socket.io/docs/', // text in a socket.io-client error message
 ];
 
 const TEXT_EXTENSIONS = new Set([
