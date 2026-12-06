@@ -69,7 +69,9 @@ web/test/e2e/  Playwright
 | Build web app | `npm run build` |
 | Offline check of the build | `node scripts/check-offline.js` |
 
-Before saying a task is done, run `npm run check`. If the commands above don't exist yet, you're in Phase 0. Creating them is chunk P0.1.
+Before saying a task is done, run `npm run check`.
+
+Gotchas: Biome 2 also formats Markdown, so `biome.json` excludes `*.md` to keep the docs as written. `npm run typecheck` uses TypeScript 7 (the native `tsc`) over JSDoc; `.vue` files are not type checked. If the commands above don't exist yet, you're in Phase 0. Creating them is chunk P0.1.
 
 ## 5. How to do a task
 1. **Find the chunk.** Read the phase plan section for your chunk, plus its "Depends on" and "rm reference". If the human gave you a task that isn't a chunk, find where it fits in the plan, or say it doesn't.

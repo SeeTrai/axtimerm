@@ -1,0 +1,31 @@
+{
+  "name": "axtimerm",
+  "version": "3.0.0-alpha.0",
+  "private": true,
+  "description": "AXti.me RM: offline registration, timing and live results for autocross",
+  "license": "GPL-3.0-only",
+  "type": "module",
+  "engines": {
+    "node": ">=24.11.0"
+  },
+  "workspaces": [
+    "server",
+    "web"
+  ],
+  "scripts": {
+    "dev": "node scripts/dev.js",
+    "build": "npm run build --workspace web",
+    "start": "node server/src/index.js",
+    "test": "node --test \"server/test/**/*.test.js\"",
+    "test:e2e": "npm run test:e2e --workspace web",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "typecheck": "tsc -p server/jsconfig.json && tsc -p server/src/domain/jsconfig.json && tsc -p web/jsconfig.json",
+    "check": "npm run lint && npm run typecheck && npm test"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10",
+    "@types/node": "24.19.4",
+    "typescript": "7.0.2"
+  }
+}
