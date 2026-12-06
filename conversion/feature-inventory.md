@@ -45,18 +45,18 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/api/club/:clubname/getliveevent` | GET | P10 (live.axti.me); interim HTML export P6.6 | ☐ |
 | `/api/club/:clubname/importmsr` | POST | P11 | ☐ |
 | `/api/clubs` | GET | P1.4 | ☑ |
-| `/api/driver/:pid` | GET | P3 (registration) | ☐ |
+| `/api/driver/:pid` | GET | P3 (registration) | ☑ P3.3 |
 | `/api/drivercheckin/:eventid` | POST | P3 (registration) | ☐ |
 | `/api/driverinfo/:eventid` | GET | P3 (registration) | ☐ |
 | `/api/drivers/:clubname` | GET | P2.4 | ☑ |
-| `/api/event/:eid/participants` | GET | P3 (registration) | ☐ |
+| `/api/event/:eid/participants` | GET | P3 (registration) | ☑ P3.3 |
 | `/api/event/:eid/recalcEvent` | GET | P4B | ☐ |
 | `/api/event/:eid/reports/full` | GET | P6 | ☐ |
 | `/api/event/:eid/reports/uploadtocloud` | GET | P10 (live.axti.me); interim HTML export P6.6 | ☐ |
 | `/api/event/:eid/reports/uploadtocloud/:cloudKey` | GET | P10 (live.axti.me); interim HTML export P6.6 | ☐ |
 | `/api/event/:eid/rmlive/sync` | POST | P10 (live.axti.me); interim HTML export P6.6 | ☐ |
 | `/api/event/:eid/run/:id` | DELETE | P4B | ☐ |
-| `/api/event/:eventId/checkcarnumber` | POST | P3 (registration) | ☐ |
+| `/api/event/:eventId/checkcarnumber` | POST | P3 (registration) | ☑ P3.3 |
 | `/api/event/:id/assignrungroups` | POST | P3 (registration) | ☐ |
 | `/api/event/:id/importmsr` | POST | P11 | ☐ |
 | `/api/event/:id/importmsr2` | POST | P11 | ☐ |
@@ -77,9 +77,9 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/api/liveevent/login` | POST | P10 (live.axti.me); interim HTML export P6.6 | ☐ |
 | `/api/member/:id` | POST | P2.4 | ☑ |
 | `/api/membermerge` | POST | P2.4 | ☑ |
-| `/api/participants/:eventid` | POST | P3 (registration) | ☐ |
-| `/api/participants/:pid` | DELETE | P3 (registration) | ☐ |
-| `/api/registration/:eventid` | GET | P3 (registration) | ☐ |
+| `/api/participants/:eventid` | POST | P3 (registration) | ☑ P3.3 |
+| `/api/participants/:pid` | DELETE | P3 (registration) | ☑ P3.3 |
+| `/api/registration/:eventid` | GET | P3 (registration) | ☑ P3.3 |
 | `/api/runs/:clubname/:eventnumber` | POST/PUT | P4B.3 | ☐ |
 | `/api/season/:clubid` | POST | P2.2 | ☑ |
 | `/api/season/:year` | DELETE | P2.2 | ☑ |
@@ -150,8 +150,8 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/event/oncourse/:id` | GET | P6 | ☐ |
 | `/event/printables/:id` | GET | P3 (registration) | ☐ |
 | `/event/queue/:id` | GET | P4B | ☐ |
-| `/event/registration/:id` | GET | P3 (registration) | ☐ |
-| `/event/registration2/:id` | GET | P3 (registration) | ☐ |
+| `/event/registration/:id` | GET | P3 (registration) | ☑ P3.3 |
+| `/event/registration2/:id` | GET | P3 (registration) | ☑ P3.3 |
 | `/event/registrationimport/:id` | GET/POST | P3 (registration) | ☐ |
 | `/event/reports/audit/:id` | GET | P4B | ☐ |
 | `/event/results/:id` | GET | P6 | ☐ |
@@ -165,7 +165,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/init/loadscca` | GET | Drop (dev/test). Demo data → P6.8 | ☐ |
 | `/initialsetup` | POST | P1.2 | ☑ |
 | `/newgrid` | GET | Drop (dev/test). Demo data → P6.8 | ☐ |
-| `/participant/:pid` | GET | P3 (registration) | ☐ |
+| `/participant/:pid` | GET | P3 (registration) | ☑ P3.3 |
 | `/resetit` | GET | Drop (dev/test). Demo data → P6.8 | ☐ |
 | `/run/:id` | GET | P4B | ☐ |
 | `/test` | GET | Drop (dev/test). Demo data → P6.8 | ☐ |

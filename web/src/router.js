@@ -61,6 +61,12 @@ export const routes = [
     meta: { layout: 'admin', title: 'Event setup', permission: 'events.manage' },
   },
   {
+    path: '/c/:clubShort/events/:id(\\d+)/registration',
+    name: 'event-registration',
+    component: () => import('./views/club/RegistrationView.vue'),
+    meta: { layout: 'admin', title: 'Registration', permission: 'registration.manage' },
+  },
+  {
     path: '/c/:clubShort/admin/settings',
     name: 'club-settings',
     component: () => import('./views/club/ClubSettingsView.vue'),
@@ -162,7 +168,10 @@ router.beforeEach(async (to) => {
   const permission = /** @type {any} */ (to.meta.permission);
   if (to.meta.requiresAuth || permission) {
     if (!auth.loggedIn) return { name: 'login', query: { next: to.fullPath } };
-    if (permission && !auth.can(permission)) return { name: 'forbidden' };
+    // Event pages pass their event, so event-scoped worker sessions (P3.7) get in.
+    const scope =
+      to.path.includes('/events/') && to.params.id ? { eventId: Number(to.params.id) } : {};
+    if (permission && !auth.can(permission, scope)) return { name: 'forbidden' };
   }
   // A temporary password must be replaced before anything else that needs a login.
   const needsLogin = to.meta.requiresAuth || permission;

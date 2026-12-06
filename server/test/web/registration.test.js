@@ -1,0 +1,137 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { seqAction } from '../../../web/src/realtime/seq.js';
+import {
+  byCarNumber,
+  entryCarText,
+  filterEntries,
+  fromEntryForm,
+  removeEntry,
+  toEntryForm,
+  upsertEntry,
+} from '../../../web/src/registration.js';
+
+/** @param {Partial<import('../../../web/src/api/participants.js').Participant>} fields */
+const entry = (fields) =>
+  /** @type {import('../../../web/src/api/participants.js').Participant} */ ({
+    id: 1,
+    firstName: 'Ada',
+    lastName: 'Tester',
+    carNumber: '1',
+    className: 'SS',
+    runGroupId: null,
+    paid: false,
+    checkedIn: false,
+    carYear: null,
+    carMake: '',
+    carModel: '',
+    carColor: '',
+    isRookie: false,
+    workerRole: '',
+    notes: '',
+    ...fields,
+  });
+
+test('seqAction applies the next message, ignores old ones and resyncs on a gap', () => {
+  for (const [last, incoming, expected] of /** @type {const} */ ([
+    [null, 5, 'ignore'],
+    [4, 5, 'apply'],
+    [5, 5, 'ignore'],
+    [5, 3, 'ignore'],
+    [5, 7, 'resync'],
+  ])) {
+    assert.equal(seqAction(last, incoming), expected, `${last} → ${incoming}`);
+  }
+});
+
+test('entries sort like the server: number, then text, then name', () => {
+  const list = ['100', '9', '23A', '23', 'X'].map((carNumber, i) => entry({ id: i, carNumber }));
+  assert.deepEqual(
+    [...list].sort(byCarNumber).map((p) => p.carNumber),
+    ['X', '9', '23', '23A', '100'],
+  );
+});
+
+test('upsertEntry and removeEntry return new sorted lists', () => {
+  const items = [entry({ id: 1, carNumber: '5' })];
+  const added = upsertEntry(items, entry({ id: 2, carNumber: '3' }));
+  assert.deepEqual(
+    added.map((p) => p.id),
+    [2, 1],
+  );
+  assert.equal(items.length, 1, 'input unchanged');
+  const changed = upsertEntry(added, entry({ id: 2, carNumber: '9' }));
+  assert.deepEqual(
+    changed.map((p) => p.id),
+    [1, 2],
+  );
+  assert.deepEqual(
+    removeEntry(changed, 1).map((p) => p.id),
+    [2],
+  );
+});
+
+test('filterEntries by text, unpaid, not checked in and run group', () => {
+  const items = [
+    entry({ id: 1, firstName: 'Ada', carNumber: '12', paid: true, runGroupId: 7 }),
+    entry({ id: 2, firstName: 'Bo', carNumber: '3', className: 'STR', checkedIn: true }),
+  ];
+  const none = { text: '', unpaid: false, notCheckedIn: false, runGroupId: '' };
+  const ids = (/** @type {Partial<typeof none>} */ f) =>
+    filterEntries(items, { ...none, ...f }).map((p) => p.id);
+  assert.deepEqual(ids({}), [1, 2]);
+  assert.deepEqual(ids({ text: 'ada 12' }), [1]);
+  assert.deepEqual(ids({ text: 'str' }), [2]);
+  assert.deepEqual(ids({ unpaid: true }), [2]);
+  assert.deepEqual(ids({ notCheckedIn: true }), [1]);
+  assert.deepEqual(ids({ runGroupId: '7' }), [1]);
+  assert.deepEqual(ids({ runGroupId: 'none' }), [2]);
+});
+
+test('entryCarText', () => {
+  assert.equal(
+    entryCarText(entry({ carYear: 2019, carMake: 'Mazda', carModel: 'MX-5', carColor: 'Red' })),
+    '2019 Mazda MX-5 (Red)',
+  );
+  assert.equal(entryCarText(entry({})), '');
+});
+
+test('the entry form fills in from a member and checks its fields', () => {
+  const member = /** @type {any} */ ({
+    firstName: 'Cy',
+    lastName: 'Tester',
+    dedicatedNumber: '77',
+    dedicatedClass: '',
+    lastClass: 'STR',
+    cars: [{ year: 2019, make: 'Mazda', model: 'MX-5', color: '' }],
+  });
+  const form = toEntryForm({ member });
+  assert.equal(form.carNumber, '77');
+  assert.equal(form.className, 'STR');
+  assert.equal(form.carYear, '2019');
+  assert.equal(form.createMember, false);
+  const { body, errors } = fromEntryForm(form, { isNew: true, memberId: 4 });
+  assert.deepEqual(errors, {});
+  assert.equal(body.memberId, 4);
+  assert.equal(body.carYear, 2019);
+  assert.equal('runGroupId' in body, false, 'new entries get the class’s run group');
+
+  const blank = toEntryForm();
+  assert.equal(blank.createMember, true);
+  const bad = fromEntryForm({ ...blank, carYear: '19' }, { isNew: true });
+  assert.deepEqual(Object.keys(bad.errors).sort(), [
+    'carNumber',
+    'carYear',
+    'className',
+    'firstName',
+    'lastName',
+  ]);
+  assert.equal(bad.body.createMember, true);
+
+  const edit = fromEntryForm(toEntryForm({ entry: entry({ runGroupId: null }) }), {
+    isNew: false,
+  });
+  assert.equal(edit.body.runGroupId, null);
+  assert.equal('memberId' in edit.body, false);
+});

@@ -198,11 +198,10 @@ const ROLE_SCREENS = [
       <template v-if="may('registration.manage') || may('events.manage')">
         <h2>Administration</h2>
         <ul class="sections">
-          <li class="card section soon">
+          <li v-if="may('registration.manage')" class="card section">
             <ClipboardCheck :size="22" aria-hidden="true" />
-            <h3>Registration</h3>
+            <h3><RouterLink :to="`${base}/registration`">Registration</RouterLink></h3>
             <p class="muted">Sign drivers up, numbers and classes.</p>
-            <p class="phase">Coming in Phase 3</p>
           </li>
           <li class="card section soon">
             <Users :size="22" aria-hidden="true" />

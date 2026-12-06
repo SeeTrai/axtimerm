@@ -3,6 +3,7 @@ import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { can as canDo } from '../../../server/src/auth/permissions.js';
 import * as authApi from '../api/auth.js';
+import { reconnectSocket } from '../realtime/socket.js';
 
 /** Who is logged in, and whether the install still needs its first-run setup. */
 export const useAuthStore = defineStore('auth', () => {
@@ -38,11 +39,13 @@ export const useAuthStore = defineStore('auth', () => {
   /** @param {Parameters<typeof authApi.login>[0]} credentials */
   async function login(credentials) {
     me.value = await authApi.login(credentials);
+    reconnectSocket();
   }
 
   async function logout() {
     await authApi.logout();
     me.value = { user: null };
+    reconnectSocket();
   }
 
   /** @param {Parameters<typeof authApi.runSetup>[0]} body */
@@ -50,6 +53,7 @@ export const useAuthStore = defineStore('auth', () => {
     const result = await authApi.runSetup(body);
     me.value = result.me;
     needsSetup.value = false;
+    reconnectSocket();
     return result;
   }
 

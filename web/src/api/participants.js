@@ -1,0 +1,66 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import { del, get, patch, post } from './client.js';
+
+/**
+ * An event entry, as the API sends it (server/src/db/repos/participants.js).
+ * @typedef {object} Participant
+ * @property {number} id
+ * @property {number} eventId
+ * @property {number | null} memberId
+ * @property {string} firstName
+ * @property {string} lastName
+ * @property {string} carNumber
+ * @property {number | null} carYear
+ * @property {string} carMake
+ * @property {string} carModel
+ * @property {string} carColor
+ * @property {string} className
+ * @property {string} paxClass
+ * @property {number} paxIndexE4
+ * @property {boolean} isLadies
+ * @property {boolean} isFun
+ * @property {number | null} runGroupId
+ * @property {boolean} checkedIn
+ * @property {boolean} teched
+ * @property {boolean} paid
+ * @property {boolean} isRookie
+ * @property {string} workerRole
+ * @property {string} externalId
+ * @property {string} notes
+ */
+
+/**
+ * @param {number} eventId
+ * @returns {Promise<{ full: boolean, items: Participant[] }>}
+ */
+export const listParticipants = (eventId) => get(`/events/${eventId}/participants`);
+
+/** @param {number} eventId @param {object} body @returns {Promise<{ participant: Participant }>} */
+export const register = (eventId, body) => post(`/events/${eventId}/participants`, body);
+
+/** @param {number} id @param {object} changes @returns {Promise<{ participant: Participant }>} */
+export const updateParticipant = (id, changes) => patch(`/participants/${id}`, changes);
+
+/** @param {number} id */
+export const deleteParticipant = (id) => del(`/participants/${id}`);
+
+/**
+ * @typedef {object} NumberCheck
+ * @property {boolean} available
+ * @property {boolean} uniquePerClass
+ * @property {{ id: number, firstName: string, lastName: string, carNumber: string, className: string }[]} taken
+ * @property {{ id: number, firstName: string, lastName: string, dedicatedClass: string }[]} dedicated
+ */
+
+/**
+ * @param {number} eventId
+ * @param {{ number: string, className?: string, excludeId?: number, memberId?: number }} query
+ * @param {{ signal?: AbortSignal }} [options]
+ * @returns {Promise<NumberCheck>}
+ */
+export function checkCarNumber(eventId, { number, className = '', excludeId, memberId }, options) {
+  const params = new URLSearchParams({ number, className });
+  if (excludeId !== undefined) params.set('excludeId', String(excludeId));
+  if (memberId !== undefined) params.set('memberId', String(memberId));
+  return get(`/events/${eventId}/car-number-check?${params}`, options);
+}
