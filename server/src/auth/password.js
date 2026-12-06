@@ -49,12 +49,18 @@ export async function verifyPassword(password, stored) {
   const parsed = parseHash(stored);
   if (!parsed) return false;
   const { N, r, p, salt, hash } = parsed;
-  const actual = await scrypt(password.normalize('NFKC'), salt, hash.length, {
-    N,
-    r,
-    p,
-    maxmem: maxmem(N, r),
-  });
+  let actual;
+  try {
+    actual = await scrypt(password.normalize('NFKC'), salt, hash.length, {
+      N,
+      r,
+      p,
+      maxmem: maxmem(N, r),
+    });
+  } catch {
+    // Any other parameter combination scrypt refuses is a malformed hash, not a server error.
+    return false;
+  }
   return timingSafeEqual(actual, hash);
 }
 
@@ -83,6 +89,8 @@ function parseHash(stored) {
   if (![N, r, p].every((n) => Number.isInteger(n) && n > 0)) return null;
   // Refuse absurd costs from a tampered row instead of hanging the server.
   if (N > 2 ** 20 || r > 32 || p > 16) return null;
+  // scrypt needs N to be a power of two greater than 1.
+  if (N < 2 || (N & (N - 1)) !== 0) return null;
   const salt = Buffer.from(parts[4], 'base64');
   const hash = Buffer.from(parts[5], 'base64');
   if (salt.length === 0 || hash.length === 0) return null;
