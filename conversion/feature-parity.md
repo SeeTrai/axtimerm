@@ -39,10 +39,10 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 | TK-06 | Edit run: type time on pad, +1/−1 cone, result None/DNF/RERUN/OFF, finish & save, delete | P4B.3, P4B.5 | Planned |
 | TK-07 | View driver info from a run | P4B.5, P6.2 | Planned |
 | TK-08 | Delete run (permanent) | P4B.3 | Planned |
-| TK-09 | Remove driver but keep times (shift times down) | P4B.1, P4B.3 | Planned |
-| TK-10 | Swap the car/driver of a run (recomputes PAX for the new class) | P4B.1, P4B.3 | Planned |
-| TK-11 | Someone tripped the finish: erase time, back to front of queue, restore last start | P4B.1, P4B.3 | Planned |
-| TK-12 | Change this driver's time and move times up | P4B.1, P4B.3 | Planned |
+| TK-09 | Remove driver but keep times (shift times down) | P4B.1, P4B.3 | Partial: logic built in P4B.1 (pure queue operations, tested); API P4B.3, screen P4B.5 |
+| TK-10 | Swap the car/driver of a run (recomputes PAX for the new class) | P4B.1, P4B.3 | Partial: logic built in P4B.1 (pure queue operations, tested); API P4B.3, screen P4B.5 |
+| TK-11 | Someone tripped the finish: erase time, back to front of queue, restore last start | P4B.1, P4B.3 | Partial: logic built in P4B.1 (pure queue operations, tested); API P4B.3, screen P4B.5 |
+| TK-12 | Change this driver's time and move times up | P4B.1, P4B.3 | Partial: logic built in P4B.1 (pure queue operations, tested); API P4B.3, screen P4B.5 |
 | TK-13 | TLink menu: reset finish, reset start | P5.5, P4B.5 | Planned |
 | TK-14 | TLink battery levels in the header | P5.5 | Partial: P5.5 puts battery on the hardware page and a status indicator on the Time Keeper; confirm battery shows on the Time Keeper too |
 | TK-15 | Banner after 5 failed uploads to RM Live, dismissable | P10.3 | Planned |
@@ -59,7 +59,7 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 | CQ-03 | Letter pad to search by name, first, last or class (2+ letters) | P4B.4 | Planned (added 2026-12-06) |
 | CQ-04 | Drivers already queued are hidden from results | P4B.4 | Planned (added 2026-12-06) |
 | CQ-05 | Result cards show run group color/label, number, class, name, car | P4B.4 | Planned |
-| CQ-06 | Add unknown / missing driver (placeholder fixed later by swap) | P4B.1, P4B.4 | Planned |
+| CQ-06 | Add unknown / missing driver (placeholder fixed later by swap) | P4B.1, P4B.4 | Partial: placeholder logic built in P4B.1; screen P4B.4 |
 | CQ-07 | Choose insertion point: start line, last in line, or between cars | P4B.3 (`afterRunId`), P4B.4 | Planned (added 2026-12-06) |
 | CQ-08 | Queue rows with up, down, remove (remove confirms), driver run number | P4B.4 | Changed: drag to reorder, swipe to remove |
 | CQ-09 | Hardware keyboard: digits, Backspace/Delete, Enter, Esc, arrow keys move insertion point | P4B.4 | Planned (added 2026-12-06) |
