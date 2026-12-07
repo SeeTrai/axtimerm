@@ -8,13 +8,18 @@ import { defineConfig, devices } from '@playwright/test';
 // it on through the environment.
 process.env.AXTIME_E2E_DATA_DIR ??= mkdtempSync(path.join(tmpdir(), 'axtime-e2e-'));
 
+// Paths are absolute so the root playwright.config.js (which re-exports this file) runs the same
+// suite from the repository root, as editors such as Cursor and VS Code do.
+const here = import.meta.dirname;
+
 const port = Number(process.env.AXTIME_E2E_PORT ?? 4310);
 // Set this to use an already installed Chromium instead of `npx playwright install chromium`.
 const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined;
 
 export default defineConfig({
-  testDir: 'test/e2e',
-  globalTeardown: './test/e2e/global-teardown.js',
+  testDir: path.join(here, 'test/e2e'),
+  outputDir: path.join(here, 'test-results'),
+  globalTeardown: path.join(here, 'test/e2e/global-teardown.js'),
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
@@ -55,6 +60,7 @@ export default defineConfig({
   webServer: {
     // Serves the already built web/dist (test:e2e runs `vite build` first).
     command: 'node ../server/src/index.js',
+    cwd: here,
     url: `http://127.0.0.1:${port}/api/v1/health`,
     reuseExistingServer: false,
     timeout: 30_000,
