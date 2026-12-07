@@ -26,6 +26,8 @@ test('clean runs: best total and PAX, and the totals', () => {
     totalReruns: 0,
     bestMs: 44500,
     bestPaxMs: 38136, // 44500 × 0.857 = 38136.5, truncated
+    timesMs: [44500, 46000, 47000],
+    paxTimesMs: [38136, 39422, 40279],
   });
 });
 
@@ -54,6 +56,8 @@ test('a driver with only DNFs and off-course runs has no time', () => {
     totalReruns: 0,
     bestMs: 0,
     bestPaxMs: 0,
+    timesMs: [],
+    paxTimesMs: [],
   });
 });
 
@@ -116,6 +120,8 @@ test('no runs, and the inputs are left alone', () => {
     totalReruns: 0,
     bestMs: 0,
     bestPaxMs: 0,
+    timesMs: [],
+    paxTimesMs: [],
   });
   const list = Object.freeze(runs([[45000], [44000]]).map((r) => Object.freeze(r)));
   summarizeParticipant(Object.freeze({ ...driver }), list, Object.freeze({ ...rules }));

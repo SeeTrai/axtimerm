@@ -22,6 +22,7 @@ import { scoreRun } from './time.js';
  * - `totalDnfs`, `totalReruns`: finished runs with that penalty (off course has no total).
  * - `bestMs`, `bestPaxMs`: the lowest total and PAX time of the runs that count toward best time
  *   (`countedRuns()` in runs.js); 0 when none does.
+ * - `timesMs`, `paxTimesMs`: those runs' total and PAX times, fastest first, for tie-breaks.
  * @param {{ paxIndexE4: number }} participant
  * @param {readonly RunInput[]} runsOfOneDriver
  * @param {EventRules} rules
@@ -30,13 +31,11 @@ import { scoreRun } from './time.js';
 export function summarizeParticipant(participant, runsOfOneDriver, rules) {
   const finished = runsOfOneDriver.filter((run) => run.status === 'F');
   const scoring = { conePenaltyMs: rules.conePenaltyMs, paxIndexE4: participant.paxIndexE4 };
-  let bestMs = 0;
-  let bestPaxMs = 0;
-  for (const run of countedRuns(finished, { maxRuns: rules.maxRuns })) {
-    const { totalMs, paxMs } = scoreRun(run, scoring);
-    if (bestMs === 0 || totalMs < bestMs) bestMs = totalMs;
-    if (bestPaxMs === 0 || paxMs < bestPaxMs) bestPaxMs = paxMs;
-  }
+  const scored = countedRuns(finished, { maxRuns: rules.maxRuns }).map((run) =>
+    scoreRun(run, scoring),
+  );
+  const timesMs = scored.map((t) => t.totalMs).sort((a, b) => a - b);
+  const paxTimesMs = scored.map((t) => t.paxMs).sort((a, b) => a - b);
   const withPenalty = (/** @type {string} */ penalty) =>
     finished.filter((run) => run.penalty === penalty).length;
   return {
@@ -45,7 +44,9 @@ export function summarizeParticipant(participant, runsOfOneDriver, rules) {
     totalCones: finished.reduce((sum, run) => sum + run.cones, 0),
     totalDnfs: withPenalty('dnf'),
     totalReruns: withPenalty('rerun'),
-    bestMs,
-    bestPaxMs,
+    bestMs: timesMs[0] ?? 0,
+    bestPaxMs: paxTimesMs[0] ?? 0,
+    timesMs,
+    paxTimesMs,
   };
 }

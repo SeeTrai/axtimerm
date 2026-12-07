@@ -166,5 +166,1389 @@
     "rm": 1,
     "new": 2,
     "reason": "rm-stale-cone-total"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p001",
+    "field": "rankOverall",
+    "rm": 106,
+    "new": 105,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p001",
+    "field": "rankPax",
+    "rm": 88,
+    "new": 87,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p002",
+    "field": "rankOverall",
+    "rm": 73,
+    "new": 72,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p003",
+    "field": "rankOverall",
+    "rm": 120,
+    "new": 119,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p003",
+    "field": "rankPax",
+    "rm": 117,
+    "new": 116,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p004",
+    "field": "rankOverall",
+    "rm": 48,
+    "new": 47,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p004",
+    "field": "rankPax",
+    "rm": 103,
+    "new": 102,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p005",
+    "field": "rankOverall",
+    "rm": 77,
+    "new": 76,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p006",
+    "field": "rankOverall",
+    "rm": 53,
+    "new": 52,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p006",
+    "field": "rankPax",
+    "rm": 84,
+    "new": 83,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p007",
+    "field": "rankOverall",
+    "rm": 68,
+    "new": 67,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p007",
+    "field": "rankPax",
+    "rm": 82,
+    "new": 81,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p008",
+    "field": "rankOverall",
+    "rm": 100,
+    "new": 99,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p008",
+    "field": "rankPax",
+    "rm": 97,
+    "new": 96,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p009",
+    "field": "rankOverall",
+    "rm": 39,
+    "new": 38,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p011",
+    "field": "rankOverall",
+    "rm": 113,
+    "new": 112,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p011",
+    "field": "rankPax",
+    "rm": 114,
+    "new": 113,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p011",
+    "field": "rankClass",
+    "rm": 7,
+    "new": 6,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p011",
+    "field": "classPointsE3",
+    "rm": 4000,
+    "new": 5000,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p012",
+    "field": "rankOverall",
+    "rm": 111,
+    "new": 110,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p012",
+    "field": "rankPax",
+    "rm": 101,
+    "new": 100,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p013",
+    "field": "rankOverall",
+    "rm": 37,
+    "new": 36,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p014",
+    "field": "rankOverall",
+    "rm": 40,
+    "new": 39,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p015",
+    "field": "rankOverall",
+    "rm": 81,
+    "new": 80,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p015",
+    "field": "rankPax",
+    "rm": 74,
+    "new": 73,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p016",
+    "field": "rankOverall",
+    "rm": 99,
+    "new": 98,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p016",
+    "field": "rankPax",
+    "rm": 92,
+    "new": 91,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p018",
+    "field": "rankOverall",
+    "rm": 92,
+    "new": 91,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p018",
+    "field": "rankPax",
+    "rm": 100,
+    "new": 99,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p020",
+    "field": "rankOverall",
+    "rm": 102,
+    "new": 101,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p020",
+    "field": "rankPax",
+    "rm": 112,
+    "new": 111,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p021",
+    "field": "rankOverall",
+    "rm": 57,
+    "new": 56,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p022",
+    "field": "rankOverall",
+    "rm": 87,
+    "new": 86,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p022",
+    "field": "rankPax",
+    "rm": 98,
+    "new": 97,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p022",
+    "field": "rankClass",
+    "rm": 5,
+    "new": 4,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p022",
+    "field": "classPointsE3",
+    "rm": 6000,
+    "new": 7000,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p024",
+    "field": "rankOverall",
+    "rm": 96,
+    "new": 95,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p024",
+    "field": "rankPax",
+    "rm": 77,
+    "new": 76,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p026",
+    "field": "rankOverall",
+    "rm": 86,
+    "new": 85,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p026",
+    "field": "rankPax",
+    "rm": 96,
+    "new": 95,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p026",
+    "field": "rankClass",
+    "rm": 4,
+    "new": 3,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p026",
+    "field": "diffPrevClassMs",
+    "rm": 5457,
+    "new": 5752,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p026",
+    "field": "classPointsE3",
+    "rm": 7000,
+    "new": 8000,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p027",
+    "field": "rankOverall",
+    "rm": 97,
+    "new": 96,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p027",
+    "field": "rankPax",
+    "rm": 79,
+    "new": 78,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p028",
+    "field": "rankOverall",
+    "rm": 43,
+    "new": 42,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p029",
+    "field": "rankOverall",
+    "rm": 101,
+    "new": 100,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p029",
+    "field": "rankPax",
+    "rm": 107,
+    "new": 106,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p031",
+    "field": "rankOverall",
+    "rm": 54,
+    "new": 53,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p032",
+    "field": "rankOverall",
+    "rm": 116,
+    "new": 115,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p032",
+    "field": "rankPax",
+    "rm": 108,
+    "new": 107,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p033",
+    "field": "rankOverall",
+    "rm": 52,
+    "new": 51,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p033",
+    "field": "rankPax",
+    "rm": 69,
+    "new": 68,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p034",
+    "field": "rankOverall",
+    "rm": 42,
+    "new": 41,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p035",
+    "field": "rankOverall",
+    "rm": 93,
+    "new": 92,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p035",
+    "field": "rankPax",
+    "rm": 75,
+    "new": 74,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p038",
+    "field": "rankOverall",
+    "rm": 72,
+    "new": 71,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p039",
+    "field": "rankOverall",
+    "rm": 38,
+    "new": 37,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p040",
+    "field": "rankOverall",
+    "rm": 62,
+    "new": 61,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p041",
+    "field": "rankOverall",
+    "rm": 65,
+    "new": 64,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p041",
+    "field": "rankPax",
+    "rm": 66,
+    "new": 65,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p043",
+    "field": "rankOverall",
+    "rm": 69,
+    "new": 68,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p045",
+    "field": "rankOverall",
+    "rm": 41,
+    "new": 40,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p046",
+    "field": "rankOverall",
+    "rm": 59,
+    "new": 58,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p047",
+    "field": "rankOverall",
+    "rm": 47,
+    "new": 46,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p048",
+    "field": "rankPax",
+    "rm": 65,
+    "new": 64,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p051",
+    "field": "rankOverall",
+    "rm": 118,
+    "new": 117,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p051",
+    "field": "rankPax",
+    "rm": 111,
+    "new": 110,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p052",
+    "field": "rankOverall",
+    "rm": 98,
+    "new": 97,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p052",
+    "field": "rankPax",
+    "rm": 104,
+    "new": 103,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p053",
+    "field": "rankOverall",
+    "rm": 74,
+    "new": 73,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p054",
+    "field": "rankOverall",
+    "rm": 58,
+    "new": 57,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p054",
+    "field": "rankPax",
+    "rm": 106,
+    "new": 105,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p055",
+    "field": "rankOverall",
+    "rm": 63,
+    "new": 62,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p055",
+    "field": "rankPax",
+    "rm": 91,
+    "new": 90,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p058",
+    "field": "rankOverall",
+    "rm": 82,
+    "new": 81,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p058",
+    "field": "rankPax",
+    "rm": 56,
+    "new": 55,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p059",
+    "field": "rankOverall",
+    "rm": 79,
+    "new": 78,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p059",
+    "field": "rankPax",
+    "rm": 72,
+    "new": 71,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p060",
+    "field": "rankOverall",
+    "rm": 90,
+    "new": 89,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p060",
+    "field": "rankPax",
+    "rm": 102,
+    "new": 101,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p060",
+    "field": "rankClass",
+    "rm": 6,
+    "new": 5,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p060",
+    "field": "classPointsE3",
+    "rm": 5000,
+    "new": 6000,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p061",
+    "field": "rankOverall",
+    "rm": 103,
+    "new": 102,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p061",
+    "field": "rankPax",
+    "rm": 85,
+    "new": 84,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p063",
+    "field": "rankOverall",
+    "rm": 108,
+    "new": 107,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p063",
+    "field": "rankPax",
+    "rm": 110,
+    "new": 109,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p064",
+    "field": "rankOverall",
+    "rm": 94,
+    "new": 93,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p064",
+    "field": "rankPax",
+    "rm": 64,
+    "new": 63,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p065",
+    "field": "rankOverall",
+    "rm": 66,
+    "new": 65,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p065",
+    "field": "rankPax",
+    "rm": 70,
+    "new": 69,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p066",
+    "field": "rankOverall",
+    "rm": 36,
+    "new": 35,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p066",
+    "field": "diffPrevOverallMs",
+    "rm": 31,
+    "new": 80,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p067",
+    "field": "rankOverall",
+    "rm": 110,
+    "new": 109,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p067",
+    "field": "rankPax",
+    "rm": 113,
+    "new": 112,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p068",
+    "field": "rankOverall",
+    "rm": 46,
+    "new": 45,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p069",
+    "field": "rankPax",
+    "rm": 68,
+    "new": 67,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p070",
+    "field": "rankOverall",
+    "rm": 109,
+    "new": 108,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p070",
+    "field": "rankPax",
+    "rm": 105,
+    "new": 104,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p072",
+    "field": "rankOverall",
+    "rm": 80,
+    "new": 79,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p072",
+    "field": "rankPax",
+    "rm": 57,
+    "new": 56,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p074",
+    "field": "rankOverall",
+    "rm": 45,
+    "new": 44,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p075",
+    "field": "rankOverall",
+    "rm": 89,
+    "new": 88,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p075",
+    "field": "rankPax",
+    "rm": 83,
+    "new": 82,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p078",
+    "field": "rankOverall",
+    "rm": 105,
+    "new": 104,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p078",
+    "field": "rankPax",
+    "rm": 120,
+    "new": 119,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p079",
+    "field": "rankPax",
+    "rm": 109,
+    "new": 108,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p080",
+    "field": "rankOverall",
+    "rm": 51,
+    "new": 50,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p080",
+    "field": "rankPax",
+    "rm": 81,
+    "new": 80,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p081",
+    "field": "rankOverall",
+    "rm": 76,
+    "new": 75,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p081",
+    "field": "rankPax",
+    "rm": 63,
+    "new": 62,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p083",
+    "field": "rankOverall",
+    "rm": 75,
+    "new": 74,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p083",
+    "field": "rankPax",
+    "rm": 87,
+    "new": 86,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p084",
+    "field": "rankOverall",
+    "rm": 70,
+    "new": 69,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p084",
+    "field": "rankPax",
+    "rm": 86,
+    "new": 85,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p086",
+    "field": "rankOverall",
+    "rm": 88,
+    "new": 87,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p086",
+    "field": "rankPax",
+    "rm": 71,
+    "new": 70,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p091",
+    "field": "rankOverall",
+    "rm": 44,
+    "new": 43,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p092",
+    "field": "rankOverall",
+    "rm": 49,
+    "new": 48,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p092",
+    "field": "rankPax",
+    "rm": 78,
+    "new": 77,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p093",
+    "field": "rankOverall",
+    "rm": 112,
+    "new": 111,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p093",
+    "field": "rankPax",
+    "rm": 116,
+    "new": 115,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p094",
+    "field": "rankOverall",
+    "rm": 71,
+    "new": 70,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p094",
+    "field": "rankPax",
+    "rm": 67,
+    "new": 66,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p095",
+    "field": "rankOverall",
+    "rm": 107,
+    "new": 106,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p095",
+    "field": "rankPax",
+    "rm": 89,
+    "new": 88,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p097",
+    "field": "rankPax",
+    "rm": 80,
+    "new": 79,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p100",
+    "field": "rankOverall",
+    "rm": 55,
+    "new": 54,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p100",
+    "field": "rankPax",
+    "rm": 62,
+    "new": 61,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p102",
+    "field": "rankOverall",
+    "rm": 115,
+    "new": 114,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p102",
+    "field": "rankPax",
+    "rm": 94,
+    "new": 93,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p103",
+    "field": "rankOverall",
+    "rm": 83,
+    "new": 82,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p103",
+    "field": "rankPax",
+    "rm": 60,
+    "new": 59,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p104",
+    "field": "rankOverall",
+    "rm": 78,
+    "new": 77,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p104",
+    "field": "rankPax",
+    "rm": 59,
+    "new": 58,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p105",
+    "field": "rankOverall",
+    "rm": 64,
+    "new": 63,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p106",
+    "field": "rankOverall",
+    "rm": 60,
+    "new": 59,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p106",
+    "field": "rankPax",
+    "rm": 76,
+    "new": 75,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p108",
+    "field": "rankOverall",
+    "rm": 91,
+    "new": 90,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p108",
+    "field": "rankPax",
+    "rm": 73,
+    "new": 72,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p110",
+    "field": "rankOverall",
+    "rm": 61,
+    "new": 60,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p110",
+    "field": "rankPax",
+    "rm": 90,
+    "new": 89,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p112",
+    "field": "rankOverall",
+    "rm": 119,
+    "new": 118,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p112",
+    "field": "rankPax",
+    "rm": 119,
+    "new": 118,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p113",
+    "field": "rankOverall",
+    "rm": 117,
+    "new": 116,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p113",
+    "field": "rankPax",
+    "rm": 118,
+    "new": 117,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p114",
+    "field": "rankOverall",
+    "rm": 67,
+    "new": 66,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p114",
+    "field": "rankPax",
+    "rm": 93,
+    "new": 92,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p115",
+    "field": "rankOverall",
+    "rm": 114,
+    "new": 113,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p115",
+    "field": "rankPax",
+    "rm": 115,
+    "new": 114,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p118",
+    "field": "rankOverall",
+    "rm": 104,
+    "new": 103,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p118",
+    "field": "rankPax",
+    "rm": 99,
+    "new": 98,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p119",
+    "field": "rankOverall",
+    "rm": 85,
+    "new": 84,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p119",
+    "field": "rankPax",
+    "rm": 61,
+    "new": 60,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p120",
+    "field": "rankOverall",
+    "rm": 56,
+    "new": 55,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p121",
+    "field": "rankOverall",
+    "rm": 95,
+    "new": 94,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p121",
+    "field": "rankPax",
+    "rm": 95,
+    "new": 94,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p123",
+    "field": "rankOverall",
+    "rm": 50,
+    "new": 49,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p123",
+    "field": "rankPax",
+    "rm": 55,
+    "new": 54,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p123",
+    "field": "diffPrevPaxMs",
+    "rm": 53,
+    "new": 307,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p124",
+    "field": "rankOverall",
+    "rm": 121,
+    "new": 120,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p124",
+    "field": "rankPax",
+    "rm": 121,
+    "new": 120,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p125",
+    "field": "rankOverall",
+    "rm": 84,
+    "new": 83,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-02",
+    "participant": "p125",
+    "field": "rankPax",
+    "rm": 58,
+    "new": 57,
+    "reason": "rm-deleted-driver-still-ranked"
+  },
+  {
+    "fixture": "rm-real-04",
+    "participant": "p028",
+    "field": "diffPrevPaxMs",
+    "rm": 35,
+    "new": 181,
+    "reason": "rm-stale-after-all-dnf"
+  },
+  {
+    "fixture": "rm-real-04",
+    "participant": "p036",
+    "field": "diffPrevOverallMs",
+    "rm": 1620,
+    "new": 1804,
+    "reason": "rm-stale-after-all-dnf"
+  },
+  {
+    "fixture": "rm-real-04",
+    "participant": "p052",
+    "field": "diffOverallMs",
+    "rm": 10229,
+    "new": 0,
+    "reason": "rm-stale-after-all-dnf"
+  },
+  {
+    "fixture": "rm-real-04",
+    "participant": "p052",
+    "field": "diffPrevOverallMs",
+    "rm": 996,
+    "new": 0,
+    "reason": "rm-stale-after-all-dnf"
+  },
+  {
+    "fixture": "rm-real-04",
+    "participant": "p052",
+    "field": "diffPaxMs",
+    "rm": 12695,
+    "new": 0,
+    "reason": "rm-stale-after-all-dnf"
+  },
+  {
+    "fixture": "rm-real-04",
+    "participant": "p052",
+    "field": "diffPrevPaxMs",
+    "rm": 2333,
+    "new": 0,
+    "reason": "rm-stale-after-all-dnf"
+  },
+  {
+    "fixture": "rm-real-04",
+    "participant": "p052",
+    "field": "paxPointsE3",
+    "rm": 1000,
+    "new": 0,
+    "reason": "rm-stale-after-all-dnf"
+  },
+  {
+    "fixture": "rm-real-04",
+    "participant": "p064",
+    "field": "diffOverallMs",
+    "rm": 9166,
+    "new": 9234,
+    "reason": "rm-stale-after-all-dnf"
+  },
+  {
+    "fixture": "rm-real-04",
+    "participant": "p064",
+    "field": "diffClassMs",
+    "rm": 8995,
+    "new": 9234,
+    "reason": "rm-stale-after-all-dnf"
   }
 ]

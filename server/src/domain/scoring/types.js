@@ -36,7 +36,38 @@
  *   totalReruns: number,
  *   bestMs: number,
  *   bestPaxMs: number,
+ *   timesMs: number[],
+ *   paxTimesMs: number[],
  * }} ParticipantSummary
+ * `timesMs` and `paxTimesMs` are the total and PAX times of the runs that count, fastest first:
+ * the first is the best time, and the rest break ties in the rankings.
+ */
+
+/**
+ * What the rankings need of a driver: identity, class and the summary times.
+ * @typedef {{
+ *   id: number | string,
+ *   carNumber: string,
+ *   className: string,
+ *   paxClass: string,
+ *   isFun: boolean,
+ *   bestMs: number,
+ *   bestPaxMs: number,
+ *   timesMs: readonly number[],
+ *   paxTimesMs: readonly number[],
+ * }} RankInput
+ */
+
+/**
+ * Season settings for points. A points table lists points by place (1st first); places past its
+ * end get the minimum. `besttimediffpct` gives class points as class best ÷ driver's time × 1000.
+ * @typedef {{
+ *   classPoints: readonly number[],
+ *   paxPoints: readonly number[],
+ *   classMethod: 'table' | 'besttimediffpct',
+ *   minClassPoints: number,
+ *   minPaxPoints: number,
+ * }} SeasonRules
  */
 
 export {};

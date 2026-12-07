@@ -247,8 +247,8 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 |---|---|---|---|
 | SC-01 | Total = raw + cones × penalty; PAX = total × index | P4A.1 | Done in the engine (integer ms, PAX truncated); used from P4B |
 | SC-02 | Counted runs, max runs, DNF/off use a run, reruns don't | P4A.1, P4A.2 | Done in the engine (counted runs, driver run numbers, participant totals); used from P4B |
-| SC-03 | Overall, PAX (no FUN), class / PAX-class rankings with gaps | P4A.3 | Planned |
-| SC-04 | Class points (table or best-time %), PAX points, minimum points | P4A.3 | Planned |
+| SC-03 | Overall, PAX (no FUN), class / PAX-class rankings with gaps | P4A.3 | Done in the engine (ties broken by next-best time, SCCA rule); used from P4B |
+| SC-04 | Class points (table or best-time %), PAX points, minimum points | P4A.3 | Done in the engine (points stored × 1000); season totals in P7 |
 | SC-05 | Per-run rank snapshot and change | P4A.4 | Planned |
 | SC-06 | Season standings with drops | P7.1 | Planned |
 | SC-07 | Season time calc methods `multiheatsumbest`, `sumallruns` | P4A.6 | Not in rm (options existed, never implemented); only if wanted |

@@ -30,9 +30,21 @@ Four drivers in `rm-real-01` (`p009`, `p012`, `p014`, `p114`, max runs 6) have a
 ### Not compared: `totalReruns`
 rm's stored rerun totals are far higher than the reruns in the backup for about 100 drivers (for example 19 stored against 1 rerun run), in three of the five fixtures, while its full recalculation would count the rerun runs. The stored value looks like a counter that went up each time a run was marked for rerun. The new engine counts rerun runs, so the test leaves this field out rather than list 100 entries. It only feeds the "most reruns" fun stat.
 
-## Participant results (to confirm in P4A.3 and P4A.5)
+## Rankings and points (P4A.3)
+
+`rankOverall`, `rankPax` and `rankClass` are checked against rm's stored places, gaps and points for every driver (`server/test/domain/scoring/rankings-golden.test.js`). They are fed rm's stored best times, so this checks ranking alone; best times are checked above. Fixtures `rm-real-01`, `-03` and `-05` match completely, including the one tie at 55.178 s in `rm-real-01`, which the next-best-time rule orders the same way rm's stored places do.
+
+### `rm-diff-float-floor`: gaps 1 ms low (a rule, not listed)
+rm stored gaps as `Math.floor((a − b) × 1000) / 1000` on float seconds, so most come out 1 ms below the exact difference. The test accepts a gap that is exactly 1 ms below ours instead of listing about 1,400 entries. Any other gap difference fails.
+
+### `rm-deleted-driver-still-ranked`
+`rm-real-02`: a driver was probably deleted after the results were stored (the backup has 7 runs whose participant is gone, which fits). rm's places still count them: overall place 35, PAX place 54 and a place in BSP are taken by nobody, so every driver below is one place lower in rm, with the points that go with it. The gaps to the missing driver show the same thing.
+
+### `rm-stale-after-all-dnf`
+`rm-real-04` `p052`: all six runs are DNF now. rm set their places to 0 but kept their old gaps and 1 PAX point (rm never resets those for a driver without a time; the new engine does, rm-findings.md §2). The drivers next to them (`p028`, `p036`, `p064`) still have gaps measured to `p052`'s old time.
+
+## Participant results (to confirm in P4A.5)
 
 These were found while building the fixtures, checking by hand against the rules in the phase 4A plan. They aren't in `known-differences.json` yet, because nothing tests participant results until the engine exists. Whoever builds P4A.5 should confirm each one and add it there.
 
 - **Stored `driverRunNumber` goes stale.** 92 runs across the fixtures have a driver run number that doesn't match their order (duplicates, gaps, 9 before 8). rm only renumbered in some code paths. The new engine always derives it from run order, so don't compare this field.
-- **Overall ranks in `rm-real-02`** differ from a plain sort by best time from about 35th place down (each driver one place lower), which suggests a stored rank from a driver whose result later changed. Check when ranking is built.

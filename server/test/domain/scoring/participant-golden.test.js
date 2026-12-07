@@ -44,7 +44,7 @@ for (const name of names) {
       }
     }
     const listed = known
-      .filter((k) => k.fixture === fixture.fixture && k.participant)
+      .filter((k) => k.fixture === fixture.fixture && k.participant && k.field in FIELDS)
       .map(({ participant, field, rm, new: next }) => ({ participant, field, rm, new: next }));
     assert.deepEqual(found, listed);
   });
