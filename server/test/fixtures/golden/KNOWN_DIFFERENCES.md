@@ -14,10 +14,25 @@ Three raw times in `rm-real-04` were stored with float noise below a millisecond
 
 Runs: `rm-real-04` r0185 and r0332 (both DNF, so no effect on results), r0244.
 
-## Participant results (to confirm in P4A.5)
+## Participant totals (P4A.2)
+
+`summarizeParticipant` is checked against rm's stored totals for every driver in every fixture (`server/test/domain/scoring/participant-golden.test.js`). Participant-level entries in `known-differences.json` carry `participant` instead of `run`.
+
+### `rm-stale-max-runs`: best time ignores the run limit
+Four drivers in `rm-real-01` (`p009`, `p012`, `p014`, `p114`, max runs 6) have a 7th run that rm counted, or a best run it skipped. The results were probably stored before the event's limit or runs were edited, and rm didn't rescore. The new engine applies the limit as rm's own full recalculation did. Every other driver in the five fixtures matches.
+
+### `rm-deleted-run-not-rescored`: one run fewer than rm counted
+`rm-real-04` `p011` and `p016`: rm's totals count 7 runs, but the backup holds 6 for each, so a run was probably deleted without a rescore. Their best times match.
+
+### `rm-stale-cone-total`: cones of a rerun left out
+`rm-real-04` `p027`: rm stored 1 cone, but the driver's runs hold 2 (one on a rerun). rm's own full recalculation counts cones on every finished run, reruns included, so its stored total came from an older incremental update.
+
+### Not compared: `totalReruns`
+rm's stored rerun totals are far higher than the reruns in the backup for about 100 drivers (for example 19 stored against 1 rerun run), in three of the five fixtures, while its full recalculation would count the rerun runs. The stored value looks like a counter that went up each time a run was marked for rerun. The new engine counts rerun runs, so the test leaves this field out rather than list 100 entries. It only feeds the "most reruns" fun stat.
+
+## Participant results (to confirm in P4A.3 and P4A.5)
 
 These were found while building the fixtures, checking by hand against the rules in the phase 4A plan. They aren't in `known-differences.json` yet, because nothing tests participant results until the engine exists. Whoever builds P4A.5 should confirm each one and add it there.
 
 - **Stored `driverRunNumber` goes stale.** 92 runs across the fixtures have a driver run number that doesn't match their order (duplicates, gaps, 9 before 8). rm only renumbered in some code paths. The new engine always derives it from run order, so don't compare this field.
-- **Best time ignores the run limit for 4 drivers in `rm-real-01`** (`p009`, `p012`, `p014`, `p114`, max runs 6). Each has a 7th run that rm counted, or a best run it skipped. The results were probably stored before the event's limit or runs were edited, and rm didn't rescore. Every other driver in the five fixtures matches the plan's counted-runs rule.
 - **Overall ranks in `rm-real-02`** differ from a plain sort by best time from about 35th place down (each driver one place lower), which suggests a stored rank from a driver whose result later changed. Check when ranking is built.

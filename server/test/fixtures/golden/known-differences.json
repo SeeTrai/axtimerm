@@ -62,5 +62,109 @@
     "rm": 58370,
     "new": 58371,
     "reason": "rm-raw-sub-ms"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p009",
+    "field": "bestMs",
+    "rm": 50366,
+    "new": 50993,
+    "reason": "rm-stale-max-runs"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p009",
+    "field": "bestPaxMs",
+    "rm": 41652,
+    "new": 42171,
+    "reason": "rm-stale-max-runs"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p012",
+    "field": "bestMs",
+    "rm": 54082,
+    "new": 50545,
+    "reason": "rm-stale-max-runs"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p012",
+    "field": "bestPaxMs",
+    "rm": 47754,
+    "new": 44631,
+    "reason": "rm-stale-max-runs"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p014",
+    "field": "bestMs",
+    "rm": 56782,
+    "new": 58191,
+    "reason": "rm-stale-max-runs"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p014",
+    "field": "bestPaxMs",
+    "rm": 46277,
+    "new": 47425,
+    "reason": "rm-stale-max-runs"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p114",
+    "field": "bestMs",
+    "rm": 45936,
+    "new": 46303,
+    "reason": "rm-stale-max-runs"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p114",
+    "field": "bestPaxMs",
+    "rm": 38494,
+    "new": 38801,
+    "reason": "rm-stale-max-runs"
+  },
+  {
+    "fixture": "rm-real-04",
+    "participant": "p011",
+    "field": "totalRuns",
+    "rm": 7,
+    "new": 6,
+    "reason": "rm-deleted-run-not-rescored"
+  },
+  {
+    "fixture": "rm-real-04",
+    "participant": "p011",
+    "field": "countedRuns",
+    "rm": 7,
+    "new": 6,
+    "reason": "rm-deleted-run-not-rescored"
+  },
+  {
+    "fixture": "rm-real-04",
+    "participant": "p016",
+    "field": "totalRuns",
+    "rm": 7,
+    "new": 6,
+    "reason": "rm-deleted-run-not-rescored"
+  },
+  {
+    "fixture": "rm-real-04",
+    "participant": "p016",
+    "field": "countedRuns",
+    "rm": 7,
+    "new": 6,
+    "reason": "rm-deleted-run-not-rescored"
+  },
+  {
+    "fixture": "rm-real-04",
+    "participant": "p027",
+    "field": "totalCones",
+    "rm": 1,
+    "new": 2,
+    "reason": "rm-stale-cone-total"
   }
 ]
