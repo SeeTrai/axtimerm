@@ -203,6 +203,27 @@ test('findPersonalData reports names and email addresses but not generated words
   );
 });
 
+test('a class label with a personal name inside it is reported', () => {
+  const personal = personalStrings(backup);
+  assert.deepEqual(
+    findPersonalData(
+      // HATCH is a word from a car ("Blue Hatch"), not a name, so a class may use it.
+      {
+        participants: [{ className: 'FENDER-CUP' }, { className: 'HATCH' }],
+        notes: ['Fender'],
+      },
+      personal,
+    ),
+    ['FENDER-CUP', 'Fender'],
+  );
+  const named = {
+    ...backup,
+    participants: [{ ...participants[1], axClass: { ...axClass, name: 'FENDER-CUP' } }],
+  };
+  const fixture = buildGoldenFixture(named, 'e1', { name: 'demo' });
+  assert.deepEqual(findPersonalData(fixture, personalStrings(named)), ['FENDER-CUP']);
+});
+
 test('formatFixture writes valid JSON with one row per line', () => {
   const fixture = buildGoldenFixture(backup, 'e1', { name: 'demo' });
   const text = formatFixture(fixture);

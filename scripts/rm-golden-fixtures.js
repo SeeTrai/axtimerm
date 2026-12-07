@@ -277,35 +277,57 @@ function statsOf(backup, eventId, participants, pid) {
   return stats;
 }
 
+/** @param {string} s */
+const wordsOf = (s) => s.toLowerCase().match(/[a-z]{3,}/g) ?? [];
+
 /**
- * Every string that could identify a person, club or event in the backup, lowercased.
+ * @typedef {{ exact: Set<string>, nameWords: Set<string> }} PersonalData
+ * `exact`: every string that could identify a person, club or event, lowercased. `nameWords`:
+ * the words of people's, clubs' and events' names only (car descriptions share words like "STR"
+ * with class names, and those aren't personal).
+ */
+
+/**
  * @param {RmBackup} backup
+ * @returns {PersonalData}
  */
 export function personalStrings(backup) {
-  const out = new Set();
+  /** @type {Set<string>} */
+  const exact = new Set();
+  /** @type {Set<string>} */
+  const nameWords = new Set();
   /** @param {unknown} v */
   const add = (v) => {
-    if (typeof v === 'string' && v.trim().length >= 3) out.add(v.trim().toLowerCase());
+    if (typeof v === 'string' && v.trim().length >= 3) exact.add(v.trim().toLowerCase());
+  };
+  /** @param {unknown} v */
+  const addName = (v) => {
+    add(v);
+    if (typeof v === 'string') for (const w of wordsOf(v)) nameWords.add(w);
   };
   for (const m of backup.members) {
-    for (const k of ['firstName', 'lastName', 'currentEmail', 'msrId', 'clubMemberId']) add(m[k]);
+    for (const k of ['firstName', 'lastName']) addName(m[k]);
+    for (const k of ['currentEmail', 'msrId', 'clubMemberId']) add(m[k]);
     for (const e of m.emails ?? []) add(e.address);
     for (const c of m.cars ?? [])
       for (const k of ['description', 'make', 'model', 'color']) add(c[k]);
   }
   for (const p of backup.participants) {
-    for (const k of ['name', 'firstName', 'lastName', 'currentEmail', 'car']) add(p.driver?.[k]);
+    for (const k of ['name', 'firstName', 'lastName']) addName(p.driver?.[k]);
+    for (const k of ['currentEmail', 'car']) add(p.driver?.[k]);
   }
-  for (const u of backup.users)
-    for (const k of ['username', 'email', 'firstName', 'lastName']) add(u[k]);
-  for (const c of backup.clubs) for (const k of ['name', 'shortName']) add(c[k]);
+  for (const u of backup.users) {
+    for (const k of ['firstName', 'lastName']) addName(u[k]);
+    for (const k of ['username', 'email']) add(u[k]);
+  }
+  for (const c of backup.clubs) for (const k of ['name', 'shortName']) addName(c[k]);
   for (const e of backup.events) {
-    add(e.name);
+    addName(e.name);
     add(e.date);
-    add(e.location?.name);
-    for (const s of e.stations ?? []) for (const a of s.assigned ?? []) add(a?.name ?? a);
+    addName(e.location?.name);
+    for (const s of e.stations ?? []) for (const a of s.assigned ?? []) addName(a?.name ?? a);
   }
-  return out;
+  return { exact, nameWords };
 }
 
 // Words the fixture writes itself. They can collide with a real name or car model in the backup
@@ -320,25 +342,30 @@ const GENERATED_WORDS = new Set([
   'rerun',
 ]);
 
+// Labels copied from the backup as they are. A club could name a class after a person
+// ("FENDER-CUP"), so these are also checked word by word against names, not only as whole strings.
+const COPIED_LABELS = new Set(['className', 'paxClass']);
+
 /**
  * String values in the fixture that match something personal in the backup. Must be empty.
  * Pure digit strings are skipped too: the fixture's car numbers and ids are generated counters.
  * @param {unknown} fixture
- * @param {Set<string>} personal
+ * @param {PersonalData} personal
  */
-export function findPersonalData(fixture, personal) {
+export function findPersonalData(fixture, { exact, nameWords }) {
   /** @type {string[]} */
   const hits = [];
-  /** @param {unknown} v */
-  const walk = (v) => {
+  /** @param {unknown} v @param {string} key */
+  const walk = (v, key) => {
     if (typeof v === 'string') {
       const s = v.trim().toLowerCase();
       if (GENERATED_WORDS.has(s) || /^\d+$/.test(s)) return;
-      if (personal.has(s) || s.includes('@')) hits.push(v);
-    } else if (Array.isArray(v)) v.forEach(walk);
-    else if (v && typeof v === 'object') Object.values(v).forEach(walk);
+      if (exact.has(s) || s.includes('@')) hits.push(v);
+      else if (COPIED_LABELS.has(key) && wordsOf(s).some((w) => nameWords.has(w))) hits.push(v);
+    } else if (Array.isArray(v)) for (const x of v) walk(x, key);
+    else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) walk(x, k);
   };
-  walk(fixture);
+  walk(fixture, '');
   return hits;
 }
 

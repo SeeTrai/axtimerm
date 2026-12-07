@@ -75,8 +75,8 @@ for (const name of names) {
     const expected = new Map(fixture.expected.runs.map((/** @type {any} */ r) => [r.id, r]));
     const found = [];
     for (const run of fixture.runs) {
-      if (run.rawMs <= 0) continue;
-      const totalMs = run.rawMs + run.cones * fixture.eventRules.conePenaltyMs;
+      // A run without a time scores 0 whatever its cones (phase 4A, scoreRun).
+      const totalMs = run.rawMs > 0 ? run.rawMs + run.cones * fixture.eventRules.conePenaltyMs : 0;
       const paxMs = Math.floor((totalMs * index.get(run.participantId)) / 10000);
       const rm = expected.get(run.id);
       if (rm.totalMs !== totalMs)
