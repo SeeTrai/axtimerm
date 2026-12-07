@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { ADMIN, CLUB } from './accounts.js';
-import { expect, test } from './fixtures.js';
+import { expect, recordOutsideRequests, test } from './fixtures.js';
 
 // Phase 4B's end-to-end smoke (P4B.9): one event run by hand on four screens at once.
 
@@ -93,7 +93,7 @@ test('event day: register, queue, time, cones, and the run list adds it up', asy
   for (const [number, time] of [
     ['11', '45.000'],
     ['22', '44.000'],
-    ['33', '50.000'],
+    ['33', '50.001'],
   ]) {
     await tkQueue.getByRole('button', { name: `Finish #${number} now` }).click();
     await edit.getByPlaceholder('45.123').fill(time);
@@ -114,20 +114,21 @@ test('event day: register, queue, time, cones, and the run list adds it up', asy
 
   // 5. Anyone's run list: raw times, the cone and the totals (cone penalty 2 s).
   const visitorContext = await browser.newContext({ ...testInfo.project.use });
+  recordOutsideRequests(visitorContext, outsideRequests);
   const visitor = await visitorContext.newPage();
   await visitor.goto(`${base}/runs`);
   const list = visitor.getByTestId('run-list');
   await expect(list.locator('tbody tr')).toHaveCount(3);
   const row = (/** @type {number} */ n) => list.locator(`[data-run="${n}"]`);
+  // Columns: run, driver, raw, result, total, PAX.
+  const cells = (/** @type {number} */ n) => row(n).locator('td');
   await expect(row(1)).toContainText('#11 Avery');
-  await expect(row(1)).toContainText('45.000');
-  await expect(row(1)).toContainText('38.565'); // PAX 45.000 × 0.857
+  await expect(cells(1)).toHaveText(['1', /#11 Avery/, '45.000', '', '45.000', '38.565']);
+  // The cone adds 2 s to the total; the measured time stays.
   await expect(row(2)).toContainText('#22 Blake');
-  await expect(row(2)).toContainText('+1');
-  await expect(row(2)).toContainText('46.000');
-  await expect(row(2)).toContainText('39.422'); // PAX 46.000 × 0.857, truncated to ms
-  await expect(row(3)).toContainText('50.000');
-  await expect(row(3)).toContainText('41.500'); // PAX 50.000 × 0.830
+  await expect(cells(2)).toHaveText(['2', /#22 Blake/, '44.000', '+1', '46.000', '39.422']);
+  // PAX is floored to the ms: 50.001 × 0.830 = 41.50083 → 41.500 (rounding would give 41.501).
+  await expect(cells(3)).toHaveText(['3', /#33 Casey/, '50.001', '', '50.001', '41.500']);
 
   // The places after Casey's run: first in STR, third on PAX and overall.
   await row(3).getByRole('link', { name: '3' }).click();
