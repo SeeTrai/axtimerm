@@ -12,6 +12,7 @@ import {
 } from '../../../../server/src/domain/classes/runGroups.js';
 import { ApiError } from '../../api/client.js';
 import * as eventsApi from '../../api/events.js';
+import * as participantsApi from '../../api/participants.js';
 import EmptyState from '../../components/EmptyState.vue';
 import PageHeader from '../../components/PageHeader.vue';
 import { EVENTS } from '../../realtime/socket.js';
@@ -45,6 +46,10 @@ const draft = ref({});
 const saved = ref('{}');
 /** Live entries from the registration stream, for the counts. @type {import('vue').Ref<Participant[]>} */
 const entries = ref([]);
+// True once the entries come from the server (the HTTP list or a stream snapshot). Until then the
+// counts would all be zero and the move confirmation would be wrong, so moving waits for it.
+const entriesLoaded = ref(false);
+let liveSnapshot = false;
 /** @type {(() => void) | null} */
 let leave = null;
 // Bumped on every load and on unmount, so a slow earlier load can't fill in a different event.
@@ -56,8 +61,13 @@ function show(state) {
   classes.value = state.classes;
   /** @type {Record<string, string>} */
   const next = {};
+  const names = new Map(state.classes.map((c) => [c.name.toLowerCase(), c.name]));
   for (const cls of state.classes) next[cls.name] = '';
-  for (const item of state.items) next[item.className] = String(item.runGroupId);
+  // Only classes still in the season, under the season's spelling.
+  for (const item of state.items) {
+    const name = names.get(item.className.toLowerCase());
+    if (name) next[name] = String(item.runGroupId);
+  }
   draft.value = next;
   saved.value = JSON.stringify(next);
 }
@@ -70,6 +80,8 @@ async function load() {
   error.value = '';
   event.value = null;
   entries.value = [];
+  entriesLoaded.value = false;
+  liveSnapshot = false;
   try {
     await clubs.load();
     const id = Number(route.params.id);
@@ -82,7 +94,9 @@ async function load() {
     show(state);
     leave = joinStream(found.id, 'reg', EVENTS.REG_INIT, [EVENTS.REG_UPSERT, EVENTS.REG_REMOVE], {
       onInit(snapshot) {
+        liveSnapshot = true;
         entries.value = snapshot.items;
+        entriesLoaded.value = true;
       },
       onMessage(name, message) {
         entries.value =
@@ -94,6 +108,10 @@ async function load() {
         error.value = `Live counts are off (${reason}). Reload the page to try again.`;
       },
     });
+    const list = await participantsApi.listParticipants(found.id);
+    if (mine !== loadCount) return;
+    if (!liveSnapshot) entries.value = list.items;
+    entriesLoaded.value = true;
   } catch (err) {
     if (mine !== loadCount) return;
     if (!(err instanceof ApiError && err.status === 404)) {
@@ -131,11 +149,19 @@ const totals = computed(() => [
 const groupColor = (/** @type {string} */ id) =>
   groups.value.find((g) => String(g.id) === id)?.color ?? 'transparent';
 
-/** Choose a group for every class in a PAX class at once. @param {string} paxClass @param {string} group */
-function setPaxClass(paxClass, group) {
+/**
+ * Choose a group for every class in a PAX class at once. The shortcut goes back to "Set…", so
+ * picking the same group again after changing one class still works.
+ * @param {string} paxClass
+ * @param {Event} e
+ */
+function setPaxClass(paxClass, e) {
+  const select = /** @type {HTMLSelectElement} */ (e.target);
+  const group = select.value;
   const next = { ...draft.value };
   for (const cls of classes.value) if (cls.paxClass === paxClass) next[cls.name] = group;
   draft.value = next;
+  select.value = '';
 }
 const paxClasses = computed(() => [
   ...new Set(classes.value.map((c) => c.paxClass).filter((p) => p !== '')),
@@ -159,13 +185,14 @@ async function save(move) {
   }
   busy.value = true;
   try {
-    show(await eventsApi.saveClassRunGroups(current.id, assignments.value));
     if (move) {
-      const result = await eventsApi.applyClassRunGroups(current.id);
+      const result = await eventsApi.applyClassRunGroups(current.id, assignments.value);
+      show(result);
       toasts.success(
         `Run groups saved; ${result.changed} ${result.changed === 1 ? 'driver' : 'drivers'} moved`,
       );
     } else {
+      show(await eventsApi.saveClassRunGroups(current.id, assignments.value));
       toasts.success('Run groups saved for new registrations');
     }
   } catch (err) {
@@ -218,7 +245,7 @@ async function save(move) {
               class="select"
               :aria-label="`Run group for every ${pax} class`"
               :disabled="busy"
-              @change="setPaxClass(pax, /** @type {HTMLSelectElement} */ ($event.target).value)"
+              @change="setPaxClass(pax, $event)"
             >
               <option value="" disabled selected>Set…</option>
               <option v-for="g in groups" :key="g.id" :value="String(g.id)">{{ g.name }}</option>
@@ -265,7 +292,12 @@ async function save(move) {
           <button class="btn" type="button" :disabled="busy || !dirty" @click="save(false)">
             <Save :size="18" aria-hidden="true" /> Save
           </button>
-          <button class="btn btn-primary" type="button" :disabled="busy" @click="save(true)">
+          <button
+            class="btn btn-primary"
+            type="button"
+            :disabled="busy || !entriesLoaded"
+            @click="save(true)"
+          >
             <Shuffle :size="18" aria-hidden="true" /> Save and move drivers
           </button>
         </div>

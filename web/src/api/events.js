@@ -103,5 +103,11 @@ export const getClassRunGroups = (id) => get(`/events/${id}/class-run-groups`);
  */
 export const saveClassRunGroups = (id, items) => put(`/events/${id}/class-run-groups`, { items });
 
-/** Move registered drivers into their class's run group. @param {number} id @returns {Promise<ClassRunGroups & { changed: number }>} */
-export const applyClassRunGroups = (id) => post(`/events/${id}/class-run-groups/apply`, {});
+/**
+ * Save the assignments and move registered drivers into their class's run group, in one step.
+ * @param {number} id
+ * @param {{ className: string, runGroupId: number }[]} items
+ * @returns {Promise<ClassRunGroups & { changed: number }>}
+ */
+export const applyClassRunGroups = (id, items) =>
+  post(`/events/${id}/class-run-groups/apply`, { items });

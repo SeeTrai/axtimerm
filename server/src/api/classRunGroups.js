@@ -51,9 +51,25 @@ export function classRunGroupsRouter({ db, hub }) {
     },
   });
 
+  /**
+   * The saved assignments for classes still in the season, spelled as the season spells them.
+   * A class removed or renamed in the season since keeps a row here until the next save; it is
+   * left out so the page never sends it back.
+   * @param {import('../db/repos/events.js').Event} event
+   */
+  function currentAssignments(event) {
+    const names = new Map(
+      seasonClasses.list(event.seasonId).map((c) => [c.name.toLowerCase(), c.name]),
+    );
+    return runGroups.listClassGroups(event.id).flatMap((a) => {
+      const name = names.get(a.className.toLowerCase());
+      return name ? [{ className: name, runGroupId: a.runGroupId }] : [];
+    });
+  }
+
   /** @param {import('../db/repos/events.js').Event} event */
   const state = (event) => ({
-    items: runGroups.listClassGroups(event.id),
+    items: currentAssignments(event),
     runGroups: runGroups.list(event.id),
     classes: seasonClasses
       .list(event.seasonId)
@@ -65,44 +81,56 @@ export function classRunGroupsRouter({ db, hub }) {
     res.json(state(eventOf(req)));
   });
 
+  /**
+   * Check and store the assignments (inside a transaction).
+   * @param {import('express').Request} req
+   * @param {import('../db/repos/events.js').Event} event
+   * @param {{ className: string, runGroupId: number }[]} items
+   */
+  function saveAssignments(req, event, items) {
+    const classes = new Map(
+      seasonClasses.list(event.seasonId).map((c) => [c.name.toLowerCase(), c.name]),
+    );
+    const groups = new Set(runGroups.list(event.id).map((g) => g.id));
+    /** @type {Record<string, string>} */
+    const fields = {};
+    const cleaned = items.map((item, i) => {
+      const name = classes.get(item.className.toLowerCase());
+      if (!name) fields[`items.${i}.className`] = `${item.className} is not in this season`;
+      else if (!groups.has(item.runGroupId))
+        fields[`items.${i}.runGroupId`] = 'Choose one of this event’s run groups';
+      return { className: name ?? item.className, runGroupId: item.runGroupId };
+    });
+    if (Object.keys(fields).length > 0) throw new HttpError('validation', VALIDATION, { fields });
+    runGroups.replaceClassGroups(event.id, cleaned);
+    audit.record({
+      actor: actorOf(req),
+      clubId: event.clubId,
+      eventId: event.id,
+      action: 'event.class_run_groups.replace',
+      detail: { count: cleaned.length },
+    });
+    return cleaned;
+  }
+
   router.put('/events/:id/class-run-groups', onEvent, (req, res) => {
     const { items } = parseBody(ClassRunGroupsSchema, req.body);
     const result = db.transaction(() => {
       const event = eventOf(req);
-      const classes = new Map(
-        seasonClasses.list(event.seasonId).map((c) => [c.name.toLowerCase(), c.name]),
-      );
-      const groups = new Set(runGroups.list(event.id).map((g) => g.id));
-      /** @type {Record<string, string>} */
-      const fields = {};
-      const cleaned = items.map((item, i) => {
-        const name = classes.get(item.className.toLowerCase());
-        if (!name) fields[`items.${i}.className`] = `${item.className} is not in this season`;
-        else if (!groups.has(item.runGroupId))
-          fields[`items.${i}.runGroupId`] = 'Choose one of this event’s run groups';
-        return { className: name ?? item.className, runGroupId: item.runGroupId };
-      });
-      if (Object.keys(fields).length > 0) throw new HttpError('validation', VALIDATION, { fields });
-      runGroups.replaceClassGroups(event.id, cleaned);
-      audit.record({
-        actor: actorOf(req),
-        clubId: event.clubId,
-        eventId: event.id,
-        action: 'event.class_run_groups.replace',
-        detail: { count: cleaned.length },
-      });
+      saveAssignments(req, event, items);
       return state(event);
     });
     res.json(result);
   });
 
+  // Save and move in one transaction, with the assignments the person confirmed. Applying
+  // whatever is stored instead could use another registrar's save made in between.
   router.post('/events/:id/class-run-groups/apply', onEvent, (req, res) => {
+    const { items } = parseBody(ClassRunGroupsSchema, req.body);
     const { event, changed } = db.transaction(() => {
       const current = eventOf(req);
-      const changes = planApplyClassRunGroups(
-        participants.listByEvent(current.id),
-        runGroups.listClassGroups(current.id),
-      );
+      const assignments = saveAssignments(req, current, items);
+      const changes = planApplyClassRunGroups(participants.listByEvent(current.id), assignments);
       for (const change of changes) {
         participants.update(change.id, { runGroupId: change.runGroupId });
       }

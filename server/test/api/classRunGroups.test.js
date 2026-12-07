@@ -58,7 +58,7 @@ test('class run groups: permissions, validation, save and counts', async (t) => 
   const queuer = await loginAs('queuer');
   assert.equal((await queuer.get(path)).status, 403);
   assert.equal((await queuer.put(path, body)).status, 403);
-  assert.equal((await queuer.post(`${path}/apply`)).status, 403);
+  assert.equal((await queuer.post(`${path}/apply`, body)).status, 403);
   assert.equal((await (await loginAs('away')).put(path, body)).status, 403);
 
   const reg = await loginAs('reg');
@@ -119,7 +119,9 @@ test('applying moves drivers of assigned classes and refreshes registration scre
   const fun = aParticipant(db, event.id, { className: 'FUN', runGroupId: groups[2].id });
   const reg = await loginAs('reg');
   const path = `/events/${event.id}/class-run-groups`;
-  await reg.put(path, { items: [{ className: 'SS', runGroupId: groups[1].id }] });
+  // Saved by someone else first: apply uses the list it is sent, not what is stored.
+  await reg.put(path, { items: [{ className: 'SS', runGroupId: groups[3].id }] });
+  const items = [{ className: 'SS', runGroupId: groups[1].id }];
 
   const tablet = connect(url, {
     transports: ['websocket'],
@@ -135,8 +137,17 @@ test('applying moves drivers of assigned classes and refreshes registration scre
   await first;
   const snapshot = new Promise((resolve) => tablet.once(EVENTS.REG_INIT, resolve));
 
-  const applied = await reg.post(`${path}/apply`);
+  // The body is validated like a save.
+  assert.equal((await reg.post(`${path}/apply`, [])).status, 400);
+  assert.equal((await reg.post(`${path}/apply`, {})).status, 400);
+  assert.equal(
+    (await reg.post(`${path}/apply`, { items: [{ className: 'ZZ', runGroupId: groups[1].id }] }))
+      .status,
+    400,
+  );
+  const applied = await reg.post(`${path}/apply`, { items });
   assert.equal(applied.status, 200);
+  assert.deepEqual(applied.body.items, items, 'saved and applied together');
   assert.equal(applied.body.changed, 1);
   assert.deepEqual(applied.body.counts.byGroup, { [groups[1].id]: 1, [groups[2].id]: 1 });
   const message = /** @type {any} */ (await snapshot);
@@ -145,6 +156,24 @@ test('applying moves drivers of assigned classes and refreshes registration scre
   assert.equal(byId.get(fun), groups[2].id, 'unassigned class keeps its group');
 
   // Nothing left to move: no change and no broadcast needed.
-  assert.equal((await reg.post(`${path}/apply`)).body.changed, 0);
-  assert.equal((await reg.post('/events/99999/class-run-groups/apply')).status, 404);
+  assert.equal((await reg.post(`${path}/apply`, { items })).body.changed, 0);
+  assert.equal((await reg.post('/events/99999/class-run-groups/apply', { items })).status, 404);
+});
+
+test('assignments for classes removed or renamed in the season are left out', async (t) => {
+  const { db, event, groups, loginAs } = await setup(t);
+  const reg = await loginAs('reg');
+  const path = `/events/${event.id}/class-run-groups`;
+  await reg.put(path, {
+    items: [
+      { className: 'SS', runGroupId: groups[0].id },
+      { className: 'STR', runGroupId: groups[1].id },
+    ],
+  });
+  // The season drops STR and spells SS differently.
+  someClasses(db, event.seasonId, [['ss', 8570]]);
+  const state = await reg.get(path);
+  assert.deepEqual(state.body.items, [{ className: 'ss', runGroupId: groups[0].id }]);
+  // Saving what the page shows works.
+  assert.equal((await reg.put(path, { items: state.body.items })).status, 200);
 });
