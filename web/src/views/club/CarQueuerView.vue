@@ -19,6 +19,7 @@ import {
   moveInQueue,
   moveInsertion,
   QUEUE_MESSAGES,
+  textAfterAdd,
 } from '../../carQueuer.js';
 import EmptyState from '../../components/EmptyState.vue';
 import PageHeader from '../../components/PageHeader.vue';
@@ -59,22 +60,37 @@ const busy = ref(false);
 /** @type {(() => void) | null} */
 let leave = null;
 let lastEntriesLoad = 0;
+/** Whether a fresh driver list is on its way; auto-add waits for it. */
+const refreshing = ref(false);
+// Bumped on every load and on unmount, so a slow earlier load can't fill in another event or
+// join a stream after the page has gone (as in useEventEntries).
+let loadCount = 0;
+/** Cars added here that the queue stream hasn't shown yet: run id → car number. */
+const pending = ref(/** @type {Map<number, string>} */ (new Map()));
+const pendingIds = computed(() => new Set(pending.value.keys()));
+/** @type {ReturnType<typeof setInterval> | null} */
+let eventTimer = null;
+/** Session and run group change on the Time Keeper's screen; look again this often. */
+const EVENT_REFRESH_MS = 30_000;
+/** A driver list older than this is fetched again when a new search starts. */
+const ENTRIES_FRESH_MS = 5_000;
 
 const groupById = computed(() => new Map((event.value?.runGroups ?? []).map((g) => [g.id, g])));
 const runningGroup = computed(() =>
   event.value?.currentRunGroupId == null ? null : groupById.value.get(event.value.currentRunGroupId),
 );
 const found = computed(() => matchesFor(entries.value, queue.value, text.value));
-const insertLabel = computed(
-  () =>
-    insertionOptions(queue.value).find((o) => o.at === keepInsertion(queue.value, insertAt.value))
-      ?.label ?? 'Last in line',
+const currentInsert = computed(() =>
+  keepInsertion(queue.value, insertAt.value, pendingIds.value),
 );
-/** The queue row the insertion marker sits under (0 = above the first car, -1 = at the end). */
-const markerAfter = computed(() => {
-  const at = keepInsertion(queue.value, insertAt.value);
-  return at === null ? -1 : at;
+const insertLabel = computed(() => {
+  const at = currentInsert.value;
+  const car = at === null ? undefined : pending.value.get(at);
+  if (car !== undefined && !queue.value.some((q) => q.id === at)) return `After #${car}`;
+  return insertionOptions(queue.value).find((o) => o.at === at)?.label ?? 'Last in line';
 });
+/** The queue row the insertion marker sits under (0 = above the first car, -1 = at the end). */
+const markerAfter = computed(() => (currentInsert.value === null ? -1 : currentInsert.value));
 
 /** @param {number | null} id */
 const groupOf = (id) => (id == null ? undefined : groupById.value.get(id));
@@ -84,26 +100,39 @@ const carOf = (e) => [e.carColor, e.carMake, e.carModel].filter(Boolean).join(' 
 async function loadEntries() {
   const current = event.value;
   if (!current) return;
+  const mine = loadCount;
   lastEntriesLoad = Date.now();
+  refreshing.value = true;
   try {
     const { items } = await participantsApi.listParticipants(current.id);
-    if (event.value?.id === current.id) entries.value = items;
+    if (mine === loadCount && event.value?.id === current.id) entries.value = items;
   } catch (err) {
     toasts.error(err);
+  } finally {
+    if (mine === loadCount) refreshing.value = false;
   }
 }
 
 async function load() {
+  const mine = ++loadCount;
   leave?.();
   leave = null;
   loading.value = true;
   error.value = '';
+  event.value = null;
+  entries.value = [];
+  queue.value = [];
+  live.value = false;
+  text.value = '';
+  insertAt.value = null;
+  pending.value = new Map();
   try {
     await clubs.load();
     const { event: got } = await eventsApi.getEvent(Number(route.params.id));
-    if (got.clubId !== club.value?.id) return;
+    if (mine !== loadCount || got.clubId !== club.value?.id) return;
     event.value = got;
     await loadEntries();
+    if (mine !== loadCount) return;
     leave = joinStream(got.id, 'queue', EVENTS.QUEUE_INIT, QUEUE_MESSAGES, {
       onInit(snapshot) {
         setQueue(snapshot.items);
@@ -120,18 +149,19 @@ async function load() {
       },
     });
   } catch (err) {
-    error.value = err instanceof Error ? err.message : String(err);
+    if (mine === loadCount) error.value = err instanceof Error ? err.message : String(err);
   } finally {
-    loading.value = false;
+    if (mine === loadCount) loading.value = false;
   }
 }
 
 async function refreshEvent() {
   const current = event.value;
   if (!current) return;
+  const mine = loadCount;
   try {
     const { event: got } = await eventsApi.getEvent(current.id);
-    if (event.value?.id === got.id) event.value = got;
+    if (mine === loadCount && event.value?.id === got.id) event.value = got;
   } catch {
     // The page keeps the event it has; the next snapshot tries again.
   }
@@ -140,7 +170,11 @@ async function refreshEvent() {
 /** @param {QueueItem[]} items */
 function setQueue(items) {
   queue.value = items;
-  insertAt.value = keepInsertion(items, insertAt.value);
+  const shown = new Set(items.map((q) => q.id));
+  if ([...pending.value.keys()].some((id) => shown.has(id))) {
+    pending.value = new Map([...pending.value].filter(([id]) => !shown.has(id)));
+  }
+  insertAt.value = keepInsertion(items, insertAt.value, pendingIds.value);
   // A car queued as "unknown" elsewhere, or a driver registered since the page loaded.
   const known = new Set(entries.value.map((e) => e.id));
   if (items.some((q) => !known.has(q.participantId))) loadEntries();
@@ -149,10 +183,14 @@ function setQueue(items) {
 onMounted(() => {
   load();
   window.addEventListener('keydown', onKey);
+  eventTimer = setInterval(refreshEvent, EVENT_REFRESH_MS);
 });
 onBeforeUnmount(() => {
+  loadCount++;
   leave?.();
+  leave = null;
   window.removeEventListener('keydown', onKey);
+  if (eventTimer) clearInterval(eventTimer);
 });
 watch(() => route.params.id, load);
 
@@ -172,11 +210,22 @@ watch(
   },
 );
 
-// One exact number match is queued at once (rm's carqueuer3), with Undo in the toast.
+// Each new search starts from a fresh driver list, so a number registration just gave to someone
+// else (or a new driver) isn't matched from an old copy.
 watch(
-  () => found.value.autoAdd,
-  (match) => {
-    if (match && !busy.value) add(match);
+  () => text.value.trim() !== '',
+  (typing) => {
+    if (typing && Date.now() - lastEntriesLoad > ENTRIES_FRESH_MS) loadEntries();
+  },
+);
+
+// One exact number match is queued at once (rm's carqueuer3), with Undo in the toast. It waits for
+// a driver list that is being fetched again, and for an add already on its way.
+watch(
+  () => [found.value.autoAdd, busy.value, refreshing.value],
+  () => {
+    const match = found.value.autoAdd;
+    if (match && !busy.value && !refreshing.value) add(match);
   },
 );
 
@@ -185,14 +234,19 @@ async function add(entry) {
   const current = event.value;
   if (!current || busy.value) return;
   busy.value = true;
-  const at = keepInsertion(queue.value, insertAt.value);
+  const at = keepInsertion(queue.value, insertAt.value, pendingIds.value);
   const where = at === null ? {} : { afterRunId: at };
+  const submitted = entry ? text.value : '';
   try {
     const result = await timingApi.queueAdd(
       current.id,
       entry ? { participantId: entry.id, ...where } : { unknown: true, ...where },
     );
-    text.value = '';
+    // The next car may already be half typed; keep it.
+    text.value = textAfterAdd(text.value, submitted);
+    if (!queue.value.some((q) => q.id === result.runId)) {
+      pending.value = new Map(pending.value).set(result.runId, entry ? entry.carNumber : '?');
+    }
     insertAt.value = insertionAfterAdd(at, result.runId);
     const label = entry ? `#${entry.carNumber} ${entry.firstName} ${entry.lastName}` : 'Unknown car';
     toasts.push(`${label} queued`, {
@@ -259,7 +313,7 @@ function addFirst() {
 }
 /** @param {-1 | 1} delta */
 function moveInsert(delta) {
-  insertAt.value = moveInsertion(queue.value, insertAt.value, delta);
+  insertAt.value = moveInsertion(queue.value, currentInsert.value, delta);
 }
 
 /** @param {KeyboardEvent} e */
@@ -267,10 +321,10 @@ function onKey(e) {
   // Leave typing in fields and open dialogs (remove confirmation) alone.
   const target = /** @type {HTMLElement | null} */ (e.target);
   if (target?.closest('input, textarea, select, dialog, [role="dialog"]')) return;
+  // Space and Enter on a focused button, link or the help toggle press it, as usual.
+  if ((e.key === ' ' || e.key === 'Enter') && target?.closest('button, a, summary')) return;
   const action = keyAction(e);
   if (!action) return;
-  // Enter on a focused button presses that button instead.
-  if (action.type === 'add' && target?.closest('button, a')) return;
   e.preventDefault();
   if (action.type === 'type') {
     if (/\p{L}/u.test(action.char) && !text.value) letters.value = true;

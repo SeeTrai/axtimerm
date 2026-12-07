@@ -10,6 +10,7 @@ import {
   matchesFor,
   moveInQueue,
   moveInsertion,
+  textAfterAdd,
 } from '../../../web/src/carQueuer.js';
 
 /** @typedef {import('../../../web/src/carQueuer.js').QueuerEntry} QueuerEntry */
@@ -141,6 +142,23 @@ test('insertionOptions, keepInsertion and moveInsertion', () => {
   assert.equal(moveInsertion(queue, null, 1), null, 'stops at the end');
   assert.equal(moveInsertion(queue, 0, 1), 10);
   assert.equal(moveInsertion(queue, 99, -1), 11, 'a stale point moves from last in line');
+});
+
+test('keepInsertion keeps a just-added car as the anchor until the stream shows it', () => {
+  const queue = [queued(10, entry(1, '1')), queued(11, entry(2, '2'))];
+  assert.equal(keepInsertion(queue, 21), null, 'unknown and not pending');
+  assert.equal(keepInsertion(queue, 21, new Set([21])), 21);
+  // Once the stream shows it, the usual rules apply (here it is last, so last in line).
+  const later = [...queue, queued(21, entry(3, '3'))];
+  assert.equal(keepInsertion(later, 21, new Set([21])), null);
+});
+
+test('textAfterAdd keeps what was typed while the add was on its way', () => {
+  assert.equal(textAfterAdd('7', '7'), '');
+  assert.equal(textAfterAdd('78', '7'), '8');
+  assert.equal(textAfterAdd('', '7'), '', 'cleared meanwhile');
+  assert.equal(textAfterAdd('9', '7'), '9', 'replaced meanwhile');
+  assert.equal(textAfterAdd('5', ''), '5', 'an unknown car submits no text');
 });
 
 test('insertionAfterAdd keeps typed cars in order', () => {

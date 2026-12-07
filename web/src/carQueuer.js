@@ -133,14 +133,29 @@ export function insertionOptions(queue) {
 
 /**
  * The insertion point still makes sense after the queue changed: a car that left the queue (or is
- * now last) falls back to last in line.
+ * now last) falls back to last in line. A car this screen just added (`pending`) may not be in the
+ * live queue yet, because the HTTP answer can beat the stream update; it stays the anchor.
  * @param {readonly QueueItem[]} queue
  * @param {InsertAt} at
+ * @param {ReadonlySet<number>} [pending] Run ids added here that the queue stream hasn't shown yet.
  * @returns {InsertAt}
  */
-export function keepInsertion(queue, at) {
+export function keepInsertion(queue, at, pending) {
   if (at === null || at === 0) return at;
+  if (pending?.has(at) && !queue.some((q) => q.id === at)) return at;
   return insertionOptions(queue).some((o) => o.at === at) ? at : null;
+}
+
+/**
+ * What's left to show after a car was queued: the queuer may already be typing the next car while
+ * the add was on its way. What was submitted is taken off the front; anything else stays.
+ * @param {string} current
+ * @param {string} submitted
+ * @returns {string}
+ */
+export function textAfterAdd(current, submitted) {
+  if (submitted && current.startsWith(submitted)) return current.slice(submitted.length);
+  return current;
 }
 
 /**
