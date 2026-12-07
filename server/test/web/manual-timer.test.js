@@ -66,6 +66,12 @@ test('finishBody times this device’s own car locally and leaves others to the 
 test('finishBody lets the server time a car past the ten-minute guard', () => {
   const clock = { now: 11 * 60_000, offset: 0, mine: new Set(['0']) };
   assert.deepEqual(finishBody([start(0, '0')], new Map(), clock)?.body, { stamp: '660000' });
+  // A split taken past ten minutes is left out too, or the server would refuse the finish.
+  const late = new Map([['0', [30_000, 605_000]]]);
+  assert.deepEqual(finishBody([start(0, '0')], late, clock)?.body, {
+    splits: [30_000],
+    stamp: '660000',
+  });
 });
 
 test('keepSplits keeps cars on course and the last finished ones', () => {

@@ -59,7 +59,8 @@ export function finishBody(onCourse, splits, clock) {
   const key = startKey(first);
   const localMs = elapsedMs(first, clock);
   const own = first.stamp !== null && clock.mine.has(first.stamp);
-  const carSplits = splits.get(key) ?? [];
+  // Same guard for splits: one past it would get the whole finish refused.
+  const carSplits = (splits.get(key) ?? []).filter((ms) => ms <= MAX_MS);
   /** @type {FinishBody} */
   const body = { stamp: String(clock.now) };
   // Past the API's typo guard the server would refuse it; let it time the car instead.

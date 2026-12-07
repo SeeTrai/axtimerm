@@ -45,7 +45,14 @@ const error = ref('');
 /** @type {import('vue').Ref<import('../../api/events.js').Event | null>} */
 const event = ref(null);
 /** @type {import('vue').Ref<Start[]>} */
-const onCourse = ref([]);
+const serverCourse = ref([]);
+/**
+ * Starts whose finish this device has sent but the chrono stream doesn't show yet: a second quick
+ * Finish must take the next car, not the same one again.
+ */
+const reserved = ref(/** @type {Set<string>} */ (new Set()));
+/** Cars on course as this device should treat them: the server's list less reserved starts. */
+const onCourse = computed(() => serverCourse.value.filter((s) => !reserved.value.has(startKey(s))));
 /** The server's clock minus this device's, from the last chrono message. */
 const offset = ref(0);
 /** @type {import('vue').Ref<QueueItem[]>} */
@@ -99,7 +106,8 @@ async function load() {
   loading.value = true;
   error.value = '';
   event.value = null;
-  onCourse.value = [];
+  serverCourse.value = [];
+  reserved.value = new Set();
   queue.value = [];
   try {
     await clubs.load();
@@ -114,7 +122,10 @@ async function load() {
     /** @param {{ onCourse: Start[], serverTime: number }} m */
     const onChrono = (m) => {
       offset.value = m.serverTime - Date.now();
-      onCourse.value = m.onCourse;
+      serverCourse.value = m.onCourse;
+      // A reserved start the server no longer has on course has finished there too.
+      const keys = new Set(m.onCourse.map(startKey));
+      reserved.value = new Set([...reserved.value].filter((k) => keys.has(k)));
       splits.value = keepSplits(splits.value, m.onCourse, finishedKeys);
       // Forget stamps of cars that are long gone; a reset finish only reaches back a few cars.
       const keep = new Set(m.onCourse.map((s) => s.stamp));
@@ -243,6 +254,7 @@ function doFinish() {
     return;
   }
   finishedKeys = [...finishedKeys, done.key].slice(-10);
+  reserved.value = new Set([...reserved.value, done.key]);
   sendLogged('Finish', async () => {
     const result = await timingApi.finish(current.id, done.body);
     const time = done.body.rawMs !== undefined ? formatMs(done.body.rawMs) : 'Timed by the server';
@@ -250,6 +262,9 @@ function doFinish() {
       return { warn: `${time}: no car was queued. The time was kept as a raw time.` };
     }
     return `${time} → ${carOf(seen.get(result.matchedRunId))}`;
+  }).then((ok) => {
+    // Refused: the car is still on course on the server.
+    if (!ok) reserved.value = new Set([...reserved.value].filter((k) => k !== done.key));
   });
 }
 
@@ -295,6 +310,8 @@ async function doResetFinish() {
   if (!ok) return;
   await command('Reset finish', async () => {
     const { resetRunId } = await timingApi.resetFinish(current.id);
+    // The car comes back on course; nothing this device sent is still waiting.
+    reserved.value = new Set();
     return `${carOf(seen.get(resetRunId))} back on course`;
   });
 }
@@ -312,6 +329,7 @@ async function doClear() {
   await command('Clear all', async () => {
     await timingApi.clearCourse(current.id);
     splits.value = new Map();
+    reserved.value = new Set();
     return 'Course cleared';
   });
 }
