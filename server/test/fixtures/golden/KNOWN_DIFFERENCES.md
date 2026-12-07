@@ -28,7 +28,7 @@ Four drivers in `rm-real-01` (`p009`, `p012`, `p014`, `p114`, max runs 6) have a
 `rm-real-04` `p027`: rm stored 1 cone, but the driver's runs hold 2 (one on a rerun). rm's own full recalculation counts cones on every finished run, reruns included, so its stored total came from an older incremental update.
 
 ### Not compared: `totalReruns`
-rm's stored rerun totals are far higher than the reruns in the backup for about 100 drivers (for example 19 stored against 1 rerun run), in three of the five fixtures, while its full recalculation would count the rerun runs. The stored value looks like a counter that went up each time a run was marked for rerun. The new engine counts rerun runs, so the test leaves this field out rather than list 100 entries. It only feeds the "most reruns" fun stat.
+rm's stored rerun totals are far higher than the reruns in the backup for about 100 drivers (for example 19 stored against 1 rerun run), in three of the five fixtures, while its full recalculation would count the rerun runs. The stored value looks like a counter that went up each time a run was marked for rerun. The new engine counts rerun runs, so the test leaves this field out rather than list 100 entries. It only feeds the "most reruns" fun stat, which the TTOD check (`server/test/domain/scoring/stats.test.js`) leaves out for the same reason; the rest of rm's stored TTOD block matches in all five fixtures.
 
 ## Rankings and points (P4A.3)
 
