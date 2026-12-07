@@ -67,3 +67,41 @@ export function checkCarNumber(eventId, { number, className = '', excludeId, mem
   if (memberId !== undefined) params.set('memberId', String(memberId));
   return get(`/events/${eventId}/car-number-check?${params}`, options);
 }
+
+/**
+ * @typedef {object} RegImportPreview
+ * @property {string[]} headers
+ * @property {string[]} sample The first data row.
+ * @property {string} separator
+ * @property {(string | null)[]} mapping
+ * @property {{ id: string, label: string }[]} fields
+ * @property {{ register: number, skip: number, newMembers: number }} counts
+ * @property {{ line: number, action: 'register' | 'skip', name: string, carNumber: string, className: string, memberId: number | null, newMember: boolean, addCar: boolean, reason: string, warnings: string[] }[]} items
+ * @property {string} [mappingProblem] Set when required columns aren't chosen yet; nothing is
+ *   planned until they are.
+ */
+
+/**
+ * @typedef {object} RegImportBody
+ * @property {string} csv
+ * @property {(string | null)[]} [mapping]
+ * @property {boolean} [createMembers]
+ * @property {boolean} [updateMemberCars]
+ */
+
+/**
+ * What each row of a registration file would do. Changes nothing.
+ * @param {number} eventId
+ * @param {RegImportBody} body
+ * @returns {Promise<RegImportPreview>}
+ */
+export const previewImport = (eventId, body) =>
+  post(`/events/${eventId}/participants/import?mode=preview`, body);
+
+/**
+ * @param {number} eventId
+ * @param {RegImportBody} body
+ * @returns {Promise<{ counts: { registered: number, skipped: number, membersCreated: number, carsAdded: number } }>}
+ */
+export const applyImport = (eventId, body) =>
+  post(`/events/${eventId}/participants/import?mode=apply`, body);

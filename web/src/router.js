@@ -67,6 +67,12 @@ export const routes = [
     meta: { layout: 'admin', title: 'Registration', permission: 'registration.manage' },
   },
   {
+    path: '/c/:clubShort/events/:id(\\d+)/registration/import',
+    name: 'event-registration-import',
+    component: () => import('./views/club/RegistrationImportView.vue'),
+    meta: { layout: 'admin', title: 'Import registrations', permission: 'registration.manage' },
+  },
+  {
     path: '/c/:clubShort/admin/settings',
     name: 'club-settings',
     component: () => import('./views/club/ClubSettingsView.vue'),

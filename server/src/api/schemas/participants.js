@@ -78,3 +78,20 @@ export const CarNumberCheckQuerySchema = v.object({
   excludeId: v.optional(v.pipe(v.string(), v.toNumber(), v.integer())),
   memberId: v.optional(v.pipe(v.string(), v.toNumber(), v.integer())),
 });
+
+/** Import entries from a registration export (P3.4). The file is sent as text in JSON. */
+export const ImportParticipantsSchema = v.object({
+  csv: v.pipe(
+    v.string('Choose a file'),
+    v.minLength(1, 'The file is empty'),
+    v.maxLength(1_000_000, 'The file is too large'),
+  ),
+  mapping: v.optional(
+    v.pipe(
+      v.array(v.nullable(v.pipe(v.string(), v.maxLength(40)))),
+      v.maxLength(200, 'The file has too many columns'),
+    ),
+  ),
+  createMembers: v.optional(v.boolean(), true),
+  updateMemberCars: v.optional(v.boolean(), true),
+});

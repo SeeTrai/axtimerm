@@ -161,3 +161,68 @@ test('register drivers, edit them inline, and see changes live on a second scree
   expect(found.items.some((/** @type {any} */ m) => m.id === member.id)).toBe(true);
   expect(outsideRequests).toEqual([]);
 });
+
+test('import registrations from a CSV with a preview first', async ({
+  page,
+  outsideRequests,
+}, testInfo) => {
+  const phone = testInfo.project.name === 'phone';
+  const year = phone ? 2047 : 2046;
+  const last = phone ? 'Impphone' : 'Impdesk';
+  await logInAsAdmin(page);
+  await page.goto(`/c/${CLUB.shortName}`);
+  const api = page.request;
+  const clubs = await (await api.get('/api/v1/clubs')).json();
+  const clubId = clubs.items.find((/** @type {any} */ c) => c.shortName === CLUB.shortName).id;
+  const season = (
+    await (await api.post(`/api/v1/clubs/${clubId}/seasons`, { data: { year } })).json()
+  ).season;
+  await api.put(`/api/v1/seasons/${season.id}/classes`, {
+    data: { classes: [cls('SS', 8570), cls('STR', 8300)] },
+  });
+  const event = (
+    await (
+      await api.post(`/api/v1/clubs/${clubId}/events`, {
+        data: { seasonId: season.id, name: `Import ${last}`, date: `${year}-06-01` },
+      })
+    ).json()
+  ).event;
+
+  await page.goto(`/c/${CLUB.shortName}/events/${event.id}/registration`);
+  await page.getByRole('link', { name: 'Import', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Import registrations' })).toBeVisible();
+  const csv = [
+    // "Given name" isn't a header the importer knows, so the first name has to be chosen.
+    'Given name,Last Name,No.,Class,Paid,Car Model',
+    `Avery,${last},12,ss,yes,2019 Testmake Roadster`,
+    `Blake,${last},12,STR,no,`,
+    `Casey,${last},30,ZZ,yes,`,
+  ].join('\n');
+  await page.getByLabel('Registration file').setInputFiles({
+    name: 'registrations.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(csv),
+  });
+  await expect(page.getByLabel('Import No. as')).toHaveValue('carNumber');
+  await expect(page.getByRole('alert')).toContainText('Choose the first name');
+  await expect(page.getByRole('button', { name: /^Register/ })).toBeDisabled();
+  await page.getByLabel('Import Given name as').selectOption('firstName');
+  await expect(page.getByTestId('import-counts')).toHaveText(
+    '1 to register (1 not yet members), 2 skipped',
+  );
+  const rows = page.getByTestId('import-rows');
+  await expect(rows).toContainText('Skip: Car 12 is also on line 2');
+  await expect(rows).toContainText('Skip: ZZ is not a class');
+  await expectNoSidewaysScroll(page);
+
+  await page.getByRole('button', { name: 'Register 1 driver' }).click();
+  await expect(page).toHaveURL(`/c/${CLUB.shortName}/events/${event.id}/registration`);
+  await expect(page.getByTestId('toasts')).toContainText('Registered 1 driver, skipped 2');
+  await expect(
+    page
+      .getByText(`${last}, Avery`)
+      .or(page.getByText(`Avery ${last}`))
+      .first(),
+  ).toBeVisible();
+  expect(outsideRequests).toEqual([]);
+});
