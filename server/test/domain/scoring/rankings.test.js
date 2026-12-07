@@ -188,6 +188,17 @@ test('class points by best-time percentage keep three decimals, truncated', () =
   });
 });
 
+test('best-time percentage: a PAX time of 0 wins with full points, not NaN', () => {
+  const ranked = rankClass(
+    [
+      driver('d1', [1], { paxClass: 'Street', paxTimesMs: [0] }),
+      driver('d2', [45000], { paxClass: 'Street', paxTimesMs: [38565] }),
+    ],
+    { ...season, classMethod: 'besttimediffpct' },
+  );
+  assert.deepEqual(col(ranked, 'classPointsE3'), { d1: 1000000, d2: 0 });
+});
+
 test('FUN drivers are ranked in their own class, as rm did', () => {
   const ranked = rankClass(
     [

@@ -151,8 +151,11 @@ export function rankClass(participants, season) {
       const time = bestOf(x.driver);
       const pointsE3 =
         season.classMethod === 'besttimediffpct'
-          ? // class best ÷ time × 1000, kept to 3 decimals and truncated as rm did.
-            Math.floor((classBest * 1_000_000) / time)
+          ? // class best ÷ time × 1000, kept to 3 decimals and truncated as rm did. A time of 0
+            // (a 1 ms run truncates to 0 PAX ms) can only be the class best: full points.
+            time === 0
+            ? 1_000_000
+            : Math.floor((classBest * 1_000_000) / time)
           : tablePointsE3(season.classPoints, season.minClassPoints, x.rank);
       byDriver.set(x.driver, {
         rank: x.rank,
