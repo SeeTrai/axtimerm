@@ -1,0 +1,8 @@
+{"device":"jacircuits-chrono","baud":9600,"splits":0,"capturedAt":null,"derived":true,"source":"Derived from the device formats in rm 2.3.7 lib/hardwareEvents.js (conversion/rm-findings.md §4). Not captured from a real timer.","scenario":"dnf-leaves-course","notes":"Car A starts, car B starts 20 s later, then A spins and drives off course without crossing the finish (a DNF that never finishes). The timer still has A on course, so B's finish is paired with A's start (65.5 s instead of 45.5 s), and car C's finish with B's start (116 s instead of 46 s). Until someone takes A off course, every later time is wrong; the truth shows what the timer reports with no operator action."}
+{"t":0,"b":"QTgwMDAwMA0K"}
+{"t":20000,"b":"QTgyMDAwMA0K"}
+{"t":65500,"b":"Qjg2NTUwMA0K"}
+{"t":65505,"b":"gDAwNTU2MA0K"}
+{"t":90000,"b":"QTg5MDAwMA0K"}
+{"t":136000,"b":"QjkzNjAwMA0K"}
+{"t":136005,"b":"gDAwMDYxMQ0K"}
