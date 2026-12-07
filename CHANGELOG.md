@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - End-to-end tests also run from the repository root (`npx playwright test event-day`), as editor test runners such as Cursor's do: a root `playwright.config.js` re-exports `web/playwright.config.js`, whose paths are now absolute.
 
 ### Added
+- Timer state machine (P5.3): `server/src/hardware/timer.js` pairs starts, splits and finishes (several cars on course, clock wraparound, reset start and reset finish, TLink duplicate and after-error starts, battery levels) and reports warnings with rm's wording where crews know it.
 - Timer framing and parsers (P5.2): `server/src/hardware/framing.js` and `parsers/` turn serial bytes from JaCircuits Chrono, JaCircuits Normal and TLink Direct into device messages, whatever the read sizes; `capture.js` reads `.axtcap` capture files.
 - Derived timer fixtures (P5.1): `scripts/derive-hardware-fixtures.js` turns the scenarios in `server/test/fixtures/hardware/scenarios.js` into `.axtcap` byte streams and expected results for JaCircuits Chrono, JaCircuits Normal and TLink Direct, built from rm's device formats and marked as derived, not captured. The master plan has a new "to do on real hardware" list (Pi 5 benchmarks, real timer captures).
 - `docs/features.md`: user-facing list of every RM feature, organized by event-day role and screen, with what changes in RM 3; `conversion/feature-parity.md`: the same features mapped to RM 3 chunks with status and open gaps.
