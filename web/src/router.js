@@ -163,6 +163,12 @@ export const routes = [
     meta: { layout: 'admin', title: 'Import registrations', permission: 'registration.manage' },
   },
   {
+    path: '/c/:clubShort/admin/hardware',
+    name: 'club-hardware',
+    component: () => import('./views/club/HardwareView.vue'),
+    meta: { layout: 'admin', title: 'Timing hardware', permission: 'timing.manage' },
+  },
+  {
     path: '/c/:clubShort/admin/settings',
     name: 'club-settings',
     component: () => import('./views/club/ClubSettingsView.vue'),

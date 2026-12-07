@@ -82,10 +82,21 @@ export async function startServer({ env = process.env, cwd = process.cwd(), stdo
   // One timing service per process: it keeps the cars on course in memory (rebuilt from the
   // database on first use), so the API and the streams must share it.
   const timing = createTimingService({ db: openDb, hub });
+  const capturesDir = path.join(config.dataDir, 'captures');
+  const events = eventsRepo(openDb);
+  const hardware = createHardwareManager({
+    timing,
+    getLiveEvent: () => events.getLive(),
+    settings: settingsRepo(openDb),
+    log,
+    createRecorder: ({ device, splits }) => createRecorder({ dir: capturesDir, device, splits }),
+  });
   const app = createApp({
     log,
     hub,
     timing,
+    hardware,
+    capturesDir,
     version: VERSION,
     getDbInfo: () => ({ path: dbPath, schemaVersion }),
     db: openDb,
@@ -106,17 +117,8 @@ export async function startServer({ env = process.env, cwd = process.cwd(), stdo
   }
   const address = /** @type {import('node:net').AddressInfo} */ (server.address());
 
-  // Last in the boot order: the app works without hardware, so a timer problem only shows up on
-  // the Hardware page and in the log.
-  const events = eventsRepo(openDb);
-  const hardware = createHardwareManager({
-    timing,
-    getLiveEvent: () => events.getLive(),
-    settings: settingsRepo(openDb),
-    log,
-    createRecorder: ({ device, splits }) =>
-      createRecorder({ dir: path.join(config.dataDir, 'captures'), device, splits }),
-  });
+  // Hardware connects last in the boot order (after listening): the app works without it, so a
+  // timer problem only shows up on the Hardware page and in the log.
   await hardware.start();
 
   let stopping;

@@ -33,7 +33,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/admin/:clubname/dbupgrade` | GET/POST | Drop (auto-upgrade); notify-only in P8 | ☐ |
 | `/admin/:clubname/settings` | GET | P1.4 | ☑ |
 | `/admin/:clubname/upgrade` | GET | Drop (auto-upgrade); notify-only in P8 | ☐ |
-| `/admin/hardware` | GET | P5 | ☐ |
+| `/admin/hardware` | GET | P5.5 | ☑ |
 | `/api/:clubname/backup/cloud/:cloudKey` | GET | Drop (cloud backup) | ☐ |
 | `/api/:clubname/liveevent/login/:role` | POST | P10 (live.axti.me); interim HTML export P6.6 | ☐ |
 | `/api/:clubname/members` | GET | P2.4 | ☑ |
@@ -68,13 +68,13 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/api/events` | POST | P3.1 | ☑ |
 | `/api/events/:clubname` | GET | P3.1 | ☑ |
 | `/api/events/:id` | DELETE/GET | P3.1 | ☑ |
-| `/api/hardware` | GET/POST | P5 | ☐ |
-| `/api/hardware/batterylevels` | GET | P5 | ☐ |
-| `/api/hardware/resetfinish` | POST | P5 | ☐ |
-| `/api/hardware/resetfull` | POST | P5 | ☐ |
-| `/api/hardware/resetstart` | POST | P5 | ☐ |
-| `/api/hardware/restart` | GET | P5 | ☐ |
-| `/api/hardware/start` | GET | P5 | ☐ |
+| `/api/hardware` | GET/POST | P5.5 | ☑ |
+| `/api/hardware/batterylevels` | GET | P5.5 | ☑ |
+| `/api/hardware/resetfinish` | POST | P5.5 | ☑ |
+| `/api/hardware/resetfull` | POST | P5.5 | ☑ |
+| `/api/hardware/resetstart` | POST | P5.5 | ☑ |
+| `/api/hardware/restart` | GET | P5.5 | ☑ |
+| `/api/hardware/start` | GET | P5.5 | ☑ |
 | `/api/initclasses/:clubname` | GET | P2.2 | ☑ |
 | `/api/liveevent/login` | POST | P10 (live.axti.me); interim HTML export P6.6 | ☐ |
 | `/api/member/:id` | POST | P2.4 | ☑ |

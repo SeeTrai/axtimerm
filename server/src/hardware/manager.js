@@ -389,9 +389,11 @@ export function createHardwareManager({
      * @param {{ name: string, speed?: import('./replay.js').ReplaySpeed }} options
      * @returns {Promise<void>} resolves when the replay ends or is stopped
      */
-    async replay(capture, { name, speed = 1 }) {
+    replay(capture, { name, speed = 1 }) {
       cancelRetry();
-      await closePort();
+      // closePort drops the old port at once (its later events are ignored); the close itself
+      // can finish while the replay starts.
+      const closing = closePort();
       recorder = null;
       const replayPort = createReplayPort(capture, { speed, setTimer, clearTimer });
       const device = capture.header.device;
@@ -407,7 +409,7 @@ export function createHardwareManager({
       note('info', `Replaying ${name} (${speed === 'instant' ? 'instant' : `${speed}x`}).`);
       setState('replaying');
       replayPort.start();
-      return replayPort.done;
+      return closing.then(() => replayPort.done);
     },
   };
 

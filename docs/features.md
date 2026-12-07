@@ -378,9 +378,10 @@ RM reads timing equipment over a serial (COM/USB) port.
 | **JaCircuits Chrono** | Start, finish, up to 2 splits, and the timer's own reset buttons. RM tracks every car on course. |
 | **TLink Direct (Chrono)** | Start and finish from Race America TLink sensors, with battery levels and error reporting. |
 
-- **Timing Hardware page:** turn hardware on or off, choose the interface and COM port (detected ports are listed), set the number of splits (0 or 1), choose a scoreboard display, and restart the connection.
-- **Reset start / reset finish** from the Time Keeper screen (TLink), plus a full reset.
-- **Battery levels** for TLink sensors on the Time Keeper screen.
+- **Timing Hardware page:** turn hardware on or off, choose the interface and serial port (detected ports are listed), and reconnect. *RM 3:* the number of splits comes from the live event; the page shows the connection state in plain words (for example the fix for "permission denied" on a Pi), the last 50 things the timer sent, and reconnects by itself after the cable is unplugged.
+- *RM 3:* **recordings and replay.** What the timer sends is kept in the data folder (the newest few files), and any recording can be replayed into the live event at real speed, 5× or all at once, for demos or to look into a problem.
+- **Reset start / reset finish** and **clear all on course** (TLink has no buttons of its own). *RM 3:* on the Hardware page; the Time Keeper shows the timer's status.
+- **Battery levels** for TLink sensors (*RM 3:* on the Hardware page).
 - **Scoreboard output:** send finish times to a Race America RA6X80 display.
 - A finish time always goes to the first car still waiting in the queue. With chrono hardware, starts form a list of cars on course, and each finish pairs with the oldest start.
 

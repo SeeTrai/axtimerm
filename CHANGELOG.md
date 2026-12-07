@@ -8,6 +8,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - The AXti.me logo is back in the header (the orange mark alone on phones when a club name is shown), with the favicon and Apple touch icon from RM 2, replacing the placeholder cone icon.
 
 ### Added
+- Hardware page (P5.5): connect the timer (port and interface), see its status and the last 50 messages, TLink battery levels, reset start / reset finish / clear all on course, and replay or download recordings; the Time Keeper shows a timer status badge. API under `/api/v1/hardware`.
 - Timing hardware connection (P5.4): the server opens the configured serial port, feeds timer data into the live event, reconnects after an unplug, records raw bytes (rotating, in the data folder) and can replay a capture file; `scripts/capture-serial.js` records a timer for test fixtures. New dependency: `serialport` 13.
 - Timer state machine (P5.3): `server/src/hardware/timer.js` pairs starts, splits and finishes (several cars on course, clock wraparound, reset start and reset finish, TLink duplicate and after-error starts, battery levels) and reports warnings with rm's wording where crews know it.
 - Timer framing and parsers (P5.2): `server/src/hardware/framing.js` and `parsers/` turn serial bytes from JaCircuits Chrono, JaCircuits Normal and TLink Direct into device messages, whatever the read sizes; `capture.js` reads `.axtcap` capture files.

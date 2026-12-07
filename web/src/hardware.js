@@ -1,0 +1,97 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+// Pure helpers for the Hardware page (phase 5, P5.5).
+
+/**
+ * @typedef {'jacircuits-chrono' | 'jacircuits-normal' | 'tlink-direct'} Device
+ * @typedef {{ enabled: boolean, port: string, interface: Device | '', recordRaw: boolean }} HardwareSettings
+ * @typedef {'disabled' | 'stopped' | 'connecting' | 'connected' | 'reconnecting' | 'replaying' | 'error'} HardwareState
+ * @typedef {{ at: number, level: 'info' | 'warn' | 'error', text: string }} LogLine
+ * @typedef {object} HardwareStatus
+ * @property {HardwareSettings} settings
+ * @property {HardwareState} state
+ * @property {string | null} error
+ * @property {Record<string, number> | null} battery
+ * @property {number} onCourse
+ * @property {{ name: string, speed: 1 | 5 | 'instant' } | null} replay
+ * @property {LogLine[]} log
+ */
+
+export const INTERFACE_OPTIONS = [
+  { value: '', label: 'Choose an interface' },
+  { value: 'jacircuits-chrono', label: 'JaCircuits Chrono (start, splits, finish)' },
+  { value: 'jacircuits-normal', label: 'JaCircuits Normal (finished times only)' },
+  { value: 'tlink-direct', label: 'RA TLink, direct to Z' },
+];
+
+export const SPEED_OPTIONS = [
+  { value: '1', label: 'Real speed' },
+  { value: '5', label: '5× faster' },
+  { value: 'instant', label: 'All at once' },
+];
+
+/** @param {string} value @returns {1 | 5 | 'instant'} */
+export const speedOf = (value) => (value === 'instant' ? 'instant' : value === '5' ? 5 : 1);
+
+/** @type {Record<HardwareState, { label: string, tone: 'ok' | 'warn' | 'bad' | 'muted' }>} */
+const STATES = {
+  disabled: { label: 'Off', tone: 'muted' },
+  stopped: { label: 'Disconnected', tone: 'muted' },
+  connecting: { label: 'Connecting…', tone: 'warn' },
+  connected: { label: 'Connected', tone: 'ok' },
+  reconnecting: { label: 'Reconnecting…', tone: 'bad' },
+  replaying: { label: 'Replaying', tone: 'warn' },
+  error: { label: 'Needs setup', tone: 'bad' },
+};
+
+/** @param {HardwareState} state */
+export const stateLabel = (state) => STATES[state] ?? { label: state, tone: 'muted' };
+
+/**
+ * Port choices: the detected ports, plus the saved one if it isn't plugged in right now (so the
+ * form never silently changes it).
+ * @param {{ path: string, manufacturer?: string }[]} ports
+ * @param {string} saved
+ */
+export function portOptions(ports, saved) {
+  const options = ports.map((p) => ({
+    value: p.path,
+    label: p.manufacturer ? `${p.path} (${p.manufacturer})` : p.path,
+  }));
+  if (saved && !ports.some((p) => p.path === saved)) {
+    options.unshift({ value: saved, label: `${saved} (not found now)` });
+  }
+  return [{ value: '', label: ports.length ? 'Choose a port' : 'No ports found' }, ...options];
+}
+
+/** TLink sensors in display order, with a reading people understand (0–9 bars). */
+export const BATTERY_SENSORS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'Z'];
+
+/**
+ * Battery rows for the sensors that report (0 means not present).
+ * @param {Record<string, number> | null} levels
+ */
+export function batteryRows(levels) {
+  if (!levels) return [];
+  return BATTERY_SENSORS.filter((s) => (levels[s] ?? 0) > 0).map((sensor) => ({
+    sensor,
+    level: levels[sensor],
+    low: levels[sensor] <= 3,
+  }));
+}
+
+/** @param {number} at @param {number} [now] */
+export function logTime(at, now = Date.now()) {
+  const d = new Date(at);
+  const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  return new Date(now).toDateString() === d.toDateString()
+    ? time
+    : `${d.toLocaleDateString()} ${time}`;
+}
+
+/** @param {number} bytes */
+export function sizeText(bytes) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}

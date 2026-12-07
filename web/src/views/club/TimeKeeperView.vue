@@ -15,6 +15,7 @@ import {
 } from '@lucide/vue';
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import * as eventsApi from '../../api/events.js';
+import { getHardware } from '../../api/hardware.js';
 import * as timingApi from '../../api/timing.js';
 import { matchesFor, moveInQueue, QUEUE_MESSAGES } from '../../carQueuer.js';
 import AppDialog from '../../components/AppDialog.vue';
@@ -22,6 +23,7 @@ import EmptyState from '../../components/EmptyState.vue';
 import PageHeader from '../../components/PageHeader.vue';
 import SelectField from '../../components/SelectField.vue';
 import { useEventEntries } from '../../composables/useEventEntries.js';
+import { stateLabel } from '../../hardware.js';
 import { EVENTS, useConnectionStatus } from '../../realtime/socket.js';
 import { joinStream } from '../../realtime/stream.js';
 import { entryCarText, searchEntries } from '../../registration.js';
@@ -146,7 +148,27 @@ watch(
   { immediate: true },
 );
 eventTimer = setInterval(refreshEvent, EVENT_REFRESH_MS);
+// A small timer status (P5.5) when this event is the live one the hardware feeds. Anyone who
+// can't read the hardware status just doesn't see it.
+/** @type {import('vue').Ref<{ label: string, tone: string } | null>} */
+const hardwareBadge = ref(null);
+async function checkHardware() {
+  if (!event.value?.isLive) {
+    hardwareBadge.value = null;
+    return;
+  }
+  try {
+    const { status } = await getHardware();
+    hardwareBadge.value = status.state === 'disabled' ? null : stateLabel(status.state);
+  } catch {
+    hardwareBadge.value = null;
+  }
+}
+const hardwareTimer = setInterval(checkHardware, 10000);
+watch(() => event.value?.isLive, checkHardware, { immediate: true });
+
 onBeforeUnmount(() => {
+  clearInterval(hardwareTimer);
   joined++;
   historyLoad = null;
   leaveAll();
@@ -565,6 +587,13 @@ async function courseAction(action) {
     <template v-else>
       <PageHeader title="Time Keeper" :description="event.name">
         <template #actions>
+          <RouterLink
+            v-if="hardwareBadge && club"
+            class="hardware-badge"
+            :class="`tone-${hardwareBadge.tone}`"
+            :to="`/c/${club.shortName}/admin/hardware`"
+            data-testid="hardware-badge"
+          >Timer: {{ hardwareBadge.label }}</RouterLink>
           <details class="help">
             <summary class="icon-btn" aria-label="What the Time Keeper does"><CircleHelp :size="20" aria-hidden="true" /></summary>
             <p>
@@ -775,6 +804,26 @@ async function courseAction(action) {
 </template>
 
 <style scoped>
+.hardware-badge {
+  align-self: center;
+  padding: var(--space-1) var(--space-2);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-1);
+  font-weight: 600;
+  text-decoration: none;
+}
+.hardware-badge.tone-ok {
+  border-color: var(--color-ok);
+  color: var(--color-ok);
+}
+.hardware-badge.tone-warn {
+  border-color: var(--color-warn);
+  color: var(--color-warn);
+}
+.hardware-badge.tone-bad {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
 .now {
   display: flex;
   flex-wrap: wrap;
