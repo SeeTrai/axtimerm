@@ -1,0 +1,15 @@
+{
+  "device": "tlink-direct",
+  "splits": 0,
+  "derived": true,
+  "source": "Derived from the device formats in rm 2.3.7 lib/hardwareEvents.js (conversion/rm-findings.md §4). Not captured from a real timer.",
+  "notes": "Three cars on course at once, 15 s apart, finishing in order. Car B is a DNF (missed a gate) that still crosses the finish.",
+  "events": [
+    {"type":"start"},
+    {"type":"start"},
+    {"type":"start"},
+    {"type":"finish","rawMs":46000,"splits":[]},
+    {"type":"finish","rawMs":46500,"splits":[]},
+    {"type":"finish","rawMs":46200,"splits":[]}
+  ]
+}

@@ -23,10 +23,13 @@ A derived stream only proves that our code reads what rm read. If the real devic
 | | `two-splits` | A split tripped with no car, then two splits per car, one missed |
 | | `reset-start-and-finish` | A false start reset with `S`, a false finish reset with the `000000` time frame |
 | | `clock-wraparound` | The 6-digit clock wraps while a car is on course |
+| | `three-cars-on-course` | Three cars on course at once with interleaved splits; one is a DNF that still crosses the finish |
+| | `dnf-leaves-course` | A car drives off course without crossing the finish: every later finish pairs with the wrong start until someone takes it off course |
 | | `disconnect-and-replug` | Byte 248 while a car is on course; its finish then has no start |
 | | `noise-and-malformed` | Port noise, a frame split over three reads, short frame, unknown flag, split with no splits configured, non-digit stamp |
 | `jacircuits-normal` | `times-and-resets` | Finished times only, reset finish, unplugged mid-frame, a short frame |
 | `tlink-direct` | `ten-runs-and-battery` | Ten cars, battery levels (reported only when they change), an integrity frame |
+| | `three-cars-on-course` | Three cars on course at once; one is a DNF that still crosses the finish |
 | | `errors-and-duplicates` | Error then resent start, a duplicate start, an error from the finish sensor while a car is on course, an all-zero start, an error from another sensor |
 | | `clock-wraparound` | The 9-digit clock wraps while a car is on course |
 
@@ -42,6 +45,9 @@ node scripts/derive-hardware-fixtures.js
 
 ### `.truth.json`
 `events` lists what the timer reports, in order: `start`, `finish` (`rawMs`, `splits` with `null` for a missed split), `split` (`index` 1 or 2, `ms`), `resetStart`, `resetFinish`, `disconnected`, `battery` (`levels` per sensor A–G and Z), and `warning` with a `code`: `malformed_frame`, `unknown_frame`, `finish_without_start`, `split_without_car`, `split_not_configured`, `device_error` (with `sensor` and `deviceCode`), `start_ignored_after_error`, `duplicate_start`, `invalid_start`.
+
+## DNFs
+A DNF (missed gate) that still crosses the finish is timed like any car; the Time Keeper marks the penalty, so the timer data looks normal. The hard case is a car that leaves the course **without** crossing the finish: the timer keeps its start, so the next finish is paired with it and every later time is off by one car. `dnf-leaves-course` records what the timer reports when nobody acts.
 
 ## Assumptions
 What rm's code doesn't settle, and what a real capture should confirm or correct:
