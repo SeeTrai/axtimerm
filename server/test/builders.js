@@ -141,3 +141,24 @@ export function aParticipant(db, eventId, overrides = {}) {
     ...overrides,
   });
 }
+
+/**
+ * A run as the scoring engine takes it (no database): finished, clean, 45.000 s, unless overridden.
+ * Run ids and numbers default to a shared counter, so runs built in order are in run order.
+ * @param {Partial<import('../src/domain/scoring/types.js').RunInput>} [overrides]
+ * @returns {import('../src/domain/scoring/types.js').RunInput}
+ */
+export function aRun(overrides = {}) {
+  const n = next();
+  return {
+    id: n,
+    participantId: 1,
+    runNumber: n,
+    session: 1,
+    status: 'F',
+    rawMs: 45000,
+    cones: 0,
+    penalty: '',
+    ...overrides,
+  };
+}
