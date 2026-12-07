@@ -47,9 +47,14 @@ export const QueueAddSchema = v.union(
   'Give an entry, a car number or unknown: true',
 );
 
+/** The new order, and the order the screen saw (`fromRunIds`), so a stale move is a 409. */
 export const QueueOrderSchema = v.object({
   runIds: v.pipe(v.array(Id, 'List the queued runs'), v.maxLength(500)),
+  fromRunIds: v.pipe(v.array(Id, 'List the queue as you saw it'), v.maxLength(500)),
 });
+
+/** Commands that take no options: anything sent is a mistake. */
+export const NoBodySchema = v.strictObject({}, 'This takes no options');
 
 export const FinishSchema = v.object({
   rawMs: v.optional(Ms),
