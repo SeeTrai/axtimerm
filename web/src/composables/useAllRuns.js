@@ -12,12 +12,15 @@ const PAGE = 1000;
 
 /**
  * Every finished run of an event, newest first, kept live by the public `runs` stream (P4B.8).
- * Each (re)sync of the stream reads the whole list again; runs the stream changes while that read
- * is under way keep the stream's version, which is newer.
+ * Each (re)sync of the stream reads the whole list again. Paging by offset can skip or repeat a
+ * run when runs finish or go back to the queue during the read, so a read the stream interrupted
+ * is done again (twice at most); the last one keeps the stream's version of the runs it touched
+ * and never lists a run twice.
  * @param {import('vue').Ref<number | null>} eventId
- * @param {{ onError?: (code: string) => void }} [options]
+ * @param {{ onError?: (code: string) => void, onSync?: () => void }} [options] `onSync` runs on
+ *   each (re)sync of the stream.
  */
-export function useAllRuns(eventId, { onError } = {}) {
+export function useAllRuns(eventId, { onError, onSync } = {}) {
   /** @type {import('vue').Ref<ListRun[]>} */
   const runs = ref([]);
   const loading = ref(false);
@@ -32,16 +35,24 @@ export function useAllRuns(eventId, { onError } = {}) {
     reading = read;
     loading.value = true;
     try {
-      /** @type {ListRun[]} */
-      const all = [];
-      let total = Number.POSITIVE_INFINITY;
-      while (all.length < total) {
-        const page = await timingApi.listRuns(id, { status: 'F', limit: PAGE, offset: all.length });
-        if (reading !== read) return;
-        total = page.total;
-        all.push(.../** @type {ListRun[]} */ (page.items));
-        if (page.items.length === 0) break;
+      /** @type {Map<number, ListRun>} */
+      let byId = new Map();
+      for (let attempt = 0; attempt < 3; attempt++) {
+        read.touched.clear();
+        byId = new Map();
+        let offset = 0;
+        let total = Number.POSITIVE_INFINITY;
+        while (offset < total) {
+          const page = await timingApi.listRuns(id, { status: 'F', limit: PAGE, offset });
+          if (reading !== read) return;
+          total = page.total;
+          offset += page.items.length;
+          for (const r of page.items) byId.set(r.id, /** @type {ListRun} */ (r));
+          if (page.items.length === 0) break;
+        }
+        if (read.touched.size === 0) break;
       }
+      const all = [...byId.values()];
       const kept = runs.value.filter((r) => read.touched.has(r.id));
       runs.value = /** @type {ListRun[]} */ (
         upsertRuns(
@@ -72,6 +83,7 @@ export function useAllRuns(eventId, { onError } = {}) {
           // The snapshot is only the recent runs; show them while the rest loads.
           runs.value = /** @type {ListRun[]} */ (upsertRuns([], s.items));
           readAll(id);
+          onSync?.();
         },
         onMessage: (name, m) => {
           const ids =

@@ -3,7 +3,7 @@
      first, live. Anyone can open it. Filter by driver, car number, class or run group; a run opens
      its detail page. -->
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import * as eventsApi from '../../api/events.js';
 import * as participantsApi from '../../api/participants.js';
@@ -33,6 +33,9 @@ const { runs, loading: loadingRuns } = useAllRuns(eventId, {
   onError: (code) => {
     error.value = code === 'forbidden' ? 'You can’t see this event’s runs.' : code;
   },
+  // Drivers' classes and numbers change at registration: read them again on each resync, and
+  // every 30 s while the page is open.
+  onSync: () => loadEntries(),
 });
 
 const text = ref('');
@@ -93,7 +96,16 @@ watch(runs, (list) => {
   if (list.some((r) => !entries.value.has(r.participantId))) loadEntries();
 });
 
-onMounted(load);
+/** @type {ReturnType<typeof setInterval> | null} */
+let entriesTimer = null;
+onMounted(() => {
+  load();
+  entriesTimer = setInterval(loadEntries, 30_000);
+});
+onBeforeUnmount(() => {
+  loadCount++;
+  if (entriesTimer) clearInterval(entriesTimer);
+});
 watch(() => route.params.id, load);
 
 /** @param {number} participantId */
@@ -137,7 +149,7 @@ const entryOf = (participantId) => entries.value.get(participantId);
               <td>
                 <strong>#{{ entryOf(r.participantId)?.carNumber ?? '?' }}</strong>
                 {{ entryOf(r.participantId)?.firstName }} {{ entryOf(r.participantId)?.lastName }}
-                <span class="muted">· {{ entryOf(r.participantId)?.className }} · run {{ r.driverRunNumber }}</span>
+                <span class="muted">· {{ entryOf(r.participantId)?.className }} · run {{ r.driverRunNumber }}<template v-if="groupById.get(r.runGroupId ?? -1)"> · {{ groupById.get(r.runGroupId ?? -1)?.name }}</template></span>
               </td>
               <td class="num">{{ formatMs(r.rawMs) }}</td>
               <td :class="{ penalty: r.penalty !== '' }">{{ resultText(r) }}</td>

@@ -91,9 +91,9 @@ test('run pages: public run list and detail, raw times, audit log and run report
   await page.getByRole('link', { name: 'Raw times' }).click();
   const raw = page.getByTestId('raw-times');
   await expect(raw).toContainText('1:01.000');
-  await expect(raw).toContainText('Not used for a run');
+  await expect(raw).toContainText('No run');
   await expect(raw.getByRole('link', { name: 'Run 1' })).toBeVisible();
-  await expect(page.getByTestId('unused-count')).toContainText('1 finish time was not used');
+  await expect(page.getByTestId('unused-count')).toContainText('1 finish time has no run');
 
   // The audit log, then the printable run report.
   await page.goto(base);

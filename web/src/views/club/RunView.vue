@@ -50,26 +50,29 @@ const mayFix = computed(() =>
     : false,
 );
 
+/** Reads can overlap (a cone call, then a delete); only the newest one may change the page. */
+let readCount = 0;
+
 async function readRun() {
   const mine = loadCount;
+  const read = ++readCount;
+  const current = () => mine === loadCount && read === readCount;
   try {
     const { run: got } = await timingApi.getRun(runId.value);
-    if (mine !== loadCount) return;
-    if (got.participantId !== entry.value?.id) await readEntry(got.eventId, got.participantId);
-    if (mine !== loadCount) return;
+    if (!current()) return;
+    // The driver too, each time: a registrar may have changed the class or number since.
+    const { items } = await participantsApi.listParticipants(got.eventId);
+    if (!current()) return;
+    entry.value = items.find((p) => p.id === got.participantId) ?? null;
     run.value = got;
     gone.value = false;
   } catch (err) {
-    if (mine !== loadCount) return;
-    if (err instanceof ApiError && err.status === 404) gone.value = true;
-    else error.value = err instanceof Error ? err.message : String(err);
+    if (!current()) return;
+    if (err instanceof ApiError && err.status === 404) {
+      run.value = null;
+      gone.value = true;
+    } else error.value = err instanceof Error ? err.message : String(err);
   }
-}
-
-/** @param {number} eventId @param {number} participantId */
-async function readEntry(eventId, participantId) {
-  const { items } = await participantsApi.listParticipants(eventId);
-  entry.value = items.find((p) => p.id === participantId) ?? null;
 }
 
 async function load() {
@@ -88,7 +91,8 @@ async function load() {
     if (mine !== loadCount || got.clubId !== club.value?.id) return;
     event.value = got;
     await readRun();
-    if (mine !== loadCount || (run.value && run.value.eventId !== got.id)) {
+    if (mine !== loadCount) return;
+    if (run.value && run.value.eventId !== got.id) {
       run.value = null;
       gone.value = true;
       return;
@@ -170,7 +174,7 @@ const rankText = (rank) => (rank > 0 ? String(rank) : '—');
           <span v-if="run.coneHits.length > 0" class="muted">({{ run.coneHits.map((h) => `${stationLabel(h.station)}: ${h.cones}`).join(', ') }})</span>
         </dd>
         <dt>Result</dt>
-        <dd :class="{ penalty: run.penalty !== '' }">{{ run.penalty ? resultText(run) : 'Counts' }}</dd>
+        <dd :class="{ penalty: run.penalty !== '' }">{{ run.penalty ? resultText(run) : 'No penalty' }}</dd>
         <dt>Total time</dt>
         <dd class="time">{{ run.penalty ? '—' : formatMs(run.totalMs) }}</dd>
         <dt>PAX time</dt>
