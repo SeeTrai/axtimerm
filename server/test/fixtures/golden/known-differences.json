@@ -1,0 +1,66 @@
+[
+  {
+    "fixture": "rm-real-02",
+    "run": "r0179",
+    "field": "paxMs",
+    "rm": 5427751,
+    "new": 5427752,
+    "reason": "rm-pax-float-floor"
+  },
+  {
+    "fixture": "rm-real-03",
+    "run": "r0249",
+    "field": "paxMs",
+    "rm": 54647,
+    "new": 54648,
+    "reason": "rm-pax-float-floor"
+  },
+  {
+    "fixture": "rm-real-04",
+    "run": "r0157",
+    "field": "paxMs",
+    "rm": 50285,
+    "new": 50286,
+    "reason": "rm-pax-float-floor"
+  },
+  {
+    "fixture": "rm-real-04",
+    "run": "r0185",
+    "field": "totalMs",
+    "rm": 72771,
+    "new": 72772,
+    "reason": "rm-raw-sub-ms"
+  },
+  {
+    "fixture": "rm-real-04",
+    "run": "r0244",
+    "field": "totalMs",
+    "rm": 64522,
+    "new": 64523,
+    "reason": "rm-raw-sub-ms"
+  },
+  {
+    "fixture": "rm-real-04",
+    "run": "r0244",
+    "field": "paxMs",
+    "rm": 56714,
+    "new": 56715,
+    "reason": "rm-raw-sub-ms"
+  },
+  {
+    "fixture": "rm-real-04",
+    "run": "r0332",
+    "field": "totalMs",
+    "rm": 64498,
+    "new": 64499,
+    "reason": "rm-raw-sub-ms"
+  },
+  {
+    "fixture": "rm-real-04",
+    "run": "r0332",
+    "field": "paxMs",
+    "rm": 58370,
+    "new": 58371,
+    "reason": "rm-raw-sub-ms"
+  }
+]

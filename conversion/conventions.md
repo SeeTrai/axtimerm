@@ -62,6 +62,8 @@ axtimerm/
 - Nested data that is only displayed (for example address lists) goes in a `*_json TEXT` column, validated on the way in. Anything we filter, sort or join on gets real columns.
 
 ## 5. HTTP API
+Security level for the RM server on the club LAN: enough to stop snoopy people and cheaters, not public-app grade (AGENTS.md §10). This does not carry over to the internet-facing live server in Phase 10. Every write is still validated and permission-checked, but volunteers shouldn't pay for threats beyond that.
+
 - JSON over `/api/v1/...`. Resource-style routes: `GET /api/v1/events/:eventId/participants`, `POST /api/v1/events/:eventId/participants`, `PATCH /api/v1/participants/:id`, `DELETE ...`.
 - Every write route validates its body with a shared schema (`server/src/api/schemas/*.js`, using **valibot**, which is small and tree-shakable and runs in the browser too). Invalid input returns 400 with `{ error: { code: 'validation', message, fields } }`.
 - Errors use one shape: `{ error: { code, message } }`, with codes `validation`, `unauthorized`, `forbidden`, `not_found`, `conflict` and `internal`.
