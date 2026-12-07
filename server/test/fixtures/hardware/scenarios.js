@@ -283,7 +283,7 @@ export const SCENARIOS = [
     splits: 0,
     clockStart: 800000,
     notes:
-      'Car A starts, car B starts 20 s later, then A spins and drives off course without crossing the finish (a DNF that never finishes). The timer still has A on course, so B\'s finish is paired with A\'s start (65.5 s instead of 45.5 s), and car C\'s finish with B\'s start (116 s instead of 46 s). Until someone takes A off course, every later time is wrong; the truth shows what the timer reports with no operator action.',
+      "Car A starts, car B starts 20 s later, then A spins and drives off course without crossing the finish (a DNF that never finishes). The timer still has A on course, so B's finish is paired with A's start (65.5 s instead of 45.5 s), and car C's finish with B's start (116 s instead of 46 s). Until someone takes A off course, every later time is wrong; the truth shows what the timer reports with no operator action.",
     steps: [
       { t: 0, send: 'start' },
       { t: 20000, send: 'start' },
