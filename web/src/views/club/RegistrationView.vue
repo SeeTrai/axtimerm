@@ -7,7 +7,6 @@ import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { ApiError } from '../../api/client.js';
 import * as eventsApi from '../../api/events.js';
-import * as membersApi from '../../api/members.js';
 import * as participantsApi from '../../api/participants.js';
 import * as seasonsApi from '../../api/seasons.js';
 import AppDialog from '../../components/AppDialog.vue';
@@ -19,6 +18,7 @@ import {
   entryCarText,
   filterEntries,
   fromEntryForm,
+  REG_MESSAGES,
   removeEntry,
   toEntryForm,
   upsertEntry,
@@ -78,17 +78,18 @@ async function load() {
     const { event: found } = await eventsApi.getEvent(Number(route.params.id));
     if (mine !== loadCount || found.clubId !== club.value?.id) return;
     event.value = found;
-    leave = joinStream(found.id, 'reg', EVENTS.REG_INIT, [EVENTS.REG_UPSERT, EVENTS.REG_REMOVE], {
+    leave = joinStream(found.id, 'reg', EVENTS.REG_INIT, REG_MESSAGES, {
       onInit(snapshot) {
         liveSeq = snapshot.seq;
         items.value = snapshot.items;
       },
       onMessage(name, message) {
         liveSeq = message.seq;
-        items.value =
-          name === EVENTS.REG_REMOVE
-            ? removeEntry(items.value, message.id)
-            : upsertEntry(items.value, message.participant);
+        // Worker check-in messages share the stream; this page doesn't show them.
+        if (name === EVENTS.REG_REMOVE) items.value = removeEntry(items.value, message.id);
+        else if (name === EVENTS.REG_UPSERT) {
+          items.value = upsertEntry(items.value, message.participant);
+        }
       },
       onError: (reason) => {
         liveSeq = null;
@@ -138,7 +139,8 @@ const groupFilterOptions = computed(() => [
 
 // Member search: type a name or number, then register from the results.
 const memberQuery = ref('');
-/** @type {import('vue').Ref<import('../../api/members.js').Member[]>} */
+/** @typedef {Awaited<ReturnType<typeof participantsApi.searchMembersToRegister>>['items'][number]} FoundMember */
+/** @type {import('vue').Ref<FoundMember[]>} */
 const memberResults = ref([]);
 const searching = ref(false);
 /** @type {ReturnType<typeof setTimeout> | undefined} */
@@ -155,16 +157,18 @@ watch(memberQuery, (text) => {
     return;
   }
   searching.value = true;
-  const clubId = club.value.id;
+  const eventId = event.value?.id;
+  if (eventId === undefined) {
+    searching.value = false;
+    return;
+  }
   typing = setTimeout(async () => {
     const controller = new AbortController();
     searchInFlight = controller;
     try {
-      const res = await membersApi.searchMembers(
-        clubId,
-        { q, limit: 8 },
-        { signal: controller.signal },
-      );
+      const res = await participantsApi.searchMembersToRegister(eventId, q, {
+        signal: controller.signal,
+      });
       memberResults.value = res.items;
     } catch (err) {
       if (!(err instanceof Error && err.name === 'AbortError')) toasts.error(err);
@@ -197,7 +201,7 @@ const dialogTitle = computed(() =>
       : 'New driver',
 );
 
-/** @param {import('../../api/members.js').Member | null} member */
+/** @param {FoundMember | null} member */
 function startRegister(member) {
   Object.assign(draft, toEntryForm({ member }));
   if (draft.className && !classOptions.value.some((c) => c.value === draft.className)) {

@@ -17,7 +17,7 @@ import EmptyState from '../../components/EmptyState.vue';
 import PageHeader from '../../components/PageHeader.vue';
 import { EVENTS } from '../../realtime/socket.js';
 import { joinStream } from '../../realtime/stream.js';
-import { removeEntry, upsertEntry } from '../../registration.js';
+import { REG_MESSAGES, removeEntry, upsertEntry } from '../../registration.js';
 import { useClubsStore } from '../../stores/clubs.js';
 import { useConfirmStore } from '../../stores/confirm.js';
 import { useToastsStore } from '../../stores/toasts.js';
@@ -92,17 +92,18 @@ async function load() {
     if (mine !== loadCount || found.clubId !== club.value?.id) return;
     event.value = found;
     show(state);
-    leave = joinStream(found.id, 'reg', EVENTS.REG_INIT, [EVENTS.REG_UPSERT, EVENTS.REG_REMOVE], {
+    leave = joinStream(found.id, 'reg', EVENTS.REG_INIT, REG_MESSAGES, {
       onInit(snapshot) {
         liveSnapshot = true;
         entries.value = snapshot.items;
         entriesLoaded.value = true;
       },
       onMessage(name, message) {
-        entries.value =
-          name === EVENTS.REG_REMOVE
-            ? removeEntry(entries.value, message.id)
-            : upsertEntry(entries.value, message.participant);
+        // Worker check-in messages share the stream; counts don't need them.
+        if (name === EVENTS.REG_REMOVE) entries.value = removeEntry(entries.value, message.id);
+        else if (name === EVENTS.REG_UPSERT) {
+          entries.value = upsertEntry(entries.value, message.participant);
+        }
       },
       onError: (reason) => {
         error.value = `Live counts are off (${reason}). Reload the page to try again.`;

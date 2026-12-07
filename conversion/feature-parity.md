@@ -23,7 +23,7 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 | R-01 | Roles: Club Admin, Event Admin, Time Keeper, Cone Counter, Car Queuer, Tech Inspector, Registrar, Worker Check-in | `models/config.js` | P1.1 | PR #9 |
 | R-02 | Each role sees only its screens (menu and route checks) | `menupanel-event.jade`, `authorize()` in `routes.js` | P1.1 permissions, P1.5 shell | PR #9, #13 |
 | R-03 | Club admin login (username + password) | `login.jade` | P1.2 | PR #10 |
-| R-04 | Event role login (role + per-event password) from the event home | `login.jade`, `/event/login/:id` | P3.7 | Changed: per-role PIN, hashed, with expiry and QR card |
+| R-04 | Event role login (role + per-event password) from the event home | `login.jade`, `/event/login/:id` | P3.7 | Done, changed: per-role PIN, hashed, with expiry and QR card |
 | R-05 | Roles help page | `help-roles.jade` | P1.3 | PR #11 |
 | R-06 | FAQs / getting started page | `getting_started.jade` | P8.6 docs | Planned (moves to `docs/`) |
 | R-07 | Event-day screens live-update and show a reconnect notice | `lib/sockets.js`, page scripts | P0.5 badge, per-screen chunks | Merged (badge); rest Planned |
@@ -117,7 +117,7 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 | DC-01 | Searchable list, checked-in drivers marked | P3.6 | Done (search by number first, then name; filters for not checked in and unpaid) |
 | DC-02 | Check in with one tap | P3.6 | Done (plus one-tap paid) |
 | DC-03 | Change car number, car, PAX class, class, run group at check-in | P3.6 | Done (pick a saved car or type one; the PAX class comes with the class) |
-| DC-04 | Assign worker role and station at check-in, seeing who's already on each station | P3.6, P3.7 | Partly (worker role in P3.6; stations come with worker check-in in P3.7) |
+| DC-04 | Assign worker role and station at check-in, seeing who's already on each station | P3.6, P3.7 | Done (station and work session on the check-in sheet, with who is on each station; saved as "assigned") |
 | DC-05 | Save & print label | P3.6, P3.8 | Planned (Save & check in done in P3.6; the label button comes with printables in P3.8) |
 
 ## Tech Inspector (`techinspector.jade`)
@@ -128,11 +128,11 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 ## Worker Check-in (`workercheckin.jade`, `workercheckin.js`)
 | ID | Feature | RM 3 | Status |
 |---|---|---|---|
-| WC-01 | Pick run group and session | P3.7 | Planned |
-| WC-02 | Station list with current check-ins per session | P3.7 | Planned |
-| WC-03 | Tap station → pick driver from searchable list | P3.7 | Planned |
-| WC-04 | Delete a check-in (confirm) | P3.7 | Planned |
-| WC-05 | Station list per event, chosen from the standard list | P3.2, P3.7 | Changed: configurable per club |
+| WC-01 | Pick run group and session | P3.7 | Done (starts at what is on course now) |
+| WC-02 | Station list with current check-ins per session | P3.7 | Done (live; assigned vs here) |
+| WC-03 | Tap station → pick driver from searchable list | P3.7 | Done |
+| WC-04 | Delete a check-in (confirm) | P3.7 | Done |
+| WC-05 | Station list per event, chosen from the standard list | P3.2, P3.7 | Done, changed: one list per club in club settings (standard list until set) |
 
 ## Announcer (`announcer.jade`, `announcer.js`, `/api/announcer/:runid`)
 | ID | Feature | RM 3 | Status |
@@ -176,7 +176,7 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 | EA-01 | Event fields: date, number, location, sessions, cone penalty, max runs, splits (0–3), counts for points, unique # per class | `newevent.jade`, `editevent.jade` | P3.1, P3.2 | PR #23 (API); UI Planned |
 | EA-02 | "Online live results" flag | `newevent.jade` | P10 | Planned |
 | EA-03 | Run groups on/off with one-letter label | `editevent.jade` | P3.1, P3.2 | PR #23 (API); UI Planned (adds rename/recolor) |
-| EA-04 | Worker roles on/off with password | `newevent.jade` | P3.7 | Changed: PINs |
+| EA-04 | Worker roles on/off with password | `newevent.jade` | P3.7 | Done, changed: Worker PINs page from the event home |
 | EA-05 | Worker stations selection | `newevent.jade` | P3.2, P3.7 | Planned |
 | EA-06 | Delete event with confirmation | `deleteevent_confirm.jade` | P3.1 | PR #23 |
 | EA-07 | Course map upload (JPG/PNG/PDF) | `coursemap_upload.jade` | P3.1 | PR #23 (API); UI Planned |

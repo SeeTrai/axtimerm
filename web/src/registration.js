@@ -3,6 +3,8 @@
 // Pure helpers for the registration page: keep the list in order as live updates arrive, and
 // filter it. Kept out of the .vue file so they can be unit tested.
 
+import { EVENTS } from '../../server/src/realtime/events.js';
+
 /** @typedef {import('./api/participants.js').Participant} Participant */
 
 /**
@@ -97,7 +99,7 @@ export function entryCarText(p) {
 
 /**
  * Form values for a new entry (from a member's record, when there is one) or an existing entry.
- * @param {{ member?: import('./api/members.js').Member | null, entry?: Participant | null }} [from]
+ * @param {{ member?: Pick<import('./api/members.js').Member, 'firstName' | 'lastName' | 'dedicatedNumber' | 'dedicatedClass' | 'lastClass' | 'cars'> | null, entry?: Participant | null }} [from]
  * @returns {EntryForm}
  */
 export function toEntryForm({ member = null, entry = null } = {}) {
@@ -235,3 +237,14 @@ export function searchEntries(items, text) {
   );
   return [...exact, ...starts, ...named];
 }
+
+/**
+ * Every incremental message of the `reg` stream. A screen must listen to all of them, even those it
+ * ignores, or a message it skipped looks like a gap in `seq` and forces a resync.
+ */
+export const REG_MESSAGES = [
+  EVENTS.REG_UPSERT,
+  EVENTS.REG_REMOVE,
+  EVENTS.REG_WORKER_UPSERT,
+  EVENTS.REG_WORKER_REMOVE,
+];

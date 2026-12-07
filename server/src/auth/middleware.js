@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { HttpError } from '../api/errors.js';
 import { usersRepo } from '../db/repos/users.js';
+import { workerPinsRepo } from '../db/repos/workerPins.js';
 import { can } from './permissions.js';
 import { SESSION_COOKIE, sessionCookie, sessionStore } from './sessions.js';
 
@@ -76,9 +77,19 @@ export function loadSession(db) {
 export function authResolver(db) {
   const sessions = sessionStore(db);
   const users = usersRepo(db);
+  const pins = workerPinsRepo(db);
   return (cookieHeader, options) => {
     const session = sessions.load(readCookie(cookieHeader, SESSION_COOKIE), options);
     if (!session) return null;
+    // A PIN login holds only while its PIN still exists for that event and role (P3.7): a new
+    // PIN, a removed one or a deleted event ends it, even if a row was missed.
+    if (session.workerPinId != null) {
+      const pin = pins.getById(session.workerPinId);
+      if (!pin || pin.eventId !== session.eventId || pin.role !== session.role) {
+        sessions.destroy(session.id);
+        return null;
+      }
+    }
     const user = session.userId == null ? null : users.getById(session.userId);
     if (session.userId != null && (!user || user.disabled)) {
       sessions.destroy(session.id);

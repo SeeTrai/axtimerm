@@ -11,6 +11,7 @@ import { eventsRepo } from '../db/repos/events.js';
 import { participantsRepo } from '../db/repos/participants.js';
 import { runGroupsRepo } from '../db/repos/runGroups.js';
 import { seasonsRepo } from '../db/repos/seasons.js';
+import { sessionsRepo } from '../db/repos/sessions.js';
 import { HttpError } from './errors.js';
 import {
   CreateEventSchema,
@@ -70,6 +71,7 @@ export function eventsRouter({ db, uploadsDir }) {
   const events = eventsRepo(db);
   const runGroups = runGroupsRepo(db);
   const audit = auditRepo(db);
+  const sessionRows = sessionsRepo(db);
   const participants = participantsRepo(db);
 
   /** @param {import('express').Request} req */
@@ -187,6 +189,9 @@ export function eventsRouter({ db, uploadsDir }) {
     const mapPath = events.courseMapPath(event.id);
     db.transaction(() => {
       events.remove(event.id);
+      // Worker PIN logins for this event end with it; the sessions table has no foreign key to
+      // events, and a new event could get the same id.
+      sessionRows.removeForEvent(event.id);
       audit.record({
         actor: actorOf(req),
         clubId: event.clubId,

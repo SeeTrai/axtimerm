@@ -79,6 +79,24 @@ export function sessionsRepo(db) {
     },
 
     /**
+     * End every session scoped to an event (the event was deleted, P3.7).
+     * @param {number} eventId
+     * @returns {number} Sessions removed.
+     */
+    removeForEvent(eventId) {
+      return Number(db.prepare('DELETE FROM sessions WHERE event_id = ?').run(eventId).changes);
+    },
+
+    /**
+     * End every session logged in with an event worker PIN (the PIN was changed or removed).
+     * @param {number} pinId
+     * @returns {number} Sessions removed.
+     */
+    removeForWorkerPin(pinId) {
+      return Number(db.prepare('DELETE FROM sessions WHERE worker_pin_id = ?').run(pinId).changes);
+    },
+
+    /**
      * @param {number} userId
      * @param {string} keepId Session to keep (the one making the request).
      * @returns {number} Sessions removed.

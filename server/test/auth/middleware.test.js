@@ -13,7 +13,8 @@ import {
 } from '../../src/auth/middleware.js';
 import { SESSION_COOKIE, sessionStore } from '../../src/auth/sessions.js';
 import { usersRepo } from '../../src/db/repos/users.js';
-import { aClub, aUser } from '../builders.js';
+import { workerPinsRepo } from '../../src/db/repos/workerPins.js';
+import { aClub, anEvent, aSeason, aUser } from '../builders.js';
 import { testDb } from '../helpers/db.js';
 import { listen } from '../helpers/http.js';
 
@@ -147,16 +148,26 @@ test('requirePermission: 401 anonymous, 403 wrong role or club, 200 allowed', as
 });
 
 test('requirePermission scopes event worker sessions to their event', async (t) => {
-  const { clubA, cookieFor, get } = await setup(t);
+  const { db, clubA, cookieFor, get } = await setup(t);
+  const event = anEvent(db, { clubId: clubA.id, seasonId: aSeason(db, clubA.id).id });
+  const pin = workerPinsRepo(db).put({
+    eventId: event.id,
+    role: 'cone_counter',
+    pinHash: 'not checked here',
+    expiresAt: db.clock() + 60_000,
+  });
   const cookie = cookieFor({
     userId: null,
-    workerPinId: 1,
+    workerPinId: pin.id,
     role: 'cone_counter',
     clubId: clubA.id,
-    eventId: 7,
+    eventId: event.id,
   });
-  assert.equal((await get('/events/7/cones', cookie)).status, 200);
-  assert.equal((await get('/events/8/cones', cookie)).status, 403);
+  assert.equal((await get(`/events/${event.id}/cones`, cookie)).status, 200);
+  assert.equal((await get(`/events/${event.id + 1}/cones`, cookie)).status, 403);
+  // A PIN login only holds while its PIN does (P3.7).
+  workerPinsRepo(db).remove(pin.id);
+  assert.equal((await get(`/events/${event.id}/cones`, cookie)).status, 401);
 });
 
 test('requirePermission with resolve finds the club from the record', async (t) => {

@@ -89,8 +89,8 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/api/test/data/:eid` | GET | Drop (dev/test). Demo data → P6.8 | ☐ |
 | `/api/upgrade/:buildId` | POST | Drop (auto-upgrade); notify-only in P8 | ☐ |
 | `/api/upgrade/builds` | GET | Drop (auto-upgrade); notify-only in P8 | ☐ |
-| `/api/workercheckin/:eventid` | POST | P3 (registration) | ☐ |
-| `/api/workercheckin/:eventid/:checkinid` | DELETE | P3 (registration) | ☐ |
+| `/api/workercheckin/:eventid` | POST | P3 (registration) | ☑ P3.7 (`GET/POST /events/:id/worker-checkins`, `PATCH /worker-checkins/:id`) |
+| `/api/workercheckin/:eventid/:checkinid` | DELETE | P3 (registration) | ☑ P3.7 (`DELETE /worker-checkins/:id`) |
 | `/audit` | GET | P4B | ☐ |
 | `/club/:clubname` | GET | P3.2 | ☑ |
 | `/club/:clubname/admin/changepassword` | GET/POST | P1.2 | ☑ |
@@ -147,7 +147,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/event/leaderboard/:id` | GET | P6.5 event / P7 season | ☐ |
 | `/event/leaderboard/:id/export/:board/:type` | GET | P6.5 event / P7 season | ☐ |
 | `/event/liveresults/:id` | GET | P6 | ☐ |
-| `/event/login/:id` | GET/POST | P3.7 (worker PINs) | ☐ |
+| `/event/login/:id` | GET/POST | P3.7 (worker PINs) | ☑ P3.7 (`/c/:club/events/:id/login`, `POST /events/:id/worker-login`) |
 | `/event/manualtimer/:id` | GET | P4B | ☐ |
 | `/event/oncourse/:id` | GET | P6 | ☐ |
 | `/event/printables/:id` | GET | P3 (registration) | ☐ |
@@ -161,7 +161,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/event/techinspector/:id` | GET | P3 (registration) | ☑ P3.6 |
 | `/event/times/:eventid` | GET | P4B | ☐ |
 | `/event/times/:id` | GET | P4B | ☐ |
-| `/event/workercheckin/:id` | GET | P3 (registration) | ☐ |
+| `/event/workercheckin/:id` | GET | P3 (registration) | ☑ P3.7 |
 | `/help/:clubname/faqs` | GET | P1 (roles help) / docs | ☐ |
 | `/help/:clubname/roles` | GET | P1.3 (`/help/roles`) | ☑ |
 | `/init/loadscca` | GET | Drop (dev/test). Demo data → P6.8 | ☐ |

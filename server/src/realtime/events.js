@@ -25,12 +25,20 @@ export const EVENTS = Object.freeze({
    */
   STREAM_CLOSED: 'stream:closed',
 
-  /** Registration stream (`reg`): `{ eventId, seq, items: Participant[] }`. */
+  /** Registration stream (`reg`): `{ eventId, seq, items: Participant[], workers: WorkerCheckin[] }`. */
   REG_INIT: 'reg:init',
   /** `{ eventId, seq, participant }`: an entry was added or changed. */
   REG_UPSERT: 'reg:upsert',
   /** `{ eventId, seq, id }`: an entry was deleted. */
   REG_REMOVE: 'reg:remove',
+  /**
+   * `{ eventId, seq, checkin }`: a worker station check-in was added or changed (P3.7). It shares
+   * the `reg` stream (and its `seq`) because the check-in desk needs both; `reg:init` carries
+   * `workers` too. Deleting an entry also deletes its worker check-ins.
+   */
+  REG_WORKER_UPSERT: 'reg:worker',
+  /** `{ eventId, seq, id }`: a worker check-in was deleted. */
+  REG_WORKER_REMOVE: 'reg:worker-remove',
 });
 
 /** Stream names clients can join (conventions §6). More arrive with their phases. */

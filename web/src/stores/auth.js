@@ -3,6 +3,7 @@ import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { can as canDo } from '../../../server/src/auth/permissions.js';
 import * as authApi from '../api/auth.js';
+import * as workersApi from '../api/workers.js';
 import { reconnectSocket } from '../realtime/socket.js';
 
 /** Who is logged in, and whether the install still needs its first-run setup. */
@@ -52,6 +53,16 @@ export const useAuthStore = defineStore('auth', () => {
     reconnectSocket();
   }
 
+  /**
+   * Log in with an event worker PIN (P3.7): a session for that one event.
+   * @param {number} eventId
+   * @param {{ role: string, pin: string }} body
+   */
+  async function workerLogin(eventId, body) {
+    me.value = await workersApi.workerLogin(eventId, body);
+    reconnectSocket();
+  }
+
   async function logout() {
     await authApi.logout();
     me.value = { user: null };
@@ -90,6 +101,7 @@ export const useAuthStore = defineStore('auth', () => {
     ensureLoaded,
     sessionEnded,
     login,
+    workerLogin,
     logout,
     setup,
     changePassword,
