@@ -30,13 +30,12 @@ import { scoreRun } from './time.js';
 export function summarizeParticipant(participant, runsOfOneDriver, rules) {
   const finished = runsOfOneDriver.filter((run) => run.status === 'F');
   const scoring = { conePenaltyMs: rules.conePenaltyMs, paxIndexE4: participant.paxIndexE4 };
-  let bestMs = 0;
-  let bestPaxMs = 0;
-  for (const run of countedRuns(finished, { maxRuns: rules.maxRuns })) {
-    const { totalMs, paxMs } = scoreRun(run, scoring);
-    if (bestMs === 0 || totalMs < bestMs) bestMs = totalMs;
-    if (bestPaxMs === 0 || paxMs < bestPaxMs) bestPaxMs = paxMs;
-  }
+  // The minimum over the counted runs, not "0 until set": a 1 ms run truncates to 0 PAX ms.
+  const scored = countedRuns(finished, { maxRuns: rules.maxRuns }).map((run) =>
+    scoreRun(run, scoring),
+  );
+  const bestMs = scored.length > 0 ? Math.min(...scored.map((t) => t.totalMs)) : 0;
+  const bestPaxMs = scored.length > 0 ? Math.min(...scored.map((t) => t.paxMs)) : 0;
   const withPenalty = (/** @type {string} */ penalty) =>
     finished.filter((run) => run.penalty === penalty).length;
   return {

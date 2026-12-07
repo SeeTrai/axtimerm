@@ -129,3 +129,10 @@ test('the cone penalty and PAX index come from the event and the driver', () => 
   assert.equal(summary.bestMs, 47000);
   assert.equal(summary.bestPaxMs, 47000);
 });
+
+test('a run whose PAX time truncates to 0 stays the best PAX time', () => {
+  // 1 ms × 0.857 = 0.857 ms → 0; a slower run must not replace it.
+  const summary = summarizeParticipant(driver, runs([[1], [45000]]), rules);
+  assert.equal(summary.bestMs, 1);
+  assert.equal(summary.bestPaxMs, 0);
+});
