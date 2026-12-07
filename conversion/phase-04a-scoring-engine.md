@@ -54,7 +54,7 @@ domain/scoring/
 
 **`rankOverall(participants)`**
 - Sort by `bestMs` ascending. Drivers with `bestMs = 0` get rank 0 and sort last.
-- **Ties:** rm gave tied drivers consecutive ranks in input order (an unstable sort). We define: equal `bestMs` → same rank (standard competition ranking 1, 2, 2, 4), ordered by second-best time, then by car number. Flagged as an intentional difference.
+- **Ties:** rm gave tied drivers consecutive ranks in input order (an unstable sort). Chris chose the SCCA rule (2026-12-07): the next-best counted times break the tie (2nd, then 3rd, …); drivers whose counted times are all equal share the rank (1, 2, 2, 4), listed by car number. Flagged as an intentional difference.
 - `diffOverallMs` = gap to P1, `diffPrevOverallMs` = gap to the driver directly ahead.
 
 **`rankPax(participants, seasonRules)`**
@@ -102,6 +102,8 @@ The full pipeline, used for every change:
 ### P4A.3 — Rankings and points
 `rankings.js`: overall, PAX, class, with both points methods and the tie rule. **Tests:** grouping by PAX class vs class name; FUN exclusion; `:` removal; ties; no-time drivers; points table shorter than the field (falls back to minimum points); besttimediffpct precision.
 
+**As built:** `rankOverall`, `rankPax(participants, season)` and `rankClass(participants, season)` return new participant objects in the order given, with `rank*`, `diff*Ms`, `diffPrev*Ms`, `paxPointsE3` and `classPointsE3`; `classGroupOf` gives the class group. **Ties (Chris, 2026-12-07):** the SCCA rule instead of "same rank, then second-best time": next-best counted times break the tie (2nd, then 3rd, …; having another time beats not having one), and only drivers whose counted times are all equal share a place and its points (1, 2, 2, 4), listed by car number. For this `summarizeParticipant` now also returns `timesMs` and `paxTimesMs` (counted runs' times, fastest first). A class group ranks on PAX time if any member has a PAX class (rm looked at whichever member sorted first). All `:` are removed from class names for the group key (rm removed the first). FUN drivers are ranked in their own class and get class points, as in rm; leaving FUN out of season points is Phase 7. Drivers without a time get 0 for rank, gaps and points (rm kept stale gaps and PAX points). Checked against rm's stored places, gaps and points in all five golden fixtures (`KNOWN_DIFFERENCES.md`).
+
 ### P4A.4 — Event stats and full pipeline
 `stats.js`, `event.js`, `snapshot.js`. **Tests:** TTOD categories; `scoreEvent` is deterministic (same input → identical output, including order); `diffResults`.
 
@@ -130,7 +132,7 @@ The full pipeline, used for every change:
 - [ ] `tsc` strict mode is clean for this folder.
 
 ## Open questions
-1. **Tie-break rule.** Is "same rank, then second-best time" right for Chris's clubs, or do they use something else (for example earliest run)?
+1. ~~**Tie-break rule.**~~ Answered 2026-12-07: SCCA rule, next-best time breaks ties (see P4A.3 As built).
 2. **Rounding.** We truncate PAX to the millisecond (rm's main behaviour). Some series round. Confirm truncation. *Evidence (2026-12): in a real club backup, all 18,000 stored PAX times are truncated, never rounded up; the only differences are float errors where rm landed 1 ms low.*
 3. **Multi-heat methods** (P4A.6): needed?
 4. Can Chris provide backup zips or exports from 3–5 real events with known-correct printed results? *Partly answered: five events from a 2015 club backup are in the golden fixtures. Printed results to confirm them are still welcome.*
