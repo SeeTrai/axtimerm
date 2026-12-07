@@ -20,4 +20,23 @@
  * }} RunInput
  */
 
+/**
+ * Event settings the engine needs. `maxRuns` 0 means no limit. Only `timeCalc: 'best'` exists so
+ * far; the multi-heat methods are P4A.6, only if wanted.
+ * @typedef {{ conePenaltyMs: number, maxRuns: number, timeCalc?: 'best' }} EventRules
+ */
+
+/**
+ * A driver's totals from their runs (participants' cached columns in data-model.md).
+ * @typedef {{
+ *   totalRuns: number,
+ *   countedRuns: number,
+ *   totalCones: number,
+ *   totalDnfs: number,
+ *   totalReruns: number,
+ *   bestMs: number,
+ *   bestPaxMs: number,
+ * }} ParticipantSummary
+ */
+
 export {};

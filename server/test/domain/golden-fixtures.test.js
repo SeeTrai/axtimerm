@@ -11,7 +11,7 @@ const dir = new URL('../fixtures/golden/', import.meta.url);
 const names = readdirSync(dir)
   .filter((f) => /^rm-real-\d+\.json$/.test(f))
   .sort();
-/** @type {{ fixture: string, run: string, field: string, rm: number, new: number, reason: string }[]} */
+/** @type {{ fixture: string, run?: string, participant?: string, field: string, rm: number, new: number, reason: string }[]} */
 const known = JSON.parse(readFileSync(new URL('known-differences.json', dir), 'utf8'));
 const PENALTIES = new Set(['', 'dnf', 'off', 'rerun']);
 
@@ -85,7 +85,7 @@ for (const name of names) {
     }
     // Both ways: a new difference fails, and so does a listed one that no longer happens.
     const listed = known
-      .filter((k) => k.fixture === fixture.fixture)
+      .filter((k) => k.fixture === fixture.fixture && k.run)
       .map(({ run, field, rm, new: next }) => ({ run, field, rm, new: next }));
     assert.deepEqual(found, listed);
   });

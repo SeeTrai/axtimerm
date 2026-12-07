@@ -97,6 +97,8 @@ The full pipeline, used for every change:
 ### P4A.2 — Participant summary
 `participant.js`. **Tests:** clean runs, all-DNF driver, a rerun that becomes the best run, max runs with DNFs using up runs, totals.
 
+**As built:** `summarizeParticipant({ paxIndexE4 }, runs, { conePenaltyMs, maxRuns })` scores the runs itself, so callers pass raw runs. `countedRuns` in the summary is the number of runs used (finished, not reruns), which is what rm's `totalCountedRuns` held and showed next to each driver, and what the `counted_runs` column stores; the runs eligible for best time are `countedRuns()` in `runs.js`. `totalDnfs` counts DNF only (rm kept no off-course total). Queued runs are left out of every total. The rule-object field is `conePenaltyMs` (not `coneP`), matching `scoreRun`. It is checked against rm's stored totals for every driver in the five golden fixtures; the few differences (stale stored results, and rm's inflated rerun counter) are listed in `KNOWN_DIFFERENCES.md`.
+
 ### P4A.3 — Rankings and points
 `rankings.js`: overall, PAX, class, with both points methods and the tie rule. **Tests:** grouping by PAX class vs class name; FUN exclusion; `:` removal; ties; no-time drivers; points table shorter than the field (falls back to minimum points); besttimediffpct precision.
 
