@@ -68,6 +68,16 @@ const offline = computed(() => status.value !== 'connected');
 /** @type {(() => void)[]} */
 let leaves = [];
 let joined = 0;
+/**
+ * While "Show all runs" is fetching, the runs the stream changed or removed meanwhile: the fetched
+ * copies of those are older and must not replace them.
+ * @type {{ touched: Set<number> } | null}
+ */
+let historyLoad = null;
+/** @type {ReturnType<typeof setInterval> | null} */
+let eventTimer = null;
+/** Session and run group change from other screens; look again this often. */
+const EVENT_REFRESH_MS = 30_000;
 
 function leaveAll() {
   for (const leave of leaves) leave();
@@ -97,10 +107,17 @@ watch(
       }),
       joinStream(eventId, 'runs', EVENTS.RUNS_INIT, RUNS_MESSAGES, {
         onInit: (s) => {
-          // A resync replaces the recent runs; a full list asked for stays, updated below.
-          runs.value = showAll.value ? upsertRuns(runs.value, s.items) : sortRuns(s.items);
+          // A (re)sync may have missed removals, so it replaces everything and goes back to the
+          // recent runs; "Show all runs" loads the history again.
+          historyLoad = null;
+          showAll.value = false;
+          runs.value = sortRuns(s.items);
+          // Session and run group too: nothing pushes their changes.
+          refreshEvent();
         },
         onMessage: (name, m) => {
+          const ids = name === EVENTS.RUNS_REMOVE ? m.ids : m.items.map((/** @type {RunItem} */ r) => r.id);
+          for (const id of ids) historyLoad?.touched.add(id);
           runs.value =
             name === EVENTS.RUNS_REMOVE ? removeRuns(runs.value, m.ids) : upsertRuns(runs.value, m.items);
         },
@@ -128,10 +145,24 @@ watch(
   },
   { immediate: true },
 );
+eventTimer = setInterval(refreshEvent, EVENT_REFRESH_MS);
 onBeforeUnmount(() => {
   joined++;
+  historyLoad = null;
   leaveAll();
+  if (eventTimer) clearInterval(eventTimer);
 });
+
+async function refreshEvent() {
+  const current = event.value;
+  if (!current) return;
+  try {
+    const { event: got } = await eventsApi.getEvent(current.id);
+    if (event.value?.id === got.id) event.value = got;
+  } catch {
+    // Keep what is shown; the next refresh tries again.
+  }
+}
 
 /** @param {Map<number, number>} base @param {{ id: number, countedRuns?: number }[]} items */
 function countedOf(base, items) {
@@ -198,16 +229,44 @@ async function run(write, done) {
 
 // --- Show all runs --------------------------------------------------------------------------
 
+const loadingAll = ref(false);
+/** Page size for the history; the API takes up to 1,000. */
+const HISTORY_PAGE = 1000;
+
 async function loadAllRuns() {
   const current = event.value;
-  if (!current) return;
+  if (!current || historyLoad) return;
+  const load = { touched: new Set() };
+  historyLoad = load;
+  loadingAll.value = true;
   try {
-    const { items } = await timingApi.listRuns(current.id, { status: 'F' });
-    if (event.value?.id !== current.id) return;
+    /** @type {RunItem[]} */
+    const all = [];
+    let total = Number.POSITIVE_INFINITY;
+    while (all.length < total) {
+      const page = await timingApi.listRuns(current.id, {
+        status: 'F',
+        limit: HISTORY_PAGE,
+        offset: all.length,
+      });
+      if (historyLoad !== load) return;
+      total = page.total;
+      all.push(...page.items);
+      if (page.items.length === 0) break;
+    }
+    // Runs the stream changed or removed while this was loading keep the stream's version.
+    runs.value = upsertRuns(
+      runs.value,
+      all.filter((r) => !load.touched.has(r.id)),
+    );
     showAll.value = true;
-    runs.value = upsertRuns(runs.value, items);
   } catch (err) {
     toasts.error(err);
+  } finally {
+    if (historyLoad === load) {
+      historyLoad = null;
+      loadingAll.value = false;
+    }
   }
 }
 
@@ -323,14 +382,15 @@ function openFinish(item) {
     id: item.id,
     status: 'Q',
     rawMs: 0,
-    cones: 0,
-    penalty: '',
+    // Cones and a penalty can be called in before the car finishes.
+    cones: item.cones ?? 0,
+    penalty: item.penalty ?? '',
     participantId: item.participantId,
     label: 'Finish this car now',
   };
   editForm.time = '';
-  editForm.cones = 0;
-  editForm.penalty = '';
+  editForm.cones = item.cones ?? 0;
+  editForm.penalty = item.penalty ?? '';
   showEdit();
 }
 async function showEdit() {
@@ -617,7 +677,7 @@ async function courseAction(action) {
           </table>
           </div>
           <p v-if="runs.length === 0" class="muted">No finished runs yet.</p>
-          <button v-if="!showAll && runs.length > 0" class="btn" type="button" @click="loadAllRuns">Show all runs</button>
+          <button v-if="!showAll && runs.length > 0" class="btn" type="button" :disabled="loadingAll" @click="loadAllRuns">{{ loadingAll ? 'Loading…' : 'Show all runs' }}</button>
         </section>
       </div>
 

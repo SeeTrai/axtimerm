@@ -131,6 +131,22 @@ test('editBody sends only what changed, and needs a time or penalty for a queued
     ok: true,
     body: { penalty: 'dnf' },
   });
+  // A queued car that already has a DNF and cones (called in before the finish).
+  const called = {
+    status: /** @type {const} */ ('Q'),
+    rawMs: 0,
+    cones: 2,
+    penalty: /** @type {const} */ ('dnf'),
+  };
+  assert.deepEqual(editBody(called, { time: '', cones: 2, penalty: 'dnf' }), {
+    ok: true,
+    body: { penalty: 'dnf' },
+  });
+  assert.deepEqual(editBody(called, { time: '', cones: 3, penalty: '' }).ok, false);
+  assert.deepEqual(editBody(called, { time: '47', cones: 1, penalty: '' }), {
+    ok: true,
+    body: { rawMs: 47000, cones: 1, penalty: '' },
+  });
   assert.deepEqual(editBody(queued, { time: '50.25', cones: 0, penalty: '' }), {
     ok: true,
     body: { rawMs: 50250 },

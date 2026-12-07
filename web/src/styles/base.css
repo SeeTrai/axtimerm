@@ -110,13 +110,13 @@ a {
   }
 }
 
+.layout-main:focus {
+  outline: none;
+}
+
 /* Laptop consoles (the Time Keeper, P4B.5) use the whole width for their columns. */
 .layout-operator .layout-main:has(.wide-console) {
   max-width: 96rem;
-}
-
-.layout-main:focus {
-  outline: none;
 }
 
 /* A label sheet (Printables, P3.8) lines up with the label stock only if nothing but the page

@@ -152,6 +152,9 @@ export function editBody(run, form) {
   }
   if (form.cones !== run.cones) body.cones = form.cones;
   if (form.penalty !== run.penalty) body.penalty = form.penalty;
+  // Finishing a queued car with a penalty it already has (a DNF called in before the finish)
+  // still has to send it: the penalty is what finishes the car.
+  if (run.status === 'Q' && body.rawMs === undefined && form.penalty) body.penalty = form.penalty;
   if (run.status === 'Q' && body.rawMs === undefined && !body.penalty) {
     return { ok: false, message: 'Type a time or choose a penalty to finish this car' };
   }
