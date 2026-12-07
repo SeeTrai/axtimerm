@@ -103,4 +103,10 @@ const club = useCurrentClub();
     display: block;
   }
 }
+/* Printed pages (PIN cards, printables) show only their own content. */
+@media print {
+  .app-header {
+    display: none;
+  }
+}
 </style>

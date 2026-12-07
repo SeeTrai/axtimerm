@@ -2,7 +2,7 @@
 <!-- The registration table (phase-03 P3.3): find a member or add a new driver, then fix numbers,
      classes, run groups and payment inline. Changes from other tablets arrive live. -->
 <script setup>
-import { Layers, Pencil, Search, Trash2, Upload, UserPlus } from '@lucide/vue';
+import { Layers, Pencil, Printer, Search, Trash2, Upload, UserPlus } from '@lucide/vue';
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { ApiError } from '../../api/client.js';
@@ -12,6 +12,8 @@ import * as seasonsApi from '../../api/seasons.js';
 import AppDialog from '../../components/AppDialog.vue';
 import EmptyState from '../../components/EmptyState.vue';
 import PageHeader from '../../components/PageHeader.vue';
+import { labelTab } from '../../labelTab.js';
+import { labelUrl } from '../../printables.js';
 import { EVENTS } from '../../realtime/socket.js';
 import { joinStream } from '../../realtime/stream.js';
 import {
@@ -224,7 +226,8 @@ function startEdit(entry) {
   dialogOpen.value = true;
 }
 
-async function save() {
+/** @param {{ printLabel?: boolean }} [options] */
+async function save({ printLabel = false } = {}) {
   const current = event.value;
   if (!current) return;
   const isNew = editing.value === null;
@@ -234,6 +237,8 @@ async function save() {
     formError.value = 'Please check the highlighted fields';
     return;
   }
+  // RG-07 "Save and print label" (P3.8).
+  const tab = printLabel ? labelTab() : null;
   busy.value = true;
   formError.value = '';
   try {
@@ -244,11 +249,13 @@ async function save() {
       items.value = upsertEntry(items.value, participant);
     });
     dialogOpen.value = false;
+    tab?.show(labelUrl(String(route.params.clubShort), current.id, participant.id));
     toasts.success(
       `${isNew ? 'Registered' : 'Saved'} ${participant.firstName} ${participant.lastName}, car ${participant.carNumber}`,
     );
     if (isNew) memberQuery.value = '';
   } catch (err) {
+    tab?.cancel();
     if (err instanceof ApiError && err.fields) fields.value = err.fields;
     formError.value = err instanceof Error ? err.message : String(err);
   } finally {
@@ -327,6 +334,9 @@ const summary = computed(() => {
     <template v-else>
       <PageHeader title="Registration" :description="summary">
         <template #actions>
+          <RouterLink class="btn" :to="`/c/${route.params.clubShort}/events/${event.id}/print`">
+            <Printer :size="18" aria-hidden="true" /> Print
+          </RouterLink>
           <RouterLink class="btn" :to="`/c/${route.params.clubShort}/events/${event.id}/registration/import`">
             <Upload :size="18" aria-hidden="true" /> Import
           </RouterLink>
@@ -462,7 +472,7 @@ const summary = computed(() => {
       </div>
 
       <AppDialog v-model:open="dialogOpen" :title="dialogTitle">
-        <form class="form wide" novalidate @submit.prevent="save">
+        <form class="form wide" novalidate @submit.prevent="save()">
           <p v-if="formError" class="alert" role="alert">{{ formError }}</p>
           <EntryForm
             v-if="dialogOpen"
@@ -477,6 +487,9 @@ const summary = computed(() => {
           />
           <div class="form-actions">
             <button class="btn" type="button" @click="dialogOpen = false">Cancel</button>
+            <button class="btn" type="button" :disabled="busy" @click="save({ printLabel: true })">
+              <Printer :size="18" aria-hidden="true" /> {{ editing ? 'Save' : 'Register' }} &amp; print label
+            </button>
             <button class="btn btn-primary" type="submit" :disabled="busy">
               {{ editing ? 'Save' : 'Register' }}
             </button>

@@ -108,4 +108,10 @@ const items = computed(() => (club.value ? clubNav(club.value, auth.can) : []));
     justify-content: flex-start;
   }
 }
+/* Printed pages (PIN cards, printables) show only their own content. */
+@media print {
+  .club-nav {
+    display: none;
+  }
+}
 </style>

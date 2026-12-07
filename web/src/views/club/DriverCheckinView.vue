@@ -3,7 +3,7 @@
      them in and mark them paid with one tap, or open the check-in sheet to fix what changed since
      registration. Changes from other phones arrive live. -->
 <script setup>
-import { Search } from '@lucide/vue';
+import { Printer, Search } from '@lucide/vue';
 import { computed, reactive, ref, watch } from 'vue';
 import { ApiError } from '../../api/client.js';
 import * as participantsApi from '../../api/participants.js';
@@ -14,6 +14,8 @@ import EmptyState from '../../components/EmptyState.vue';
 import PageHeader from '../../components/PageHeader.vue';
 import SelectField from '../../components/SelectField.vue';
 import { useEventEntries } from '../../composables/useEventEntries.js';
+import { labelTab } from '../../labelTab.js';
+import { labelUrl } from '../../printables.js';
 import { entryCarText, fromCheckinForm, searchEntries, toEntryForm } from '../../registration.js';
 import { useToastsStore } from '../../stores/toasts.js';
 import { stationBoard } from '../../workers.js';
@@ -155,8 +157,8 @@ async function openSheet(entry) {
   }
 }
 
-/** @param {{ checkIn: boolean }} options */
-async function save({ checkIn }) {
+/** @param {{ checkIn: boolean, printLabel?: boolean }} options */
+async function save({ checkIn, printLabel = false }) {
   const entry = editing.value;
   if (!entry) return;
   const { body, errors } = fromCheckinForm(draft);
@@ -165,6 +167,7 @@ async function save({ checkIn }) {
     formError.value = 'Please check the highlighted fields';
     return;
   }
+  const tab = printLabel ? labelTab() : null;
   busy.value = true;
   formError.value = '';
   try {
@@ -187,10 +190,12 @@ async function save({ checkIn }) {
     // unchecked the driver since. Checking in twice is harmless.
     if (checkIn) applyResult(await participantsApi.setCheckedIn(entry.id, true));
     sheetOpen.value = false;
+    tab?.show(labelUrl(String(club.value?.shortName ?? ''), entry.eventId, entry.id));
     toasts.success(
       `${checkIn ? 'Checked in' : 'Saved'} ${entry.firstName} ${entry.lastName}, car ${String(body.carNumber ?? entry.carNumber)}`,
     );
   } catch (err) {
+    tab?.cancel();
     if (err instanceof ApiError && err.fields) fields.value = err.fields;
     formError.value = err instanceof Error ? err.message : String(err);
   } finally {
@@ -290,6 +295,9 @@ async function save({ checkIn }) {
           <div class="form-actions">
             <button class="btn" type="button" @click="sheetOpen = false">Cancel</button>
             <button class="btn" type="button" :disabled="busy" @click="save({ checkIn: false })">Save</button>
+            <button class="btn" type="button" :disabled="busy" @click="save({ checkIn: true, printLabel: true })">
+              <Printer :size="18" aria-hidden="true" /> Check in &amp; print label
+            </button>
             <button class="btn btn-primary" type="submit" :disabled="busy">Save &amp; check in</button>
           </div>
         </form>

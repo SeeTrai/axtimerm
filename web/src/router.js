@@ -73,6 +73,12 @@ export const routes = [
     meta: { layout: 'admin', title: 'Run groups by class', permission: 'registration.manage' },
   },
   {
+    path: '/c/:clubShort/events/:id(\\d+)/print',
+    name: 'event-print',
+    component: () => import('./views/club/PrintablesView.vue'),
+    meta: { layout: 'admin', title: 'Printables', permission: 'checkin.drivers' },
+  },
+  {
     path: '/c/:clubShort/events/:id(\\d+)/pins',
     name: 'event-pins',
     component: () => import('./views/club/WorkerPinsView.vue'),

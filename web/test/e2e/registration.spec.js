@@ -90,7 +90,7 @@ test('register drivers, edit them inline, and see changes live on a second scree
   await expect(dialog.getByLabel('Car number')).toHaveValue('41');
   await expect(dialog.getByLabel('Class', { exact: true })).toHaveValue('STR');
   await expect(dialog.getByLabel('Make')).toHaveValue('Mazda');
-  await dialog.getByRole('button', { name: 'Register' }).click();
+  await dialog.getByRole('button', { name: 'Register', exact: true }).click();
   await expect(page.getByTestId('toasts')).toContainText(`Registered Mia ${last}, car 41`);
   // The search clears for the next driver; searching again shows the member as registered.
   await expect(page.getByLabel('Find a member to register')).toHaveValue('');
@@ -107,10 +107,10 @@ test('register drivers, edit them inline, and see changes live on a second scree
   await newDialog.getByLabel('Class', { exact: true }).selectOption('SS');
   await expect(newDialog.getByText(`Already used by Mia ${last} (STR)`)).toBeVisible();
   await newDialog.getByLabel('Rookie').check();
-  await newDialog.getByRole('button', { name: 'Register' }).click();
+  await newDialog.getByRole('button', { name: 'Register', exact: true }).click();
   await expect(newDialog.getByRole('alert')).toContainText('Car 41 is already registered');
   await newDialog.getByLabel('Car number').fill('7');
-  await newDialog.getByRole('button', { name: 'Register' }).click();
+  await newDialog.getByRole('button', { name: 'Register', exact: true }).click();
   await expect(page.getByTestId('toasts')).toContainText(`Registered Noah ${last}, car 7`);
   await expect(page.locator('tr[data-car="7"]')).toContainText('Rookie');
   await expect(other.locator('tr[data-car="7"]')).toBeVisible();
@@ -134,7 +134,7 @@ test('register drivers, edit them inline, and see changes live on a second scree
   await page.getByRole('button', { name: 'Edit car 7' }).click();
   const edit = page.getByRole('dialog', { name: `Edit Noah ${last}` });
   await edit.getByLabel('Worker role').fill('Corner 3');
-  await edit.getByRole('button', { name: 'Save' }).click();
+  await edit.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(other.locator('tr[data-car="7"]')).toContainText('Corner 3');
   await page.getByRole('button', { name: 'Remove car 7' }).click();
   await page

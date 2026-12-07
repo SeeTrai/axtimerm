@@ -114,12 +114,11 @@ a {
   outline: none;
 }
 
-/* Printing (PIN cards now, printables in P3.8): only the page's own content. */
+/* A label sheet (Printables, P3.8) lines up with the label stock only if nothing but the page
+   margins sits around the grid. */
 @media print {
-  .app-header,
-  .club-nav,
-  .skip-link,
-  .toast-host {
-    display: none;
+  .layout-main:has(.label-page.sheet) {
+    max-width: none;
+    padding: 0;
   }
 }
