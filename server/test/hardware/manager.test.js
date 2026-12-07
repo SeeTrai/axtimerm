@@ -323,3 +323,69 @@ test('a replay of a derived capture finishes the queued runs in a real event', a
     [45123, 46874, 44012, 51230, 47999, 43567, 49001, 45500, 46250, 44444],
   );
 });
+
+test('three cars on course, one a DNF: the replay times all three and the DNF never counts', async (t) => {
+  const now = 1_750_000_000_000;
+  const clock = () => now;
+  const db = testDb(t, { clock });
+  const club = aClub(db);
+  const season = aSeason(db, club.id);
+  const event = anEvent(db, { clubId: club.id, seasonId: season.id }, { numberOfSplits: 1 });
+  eventsRepo(db).setLive(event.id);
+  const timing = createTimingService({ db, clock });
+  const who = { actor: 'queuer' };
+  const drivers = [];
+  for (const car of ['1', '2', '3']) {
+    const id = aParticipant(db, event.id, { carNumber: car });
+    drivers.push(id);
+    assert.equal(
+      timing.apply(event.id, 'queueAdd', { participantId: id, session: 1 }, who).ok,
+      true,
+    );
+  }
+  const timers = fakeTimers();
+  const manager = createHardwareManager({
+    timing,
+    getLiveEvent: () => eventsRepo(db).getLive(),
+    settings: settingsRepo(db),
+    clock,
+    setTimer: timers.setTimer,
+    clearTimer: timers.clearTimer,
+  });
+  const file = new URL(
+    '../fixtures/hardware/jacircuits-chrono/derived-three-cars-on-course.axtcap',
+    import.meta.url,
+  );
+  const done = manager.replay(parseCapture(readFileSync(file, 'utf8')), {
+    name: 'three-cars',
+    speed: 'instant',
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  while (timers.pending.length > 0) await timers.fire();
+  await done;
+
+  const byRun = () =>
+    runsRepo(db)
+      .listByEvent(event.id)
+      .sort((a, b) => a.runNumber - b.runNumber);
+  assert.deepEqual(
+    byRun().map((r) => [r.participantId, r.rawMs, r.splits]),
+    [
+      [drivers[0], 46000, [21000]],
+      [drivers[1], 46500, [22500]],
+      [drivers[2], 46200, [22000]],
+    ],
+  );
+  // The Time Keeper marks car 2's run a DNF: it keeps its time but has no best.
+  const dnfRun = byRun()[1];
+  assert.equal(
+    timing.apply(event.id, 'quickChange', { runId: dnfRun.id, penalty: 'dnf' }, who).ok,
+    true,
+  );
+  const results = timing.snapshots.results(event.id).items;
+  const second = results.find((/** @type {any} */ p) => p.id === drivers[1]);
+  const first = results.find((/** @type {any} */ p) => p.id === drivers[0]);
+  assert.equal(byRun()[1].penalty, 'dnf');
+  assert.ok(!second.bestMs, JSON.stringify(second));
+  assert.equal(first.bestMs, 46000);
+});
