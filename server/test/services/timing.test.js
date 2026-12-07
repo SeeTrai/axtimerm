@@ -269,11 +269,16 @@ test('a restart rebuilds the cars on course from the stored timer events', (t) =
 test('two connections queuing one after the other never lose a car', (t) => {
   const { db, event, timing, who, ok } = setup(t);
   const other = openDatabase(db.path, { clock: db.clock });
-  t.after(() => other.close());
-  const second = createTimingService({ db: other });
-  ok(timing.apply(event.id, 'queueAdd', { carNumber: '1', session: 1 }, who));
-  ok(second.apply(event.id, 'queueAdd', { carNumber: '2', session: 1 }, who));
-  ok(timing.apply(event.id, 'queueAdd', { carNumber: '3', session: 1 }, who));
+  // Closed here, not in t.after: the temp-db cleanup runs first and Windows can't delete a
+  // database file that is still open.
+  try {
+    const second = createTimingService({ db: other });
+    ok(timing.apply(event.id, 'queueAdd', { carNumber: '1', session: 1 }, who));
+    ok(second.apply(event.id, 'queueAdd', { carNumber: '2', session: 1 }, who));
+    ok(timing.apply(event.id, 'queueAdd', { carNumber: '3', session: 1 }, who));
+  } finally {
+    other.close();
+  }
   assert.deepEqual(
     runRows(db, event.id).map((r) => r[1]),
     [1, 2, 3],
