@@ -98,7 +98,7 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 | RG-07 | Save and print label | P3.8 | Partial: labels planned; one-click from the form not stated |
 | RG-08 | Delete registration (confirm) | P3.3 | Planned (blocked once runs exist unless forced) |
 | RG-09 | Car number unique per event, or per class when set | P3.3 | Planned |
-| RG-10 | Run group auto-picked from class assignment | P3.5 | Planned |
+| RG-10 | Run group auto-picked from class assignment | P3.3, P3.5 | Done |
 | RG-11 | Sort by car #, name, run group | P3.3 | Partial: not stated |
 | RG-12 | Filters: checked in/not, paid/not, teched/not, each run group, clear | P3.3 | Partial: plan lists unpaid, not checked in, by run group; add teched and the positive filters |
 | RG-13 | Type-ahead search and count | P3.3 | Planned |
@@ -180,7 +180,7 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 | EA-05 | Worker stations selection | `newevent.jade` | P3.2, P3.7 | Planned |
 | EA-06 | Delete event with confirmation | `deleteevent_confirm.jade` | P3.1 | PR #23 |
 | EA-07 | Course map upload (JPG/PNG/PDF) | `coursemap_upload.jade` | P3.1 | PR #23 (API); UI Planned |
-| EA-08 | Assign run groups by class, shift-select, apply to existing yes/no | `event_rungroupbyclass.jade` | P3.5 | Planned |
+| EA-08 | Assign run groups by class, shift-select, apply to existing yes/no | `event_rungroupbyclass.jade` | P3.5 | Done (picker per class plus "whole PAX class"; Save vs Save and move drivers) |
 | EA-09 | Raw times list linked to runs | `eventtimes.jade` | P4B.8 | Planned |
 | EA-10 | Run detail: change driver, change time/cones, delete | `run.jade`, `runs.jade` | P4B.8 | Planned |
 | EA-11 | Recalculate event | `/api/event/:eid/recalcEvent` | P4B.3 | Planned |

@@ -54,6 +54,41 @@ export function runGroupsRepo(db) {
     },
 
     /**
+     * The event's class → run group assignments (P3.5), by class name.
+     * @param {number} eventId
+     * @returns {{ className: string, runGroupId: number }[]}
+     */
+    listClassGroups(eventId) {
+      return db
+        .prepare(
+          `SELECT class_name, run_group_id FROM event_class_run_groups
+           WHERE event_id = ? ORDER BY class_name COLLATE NOCASE`,
+        )
+        .all(eventId)
+        .map((row) => ({
+          className: String(row.class_name),
+          runGroupId: Number(row.run_group_id),
+        }));
+    },
+
+    /**
+     * Replace the event's class → run group assignments. Classes left out have none.
+     * @param {number} eventId
+     * @param {readonly { className: string, runGroupId: number }[]} items
+     * @returns {{ className: string, runGroupId: number }[]}
+     */
+    replaceClassGroups(eventId, items) {
+      return db.transaction(() => {
+        db.prepare('DELETE FROM event_class_run_groups WHERE event_id = ?').run(eventId);
+        const insert = db.prepare(
+          'INSERT INTO event_class_run_groups (event_id, class_name, run_group_id) VALUES (?, ?, ?)',
+        );
+        for (const item of items) insert.run(eventId, item.className, item.runGroupId);
+        return this.listClassGroups(eventId);
+      });
+    },
+
+    /**
      * Replace the event's run groups with this list, in this order. Groups that keep their `id`
      * are updated in place, so drivers already in them stay there; groups left out are deleted
      * (their drivers end up with no run group).

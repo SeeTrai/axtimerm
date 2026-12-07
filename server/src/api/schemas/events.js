@@ -109,3 +109,25 @@ export const SessionSchema = v.object({
 export const ListEventsQuerySchema = v.object({
   seasonId: v.optional(v.pipe(v.string(), v.toNumber('Choose a season'), v.integer())),
 });
+
+export const ClassRunGroupsSchema = v.object({
+  items: v.pipe(
+    v.array(
+      v.object({
+        className: v.pipe(
+          v.string('Choose a class'),
+          v.trim(),
+          v.minLength(1, 'Choose a class'),
+          v.maxLength(20, 'Use at most 20 characters'),
+        ),
+        runGroupId: v.pipe(v.number('Choose a run group'), v.integer('Choose a run group')),
+      }),
+      'List the classes',
+    ),
+    v.maxLength(300, 'Use at most 300 classes'),
+    v.check(
+      (items) => new Set(items.map((i) => i.className.toLowerCase())).size === items.length,
+      'Each class can only have one run group',
+    ),
+  ),
+});

@@ -83,3 +83,31 @@ export const deleteCourseMap = (id) => del(`/events/${id}/course-map`);
 
 /** Where the course map is served (a plain link opens it). */
 export const courseMapUrl = (/** @type {number} */ id) => `/api/v1/events/${id}/course-map`;
+
+/**
+ * Run groups by class (P3.5).
+ * @typedef {object} ClassRunGroups
+ * @property {{ className: string, runGroupId: number }[]} items
+ * @property {RunGroup[]} runGroups
+ * @property {{ name: string, paxClass: string }[]} classes The season's classes.
+ * @property {{ byClass: Record<string, number>, byGroup: Record<string, number> }} counts
+ */
+
+/** @param {number} id @returns {Promise<ClassRunGroups>} */
+export const getClassRunGroups = (id) => get(`/events/${id}/class-run-groups`);
+
+/**
+ * @param {number} id
+ * @param {{ className: string, runGroupId: number }[]} items
+ * @returns {Promise<ClassRunGroups>}
+ */
+export const saveClassRunGroups = (id, items) => put(`/events/${id}/class-run-groups`, { items });
+
+/**
+ * Save the assignments and move registered drivers into their class's run group, in one step.
+ * @param {number} id
+ * @param {{ className: string, runGroupId: number }[]} items
+ * @returns {Promise<ClassRunGroups & { changed: number }>}
+ */
+export const applyClassRunGroups = (id, items) =>
+  post(`/events/${id}/class-run-groups/apply`, { items });

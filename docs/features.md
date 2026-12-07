@@ -409,4 +409,5 @@ RM 3 is a rebuild of RM on current technology. It aims to keep every feature abo
 - **Cloud backup is gone.** Backups are local files (with automatic daily backups), which you can copy anywhere.
 - **Online results come later.** Posting results online returns with a new live results service. Until then, RM 3 can export a single self-contained HTML results page to email or put on your website.
 - **Themes for outdoor use.** Every screen can switch between themes, including a high-contrast one for phones, tablets and laptops in direct sun. The switch is one tap away on every screen and each device remembers its choice. (RM 2.3 only had a dark/light switch on the timer display.)
+- **Run groups by class.** Each class has its own run group picker, with a shortcut to set a whole PAX class at once and live counts per group (with the counts after moving), instead of click and shift-click. Classes can be left without a group. "Save and move drivers" only moves drivers in classes that have a group; others keep the group they were given by hand (RM 2.3 cleared it).
 - **Debug timer removed.** Hardware is tested with recorded timing files instead.
