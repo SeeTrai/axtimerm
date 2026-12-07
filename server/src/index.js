@@ -80,6 +80,7 @@ export async function startServer({ env = process.env, cwd = process.cwd(), stdo
   const app = createApp({
     log,
     hub,
+    timing,
     version: VERSION,
     getDbInfo: () => ({ path: dbPath, schemaVersion }),
     db: openDb,

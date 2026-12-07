@@ -72,6 +72,42 @@ test('saveChanges inserts runs with their cone hits and maps temporary ids', (t)
   assert.deepEqual([stored[1].status, stored[1].finishedAt], ['Q', null]);
 });
 
+test('listPage pages and filters in SQL and reads only the page’s cone hits', (t) => {
+  const { db, event, driver } = setup(t);
+  const runs = runsRepo(db);
+  const hit = (/** @type {number} */ station) => ({ cones: 1, coneHits: [{ station, cones: 1 }] });
+  const ids = runs.saveChanges(event.id, {
+    inserted: [
+      row(-1, driver, 1, event.id, hit(1)),
+      row(-2, driver, 2, event.id, hit(2)),
+      row(-3, driver, 3, event.id, hit(3)),
+      row(-4, driver, 4, event.id, { status: 'Q', rawMs: 0, finishedAt: null }),
+    ],
+    updated: [],
+    deleted: [],
+  });
+  const page = runs.listPage(event.id, { limit: 2, offset: 1 });
+  assert.equal(page.total, 4);
+  assert.deepEqual(
+    page.items.map((r) => r.id),
+    [ids.get(-2), ids.get(-3)],
+  );
+  assert.deepEqual(
+    page.items.map((r) => r.coneHits),
+    [[{ station: 2, cones: 1 }], [{ station: 3, cones: 1 }]],
+  );
+  const queued = runs.listPage(event.id, { status: 'Q', limit: 10, offset: 0 });
+  assert.equal(queued.total, 1);
+  assert.deepEqual(
+    queued.items.map((r) => r.id),
+    [ids.get(-4)],
+  );
+  assert.deepEqual(runs.listPage(event.id, { status: 'F', limit: 10, offset: 5 }), {
+    items: [],
+    total: 3,
+  });
+});
+
 test('saveChanges can swap and shift run numbers despite the unique index', (t) => {
   const { db, event, driver } = setup(t);
   const runs = runsRepo(db);

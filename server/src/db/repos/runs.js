@@ -92,6 +92,59 @@ export function runsRepo(db) {
     },
 
     /**
+     * One page of an event's runs in run order, optionally only queued or finished ones, with the
+     * total that match. Paged in SQL, and cone hits read only for the page, so a public list
+     * request doesn't read the whole event.
+     * @param {number} eventId
+     * @param {{ status?: 'Q' | 'F', limit: number, offset: number }} page
+     * @returns {{ items: Run[], total: number }}
+     */
+    listPage(eventId, { status, limit, offset }) {
+      const where = 'event_id = ? AND (? IS NULL OR status = ?)';
+      const filter = [eventId, status ?? null, status ?? null];
+      const total = Number(
+        db.prepare(`SELECT COUNT(*) AS n FROM runs WHERE ${where}`).get(...filter)?.n ?? 0,
+      );
+      const pageSql = `SELECT id FROM runs WHERE ${where} ORDER BY run_number LIMIT ? OFFSET ?`;
+      const rows = db
+        .prepare(
+          `SELECT id, event_id, ${COLUMNS.map(([, col]) => col).join(', ')} FROM runs
+           WHERE id IN (${pageSql}) ORDER BY run_number`,
+        )
+        .all(...filter, limit, offset);
+      /** @type {Map<number, import('../../domain/queue/state.js').ConeHit[]>} */
+      const hits = new Map();
+      const hitRows = db
+        .prepare(
+          `SELECT run_id, station, cones FROM run_cone_hits WHERE run_id IN (${pageSql})
+           ORDER BY run_id, station`,
+        )
+        .all(...filter, limit, offset);
+      for (const h of hitRows) {
+        const list = hits.get(Number(h.run_id)) ?? [];
+        list.push({ station: Number(h.station), cones: Number(h.cones) });
+        hits.set(Number(h.run_id), list);
+      }
+      return { items: rows.map((row) => toRun(row, hits.get(Number(row.id)) ?? [])), total };
+    },
+
+    /**
+     * One run (without its cone hits), or null.
+     * @param {number} id
+     * @returns {{ id: number, eventId: number, status: 'Q' | 'F' } | null}
+     */
+    getById(id) {
+      const row = db.prepare('SELECT id, event_id, status FROM runs WHERE id = ?').get(id);
+      return row
+        ? {
+            id: Number(row.id),
+            eventId: Number(row.event_id),
+            status: /** @type {'Q' | 'F'} */ (row.status),
+          }
+        : null;
+    },
+
+    /**
      * Writes one operation's changes. Run numbers are unique per event and an operation can
      * shift many at once, so changed rows are first parked on negative numbers, then written.
      * Call inside the caller's transaction.
