@@ -1,0 +1,11 @@
+{"device":"jacircuits-chrono","baud":9600,"splits":0,"capturedAt":null,"derived":true,"source":"Derived from the device formats in rm 2.3.7 lib/hardwareEvents.js (conversion/rm-findings.md §4). Not captured from a real timer.","scenario":"disconnect-and-replug","notes":"Car A runs. Car B starts, then the timer cable is unplugged (byte 248) and plugged back in. The server has forgotten B, so B finishing is a finish without a start. Car C then runs normally."}
+{"t":0,"b":"QTQwMDAwMA0K"}
+{"t":45000,"b":"QjQ0NTAwMA0K"}
+{"t":45005,"b":"gDAwMDU0MA0K"}
+{"t":60000,"b":"QTQ2MDAwMA0K"}
+{"t":70000,"b":"+A=="}
+{"t":105000,"b":"QjUwNTAwMA0K"}
+{"t":105005,"b":"gDAwMDU0MA0K"}
+{"t":120000,"b":"QTUyMDAwMA0K"}
+{"t":166000,"b":"QjU2NjAwMA0K"}
+{"t":166005,"b":"gDAwMDY0MA0K"}

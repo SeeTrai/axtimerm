@@ -1,6 +1,6 @@
 # Phase 5 — Timing hardware
 
-**Goal:** real timing hardware drives the event. All three rm interfaces are supported, each with tests built from real captured data, plus a replay mode so anyone can develop and demo without hardware.
+**Goal:** real timing hardware drives the event. All three rm interfaces are supported, each with tests built from timer data (derived from rm's formats until real captures exist, see P5.1), plus a replay mode so anyone can develop and demo without hardware.
 
 **Outcome you can demo:** plug a JaCircuits Chrono timer into a Pi → pick the port and interface on the Hardware page → trip start and finish → the queued car finishes on every phone. Then unplug everything and replay a recorded event file through the same path.
 
@@ -46,14 +46,15 @@ On a Pi the user running the app must be in the `dialout` group. The Hardware pa
 
 ## Chunks
 
-### P5.1 — Capture real data (Chris + hardware)
-Before writing parsers, record real streams from each device with a tiny standalone script (`scripts/capture-serial.js`, which uses serialport and writes `.axtcap`). For each device, capture:
-- a normal sequence of 10+ runs (with splits for Chrono, if Chris's setup uses them),
-- two cars on course at once,
-- the timer's reset-finish and reset-start buttons,
-- unplugging and replugging the sensor or the cable,
-- for TLink: battery messages, an error code followed by a duplicate start.
-Write down what physically happened next to each capture (the "truth"), since that becomes the test expectation. Store in `server/test/fixtures/hardware/<device>/`.
+### P5.1 — Derived timer data (real captures later)
+*Changed December 2026:* nobody on the project has a timer or a Pi 5 yet, so instead of recording real streams first, P5.1 builds **derived** fixtures from the device formats rm 2.3.7 expected (`lib/hardwareEvents.js`, summarized in [rm-findings.md](rm-findings.md) §4). Real captures move to the master plan's [to do on real hardware](00-master-plan.md#8-to-do-on-real-hardware) list and are added next to the derived files when someone has the hardware.
+
+- `server/test/fixtures/hardware/scenarios.js` describes each scenario: what the device sends and when, and the expected timer output ("truth") worked out by hand from the step times.
+- `scripts/derive-hardware-fixtures.js` writes `server/test/fixtures/hardware/<device>/derived-<scenario>.axtcap` and `.truth.json`. Both are marked `"derived": true` with a `source` saying they weren't captured; a test fails if they drift from `scenarios.js`.
+- Scenarios cover what the plan asked captures to cover: ten normal runs, two cars on course, one and two splits, reset start and reset finish, unplugging (byte 248, also mid-frame), clock wraparound, port noise and malformed frames, and for TLink battery levels, error codes and duplicate starts.
+- The [fixture README](../server/test/fixtures/hardware/README.md) lists the assumptions rm's code doesn't settle (what a real capture must confirm) and where the new timer deliberately differs from rm.
+
+When real captures arrive, record them with `scripts/capture-serial.js` (built in P5.4 with the recorder), write down what physically happened as a `.truth.json`, and store them without the `derived-` prefix. If one disagrees with a derived fixture, the capture wins: fix the code and the scenario, and drop the assumption.
 
 ### P5.2 — Framing and parsers
 `framing.js` and the three parsers. **Tests:** each fixture file fed in random chunk sizes (1 byte to whole file) produces the same messages; malformed frames are reported as warnings, never crash; `248` disconnect handling.
@@ -62,7 +63,7 @@ Write down what physically happened next to each capture (the "truth"), since th
 `timer.js`. **Tests:** from fixtures and synthetic cases — FIFO pairing with multiple cars on course, splits pairing and the "split tripped with no car on course" warning, wraparound at the clock limit, reset start and reset finish (the last start goes back to the front of the FIFO), TLink error then duplicate start ignored, configuration mismatch (event has 0 splits but split messages arrive → warning, matching rm's message).
 
 ### P5.4 — Port manager and replay
-`ports.js`, `manager.js`, `replay.js`, `recorder.js`.
+`ports.js`, `manager.js`, `replay.js`, `recorder.js`, and `scripts/capture-serial.js` (a standalone recorder for real captures, see P5.1).
 - Settings stored in `settings` (`hardware.enabled`, `port`, `interface`, `splitCount` taken from the live event, `recordRaw`).
 - Auto-reconnect with backoff when the port disappears, and a status broadcast.
 - Replay: choose a capture file, play at 1× / 5× / instant into the live event.
@@ -94,13 +95,13 @@ Run the same session (live device + replay) on Windows, macOS and a Pi 5, and re
 
 ## Done when
 - [ ] All three interfaces time real runs on Windows, macOS and a Pi.
-- [ ] Parsers and timer state machine have over 95% coverage, driven by real captures.
+- [ ] Parsers and timer state machine have over 95% coverage, driven by the derived fixtures (and real captures once they exist).
 - [ ] Replay of a full recorded event produces the same results as the live session did.
 - [ ] Unplugging and replugging mid-event recovers without restarting the app.
 - [ ] Feature inventory rows for hardware ticked.
 
 ## Open questions
-1. Which devices does Chris have on hand for captures (and does anyone still use JaCircuits Normal or TLink)?
+1. Which devices does Chris have on hand for captures (and does anyone still use JaCircuits Normal or TLink)? *Answer (Chris, December 2026): none yet and no Pi 5; build from derived data (P5.1) and capture later.*
 2. Splits: how many do clubs use in practice (0, 1 or 2)?
 3. Is the RA6X80 scoreboard still in use (P5.6)?
 4. Any new hardware worth planning an interface for later (for example network-attached timers)?

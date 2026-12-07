@@ -1,0 +1,7 @@
+{"device":"tlink-direct","baud":9600,"splits":0,"capturedAt":null,"derived":true,"source":"Derived from the device formats in rm 2.3.7 lib/hardwareEvents.js (conversion/rm-findings.md §4). Not captured from a real timer.","scenario":"three-cars-on-course","notes":"Three cars on course at once, 15 s apart, finishing in order. Car B is a DNF (missed a gate) that still crosses the finish."}
+{"t":0,"b":"QTMwMDAwMDAwMA0="}
+{"t":15000,"b":"QTMwMDAxNTAwMA0="}
+{"t":30000,"b":"QTMwMDAzMDAwMA0="}
+{"t":46000,"b":"QjMwMDA0NjAwMA0="}
+{"t":61500,"b":"QjMwMDA2MTUwMA0="}
+{"t":76200,"b":"QjMwMDA3NjIwMA0="}

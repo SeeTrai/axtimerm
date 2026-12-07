@@ -1,0 +1,15 @@
+{"device":"jacircuits-normal","baud":9600,"splits":0,"capturedAt":null,"derived":true,"source":"Derived from the device formats in rm 2.3.7 lib/hardwareEvents.js (conversion/rm-findings.md §4). Not captured from a real timer.","scenario":"times-and-resets","notes":"The device sends only finished times. After the third time the operator presses reset finish. The cable is unplugged in the middle of a frame (the partial frame is lost), and a short frame arrives once. Ten times count in total."}
+{"t":46000,"b":"gDMyMTU0MA0K"}
+{"t":106000,"b":"gDQ3ODY0MA0K"}
+{"t":166000,"b":"gDIxMDQ0MA0K"}
+{"t":170000,"b":"gDAwMDAwMA0K"}
+{"t":175000,"b":"gDEwMDc0MA0K"}
+{"t":200000,"b":"gDMy+A=="}
+{"t":210000,"b":"gDEyDQo="}
+{"t":226000,"b":"gDAzMjE1MA0K"}
+{"t":286000,"b":"gDk5OTc0MA0K"}
+{"t":346000,"b":"gDc2NTM0MA0K"}
+{"t":406000,"b":"gDEwMDk0MA0K"}
+{"t":466000,"b":"gDAwNTU0MA0K"}
+{"t":526000,"b":"gDA1MjY0MA0K"}
+{"t":586000,"b":"gDQ0NDQ0MA0K"}
