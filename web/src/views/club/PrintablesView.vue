@@ -30,6 +30,18 @@ const which = ref(fromQuery('which', 'all'));
 const layout = ref(fromQuery('layout', 'sheet'));
 const session = ref(fromQuery('session', '1'));
 const entryId = computed(() => (route.query.entry ? Number(route.query.entry) : null));
+// The router reuses this page when only the query changes (the "All labels" link, Back), so the
+// choices follow the address too; otherwise the page and its bookmark could disagree.
+watch(
+  () => route.query,
+  () => {
+    kind.value = fromQuery('kind', 'labels');
+    sort.value = fromQuery('sort', 'number');
+    which.value = fromQuery('which', 'all');
+    layout.value = fromQuery('layout', 'sheet');
+    session.value = fromQuery('session', '1');
+  },
+);
 watch([kind, sort, which, layout, session], () => {
   router.replace({
     query: {
@@ -141,7 +153,7 @@ watch(
       </div>
 
       <!-- Car labels -->
-      <div v-if="kind === 'labels' || entryId !== null" data-testid="labels">
+      <div v-if="kind === 'labels' || entryId !== null" class="labels" data-testid="labels">
         <p v-if="labels.length === 0" class="muted">No drivers to print.</p>
         <div
           v-for="(page, i) in labelPages"
@@ -299,6 +311,7 @@ watch(
   min-width: 8rem;
 }
 @page label-sheet {
+  size: letter;
   margin: 0.5in 0.1875in 0;
 }
 @media print {
@@ -318,6 +331,10 @@ watch(
      page, so the printer margins only change for label sheets. */
   .label-page.sheet {
     page: label-sheet;
+  }
+  /* The grid must start exactly at the page margins: no gap from the hidden controls above. */
+  .labels {
+    margin-top: 0;
   }
   .print-table thead {
     display: table-header-group;

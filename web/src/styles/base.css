@@ -113,3 +113,12 @@ a {
 .layout-main:focus {
   outline: none;
 }
+
+/* A label sheet (Printables, P3.8) lines up with the label stock only if nothing but the page
+   margins sits around the grid. */
+@media print {
+  .layout-main:has(.label-page.sheet) {
+    max-width: none;
+    padding: 0;
+  }
+}

@@ -93,6 +93,14 @@ test('printables: labels, sheets and a label straight from check-in', async ({
   await expect(table).toBeVisible();
   await page.emulateMedia({ media: 'screen' });
 
+  // A label sheet starts right at the page margins, with no layout padding around the grid.
+  await page.getByLabel('Print', { exact: true }).selectOption('labels');
+  await page.emulateMedia({ media: 'print' });
+  const sheetBox = await page.locator('.label-page').first().boundingBox();
+  expect(sheetBox?.x).toBe(0);
+  expect(sheetBox?.y).toBe(0);
+  await page.emulateMedia({ media: 'screen' });
+
   // "Check in & print label" opens the driver's label in a new tab.
   await page.goto(`${base}/check-in`);
   await page.getByRole('button', { name: 'Open check-in sheet for car 4', exact: true }).click();
@@ -105,6 +113,12 @@ test('printables: labels, sheets and a label straight from check-in', async ({
   await expect(labelPage.getByTestId('label')).toHaveCount(1);
   await expect(labelPage.getByTestId('label')).toContainText('SS 4');
   await expect(page.getByTestId('toasts')).toContainText(`Checked in Abe Z${last}`);
+  // The choices follow the address when only the query changes ("All labels").
+  await labelPage.getByLabel('Order').selectOption('name');
+  await labelPage.getByRole('link', { name: 'All labels' }).click();
+  await expect(labelPage.getByTestId('label')).toHaveCount(2);
+  await expect(labelPage.getByLabel('Order')).toHaveValue('number');
+  await expect(labelPage.getByTestId('label').first()).toContainText(`Abe Z${last}`);
   await labelPage.close();
   expect(outsideRequests).toEqual([]);
 });
