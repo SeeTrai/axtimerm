@@ -77,16 +77,57 @@ test('reset finish puts the newest finished car back at the front, with its spli
   assert.deepEqual(after.events, [{ type: 'split', index: 1, ms: 25000 }]);
 });
 
-test('a missed split comes back as a placeholder so later splits still pair right', () => {
-  const { state } = run({ device: 'jacircuits-chrono', splitCount: 1 }, [
+test('a false finish undone before the split leaves the split to come for that car', () => {
+  const { state, events } = run({ device: 'jacircuits-chrono', splitCount: 1 }, [
+    { kind: 'start', stamp: '000000' },
+    { kind: 'finish', stamp: '005000' },
+    { kind: 'resetFinish' },
+    { kind: 'split', index: 1, stamp: '020000' },
+    { kind: 'finish', stamp: '045000' },
+  ]);
+  assert.deepEqual(state.splits, [[]]);
+  assert.deepEqual(events.slice(-2), [
+    { type: 'split', index: 1, ms: 20000 },
+    { type: 'finish', rawMs: 45000, splits: [20000], start: '000000', stamp: '045000' },
+  ]);
+});
+
+test('a split missed while a car behind already passed it comes back as a placeholder', () => {
+  const messages = [
     { kind: 'start', stamp: '000000' },
     { kind: 'start', stamp: '010000' },
-    { kind: 'finish', stamp: '045000' },
+    { kind: 'finish', stamp: '015000' },
+    // Car 2 is now first on course, so this split is car 2's.
+    { kind: 'split', index: 1, stamp: '030000' },
     { kind: 'resetFinish' },
+  ];
+  const { state } = run({ device: 'jacircuits-chrono', splitCount: 1 }, messages);
+  assert.deepEqual(state.splits, [[null, 20000]]);
+  const { events } = run({ device: 'jacircuits-chrono', splitCount: 1 }, [
+    ...messages,
+    { kind: 'finish', stamp: '045000' },
+    { kind: 'finish', stamp: '055000' },
   ]);
-  assert.deepEqual(state.splits, [[null]]);
-  const after = applyMessage(state, { kind: 'split', index: 1, stamp: '030000' });
-  assert.deepEqual(after.events, [{ type: 'split', index: 1, ms: 20000 }]);
+  assert.deepEqual(
+    events.filter((e) => e.type === 'finish').map((e) => e.type === 'finish' && e.splits),
+    [[null], [null], [20000]],
+  );
+});
+
+test('reset start takes the splits of the cancelled car with it', () => {
+  const { state, events } = run({ device: 'jacircuits-chrono', splitCount: 1 }, [
+    { kind: 'start', stamp: '000000' },
+    { kind: 'split', index: 1, stamp: '020000' },
+    { kind: 'resetStart' },
+    { kind: 'start', stamp: '030000' },
+    { kind: 'split', index: 1, stamp: '050000' },
+    { kind: 'finish', stamp: '075000' },
+  ]);
+  assert.deepEqual(state.splits, [[]]);
+  assert.deepEqual(events.slice(-2), [
+    { type: 'split', index: 1, ms: 20000 },
+    { type: 'finish', rawMs: 45000, splits: [20000], start: '030000', stamp: '075000' },
+  ]);
 });
 
 test('reset finish with nothing finished, and reset start with nobody on course, still report', () => {
