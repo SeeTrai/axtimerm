@@ -1,0 +1,13 @@
+{"device":"jacircuits-chrono","baud":9600,"splits":1,"capturedAt":null,"derived":true,"source":"Derived from the device formats in rm 2.3.7 lib/hardwareEvents.js (conversion/rm-findings.md §4). Not captured from a real timer.","scenario":"three-cars-on-course","notes":"Three cars on course at once, 15 s apart, with their splits interleaved. Car B misses a gate (a DNF) but still crosses the finish: the timer times it like any car, and the Time Keeper marks the DNF."}
+{"t":0,"b":"QTcwMDAwMA0K"}
+{"t":15000,"b":"QTcxNTAwMA0K"}
+{"t":21000,"b":"QzcyMTAwMA0K"}
+{"t":30000,"b":"QTczMDAwMA0K"}
+{"t":37500,"b":"QzczNzUwMA0K"}
+{"t":46000,"b":"Qjc0NjAwMA0K"}
+{"t":46005,"b":"gDAwMDY0MA0K"}
+{"t":52000,"b":"Qzc1MjAwMA0K"}
+{"t":61500,"b":"Qjc2MTUwMA0K"}
+{"t":61505,"b":"gDAwNTY0MA0K"}
+{"t":76200,"b":"Qjc3NjIwMA0K"}
+{"t":76205,"b":"gDAwMjY0MA0K"}

@@ -1,0 +1,18 @@
+{
+  "device": "jacircuits-chrono",
+  "splits": 1,
+  "derived": true,
+  "source": "Derived from the device formats in rm 2.3.7 lib/hardwareEvents.js (conversion/rm-findings.md §4). Not captured from a real timer.",
+  "notes": "Three cars on course at once, 15 s apart, with their splits interleaved. Car B misses a gate (a DNF) but still crosses the finish: the timer times it like any car, and the Time Keeper marks the DNF.",
+  "events": [
+    {"type":"start"},
+    {"type":"start"},
+    {"type":"split","index":1,"ms":21000},
+    {"type":"start"},
+    {"type":"split","index":1,"ms":22500},
+    {"type":"finish","rawMs":46000,"splits":[21000]},
+    {"type":"split","index":1,"ms":22000},
+    {"type":"finish","rawMs":46500,"splits":[22500]},
+    {"type":"finish","rawMs":46200,"splits":[22000]}
+  ]
+}
