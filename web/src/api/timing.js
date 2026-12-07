@@ -19,9 +19,12 @@ export const queueAdd = (eventId, body) => post(`/events/${eventId}/queue`, body
 /**
  * @param {number} eventId
  * @param {number[]} runIds Every queued run, in the new order.
+ * @param {number[]} fromRunIds The order this screen saw; if another screen changed it since, the
+ *   server answers 409 and the live queue shows the new order.
  * @returns {Promise<{ ok: true }>}
  */
-export const queueOrder = (eventId, runIds) => put(`/events/${eventId}/queue/order`, { runIds });
+export const queueOrder = (eventId, runIds, fromRunIds) =>
+  put(`/events/${eventId}/queue/order`, { runIds, fromRunIds });
 
 /**
  * @param {number} runId

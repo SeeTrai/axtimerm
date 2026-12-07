@@ -235,10 +235,11 @@ async function remove(item) {
 /** @param {QueueItem} item @param {-1 | 1} delta */
 async function move(item, delta) {
   const current = event.value;
+  const seen = queue.value.map((q) => q.id);
   const order = moveInQueue(queue.value, item.id, delta);
   if (!current || !order) return;
   try {
-    await timingApi.queueOrder(current.id, order);
+    await timingApi.queueOrder(current.id, order, seen);
   } catch (err) {
     toasts.error(err);
   }
