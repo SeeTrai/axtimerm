@@ -1,0 +1,325 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { eventsRepo } from '../../src/db/repos/events.js';
+import { runsRepo } from '../../src/db/repos/runs.js';
+import { settingsRepo } from '../../src/db/repos/settings.js';
+import { parseCapture } from '../../src/hardware/capture.js';
+import { BACKOFF_MS, createHardwareManager, LOG_SIZE } from '../../src/hardware/manager.js';
+import { createTimingService } from '../../src/services/timing.js';
+import { aClub, anEvent, aParticipant, aSeason } from '../builders.js';
+import { testDb } from '../helpers/db.js';
+
+const ascii = (/** @type {string} */ s) => Buffer.from(s, 'latin1');
+const ja = (/** @type {string} */ flagAndDigits) =>
+  Buffer.concat([ascii(flagAndDigits), Buffer.from([13, 10])]);
+
+/** A serial port stand-in: an EventEmitter with close(). */
+function fakePort() {
+  const port = /** @type {EventEmitter & { closed: boolean, close: () => Promise<void> }} */ (
+    new EventEmitter()
+  );
+  port.closed = false;
+  port.close = async () => {
+    port.closed = true;
+  };
+  return port;
+}
+
+/** Timers the test fires by hand. */
+function fakeTimers() {
+  /** @type {{ fn: () => void, ms: number, id: number }[]} */
+  const pending = [];
+  let id = 0;
+  return {
+    pending,
+    setTimer: (/** @type {() => void} */ fn, /** @type {number} */ ms) => {
+      pending.push({ fn, ms, id: ++id });
+      return id;
+    },
+    clearTimer: (/** @type {number} */ handle) => {
+      const i = pending.findIndex((p) => p.id === handle);
+      if (i !== -1) pending.splice(i, 1);
+    },
+    async fire() {
+      const next = pending.shift();
+      assert.ok(next, 'a timer is waiting');
+      next.fn();
+      await new Promise((resolve) => setImmediate(resolve));
+      return next.ms;
+    },
+  };
+}
+
+/** A timing service stand-in that records calls. */
+function fakeTiming() {
+  /** @type {any[]} */
+  const calls = [];
+  return {
+    calls,
+    start: (/** @type {number} */ id, /** @type {any} */ args) => {
+      calls.push(['start', id, args.stamp, args.source]);
+      return { ok: true };
+    },
+    apply: (/** @type {number} */ id, /** @type {string} */ name, /** @type {any} */ args) => {
+      calls.push([name, id, args]);
+      return { ok: true, matchedRunId: name === 'finishNext' ? 1 : undefined };
+    },
+    timerEvent: (/** @type {number} */ id, /** @type {string} */ kind) => {
+      calls.push([kind, id]);
+      return { ok: true };
+    },
+  };
+}
+
+/** A manager with fakes all round; `ports` are handed out by openPort in order. */
+function setup({
+  settings = {},
+  live = { id: 7, numberOfSplits: 1 },
+  ports = [fakePort()],
+  failures = 0,
+} = {}) {
+  const timers = fakeTimers();
+  const timing = fakeTiming();
+  /** @type {any[]} */
+  const statuses = [];
+  /** @type {string[]} */
+  const opened = [];
+  let failLeft = failures;
+  const manager = createHardwareManager({
+    timing: /** @type {any} */ (timing),
+    getLiveEvent: () => live,
+    settings: {
+      get: () => ({
+        enabled: true,
+        port: '/dev/ttyUSB0',
+        interface: 'jacircuits-chrono',
+        ...settings,
+      }),
+    },
+    openPort: async (path) => {
+      opened.push(path);
+      if (failLeft > 0) {
+        failLeft--;
+        throw new Error('Error: Permission denied, cannot open /dev/ttyUSB0');
+      }
+      const port = ports.shift();
+      assert.ok(port, 'no more fake ports');
+      return port;
+    },
+    setTimer: timers.setTimer,
+    clearTimer: timers.clearTimer,
+    clock: () => 1000,
+    onStatus: (s) => statuses.push(s),
+  });
+  return { manager, timers, timing, statuses, opened };
+}
+
+test('bytes from the timer become timing calls for the live event', async () => {
+  const port = fakePort();
+  const { manager, timing } = setup({ ports: [port] });
+  await manager.start();
+  assert.equal(manager.status().state, 'connected');
+  port.emit('data', ja('A100000'));
+  port.emit('data', ja('C120000').subarray(0, 3));
+  port.emit('data', ja('C120000').subarray(3));
+  port.emit('data', ja('B145000'));
+  port.emit('data', ja('A200000'));
+  port.emit('data', ja('B245000'));
+  port.emit('data', Buffer.from([128, 48, 48, 48, 48, 48, 48, 13, 10])); // reset finish
+  port.emit('data', ja('S250000'));
+  assert.deepEqual(timing.calls, [
+    ['start', 7, '100000', 'hardware'],
+    ['finishNext', 7, { rawMs: 45000, splits: [20000] }],
+    ['start', 7, '200000', 'hardware'],
+    // The second car missed the split: no split times rather than a gap.
+    ['finishNext', 7, { rawMs: 45000, splits: [] }],
+    ['resetFinish', 7, {}],
+    ['reset_start', 7],
+  ]);
+  assert.equal(manager.status().onCourse, 0);
+});
+
+test('without a live event nothing is recorded and the log says so', async () => {
+  const port = fakePort();
+  const { manager, timing } = setup({ ports: [port], live: null });
+  await manager.start();
+  port.emit('data', ja('A100000'));
+  assert.deepEqual(timing.calls, []);
+  assert.match(manager.status().log.at(-1).text, /No live event: Start was not recorded/);
+});
+
+test('a disconnect clears the cars on course in the timing service too', async () => {
+  const port = fakePort();
+  const { manager, timing } = setup({ ports: [port] });
+  await manager.start();
+  port.emit('data', Buffer.concat([ja('A100000'), Buffer.from([248])]));
+  assert.deepEqual(timing.calls.at(-1), ['clear', 7]);
+  assert.equal(manager.status().log.at(-1).level, 'warn');
+});
+
+test('unplugging reconnects with growing waits, then picks up again', async () => {
+  const first = fakePort();
+  const second = fakePort();
+  const { manager, timers, opened, timing } = setup({ ports: [first, second], failures: 0 });
+  await manager.start();
+  first.emit('close');
+  assert.equal(manager.status().state, 'reconnecting');
+  assert.equal(await timers.fire(), BACKOFF_MS[0]);
+  assert.equal(manager.status().state, 'connected');
+  assert.deepEqual(opened, ['/dev/ttyUSB0', '/dev/ttyUSB0']);
+  // The old port's late bytes are ignored; the new one's count.
+  first.emit('data', ja('A100000'));
+  second.emit('data', ja('A100000'));
+  assert.equal(timing.calls.length, 1);
+});
+
+test('a port that will not open is retried with backoff and explained', async () => {
+  const { manager, timers } = setup({ failures: 3 });
+  await manager.start();
+  assert.equal(manager.status().state, 'reconnecting');
+  if (process.platform === 'linux') assert.match(manager.status().error, /dialout/);
+  const waits = [];
+  for (let i = 0; i < 3; i++) waits.push(await timers.fire());
+  assert.deepEqual(waits, BACKOFF_MS.slice(0, 3));
+  assert.equal(manager.status().state, 'connected');
+  assert.equal(manager.status().error, null);
+});
+
+test('stop closes the port and cancels a pending reconnect', async () => {
+  const port = fakePort();
+  const { manager, timers } = setup({ ports: [port] });
+  await manager.start();
+  port.emit('close');
+  assert.equal(timers.pending.length, 1);
+  await manager.stop();
+  assert.equal(timers.pending.length, 0);
+  assert.equal(manager.status().state, 'stopped');
+});
+
+test('disabled or unset hardware does not open a port', async () => {
+  const off = setup({ settings: { enabled: false } });
+  await off.manager.start();
+  assert.equal(off.manager.status().state, 'disabled');
+  assert.deepEqual(off.opened, []);
+  const unset = setup({ settings: { port: '' } });
+  await unset.manager.start();
+  assert.equal(unset.manager.status().state, 'error');
+  assert.match(unset.manager.status().error, /Choose a port/);
+});
+
+test('operator resets go through the timer, so TLink gets reset buttons', async () => {
+  const port = fakePort();
+  const { manager, timing } = setup({
+    ports: [port],
+    settings: { interface: 'tlink-direct' },
+    live: { id: 7, numberOfSplits: 0 },
+  });
+  await manager.start();
+  port.emit('data', ascii('A000001000\rA000002000\r'));
+  manager.resetStart();
+  assert.equal(manager.status().onCourse, 1);
+  port.emit('data', ascii('B000046000\r'));
+  manager.resetFinish();
+  assert.equal(manager.status().onCourse, 1);
+  manager.resetAll();
+  assert.equal(manager.status().onCourse, 0);
+  assert.deepEqual(
+    timing.calls.map((c) => c[0]),
+    ['start', 'start', 'reset_start', 'finishNext', 'resetFinish', 'clear'],
+  );
+});
+
+test('battery levels and warnings reach the status, and the log keeps the last 50 lines', async () => {
+  const port = fakePort();
+  const { manager } = setup({ ports: [port], settings: { interface: 'tlink-direct' } });
+  await manager.start();
+  port.emit('data', ascii('ZB99890009\r'));
+  assert.deepEqual(manager.status().battery, { A: 9, B: 9, C: 8, D: 9, E: 0, F: 0, G: 0, Z: 9 });
+  for (let i = 0; i < LOG_SIZE + 5; i++) port.emit('data', ascii('B000046000\r'));
+  const { log } = manager.status();
+  assert.equal(log.length, LOG_SIZE);
+  assert.match(log.at(-1).text, /no car on course/);
+});
+
+test('raw bytes are recorded when recording is on', async () => {
+  const port = fakePort();
+  /** @type {Uint8Array[]} */
+  const written = [];
+  const timers = fakeTimers();
+  const manager = createHardwareManager({
+    timing: /** @type {any} */ (fakeTiming()),
+    getLiveEvent: () => ({ id: 1, numberOfSplits: 0 }),
+    settings: {
+      get: () => ({ enabled: true, port: 'COM3', interface: 'jacircuits-normal', recordRaw: true }),
+    },
+    openPort: async () => port,
+    createRecorder: () => ({ write: (bytes) => written.push(bytes) }),
+    setTimer: timers.setTimer,
+    clearTimer: timers.clearTimer,
+  });
+  await manager.start();
+  port.emit('data', Buffer.from([128, 49]));
+  assert.deepEqual(
+    written.map((b) => [...b]),
+    [[128, 49]],
+  );
+});
+
+test('a replay of a derived capture finishes the queued runs in a real event', async (t) => {
+  let now = 1_750_000_000_000;
+  const clock = () => now;
+  const db = testDb(t, { clock });
+  const club = aClub(db);
+  const season = aSeason(db, club.id);
+  const event = anEvent(db, { clubId: club.id, seasonId: season.id });
+  eventsRepo(db).setLive(event.id);
+  const timing = createTimingService({ db, clock });
+  const who = { actor: 'queuer' };
+  for (let i = 1; i <= 10; i++) {
+    const id = aParticipant(db, event.id, { carNumber: String(i) });
+    assert.equal(
+      timing.apply(event.id, 'queueAdd', { participantId: id, session: 1 }, who).ok,
+      true,
+    );
+  }
+  const timers = fakeTimers();
+  const manager = createHardwareManager({
+    timing,
+    getLiveEvent: () => eventsRepo(db).getLive(),
+    settings: settingsRepo(db),
+    clock,
+    setTimer: (fn, ms) => {
+      now += ms;
+      return timers.setTimer(fn, ms);
+    },
+    clearTimer: timers.clearTimer,
+  });
+  const file = new URL(
+    '../fixtures/hardware/jacircuits-chrono/derived-ten-runs.axtcap',
+    import.meta.url,
+  );
+  const done = manager.replay(parseCapture(readFileSync(file, 'utf8')), {
+    name: 'ten-runs',
+    speed: 5,
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(manager.status().state, 'replaying');
+  while (timers.pending.length > 0) await timers.fire();
+  await done;
+  assert.equal(manager.status().state, 'disabled');
+  const finished = runsRepo(db)
+    .listByEvent(event.id)
+    .sort((a, b) => a.runNumber - b.runNumber)
+    .map((r) => [r.status, r.rawMs]);
+  assert.deepEqual(
+    finished.map((r) => r[0]),
+    Array(10).fill('F'),
+  );
+  assert.deepEqual(
+    finished.map((r) => r[1]),
+    [45123, 46874, 44012, 51230, 47999, 43567, 49001, 45500, 46250, 44444],
+  );
+});
