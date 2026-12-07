@@ -121,6 +121,8 @@ Phone-first, works in the sun (high contrast, large buttons). Shows cars in the 
 - Advanced mode: pick station, set cones, and choose penalty (DNF, off course, rerun).
 - Multiple cone counters at different stations can work at once.
 
+**As built:** `/c/:club/events/:id/cones` (`cones.enter`, the Cone Counter PIN's home); box order and station helpers in `web/src/coneCounter.js`. Boxes are the last 3 finished runs then the queue, in run order (the order cars pass a station), so a box stays put as its car finishes. The mode is the event's `coneCounterMode`: advanced opens a picker (station ?? or 1–12, cones 0–7 at that station, result) that replaces that station's count and starts from what the station already called; basic shows big −1 / +1 per box. Stations are 1–12 to match the "Course #1–#12" worker stations rather than read from club settings, which a cone counter PIN can't see. Drivers come from the public entry list (a cone counter can't join `reg`), loaded again when a run names a driver the page doesn't know. Calls are refused while disconnected, and the event (mode, run groups) is re-read every 30 s and on each resync.
+
 ### P4B.7 — Manual timer
 A phone or laptop page with a big Start and Stop button pair, or "Finish" only for finish-only timing, that posts times to the live event. Like rm, it also has **Split**, **Reset finish**, **Reset start** and **Clear all**, and shows a running timer for every car on course (Chris confirmed on 2026-12-06, parity MT-02 to MT-04); resets use the same timing operations as the hardware buttons. Keeps a local list of what was sent and the server's ack, and warns if no car was queued. This makes the app usable with a stopwatch-style setup and is how Phase 4B gets demoed before hardware exists.
 

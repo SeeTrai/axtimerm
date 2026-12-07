@@ -95,3 +95,12 @@ export const clearCourse = (eventId) => post(`/events/${eventId}/clear-course`, 
 
 /** @param {number} eventId @returns {Promise<{ ok: true }>} */
 export const recalc = (eventId) => post(`/events/${eventId}/recalc`, {});
+
+/**
+ * A cone call: one station's count (replacing what that station had) with an optional penalty,
+ * or a basic ±1.
+ * @param {number} runId
+ * @param {{ station: number, cones: number, penalty?: Penalty } | { delta: 1 | -1 }} body
+ * @returns {Promise<{ ok: true }>}
+ */
+export const setCones = (runId, body) => put(`/runs/${runId}/cones`, body);

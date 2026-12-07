@@ -109,6 +109,12 @@ export const routes = [
     meta: { layout: 'operator', title: 'Time Keeper', permission: 'timing.manage' },
   },
   {
+    path: '/c/:clubShort/events/:id(\\d+)/cones',
+    name: 'event-cones',
+    component: () => import('./views/club/ConeCounterView.vue'),
+    meta: { layout: 'operator', title: 'Cone Counter', permission: 'cones.enter' },
+  },
+  {
     path: '/c/:clubShort/events/:id(\\d+)/queue',
     name: 'event-queue',
     component: () => import('./views/club/CarQueuerView.vue'),

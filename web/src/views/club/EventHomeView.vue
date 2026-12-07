@@ -142,9 +142,6 @@ async function toggleLive() {
 }
 
 /** Event-day screens and the phase that builds each. */
-const ROLE_SCREENS = [
-  { title: 'Cone Counter', icon: ClipboardList, phase: '4B' },
-];
 </script>
 
 <template>
@@ -235,6 +232,11 @@ const ROLE_SCREENS = [
           <h3><RouterLink :to="`${base}/time-keeper`">Time Keeper</RouterLink></h3>
           <p class="muted">Queue, finished runs and fixes for timing mistakes.</p>
         </li>
+        <li v-if="may('cones.enter')" class="card section">
+          <ClipboardList :size="22" aria-hidden="true" />
+          <h3><RouterLink :to="`${base}/cones`">Cone Counter</RouterLink></h3>
+          <p class="muted">Enter cone calls and penalties from the course.</p>
+        </li>
         <li v-if="may('queue.manage')" class="card section">
           <Flag :size="22" aria-hidden="true" />
           <h3><RouterLink :to="`${base}/queue`">Car Queuer</RouterLink></h3>
@@ -244,11 +246,6 @@ const ROLE_SCREENS = [
           <Wrench :size="22" aria-hidden="true" />
           <h3><RouterLink :to="`${base}/tech`">Tech Inspector</RouterLink></h3>
           <p class="muted">Tick each car that passes tech.</p>
-        </li>
-        <li v-for="screen in ROLE_SCREENS" :key="screen.title" class="card section soon">
-          <component :is="screen.icon" :size="22" aria-hidden="true" />
-          <h3>{{ screen.title }}</h3>
-          <p class="phase">Coming in Phase {{ screen.phase }}</p>
         </li>
       </ul>
 
