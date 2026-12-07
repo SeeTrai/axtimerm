@@ -131,6 +131,8 @@ A phone or laptop page with a big Start and Stop button pair, or "Finish" only f
 ### P4B.8 — Run list, run detail, raw times and audit
 - All runs page (public, filter by driver, class, run group), run detail page, raw timer events page (Time Keeper), and the audit report (Event Admin), replacing `runs`, `run`, `times`, `eventtimes`, `audit`, `audit_report`.
 
+**As built:** `/c/:club/events/:id/runs` (public) reads every finished run in pages of 1,000 and stays live on the `runs` stream (`web/src/composables/useAllRuns.js`); filters (name, car number prefix, class, run group) in `web/src/runPages.js`. `/runs/:runId` (public) reads the new public `GET /runs/:id` and reads it again when the stream touches that run; it is read-only and links Time Keepers to their console for fixes, rather than repeating its dialogs (parity EA-10). `/raw-times` (`timing.manage`) lists `timer_events` newest first and reads them again when the `chrono` or `runs` stream moves. `/audit` (`audit.view`) shows the event's audit log newest first, 100 a page, and a printable run report (`?view=report`: run, car, class, time, penalty or cones), like rm's audit report.
+
 ### P4B.9 — End-to-end smoke
 Playwright: register 3 drivers → queue them on the car queuer page → enter times on the Time Keeper page → add a cone on the cone counter page → the run list on a fourth page shows the right totals and ranks.
 

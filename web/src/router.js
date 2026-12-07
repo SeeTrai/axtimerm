@@ -109,6 +109,30 @@ export const routes = [
     meta: { layout: 'operator', title: 'Time Keeper', permission: 'timing.manage' },
   },
   {
+    path: '/c/:clubShort/events/:id(\\d+)/runs',
+    name: 'event-runs',
+    component: () => import('./views/club/RunsView.vue'),
+    meta: { layout: 'public', title: 'Runs' },
+  },
+  {
+    path: '/c/:clubShort/events/:id(\\d+)/runs/:runId(\\d+)',
+    name: 'event-run',
+    component: () => import('./views/club/RunView.vue'),
+    meta: { layout: 'public', title: 'Run' },
+  },
+  {
+    path: '/c/:clubShort/events/:id(\\d+)/raw-times',
+    name: 'event-raw-times',
+    component: () => import('./views/club/RawTimesView.vue'),
+    meta: { layout: 'operator', title: 'Raw times', permission: 'timing.manage' },
+  },
+  {
+    path: '/c/:clubShort/events/:id(\\d+)/audit',
+    name: 'event-audit',
+    component: () => import('./views/club/AuditView.vue'),
+    meta: { layout: 'admin', title: 'Audit', permission: 'audit.view' },
+  },
+  {
     path: '/c/:clubShort/events/:id(\\d+)/manual-timer',
     name: 'event-manual-timer',
     component: () => import('./views/club/ManualTimerView.vue'),

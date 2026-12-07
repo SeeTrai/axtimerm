@@ -156,7 +156,7 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 | PR-06 | TTOD "Stock" | `liveresults.js` | — | Dropped: rm shows the slot but never computes it |
 | PR-07 | Run count and last-updated time | `liveresults.jade` | P6.2 | Planned |
 | PR-08 | Driver detail: runs by session, splits, cones by station, best/DNF/rerun marked | `participant.jade`, `liveresults.js` | P6.2 | Planned |
-| PR-09 | All runs list (public) | `runs.jade` | P4B.8 | Planned |
+| PR-09 | All runs list (public) | `runs.jade` | P4B.8 | Done |
 | PR-10 | On course: running clock, splits, cones; recent finishes; at the start line | `event_oncourse.jade` | P6.4 | Planned |
 | PR-11 | Chrono display: 4 timer boxes + recent runs | `event_chrono.jade` | P6.4 | Planned |
 | PR-12 | Timer display with dark/light theme | `event_timerdisplay.jade` | P6.4 + app-wide themes (UI-01) | Planned (added 2026-12-06) |
@@ -181,10 +181,10 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 | EA-06 | Delete event with confirmation | `deleteevent_confirm.jade` | P3.1 | PR #23 |
 | EA-07 | Course map upload (JPG/PNG/PDF) | `coursemap_upload.jade` | P3.1 | PR #23 (API); UI Planned |
 | EA-08 | Assign run groups by class, shift-select, apply to existing yes/no | `event_rungroupbyclass.jade` | P3.5 | Done (picker per class plus "whole PAX class"; Save vs Save and move drivers) |
-| EA-09 | Raw times list linked to runs | `eventtimes.jade` | P4B.8 | Planned |
-| EA-10 | Run detail: change driver, change time/cones, delete | `run.jade`, `runs.jade` | P4B.8 | Planned |
+| EA-09 | Raw times list linked to runs | `eventtimes.jade` | P4B.8 | Done |
+| EA-10 | Run detail: change driver, change time/cones, delete | `run.jade`, `runs.jade` | P4B.8 | Changed: run detail is read-only and links to the Time Keeper console, which has every fix (P4B.5) |
 | EA-11 | Recalculate event | `/api/event/:eid/recalcEvent` | P4B.3 | Planned |
-| EA-12 | Audit log and printable audit report | `audit.jade`, `audit_report.jade` | P4B.8 | Planned |
+| EA-12 | Audit log and printable audit report | `audit.jade`, `audit_report.jade` | P4B.8 | Done |
 | EA-13 | Print results: Class (with all raw times, diff, diff prev), Overall, PAX | `/api/event/:eid/reports/full` | P6.6 | Planned (adds TTOD) |
 | EA-14 | CSV export: name, member #, car #, car, class, best, best indexed, class/PAX/overall rank, rookie, one column per run; optional separate penalty column | `/api/event/export/:id` | P6.6 | Planned |
 | EA-15 | Post results to AXti.me cloud | `event_postresults.jade` | P6.6 HTML export, then P10 | Changed |

@@ -101,6 +101,14 @@ export function timingRouter({ db, timing }) {
     res.json({ items: page.items.map(({ eventId, ...run }) => run), total: page.total });
   });
 
+  // Public too: one run for the run detail page.
+  router.get('/runs/:id', (req, res) => {
+    const id = Number(req.params.id);
+    const run = Number.isInteger(id) ? runs.getFull(id) : null;
+    if (!run) throw new HttpError('not_found', 'Run not found');
+    res.json({ run });
+  });
+
   router.get('/events/:id/timer-events', onEvent('timing.manage'), (req, res) => {
     const event = eventById(Number(req.params.id));
     res.json({ items: timerEvents.listByEvent(event.id) });

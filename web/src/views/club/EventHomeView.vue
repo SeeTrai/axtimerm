@@ -5,11 +5,14 @@
 import {
   ClipboardCheck,
   ClipboardList,
+  Clock,
   Flag,
   KeyRound,
+  ListOrdered,
   Map as MapIcon,
   Printer,
   Radio,
+  ScrollText,
   Settings,
   Timer,
   TimerReset,
@@ -183,6 +186,9 @@ async function toggleLive() {
           <span class="group"><span class="dot" :style="{ background: runningGroup.color }" aria-hidden="true" />{{ runningGroup.name }}</span>
         </template>
       </p>
+      <p>
+        <RouterLink :to="`${base}/runs`"><ListOrdered :size="16" aria-hidden="true" /> All runs</RouterLink>
+      </p>
       <p v-if="event.hasCourseMap">
         <a :href="eventsApi.courseMapUrl(event.id)" target="_blank" rel="noopener">
           <MapIcon :size="16" aria-hidden="true" /> Course map
@@ -195,7 +201,7 @@ async function toggleLive() {
         <button class="btn btn-primary" type="submit" :disabled="busy">Update</button>
       </form>
 
-      <template v-if="may('registration.manage') || may('checkin.drivers') || may('events.manage')">
+      <template v-if="may('registration.manage') || may('checkin.drivers') || may('events.manage') || may('audit.view')">
         <h2>Administration</h2>
         <ul class="sections">
           <li v-if="may('registration.manage')" class="card section">
@@ -212,6 +218,11 @@ async function toggleLive() {
             <Printer :size="22" aria-hidden="true" />
             <h3><RouterLink :to="`${base}/print`">Printables</RouterLink></h3>
             <p class="muted">Car labels, registration and check-in sheets, worker assignments.</p>
+          </li>
+          <li v-if="may('audit.view')" class="card section">
+            <ScrollText :size="22" aria-hidden="true" />
+            <h3><RouterLink :to="`${base}/audit`">Audit</RouterLink></h3>
+            <p class="muted">Who changed what, and a printable run report.</p>
           </li>
           <li v-if="may('events.manage')" class="card section">
             <KeyRound :size="22" aria-hidden="true" />
@@ -237,6 +248,11 @@ async function toggleLive() {
           <TimerReset :size="22" aria-hidden="true" />
           <h3><RouterLink :to="`${base}/manual-timer`">Manual Timer</RouterLink></h3>
           <p class="muted">A stopwatch that times cars when there is no timing hardware.</p>
+        </li>
+        <li v-if="may('timing.manage')" class="card section">
+          <Clock :size="22" aria-hidden="true" />
+          <h3><RouterLink :to="`${base}/raw-times`">Raw times</RouterLink></h3>
+          <p class="muted">Every time received, and the run it went to.</p>
         </li>
         <li v-if="may('cones.enter')" class="card section">
           <ClipboardList :size="22" aria-hidden="true" />
