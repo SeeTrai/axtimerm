@@ -5,6 +5,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 ### Changed
 - Faster finishes and cone calls: the timing service keeps the live event in memory (checked against a new per-event data counter, migration 007) and rescores only the drivers a change touched before placing everyone again, checked against a full rescore by randomized tests. One finish with 300 drivers and 3,000 runs went from 31.7 ms to about 3 ms on a 2.1 GHz Xeon (a Pi 4 measured 95 ms before). `scripts/bench-scoring.js` now also times the per-finish rescore.
+- The database now flushes every commit to disk (`synchronous = FULL` instead of `NORMAL`), so a power cut can't lose the last finishes or cone calls. A new test kills the server mid-event and checks nothing acknowledged was lost.
 - Default port is now 5181 instead of 3000, to stay clear of common dev-server ports. Existing `axtime.config.json` files keep their port.
 - The AXti.me logo is back in the header (the orange mark alone on phones when a club name is shown), with the favicon and Apple touch icon from RM 2, replacing the placeholder cone icon.
 - End-to-end tests also run from the repository root (`npx playwright test event-day`), as editor test runners such as Cursor's do: a root `playwright.config.js` re-exports `web/playwright.config.js`, whose paths are now absolute.

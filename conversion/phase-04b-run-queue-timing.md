@@ -79,7 +79,9 @@ Starts that haven't finished yet (cars on course), split times, and the last fin
 - After a fresh read the first operation scores the whole event, since stored totals may predate a registration edit.
 - `server/test/services/timing-memory.test.js` runs random event days (queue, finish, cones, penalties, time edits, reset, swap, delete, class changes and settings changes mid-day) and checks after every few operations that a fresh service recalculating from the database finds nothing to change.
 
-Result: `scripts/bench-timing.js` went from 31.7 ms to about 3 ms on the same 2.1 GHz Xeon. A rerun on the Pi 4 is pending.
+- **Power cuts and crashes.** SQLite stays the record; memory is only a copy. An operation writes in one transaction, the copy in memory is replaced only after the commit returns, and only then are the live messages pushed and the caller answered. A failed commit rolls back and drops the copy, so the next operation reads the database again. After a restart nothing is in memory: the first operation reads the event and scores it whole, and the cars on course are rebuilt from the stored timer events (as before). The database now opens with `synchronous = FULL` instead of `NORMAL`, so every commit is flushed to disk before it returns; with `NORMAL` in WAL mode a power cut could lose the last few finishes (never corrupt the file). `server/test/services/timing-crash.test.js` kills a process timing cars (SIGKILL) twice mid-event and checks that every acknowledged finish and cone call is stored, the file passes `integrity_check`, stored results equal a full rescore and a restarted service carries on. `bench-timing.js` now keeps its database in the current folder rather than the system temp folder (which can be a RAM disk), so a Pi run includes the cost of the flush.
+
+Result: `scripts/bench-timing.js` went from 31.7 ms to about 3 ms on the same 2.1 GHz Xeon, with the flush per commit. A rerun on the Pi 4 is pending.
 
 ### P4B.3 — Timing API
 | Method | Route | Permission |

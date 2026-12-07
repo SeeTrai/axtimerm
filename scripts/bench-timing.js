@@ -7,7 +7,7 @@
 // Run it on the target machine:
 //   node scripts/bench-timing.js [drivers] [runs]
 import { mkdtempSync, rmSync } from 'node:fs';
-import { arch, cpus, platform, tmpdir } from 'node:os';
+import { arch, cpus, platform } from 'node:os';
 import path from 'node:path';
 import { migrate } from '../server/src/db/migrate.js';
 import { clubsRepo } from '../server/src/db/repos/clubs.js';
@@ -24,7 +24,10 @@ const SAMPLES = 50;
 const TARGET_MS = 50;
 const CLASSES = ['SS', 'AS', 'BS', 'CS', 'DS', 'ES', 'GS', 'STR', 'STU', 'STX', 'CSP', 'FUN'];
 
-const dir = mkdtempSync(path.join(tmpdir(), 'axtime-bench-'));
+// In the current folder, not the system temp folder: that can be a RAM disk (tmpfs), where the
+// flush each commit makes (synchronous = FULL) costs nothing. Run it from the disk the data
+// folder will be on (SD card or SSD) to measure that flush too.
+const dir = mkdtempSync(path.join(process.cwd(), '.axtime-bench-'));
 const db = openDatabase(path.join(dir, 'axtime.db'));
 try {
   migrate(db);
