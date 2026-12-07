@@ -143,7 +143,7 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 | AN-04 | Just finished: time, cones by station, penalty, raw and indexed totals, class standings with gaps | P6.3 | Planned |
 | AN-05 | Class list sidebar → class standings popup | P6.3 | Partial: not stated |
 | AN-06 | Tap driver → details and runs | P6.3 | Planned |
-| AN-07 | Rank change after each run | P4A.4, P6.3 | Planned |
+| AN-07 | Rank change after each run | P4A.4, P6.3 | Partial: `runSnapshot` in the engine (P4A.4); screen in P6.3 |
 
 ## Public results screens
 | ID | Feature | rm source | RM 3 | Status |
@@ -152,7 +152,7 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 | PR-02 | Live results: Raw / Class / PAX views, class picker | `liveresults.jade` | P6.2 | Planned (adds run group tab) |
 | PR-03 | Result row: ranks, number, class, name, best with cones/penalty, gaps; details toggle (DNFs, reruns, cones) | `liveresults.js` | P6.1, P6.2 | Planned |
 | PR-04 | Filter box and car search | `liveresults.jade` | P6.2 | Planned |
-| PR-05 | TTOD: overall, PAX, men's, women's, FUN, cone killer, most DNFs, most reruns | `liveresults.js`, `engine.js` | P4A.4, P6.2 | Planned |
+| PR-05 | TTOD: overall, PAX, men's, women's, FUN, cone killer, most DNFs, most reruns | `liveresults.js`, `engine.js` | P4A.4, P6.2 | Partial: `eventStats` in the engine (P4A.4); screen in P6.2 |
 | PR-06 | TTOD "Stock" | `liveresults.js` | — | Dropped: rm shows the slot but never computes it |
 | PR-07 | Run count and last-updated time | `liveresults.jade` | P6.2 | Planned |
 | PR-08 | Driver detail: runs by session, splits, cones by station, best/DNF/rerun marked | `participant.jade`, `liveresults.js` | P6.2 | Planned |
@@ -249,7 +249,7 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 | SC-02 | Counted runs, max runs, DNF/off use a run, reruns don't | P4A.1, P4A.2 | Done in the engine (counted runs, driver run numbers, participant totals); used from P4B |
 | SC-03 | Overall, PAX (no FUN), class / PAX-class rankings with gaps | P4A.3 | Done in the engine (ties broken by next-best time, SCCA rule); used from P4B |
 | SC-04 | Class points (table or best-time %), PAX points, minimum points | P4A.3 | Done in the engine (points stored × 1000); season totals in P7 |
-| SC-05 | Per-run rank snapshot and change | P4A.4 | Planned |
+| SC-05 | Per-run rank snapshot and change | P4A.4 | Done in the engine (`runSnapshot`); saved on runs from P4B |
 | SC-06 | Season standings with drops | P7.1 | Planned |
 | SC-07 | Season time calc methods `multiheatsumbest`, `sumallruns` | P4A.6 | Not in rm (options existed, never implemented); only if wanted |
 
