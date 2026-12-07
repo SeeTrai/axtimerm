@@ -51,6 +51,46 @@ export const listRuns = (eventId, { status, limit = 1000, offset = 0 } = {}) =>
   );
 
 /**
+ * One run, for the run detail page (public).
+ * @param {number} runId
+ * @returns {Promise<{ run: import('../runPages.js').ListRun & { eventId: number } }>}
+ */
+export const getRun = (runId) => get(`/runs/${runId}`);
+
+/**
+ * @typedef {object} TimerEvent
+ * @property {number} id
+ * @property {'hardware' | 'manual' | 'replay' | 'keeper'} source
+ * @property {'start' | 'finish' | 'split' | 'reset_start' | 'reset_finish' | 'clear'} kind
+ * @property {number | null} rawMs
+ * @property {string | null} stamp
+ * @property {number | null} runId
+ * @property {number} at
+ */
+
+/**
+ * Every time the timer, the manual timer or the Time Keeper sent (the raw times log).
+ * @param {number} eventId
+ * @returns {Promise<{ items: TimerEvent[] }>}
+ */
+export const listTimerEvents = (eventId) => get(`/events/${eventId}/timer-events`);
+
+/**
+ * @typedef {{ id: number, at: number, actor: string | null, action: string, detail: unknown }} AuditEntry
+ */
+
+/**
+ * The event's audit log, oldest first.
+ * @param {number} eventId
+ * @param {{ limit: number, offset: number }} page
+ * @returns {Promise<{ items: AuditEntry[], total: number }>}
+ */
+export const listAudit = (eventId, { limit, offset }) =>
+  get(
+    `/events/${eventId}/audit?${new URLSearchParams({ limit: String(limit), offset: String(offset) })}`,
+  );
+
+/**
  * The Time Keeper's edit; on a queued car it finishes that car out of turn.
  * @param {number} runId
  * @param {{ rawMs?: number, cones?: number, penalty?: Penalty }} body

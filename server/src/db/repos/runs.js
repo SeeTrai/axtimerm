@@ -129,6 +129,25 @@ export function runsRepo(db) {
     },
 
     /**
+     * One run with its cone hits, or null (the run detail page).
+     * @param {number} id
+     * @returns {Run | null}
+     */
+    getFull(id) {
+      const row = db
+        .prepare(
+          `SELECT id, event_id, ${COLUMNS.map(([, col]) => col).join(', ')} FROM runs WHERE id = ?`,
+        )
+        .get(id);
+      if (!row) return null;
+      const hits = db
+        .prepare('SELECT station, cones FROM run_cone_hits WHERE run_id = ? ORDER BY station')
+        .all(id)
+        .map((h) => ({ station: Number(h.station), cones: Number(h.cones) }));
+      return toRun(row, hits);
+    },
+
+    /**
      * One run (without its cone hits), or null.
      * @param {number} id
      * @returns {{ id: number, eventId: number, status: 'Q' | 'F' } | null}

@@ -91,7 +91,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/api/upgrade/builds` | GET | Drop (auto-upgrade); notify-only in P8 | ☐ |
 | `/api/workercheckin/:eventid` | POST | P3 (registration) | ☑ P3.7 (`GET/POST /events/:id/worker-checkins`, `PATCH /worker-checkins/:id`) |
 | `/api/workercheckin/:eventid/:checkinid` | DELETE | P3 (registration) | ☑ P3.7 (`DELETE /worker-checkins/:id`) |
-| `/audit` | GET | P4B | ☐ |
+| `/audit` | GET | P4B | ☑ P4B.8 (per event: `/c/:club/events/:id/audit`) |
 | `/club/:clubname` | GET | P3.2 | ☑ |
 | `/club/:clubname/admin/changepassword` | GET/POST | P1.2 | ☑ |
 | `/club/:clubname/backup` | GET/POST | P8.5 | ☐ |
@@ -155,12 +155,12 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/event/registration/:id` | GET | P3 (registration) | ☑ P3.3 |
 | `/event/registration2/:id` | GET | P3 (registration) | ☑ P3.3 |
 | `/event/registrationimport/:id` | GET/POST | P3 (registration) | ☑ P3.4 |
-| `/event/reports/audit/:id` | GET | P4B | ☐ |
+| `/event/reports/audit/:id` | GET | P4B | ☑ P4B.8 (run report on the audit page) |
 | `/event/results/:id` | GET | P6 | ☐ |
-| `/event/runs/:eventid` | GET | P4B | ☐ |
+| `/event/runs/:eventid` | GET | P4B | ☑ P4B.8 (`/c/:club/events/:id/runs`) |
 | `/event/techinspector/:id` | GET | P3 (registration) | ☑ P3.6 |
-| `/event/times/:eventid` | GET | P4B | ☐ |
-| `/event/times/:id` | GET | P4B | ☐ |
+| `/event/times/:eventid` | GET | P4B | ☑ P4B.8 (`/c/:club/events/:id/raw-times`) |
+| `/event/times/:id` | GET | P4B | ☑ P4B.8 (`/c/:club/events/:id/raw-times`) |
 | `/event/workercheckin/:id` | GET | P3 (registration) | ☑ P3.7 |
 | `/help/:clubname/faqs` | GET | P1 (roles help) / docs | ☐ |
 | `/help/:clubname/roles` | GET | P1.3 (`/help/roles`) | ☑ |
@@ -169,6 +169,6 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/newgrid` | GET | Drop (dev/test). Demo data → P6.8 | ☐ |
 | `/participant/:pid` | GET | P3 (registration) | ☑ P3.3 |
 | `/resetit` | GET | Drop (dev/test). Demo data → P6.8 | ☐ |
-| `/run/:id` | GET | P4B | ☐ |
+| `/run/:id` | GET | P4B | ☑ P4B.8 (`/c/:club/events/:id/runs/:runId`, `GET /runs/:id`) |
 | `/test` | GET | Drop (dev/test). Demo data → P6.8 | ☐ |
 | `/test/loadclasses/:clubid` | GET | Drop (dev/test). Demo data → P6.8 | ☐ |

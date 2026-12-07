@@ -213,8 +213,9 @@ All of these are open to anyone on the Wi-Fi, no login needed. They update live.
 
 ### All Runs
 
-- Every run in the event, in order, with driver, class, raw time, cones, penalty, total and PAX time.
-- Admins can open a run to change its driver, time, cones or result, or delete it.
+- Every finished run in the event, newest first and live, with driver, class, raw time, cones or penalty, total and PAX time. Anyone can open it.
+- Filter by driver name, car number, class or run group.
+- Each run opens its own page: driver, car, run group, raw time, splits, cones by station, result, total and PAX time, and the driver's class, PAX and overall place after that run. Time Keepers get a link to the Time Keeper console, where runs are fixed.
 
 ### Driver page
 
@@ -270,7 +271,7 @@ Upload a JPG, PNG or PDF. It appears on the event home page for everyone.
 
 ### Raw Times
 
-- Every time received from the timer or manual timer, with its timestamp, and a link to the run it was given to. Times that weren't matched to any run are listed too, which helps when sorting out a missed or extra time.
+- Every time and button press received from the timer, the manual timer or the Time Keeper, newest first, with the time of day, where it came from, and a link to the run it was given to. Finish times with no run (none was queued, or the run was deleted since) are marked and counted, which helps when sorting out a missed or extra time.
 
 ### Recalculate Event
 
@@ -278,7 +279,8 @@ Upload a JPG, PNG or PDF. It appears on the event home page for everyone.
 
 ### Audit Report
 
-- Every timing change made during the event (queue additions, deletions, finishes, edits, cones, swaps), with the time, the role that made it and the details. A printable report lists runs with car number, class, time and penalty.
+- Every change made to the event (queue additions, deletions, finishes, edits, cones, swaps, registration and settings changes), newest first, with the time, who made it and the details. For Event and Club Admins.
+- A printable run report lists every finished run with car number, class, time and penalty or cones.
 
 ### Results output
 

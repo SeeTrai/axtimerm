@@ -219,6 +219,22 @@ test('editing a run and cones', async (t) => {
   assert.deepEqual([stored.cones, stored.totalMs], [3, 51000]);
 });
 
+test('one run is public, with its cone hits', async (t) => {
+  const { url, keeper, queue } = await setup(t);
+  const [run] = await queue('1');
+  await keeper.patch(`/runs/${run}`, { rawMs: 45000 });
+  await keeper.put(`/runs/${run}/cones`, { station: 4, cones: 1 });
+  const anyone = apiClient(url);
+  const res = await anyone.get(`/runs/${run}`);
+  assert.equal(res.status, 200);
+  assert.deepEqual(
+    [res.body.run.rawMs, res.body.run.cones, res.body.run.coneHits],
+    [45000, 1, [{ station: 4, cones: 1 }]],
+  );
+  assert.equal((await anyone.get('/runs/999999')).status, 404);
+  assert.equal((await anyone.get('/runs/abc')).status, 404);
+});
+
 test('fixes: swap driver, change time move up, delete (keeping times or not), recalc', async (t) => {
   const { url, event, ids, loginAs, keeper, queue } = await setup(t);
   const [r1, r2] = await queue('1', '2');
