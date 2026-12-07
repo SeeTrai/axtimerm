@@ -44,6 +44,7 @@ async function load() {
     const { club } = await getClub(target.id);
     if (count !== loadCount) return;
     form.value = toClubForm(club);
+    stations.value = (club.workerStations ?? []).join('\n');
     loadedId.value = club.id;
   } catch (err) {
     if (count === loadCount) error.value = err instanceof Error ? err.message : String(err);
@@ -53,6 +54,27 @@ async function load() {
 }
 
 watch(() => route.params.clubShort, load, { immediate: true });
+
+// Worker stations (P3.7): one per line. An empty list goes back to the standard list.
+const stations = ref('');
+const stationsBusy = ref(false);
+const stationsError = ref('');
+async function saveStations() {
+  const target = summary.value;
+  if (!target || loadedId.value !== target.id) return;
+  stationsBusy.value = true;
+  stationsError.value = '';
+  try {
+    const workerStations = stations.value.split('\n').filter((line) => line.trim() !== '');
+    const { club } = await updateClub(target.id, { workerStations });
+    stations.value = (club.workerStations ?? []).join('\n');
+    toasts.success('Worker stations saved');
+  } catch (err) {
+    stationsError.value = err instanceof Error ? err.message : String(err);
+  } finally {
+    stationsBusy.value = false;
+  }
+}
 
 async function save() {
   const target = summary.value;
@@ -95,6 +117,38 @@ async function save() {
         <RouterLink class="btn" :to="`/c/${summary.shortName}`">Back to club</RouterLink>
       </template>
     </ClubForm>
+    <form v-if="!loading && summary && loadedId === summary.id" class="form card" novalidate @submit.prevent="saveStations">
+      <h2>Worker stations</h2>
+      <p class="muted">The jobs volunteers sign up for at worker check-in, one per line. Leave it empty to use the standard list.</p>
+      <p v-if="stationsError" class="alert" role="alert">{{ stationsError }}</p>
+      <div class="field">
+        <label for="worker-stations">Stations</label>
+        <textarea id="worker-stations" v-model="stations" rows="10" autocomplete="off" />
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit" :disabled="stationsBusy">Save stations</button>
+      </div>
+    </form>
   </section>
 </template>
+
+<style scoped>
+.field {
+  display: grid;
+  gap: var(--space-1);
+}
+.field label {
+  font-weight: 600;
+}
+textarea {
+  width: 100%;
+  max-width: 24rem;
+  padding: var(--space-2);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-1);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+</style>
 

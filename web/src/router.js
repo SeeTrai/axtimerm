@@ -73,6 +73,24 @@ export const routes = [
     meta: { layout: 'admin', title: 'Run groups by class', permission: 'registration.manage' },
   },
   {
+    path: '/c/:clubShort/events/:id(\\d+)/pins',
+    name: 'event-pins',
+    component: () => import('./views/club/WorkerPinsView.vue'),
+    meta: { layout: 'admin', title: 'Worker PINs', permission: 'events.manage' },
+  },
+  {
+    path: '/c/:clubShort/events/:id(\\d+)/login',
+    name: 'event-login',
+    component: () => import('./views/auth/WorkerLoginView.vue'),
+    meta: { layout: 'public', title: 'Worker login' },
+  },
+  {
+    path: '/c/:clubShort/events/:id(\\d+)/workers',
+    name: 'event-workers',
+    component: () => import('./views/club/WorkerCheckinView.vue'),
+    meta: { layout: 'operator', title: 'Worker check-in', permission: 'checkin.workers' },
+  },
+  {
     path: '/c/:clubShort/events/:id(\\d+)/check-in',
     name: 'event-checkin',
     component: () => import('./views/club/DriverCheckinView.vue'),

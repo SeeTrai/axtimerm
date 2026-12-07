@@ -19,6 +19,7 @@ import {
   entryCarText,
   filterEntries,
   fromEntryForm,
+  REG_MESSAGES,
   removeEntry,
   toEntryForm,
   upsertEntry,
@@ -78,17 +79,18 @@ async function load() {
     const { event: found } = await eventsApi.getEvent(Number(route.params.id));
     if (mine !== loadCount || found.clubId !== club.value?.id) return;
     event.value = found;
-    leave = joinStream(found.id, 'reg', EVENTS.REG_INIT, [EVENTS.REG_UPSERT, EVENTS.REG_REMOVE], {
+    leave = joinStream(found.id, 'reg', EVENTS.REG_INIT, REG_MESSAGES, {
       onInit(snapshot) {
         liveSeq = snapshot.seq;
         items.value = snapshot.items;
       },
       onMessage(name, message) {
         liveSeq = message.seq;
-        items.value =
-          name === EVENTS.REG_REMOVE
-            ? removeEntry(items.value, message.id)
-            : upsertEntry(items.value, message.participant);
+        // Worker check-in messages share the stream; this page doesn't show them.
+        if (name === EVENTS.REG_REMOVE) items.value = removeEntry(items.value, message.id);
+        else if (name === EVENTS.REG_UPSERT) {
+          items.value = upsertEntry(items.value, message.participant);
+        }
       },
       onError: (reason) => {
         liveSeq = null;

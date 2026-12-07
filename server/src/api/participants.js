@@ -15,6 +15,7 @@ import {
   REG_FIELDS,
 } from '../domain/importers/registrationCsv.js';
 import { EVENTS, STREAMS } from '../realtime/events.js';
+import { regSnapshotOf } from '../realtime/snapshots.js';
 import { HttpError } from './errors.js';
 import { ImportModeSchema } from './schemas/members.js';
 import {
@@ -67,6 +68,7 @@ export function participantsRouter({ db, hub }) {
   const runGroups = runGroupsRepo(db);
   const seasonClasses = seasonClassesRepo(db);
   const audit = auditRepo(db);
+  const regSnapshot = regSnapshotOf(db);
 
   /** @param {import('express').Request} req */
   const actorOf = (req) => {
@@ -426,9 +428,7 @@ export function participantsRouter({ db, hub }) {
       return done;
     });
     // One fresh snapshot instead of an upsert per row.
-    hub.publish(event.id, STREAMS.REG, EVENTS.REG_INIT, {
-      items: participants.listByEvent(event.id),
-    });
+    hub.publish(event.id, STREAMS.REG, EVENTS.REG_INIT, regSnapshot(event.id));
     res.json({ counts });
   });
 

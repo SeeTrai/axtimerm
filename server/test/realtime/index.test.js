@@ -165,6 +165,7 @@ test('a registration change reaches a second connected client', async (t) => {
   assert.equal(joined.upToDate, false);
   const [snapshot] = await init;
   assert.deepEqual(snapshot.items, []);
+  assert.deepEqual(snapshot.workers, [], 'worker check-ins share the stream (P3.7)');
   assert.equal(snapshot.seq, joined.seq);
 
   const upsert = waitFor(tablet, EVENTS.REG_UPSERT);

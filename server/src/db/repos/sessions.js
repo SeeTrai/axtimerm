@@ -79,6 +79,15 @@ export function sessionsRepo(db) {
     },
 
     /**
+     * End every session logged in with an event worker PIN (the PIN was changed or removed).
+     * @param {number} pinId
+     * @returns {number} Sessions removed.
+     */
+    removeForWorkerPin(pinId) {
+      return Number(db.prepare('DELETE FROM sessions WHERE worker_pin_id = ?').run(pinId).changes);
+    },
+
+    /**
      * @param {number} userId
      * @param {string} keepId Session to keep (the one making the request).
      * @returns {number} Sessions removed.

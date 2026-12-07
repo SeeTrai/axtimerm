@@ -17,6 +17,7 @@ import { seasonsRouter } from './api/seasons.js';
 import { setupRouter } from './api/setup.js';
 import { usersRouter } from './api/users.js';
 import { requireJsonWrites } from './api/validate.js';
+import { workersRouter } from './api/workers.js';
 import { loadSession } from './auth/middleware.js';
 import { createLoginThrottle } from './auth/throttle.js';
 import { createHub } from './realtime/hub.js';
@@ -98,6 +99,7 @@ export function createApp({
     api.use(eventsRouter({ db, uploadsDir }));
     api.use(participantsRouter({ db, hub }));
     api.use(classRunGroupsRouter({ db, hub }));
+    api.use(workersRouter({ db, hub, throttle: createLoginThrottle({ clock }), log, getLanUrls }));
   }
   mountApi?.(api);
   app.use('/api/v1', api);

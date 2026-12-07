@@ -8,6 +8,7 @@ import { runGroupsRepo } from '../db/repos/runGroups.js';
 import { seasonClassesRepo } from '../db/repos/seasonClasses.js';
 import { planApplyClassRunGroups, runGroupCounts } from '../domain/classes/runGroups.js';
 import { EVENTS, STREAMS } from '../realtime/events.js';
+import { regSnapshotOf } from '../realtime/snapshots.js';
 import { HttpError } from './errors.js';
 import { ClassRunGroupsSchema } from './schemas/events.js';
 import { parseBody } from './validate.js';
@@ -30,6 +31,7 @@ export function classRunGroupsRouter({ db, hub }) {
   const runGroups = runGroupsRepo(db);
   const seasonClasses = seasonClassesRepo(db);
   const audit = auditRepo(db);
+  const regSnapshot = regSnapshotOf(db);
 
   /** @param {import('express').Request} req */
   const actorOf = (req) => {
@@ -145,9 +147,7 @@ export function classRunGroupsRouter({ db, hub }) {
     });
     // One fresh snapshot instead of an upsert per entry, as the registration import does.
     if (changed > 0) {
-      hub.publish(event.id, STREAMS.REG, EVENTS.REG_INIT, {
-        items: participants.listByEvent(event.id),
-      });
+      hub.publish(event.id, STREAMS.REG, EVENTS.REG_INIT, regSnapshot(event.id));
     }
     res.json({ changed, ...state(event) });
   });

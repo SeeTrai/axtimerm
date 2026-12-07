@@ -8,18 +8,22 @@ import { computed, reactive, ref, watch } from 'vue';
 import { ApiError } from '../../api/client.js';
 import * as participantsApi from '../../api/participants.js';
 import * as seasonsApi from '../../api/seasons.js';
+import * as workersApi from '../../api/workers.js';
 import AppDialog from '../../components/AppDialog.vue';
 import EmptyState from '../../components/EmptyState.vue';
 import PageHeader from '../../components/PageHeader.vue';
+import SelectField from '../../components/SelectField.vue';
 import { useEventEntries } from '../../composables/useEventEntries.js';
 import { entryCarText, fromCheckinForm, searchEntries, toEntryForm } from '../../registration.js';
 import { useToastsStore } from '../../stores/toasts.js';
+import { stationBoard } from '../../workers.js';
 import EntryForm from './event/EntryForm.vue';
 
 /** @typedef {import('../../api/participants.js').Participant} Participant */
 
 const toasts = useToastsStore();
-const { club, event, items, loading, error, applyResult } = useEventEntries();
+const { club, event, items, workers, stations, loading, error, applyResult, applyWorkerResult } =
+  useEventEntries({ withWorkers: true });
 
 /** @type {import('vue').Ref<{ value: string, label: string }[]>} */
 const classOptions = ref([]);
@@ -95,8 +99,43 @@ const editing = ref(null);
 /** @type {import('vue').Ref<import('../../api/members.js').MemberCar[]>} */
 const savedCars = ref([]);
 
+// Worker station at check-in (P3.7): who is already on each station in the chosen session.
+const workSession = ref('1');
+const workStation = ref('');
+const sessionOptions = computed(() =>
+  Array.from({ length: event.value?.sessions ?? 1 }, (_, i) => ({
+    value: String(i + 1),
+    label: `Session ${i + 1}`,
+  })),
+);
+/** @param {string} name */
+const shortName = (name) => {
+  const [first, ...rest] = name.split(' ');
+  return rest.length > 0 ? `${first} ${rest.join(' ').charAt(0)}.` : first;
+};
+const stationOptions = computed(() => [
+  { value: '', label: 'No station' },
+  ...stationBoard(stations.value, workers.value, Number(workSession.value)).map((row) => ({
+    value: row.station,
+    label:
+      row.workers.length > 0
+        ? `${row.station} (${row.workers.map((w) => shortName(w.name)).join(', ')})`
+        : row.station,
+  })),
+]);
+/** Where the driver in the sheet already works. */
+const assigned = computed(() =>
+  editing.value
+    ? workers.value
+        .filter((w) => w.participantId === editing.value?.id)
+        .sort((a, b) => a.session - b.session)
+    : [],
+);
+
 /** @param {Participant} entry */
 async function openSheet(entry) {
+  workSession.value = String(event.value?.currentSession ?? 1);
+  workStation.value = '';
   Object.assign(draft, toEntryForm({ entry }));
   editing.value = entry;
   formError.value = '';
@@ -126,6 +165,19 @@ async function save({ checkIn }) {
   formError.value = '';
   try {
     applyResult(await participantsApi.updateParticipant(entry.id, body));
+    if (workStation.value && event.value) {
+      // Assigned now; worker check-in marks them here when they report to the station.
+      applyWorkerResult(
+        await workersApi.addWorkerCheckin(event.value.id, {
+          participantId: entry.id,
+          station: workStation.value,
+          session: Number(workSession.value),
+          runGroupId: null,
+          checkedIn: false,
+        }),
+      );
+      workStation.value = '';
+    }
     if (checkIn && !entry.checkedIn) {
       applyResult(await participantsApi.setCheckedIn(entry.id, true));
     }
@@ -220,6 +272,16 @@ async function save({ checkIn }) {
             :saved-cars="savedCars"
             checkin
           />
+          <fieldset v-if="sheetOpen && editing" class="work">
+            <legend>Works at</legend>
+            <ul v-if="assigned.length > 0" class="assigned" data-testid="assigned">
+              <li v-for="w in assigned" :key="w.id">{{ w.station }}, session {{ w.session }}{{ w.checkedIn ? ' (here)' : '' }}</li>
+            </ul>
+            <div class="work-grid">
+              <SelectField v-model="workSession" label="Work session" :options="sessionOptions" />
+              <SelectField v-model="workStation" label="Station" :options="stationOptions" />
+            </div>
+          </fieldset>
           <div class="form-actions">
             <button class="btn" type="button" @click="sheetOpen = false">Cancel</button>
             <button class="btn" type="button" :disabled="busy" @click="save({ checkIn: false })">Save</button>
@@ -232,6 +294,26 @@ async function save({ checkIn }) {
 </template>
 
 <style scoped>
+.work {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  margin: var(--space-2) 0 0;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-1);
+}
+.work legend {
+  font-weight: 600;
+}
+.work-grid {
+  display: grid;
+  gap: var(--space-2);
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+}
+.assigned {
+  margin: 0;
+  padding-left: var(--space-4);
+}
 .filters {
   display: flex;
   flex-wrap: wrap;

@@ -3,9 +3,9 @@ import { Server } from 'socket.io';
 import { authResolver } from '../auth/middleware.js';
 import { can } from '../auth/permissions.js';
 import { eventsRepo } from '../db/repos/events.js';
-import { participantsRepo } from '../db/repos/participants.js';
 import { EVENTS, STREAMS } from './events.js';
 import { roomFor } from './hub.js';
+import { regSnapshotOf } from './snapshots.js';
 
 // Event streams and resync (conventions §6): clients join `event:<id>:<stream>` rooms and get
 // `<stream>:init` with a snapshot, then incremental messages that each carry a per-event `seq`.
@@ -25,14 +25,14 @@ import { roomFor } from './hub.js';
  * @returns {Record<string, StreamDef>}
  */
 function streamDefs(db) {
-  const participants = participantsRepo(db);
+  const regSnapshot = regSnapshotOf(db);
   return {
     // Registration has contact-free but still private details (paid, notes), so it needs one of
     // the registration-table permissions.
     [STREAMS.REG]: {
       permissions: ['registration.manage', 'checkin.drivers', 'tech.inspect'],
       initEvent: EVENTS.REG_INIT,
-      snapshot: (eventId) => ({ items: participants.listByEvent(eventId) }),
+      snapshot: (eventId) => regSnapshot(eventId),
     },
   };
 }

@@ -145,7 +145,6 @@ const ROLE_SCREENS = [
   { title: 'Time Keeper', icon: Timer, phase: '4B' },
   { title: 'Car Queuer', icon: Flag, phase: '4B' },
   { title: 'Cone Counter', icon: ClipboardList, phase: '4B' },
-  { title: 'Worker Check-in', icon: Users, phase: '3' },
 ];
 </script>
 
@@ -169,6 +168,10 @@ const ROLE_SCREENS = [
           </button>
         </template>
       </PageHeader>
+
+      <p v-if="!auth.loggedIn">
+        <RouterLink :to="`${base}/login`"><KeyRound :size="16" aria-hidden="true" /> Worker login with a PIN</RouterLink>
+      </p>
 
       <ul class="counters" data-testid="event-counters">
         <li class="card"><strong>{{ counts.registered }}</strong> registered</li>
@@ -208,17 +211,21 @@ const ROLE_SCREENS = [
             <h3><RouterLink :to="`${base}/check-in`">Driver check-in</RouterLink></h3>
             <p class="muted">Check drivers in, mark them paid, fix cars and numbers.</p>
           </li>
-          <li v-if="may('events.manage')" class="card section soon">
+          <li v-if="may('events.manage')" class="card section">
             <KeyRound :size="22" aria-hidden="true" />
-            <h3>Worker PINs</h3>
+            <h3><RouterLink :to="`${base}/pins`">Worker PINs</RouterLink></h3>
             <p class="muted">Phone logins for event-day volunteers.</p>
-            <p class="phase">Coming in Phase 3</p>
           </li>
         </ul>
       </template>
 
       <h2>Event roles</h2>
       <ul class="sections">
+        <li v-if="may('checkin.workers')" class="card section">
+          <Users :size="22" aria-hidden="true" />
+          <h3><RouterLink :to="`${base}/workers`">Worker Check-in</RouterLink></h3>
+          <p class="muted">Who works which station, each session.</p>
+        </li>
         <li v-if="may('tech.inspect')" class="card section">
           <Wrench :size="22" aria-hidden="true" />
           <h3><RouterLink :to="`${base}/tech`">Tech Inspector</RouterLink></h3>
