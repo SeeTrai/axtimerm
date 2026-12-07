@@ -143,7 +143,6 @@ async function toggleLive() {
 
 /** Event-day screens and the phase that builds each. */
 const ROLE_SCREENS = [
-  { title: 'Time Keeper', icon: Timer, phase: '4B' },
   { title: 'Cone Counter', icon: ClipboardList, phase: '4B' },
 ];
 </script>
@@ -230,6 +229,11 @@ const ROLE_SCREENS = [
           <Users :size="22" aria-hidden="true" />
           <h3><RouterLink :to="`${base}/workers`">Worker Check-in</RouterLink></h3>
           <p class="muted">Who works which station, each session.</p>
+        </li>
+        <li v-if="may('timing.manage')" class="card section">
+          <Timer :size="22" aria-hidden="true" />
+          <h3><RouterLink :to="`${base}/time-keeper`">Time Keeper</RouterLink></h3>
+          <p class="muted">Queue, finished runs and fixes for timing mistakes.</p>
         </li>
         <li v-if="may('queue.manage')" class="card section">
           <Flag :size="22" aria-hidden="true" />

@@ -151,7 +151,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/event/manualtimer/:id` | GET | P4B | ☐ |
 | `/event/oncourse/:id` | GET | P6 | ☐ |
 | `/event/printables/:id` | GET | P6 (exports) | ☐ (rm's "printables" is a CSV export of results, so it moves to P6) |
-| `/event/queue/:id` | GET | P4B | ☐ |
+| `/event/queue/:id` | GET | P4B | ☑ P4B.5 (Time Keeper console at `/c/:club/events/:id/time-keeper`) |
 | `/event/registration/:id` | GET | P3 (registration) | ☑ P3.3 |
 | `/event/registration2/:id` | GET | P3 (registration) | ☑ P3.3 |
 | `/event/registrationimport/:id` | GET/POST | P3 (registration) | ☑ P3.4 |
