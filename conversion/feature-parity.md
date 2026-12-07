@@ -31,25 +31,25 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 ## Time Keeper (`timekeeper.jade`, `queue.js`)
 | ID | Feature | RM 3 | Status |
 |---|---|---|---|
-| TK-01 | Queue and recent runs side by side | P4B.5 | Planned |
-| TK-02 | "Show all runs" | P4B.5 | Planned |
-| TK-03 | Current session and run group shown, with run group color and label | P4B.5 | Planned |
-| TK-04 | Switch session / run group | P3.1 API, P4B.5 UI | PR #23 (API); UI Planned |
-| TK-05 | Add driver to queue: number pad + searchable list (number, name, class) with counted-run count | P4B.5 | Planned |
-| TK-06 | Edit run: type time on pad, +1/−1 cone, result None/DNF/RERUN/OFF, finish & save, delete | P4B.3, P4B.5 | Planned |
-| TK-07 | View driver info from a run | P4B.5, P6.2 | Planned |
-| TK-08 | Delete run (permanent) | P4B.3 | Partial: API built (P4B.3); screen P4B.5 |
-| TK-09 | Remove driver but keep times (shift times down) | P4B.1, P4B.3 | Partial: logic (P4B.1) and API (P4B.3) built; screen P4B.5 |
-| TK-10 | Swap the car/driver of a run (recomputes PAX for the new class) | P4B.1, P4B.3 | Partial: logic (P4B.1) and API (P4B.3) built; screen P4B.5 |
-| TK-11 | Someone tripped the finish: erase time, back to front of queue, restore last start | P4B.1, P4B.3 | Partial: logic (P4B.1) and API (P4B.3) built; screen P4B.5 |
-| TK-12 | Change this driver's time and move times up | P4B.1, P4B.3 | Partial: logic (P4B.1) and API (P4B.3) built; screen P4B.5 |
-| TK-13 | TLink menu: reset finish, reset start | P5.5, P4B.5 | Planned |
+| TK-01 | Queue and recent runs side by side | P4B.5 | Done (stacked on a phone) |
+| TK-02 | "Show all runs" | P4B.5 | Done |
+| TK-03 | Current session and run group shown, with run group color and label | P4B.5 | Done |
+| TK-04 | Switch session / run group | P3.1 API, P4B.5 UI | Done (Change dialog on the console) |
+| TK-05 | Add driver to queue: number pad + searchable list (number, name, class) with counted-run count | P4B.5 | Done (search box rather than a pad on the laptop screen; the Car Queuer has the pad) |
+| TK-06 | Edit run: type time on pad, +1/−1 cone, result None/DNF/RERUN/OFF, finish & save, delete | P4B.3, P4B.5 | Done (edit dialog; Finish on a queued car finishes it out of turn) |
+| TK-07 | View driver info from a run | P4B.5, P6.2 | Planned: the driver page is P6.2 |
+| TK-08 | Delete run (permanent) | P4B.3, P4B.5 | Done |
+| TK-09 | Remove driver but keep times (shift times down) | P4B.1, P4B.3, P4B.5 | Done |
+| TK-10 | Swap the car/driver of a run (recomputes PAX for the new class) | P4B.1, P4B.3, P4B.5 | Done |
+| TK-11 | Someone tripped the finish: erase time, back to front of queue, restore last start | P4B.1, P4B.3, P4B.5 | Done (Reset finish on the console; it always undoes the latest finish) |
+| TK-12 | Change this driver's time and move times up | P4B.1, P4B.3, P4B.5 | Done |
+| TK-13 | TLink menu: reset finish, reset start | P5.5, P4B.5 | Partial: Reset finish / Reset start / Clear course buttons on the console (P4B.5); sending them to TLink hardware is P5.5 |
 | TK-14 | TLink battery levels in the header | P5.5 | Partial: P5.5 puts battery on the hardware page and a status indicator on the Time Keeper; confirm battery shows on the Time Keeper too |
 | TK-15 | Banner after 5 failed uploads to RM Live, dismissable | P10.3 | Planned |
-| TK-16 | Cone and penalty updates from Cone Counter appear instantly | P4B.2, P4B.5 | Partial: pushed on the `runs` stream (P4B.2); screen P4B.5 |
-| TK-17 | New registrations appear in the add-driver list live | P3.3 `reg` stream, P4B.5 | Planned |
+| TK-16 | Cone and penalty updates from Cone Counter appear instantly | P4B.2, P4B.5 | Done (`runs` stream) |
+| TK-17 | New registrations appear in the add-driver list live | P3.3 `reg` stream, P4B.5 | Done |
 | TK-18 | Every change audited with role | P4B.2 | Partial: every timing operation writes an audit entry with its actor (P4B.2); the API passes the user or worker role in P4B.3 |
-| TK-19 | Keyboard shortcuts | P4B.5 | Changed: new shortcuts (Enter, C, D, O, R); rm had none on this screen |
+| TK-19 | Keyboard shortcuts | P4B.5 | Changed: in the edit dialog, c / C cone ±1, d DNF, o off, r rerun, n none, Enter saves; rm had none on this screen |
 
 ## Car Queuer (`carqueuer3.jade`, `carqueuer3.js`; older `carqueuer`, `carqueuer2`)
 | ID | Feature | RM 3 | Status |

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { del, post, put } from './client.js';
+import { del, get, patch, post, put } from './client.js';
 
 // The timing API (phase-04b P4B.3). Writes answer with what the operation did; the live streams
 // (queue, runs, results) bring the new state to every screen, this one included.
@@ -31,3 +31,67 @@ export const queueOrder = (eventId, runIds, fromRunIds) =>
  * @returns {Promise<{ ok: true }>}
  */
 export const queueRemove = (runId) => del(`/runs/${runId}/queue`);
+
+/** @typedef {import('../timeKeeper.js').Penalty} Penalty */
+/** @typedef {import('../timeKeeper.js').RunItem} RunItem */
+
+/**
+ * Finished (or queued) runs, oldest first, for "Show all runs".
+ * @param {number} eventId
+ * @param {{ status?: 'Q' | 'F', limit?: number, offset?: number }} [query]
+ * @returns {Promise<{ items: RunItem[], total: number }>}
+ */
+export const listRuns = (eventId, { status, limit = 1000, offset = 0 } = {}) =>
+  get(
+    `/events/${eventId}/runs?${new URLSearchParams({
+      ...(status ? { status } : {}),
+      limit: String(limit),
+      offset: String(offset),
+    })}`,
+  );
+
+/**
+ * The Time Keeper's edit; on a queued car it finishes that car out of turn.
+ * @param {number} runId
+ * @param {{ rawMs?: number, cones?: number, penalty?: Penalty }} body
+ * @returns {Promise<{ ok: true }>}
+ */
+export const editRun = (runId, body) => patch(`/runs/${runId}`, body);
+
+/**
+ * Delete a run for good, or (keepTimes) take the driver out and hand each later time down.
+ * @param {number} runId
+ * @param {{ keepTimes?: boolean }} [options]
+ * @returns {Promise<{ ok: true }>}
+ */
+export const deleteRun = (runId, { keepTimes = false } = {}) =>
+  del(`/runs/${runId}${keepTimes ? '?keepTimes=1' : ''}`);
+
+/**
+ * @param {number} runId
+ * @param {number} participantId The driver the run really belongs to.
+ * @returns {Promise<{ ok: true }>}
+ */
+export const swapDriver = (runId, participantId) =>
+  post(`/runs/${runId}/swap-driver`, { participantId });
+
+/**
+ * The timer missed a time: give this run the right time and move the later times up a run.
+ * @param {number} runId
+ * @param {number} rawMs
+ * @returns {Promise<{ ok: true }>}
+ */
+export const changeTimeMoveUp = (runId, rawMs) =>
+  post(`/runs/${runId}/change-time-move-up`, { rawMs });
+
+/** @param {number} eventId @returns {Promise<{ ok: true, resetRunId: number }>} */
+export const resetFinish = (eventId) => post(`/events/${eventId}/reset-finish`, {});
+
+/** @param {number} eventId @returns {Promise<{ ok: true }>} */
+export const resetStart = (eventId) => post(`/events/${eventId}/reset-start`, {});
+
+/** @param {number} eventId @returns {Promise<{ ok: true }>} */
+export const clearCourse = (eventId) => post(`/events/${eventId}/clear-course`, {});
+
+/** @param {number} eventId @returns {Promise<{ ok: true }>} */
+export const recalc = (eventId) => post(`/events/${eventId}/recalc`, {});

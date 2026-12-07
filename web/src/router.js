@@ -103,6 +103,12 @@ export const routes = [
     meta: { layout: 'operator', title: 'Driver check-in', permission: 'checkin.drivers' },
   },
   {
+    path: '/c/:clubShort/events/:id(\\d+)/time-keeper',
+    name: 'event-time-keeper',
+    component: () => import('./views/club/TimeKeeperView.vue'),
+    meta: { layout: 'operator', title: 'Time Keeper', permission: 'timing.manage' },
+  },
+  {
     path: '/c/:clubShort/events/:id(\\d+)/queue',
     name: 'event-queue',
     component: () => import('./views/club/CarQueuerView.vue'),
