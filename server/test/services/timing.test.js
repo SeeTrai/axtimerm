@@ -308,3 +308,53 @@ test('stream snapshots: queue in order, newest runs first, public results withou
   assert.equal(/** @type {any} */ (bea).paid, undefined);
   assert.equal(results.stats?.ttod?.participantId, ids.bea);
 });
+
+test('cones called after the finish rescore the whole event and push new places at once', (t) => {
+  const { db, event, ids, hub, timing, who, ok } = setup(t);
+  ok(timing.apply(event.id, 'queueAdd', { carNumber: '1', session: 1 }, who));
+  ok(timing.apply(event.id, 'queueAdd', { carNumber: '2', session: 1 }, who));
+  ok(timing.apply(event.id, 'finishNext', { rawMs: 45000 }, who));
+  ok(timing.apply(event.id, 'finishNext', { rawMs: 46000 }, who));
+  const results = () => participantsRepo(db).resultsByEvent(event.id);
+  assert.deepEqual(
+    [results().get(ids.ada)?.rankOverall, results().get(ids.bea)?.rankOverall],
+    [1, 2],
+  );
+
+  // Both cars are long past the finish when station 5 radios in a cone on Ada's run.
+  const [adaRun] = runsRepo(db).listByEvent(event.id);
+  hub.sent.length = 0;
+  ok(
+    timing.apply(
+      event.id,
+      'setCones',
+      { runId: adaRun.id, station: 5, cones: 1 },
+      { actor: 'cones' },
+    ),
+  );
+
+  assert.deepEqual(
+    [results().get(ids.ada)?.bestMs, results().get(ids.ada)?.rankOverall],
+    [47000, 2],
+  );
+  assert.deepEqual(
+    [results().get(ids.bea)?.rankOverall, results().get(ids.bea)?.rankClass],
+    [1, 1],
+  );
+  assert.equal(eventStatsRepo(db).get(event.id)?.ttod?.participantId, ids.bea);
+  const update = hub.sent.find((m) => m.name === EVENTS.RESULTS_UPDATE)?.payload;
+  assert.deepEqual(
+    update.items.map((/** @type {any} */ p) => [p.id, p.rankOverall]).sort(),
+    [
+      [ids.ada, 2],
+      [ids.bea, 1],
+    ].sort(),
+  );
+  assert.equal(update.stats.ttod.participantId, ids.bea);
+  assert.deepEqual(
+    hub.sent
+      .find((m) => m.name === EVENTS.RUNS_UPSERT)
+      ?.payload.items.map((/** @type {any} */ r) => r.totalMs),
+    [47000],
+  );
+});

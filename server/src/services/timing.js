@@ -171,17 +171,26 @@ export function createTimingService({ db, hub, clock = Date.now }) {
     };
   }
 
-  /** @param {number} eventId */
-  const queueItems = (eventId) => {
-    const byId = new Map(participants.listByEvent(eventId).map((p) => [p.id, p]));
-    return runs
-      .listByEvent(eventId)
+  /**
+   * The queue message: queued runs in order, each with its driver.
+   * @param {readonly Run[]} eventRuns
+   * @param {Map<number, Participant>} byId
+   */
+  const queueOf = (eventRuns, byId) =>
+    eventRuns
       .filter((r) => r.status === 'Q')
+      .sort((a, b) => a.runNumber - b.runNumber)
       .map((r) => {
         const p = byId.get(r.participantId);
         return { ...runItem(r), driver: p ? driverOf(p) : null };
       });
-  };
+
+  /** @param {number} eventId */
+  const queueItems = (eventId) =>
+    queueOf(
+      runs.listByEvent(eventId),
+      new Map(participants.listByEvent(eventId).map((p) => [p.id, p])),
+    );
 
   /** @param {number} eventId @param {number} [limit] */
   const recentRuns = (eventId, limit = 50) =>
@@ -253,7 +262,10 @@ export function createTimingService({ db, hub, clock = Date.now }) {
         }),
       );
     }
-    const allParticipants = participants.listByEvent(eventId);
+    // Reading is most of an operation's cost, so the event is loaded once (again only when a
+    // placeholder driver was added).
+    const allParticipants =
+      participantIds.size > 0 ? participants.listByEvent(eventId) : storedParticipants;
     const byId = new Map(allParticipants.map((p) => [p.id, p]));
     const afterRuns = after.runs.map((r) =>
       r.participantId < 0
@@ -382,7 +394,12 @@ export function createTimingService({ db, hub, clock = Date.now }) {
       result: { ok: true, ...extras },
       broadcast: {
         eventId,
-        queueChanged,
+        queue: queueChanged
+          ? queueOf(
+              finalRuns.map((r) => ({ ...r, id: realId(r.id) })),
+              byId,
+            )
+          : null,
         upserted: savedRuns.filter((r) => r.status === 'F').map(runItem),
         removed: [
           ...changes.deleted.filter((id) => storedById.get(id)?.status === 'F'),
@@ -410,8 +427,8 @@ export function createTimingService({ db, hub, clock = Date.now }) {
     for (const participant of b.newParticipants) {
       hub.publish(eventId, STREAMS.REG, EVENTS.REG_UPSERT, { participant });
     }
-    if (b.queueChanged) {
-      hub.publish(eventId, STREAMS.QUEUE, EVENTS.QUEUE_UPDATE, { items: queueItems(eventId) });
+    if (b.queue) {
+      hub.publish(eventId, STREAMS.QUEUE, EVENTS.QUEUE_UPDATE, { items: b.queue });
     }
     if (b.removed.length > 0) {
       hub.publish(eventId, STREAMS.RUNS, EVENTS.RUNS_REMOVE, { ids: b.removed });
