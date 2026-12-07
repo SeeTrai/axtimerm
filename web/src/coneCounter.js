@@ -14,6 +14,7 @@
  * @property {number} cones
  * @property {ConeHit[]} [coneHits]
  * @property {'' | 'dnf' | 'off' | 'rerun'} penalty
+ * @property {number | null} [finishedAt] Epoch ms; the queue has none.
  */
 
 /** How many finished runs stay on screen above the queue, like rm's cone counter. */
@@ -32,9 +33,10 @@ export const STATIONS = Object.freeze([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
 export const stationLabel = (station) => (station === 0 ? '??' : `#${station}`);
 
 /**
- * The cars to show, in run order: the last few finished runs, then the queue. Run order is the
+ * The cars to show, in run order: the last few cars to finish, and the queue. Run order is the
  * order cars pass a station, and a car keeps its place when it moves from the queue to finished,
- * so the boxes don't jump while a counter is looking at them.
+ * so the boxes don't jump while a counter is looking at them. "Last to finish" goes by finish time,
+ * so a car the Time Keeper finished out of turn still gets its box for a late cone call.
  * @template {ConeRun} T
  * @param {readonly T[]} finished Finished runs, any order.
  * @param {readonly T[]} queued Queued runs, any order.
@@ -43,9 +45,14 @@ export const stationLabel = (station) => (station === 0 ? '??' : `#${station}`);
  */
 export function coneBoxes(finished, queued, keep = KEEP_FINISHED) {
   const byRun = (/** @type {T} */ a, /** @type {T} */ b) => a.runNumber - b.runNumber;
-  const lastFinished = [...finished].sort(byRun).slice(-keep);
+  const byFinish = (/** @type {T} */ a, /** @type {T} */ b) =>
+    (a.finishedAt ?? 0) - (b.finishedAt ?? 0) || byRun(a, b);
   const queuedIds = new Set(queued.map((r) => r.id));
-  return [...lastFinished.filter((r) => !queuedIds.has(r.id)), ...[...queued].sort(byRun)];
+  const lastFinished = finished
+    .filter((r) => !queuedIds.has(r.id))
+    .sort(byFinish)
+    .slice(-keep);
+  return [...lastFinished, ...queued].sort(byRun);
 }
 
 /**
