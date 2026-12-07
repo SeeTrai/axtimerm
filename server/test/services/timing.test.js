@@ -70,6 +70,55 @@ const runRows = (db, eventId) =>
     .listByEvent(eventId)
     .map((r) => [r.participantId, r.runNumber, r.status, r.rawMs, r.totalMs]);
 
+test('a queued run for a driver from another event is left out of the queue', (t) => {
+  const { db, event, ids, hub, timing, who, ok } = setup(t);
+  const other = anEvent(db, { clubId: event.clubId, seasonId: event.seasonId });
+  const stranger = aParticipant(db, other.id, { carNumber: '99' });
+  runsRepo(db).saveChanges(event.id, {
+    inserted: [
+      {
+        id: -1,
+        eventId: event.id,
+        participantId: stranger,
+        runNumber: 1,
+        driverRunNumber: 0,
+        session: 1,
+        runGroupId: null,
+        status: 'Q',
+        rawMs: 0,
+        cones: 0,
+        coneHits: [],
+        penalty: '',
+        totalMs: 0,
+        paxMs: 0,
+        splits: [],
+        finishedAt: null,
+        rankOverall: 0,
+        rankClass: 0,
+        rankPax: 0,
+        rankOverallChange: 0,
+        rankClassChange: 0,
+        rankPaxChange: 0,
+        timeOffBestMs: 0,
+        timeOffPaxMs: 0,
+      },
+    ],
+    updated: [],
+    deleted: [],
+  });
+  assert.deepEqual(timing.snapshots.queue(event.id).items, []);
+
+  ok(timing.apply(event.id, 'queueAdd', { carNumber: '1', session: 1 }, who));
+  const items = hub.sent.find((m) => m.name === EVENTS.QUEUE_UPDATE)?.payload.items;
+  assert.deepEqual(
+    items.map((/** @type {{ participantId: number, driver: { carNumber: string } }} */ i) => [
+      i.participantId,
+      i.driver.carNumber,
+    ]),
+    [[ids.ada, '1']],
+  );
+});
+
 test('queueAdd stores a queued run and pushes the whole queue', (t) => {
   const { db, event, ids, hub, timing, who, ok } = setup(t);
   const added = ok(timing.apply(event.id, 'queueAdd', { carNumber: '1', session: 1 }, who));
