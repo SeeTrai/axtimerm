@@ -222,7 +222,13 @@ async function savePick() {
   const r = picking.value;
   if (!r) return;
   lastStation.value = pick.station;
-  const ok = await send(r, { station: pick.station, cones: pick.cones, penalty: pick.penalty });
+  // Send the result only when this counter changed it: a DNF someone else set while the picker
+  // was open must not be cleared by a cone call.
+  const ok = await send(r, {
+    station: pick.station,
+    cones: pick.cones,
+    ...(pick.penalty !== r.penalty ? { penalty: pick.penalty } : {}),
+  });
   if (ok) {
     pickOpen.value = false;
     const driver = driverOf(r);
@@ -265,9 +271,9 @@ const CONE_CHOICES = Array.from({ length: MAX_STATION_CONES + 1 }, (_, i) => i);
             class="box-main"
             type="button"
             :disabled="offline || busy"
-            :aria-label="`Enter cones for #${driverOf(r)?.carNumber ?? '?'}`"
             @click="openPick(r)"
           >
+            <span class="visually-hidden">Enter cones for car </span>
             <ConeBoxBody :run="r" :driver="driverOf(r)" :color="groupById.get(driverOf(r)?.runGroupId ?? -1)?.color" :stations="true" />
           </button>
           <div v-else class="box-main">

@@ -52,3 +52,19 @@ test('stationCones, hitsText and stationLabel', () => {
   assert.equal(stationLabel(0), '??');
   assert.equal(stationLabel(12), '#12');
 });
+
+test('coneBoxes keeps the last cars to finish, even out of turn, all in run order', () => {
+  /** @param {number} id @param {number} finishedAt */
+  const done = (id, finishedAt) => ({ ...run(id, 'F'), finishedAt });
+  // Run 1 finished last (out of turn), after 2–4: it keeps its box, run 2 drops out.
+  const finished = [done(2, 100), done(3, 200), done(4, 300), done(1, 400)];
+  assert.deepEqual(
+    coneBoxes(finished, [run(5, 'Q')]).map((r) => r.id),
+    [1, 3, 4, 5],
+  );
+  // Run 3 finished while run 2 is still queued: the boxes stay in run order.
+  assert.deepEqual(
+    coneBoxes([done(1, 100), done(3, 200)], [run(2, 'Q'), run(4, 'Q')]).map((r) => r.id),
+    [1, 2, 3, 4],
+  );
+});

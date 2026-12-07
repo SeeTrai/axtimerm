@@ -79,7 +79,7 @@ test('cone counter: station calls in advanced mode, +1 in basic mode, live', asy
   await expect(boxes.locator('[data-car="22"]')).toContainText('queued');
 
   // Advanced: station 3 called two cones and a DNF on the finished car.
-  await boxes.getByRole('button', { name: 'Enter cones for #11' }).click();
+  await boxes.getByRole('button', { name: 'Enter cones for car 11 Avery' }).click();
   const pick = cc.getByTestId('cone-pick');
   await pick.getByRole('button', { name: 'Station 3' }).click();
   await pick.getByRole('button', { name: '2 cones' }).click();
