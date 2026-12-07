@@ -173,6 +173,9 @@ export function createTimingService({ db, hub, clock = Date.now }) {
 
   /**
    * The queue message: queued runs in order, each with its driver.
+   * A run whose participant is not in this event is left out. The foreign key only requires the
+   * participant row to exist, so a run can point at another event's driver; sending `driver: null`
+   * would break every client that reads `driver.carNumber`.
    * @param {readonly Run[]} eventRuns
    * @param {Map<number, Participant>} byId
    */
@@ -180,9 +183,9 @@ export function createTimingService({ db, hub, clock = Date.now }) {
     eventRuns
       .filter((r) => r.status === 'Q')
       .sort((a, b) => a.runNumber - b.runNumber)
-      .map((r) => {
+      .flatMap((r) => {
         const p = byId.get(r.participantId);
-        return { ...runItem(r), driver: p ? driverOf(p) : null };
+        return p ? [{ ...runItem(r), driver: driverOf(p) }] : [];
       });
 
   /** @param {number} eventId */
