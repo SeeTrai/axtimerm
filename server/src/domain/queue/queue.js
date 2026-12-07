@@ -111,13 +111,19 @@ export function queueAddUnknown(state, { session, runGroupId, afterRunId }) {
  * Puts the queue in a new order. `runIds` must be exactly the queued runs, so a phone working from
  * an old copy of the queue is refused instead of dropping or duplicating cars. The queued runs
  * keep the run numbers they had between them; only who has which changes.
+ *
+ * `fromRunIds` is the order the screen saw. When given, it must be the queue's order now: two
+ * screens that each move a car in the same queue would otherwise both succeed, and the second
+ * would quietly undo the first (and change which car gets the next finish).
  * @param {EventState} state
- * @param {{ runIds: readonly number[] }} args
+ * @param {{ runIds: readonly number[], fromRunIds?: readonly number[] }} args
  * @returns {{ ok: true, state: EventState } | Refusal}
  */
-export function queueReorder(state, { runIds }) {
+export function queueReorder(state, { runIds, fromRunIds }) {
   const queue = queuedRuns(state.runs);
   const current = queue.map((r) => r.id);
+  if (fromRunIds && fromRunIds.join() !== current.join())
+    return refuse('conflict', 'The queue changed on another screen. Reload and try again.');
   const same =
     runIds.length === current.length &&
     new Set(runIds).size === runIds.length &&

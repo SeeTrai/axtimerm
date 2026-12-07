@@ -85,13 +85,79 @@ test('reorder and remove: stale lists are refused', async (t) => {
   const [a, b] = await queue('1', '2');
   const queuer = await loginAs('queuer');
   const order = `/events/${event.id}/queue/order`;
-  assert.equal((await (await loginAs('cones')).put(order, { runIds: [b, a] })).status, 403);
-  assert.equal((await queuer.put(order, { runIds: 'x' })).status, 400);
-  assert.equal((await queuer.put(order, { runIds: [b] })).status, 409);
-  assert.equal((await queuer.put(order, { runIds: [b, a] })).status, 200);
+  const move = (/** @type {number[]} */ runIds, /** @type {number[]} */ fromRunIds) =>
+    queuer.put(order, { runIds, fromRunIds });
+  assert.equal(
+    (await (await loginAs('cones')).put(order, { runIds: [b, a], fromRunIds: [a, b] })).status,
+    403,
+  );
+  assert.equal((await queuer.put(order, { runIds: 'x', fromRunIds: [a, b] })).status, 400);
+  assert.equal((await queuer.put(order, { runIds: [b, a] })).status, 400, 'the order seen');
+  assert.equal((await move([b], [a, b])).status, 409);
+  assert.equal((await move([b, a], [a, b])).status, 200);
+  // A second screen that still saw [a, b] is refused instead of undoing the first move.
+  assert.equal((await move([a, b], [a, b])).status, 409);
   assert.equal((await (await loginAs('reg')).del(`/runs/${a}/queue`)).status, 403);
   assert.equal((await queuer.del(`/runs/${a}/queue`)).status, 200);
   assert.equal((await queuer.del(`/runs/${a}/queue`)).status, 404);
+});
+
+test('every write route checks login, role, club and body', async (t) => {
+  const { url, event, ids, loginAs, keeper, queue } = await setup(t);
+  const [finished, queued] = await queue('1', '2');
+  assert.equal((await keeper.post(`/events/${event.id}/finish`, { rawMs: 45000 })).status, 200);
+  const e = `/events/${event.id}`;
+  /** @type {[string, 'post' | 'put' | 'patch' | 'del', string, object, string, object | null][]} */
+  const routes = [
+    // method, path, a valid body, a role without the permission, an invalid body
+    ['queue add', 'post', `${e}/queue`, { carNumber: '1' }, 'reg', {}],
+    [
+      'reorder',
+      'put',
+      `${e}/queue/order`,
+      { runIds: [queued], fromRunIds: [queued] },
+      'cones',
+      { runIds: 'x' },
+    ],
+    ['unqueue', 'del', `/runs/${queued}/queue`, {}, 'reg', null],
+    ['start', 'post', `${e}/start`, {}, 'queuer', { stamp: 5 }],
+    ['finish', 'post', `${e}/finish`, { rawMs: 45000 }, 'queuer', { rawMs: -1 }],
+    ['reset start', 'post', `${e}/reset-start`, {}, 'queuer', { now: true }],
+    ['clear course', 'post', `${e}/clear-course`, {}, 'queuer', { all: 1 }],
+    ['reset finish', 'post', `${e}/reset-finish`, {}, 'queuer', { runId: 1 }],
+    ['recalc', 'post', `${e}/recalc`, {}, 'queuer', { full: true }],
+    ['edit run', 'patch', `/runs/${finished}`, { rawMs: 45000 }, 'cones', {}],
+    ['cones', 'put', `/runs/${finished}/cones`, { delta: 1 }, 'queuer', { delta: 2 }],
+    [
+      'swap driver',
+      'post',
+      `/runs/${finished}/swap-driver`,
+      { participantId: ids.bea },
+      'cones',
+      {},
+    ],
+    [
+      'move up',
+      'post',
+      `/runs/${finished}/change-time-move-up`,
+      { rawMs: 1 },
+      'cones',
+      { rawMs: 'x' },
+    ],
+    ['delete run', 'del', `/runs/${finished}`, {}, 'cones', null],
+  ];
+  const anonymous = apiClient(url);
+  const away = await loginAs('away');
+  for (const [name, method, path, body, wrongRole, badBody] of routes) {
+    assert.equal((await anonymous[method](path, body)).status, 401, `${name}: not logged in`);
+    const wrong = await loginAs(wrongRole);
+    assert.equal((await wrong[method](path, body)).status, 403, `${name}: ${wrongRole}`);
+    assert.equal((await away[method](path, body)).status, 403, `${name}: another club`);
+    if (badBody) {
+      assert.equal((await keeper[method](path, badBody)).status, 400, `${name}: bad body`);
+    }
+  }
+  assert.equal((await keeper.del(`/runs/${finished}?keepTimes=2`)).status, 400, 'bad query');
 });
 
 test('manual timer: start, finish (with or without a queued car), resets', async (t) => {

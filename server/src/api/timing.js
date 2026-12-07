@@ -12,6 +12,7 @@ import {
   FinishSchema,
   KeepTimesQuerySchema,
   MoveUpSchema,
+  NoBodySchema,
   QueueAddSchema,
   QueueOrderSchema,
   RunsQuerySchema,
@@ -95,11 +96,9 @@ export function timingRouter({ db, timing }) {
   router.get('/events/:id/runs', (req, res) => {
     const { status, limit, offset } = parseBody(RunsQuerySchema, req.query);
     const event = eventById(Number(req.params.id));
-    const all = runs
-      .listByEvent(event.id)
-      .filter((r) => status === undefined || r.status === status)
-      .map(({ eventId, ...run }) => run);
-    res.json({ items: all.slice(offset, offset + limit), total: all.length });
+    // Paged in SQL: this public page must not read the whole event on the server that times it.
+    const page = runs.listPage(event.id, { status, limit, offset });
+    res.json({ items: page.items.map(({ eventId, ...run }) => run), total: page.total });
   });
 
   router.get('/events/:id/timer-events', onEvent('timing.manage'), (req, res) => {
@@ -132,8 +131,8 @@ export function timingRouter({ db, timing }) {
   });
 
   router.put('/events/:id/queue/order', onEvent('queue.manage'), (req, res) => {
-    const { runIds } = parseBody(QueueOrderSchema, req.body);
-    res.json(apply(req, Number(req.params.id), 'queueReorder', { runIds }));
+    const { runIds, fromRunIds } = parseBody(QueueOrderSchema, req.body);
+    res.json(apply(req, Number(req.params.id), 'queueReorder', { runIds, fromRunIds }));
   });
 
   router.delete('/runs/:id/queue', onRun('queue.manage'), (req, res) => {
@@ -173,6 +172,7 @@ export function timingRouter({ db, timing }) {
     ['clear-course', 'clear'],
   ])) {
     router.post(`/events/:id/${path}`, onEvent('timing.manage'), (req, res) => {
+      parseBody(NoBodySchema, req.body);
       const event = eventById(Number(req.params.id));
       const result = timing.timerEvent(event.id, kind, { source: 'manual', actor: actorOf(req) });
       if (result.ok === false) throw new HttpError(result.code, result.message);
@@ -181,10 +181,12 @@ export function timingRouter({ db, timing }) {
   }
 
   router.post('/events/:id/reset-finish', onEvent('timing.manage'), (req, res) => {
+    parseBody(NoBodySchema, req.body);
     res.json(apply(req, Number(req.params.id), 'resetFinish', {}));
   });
 
   router.post('/events/:id/recalc', onEvent('timing.manage'), (req, res) => {
+    parseBody(NoBodySchema, req.body);
     res.json(apply(req, Number(req.params.id), 'recalc', {}));
   });
 

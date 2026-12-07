@@ -138,6 +138,17 @@ test('queueReorder refuses a stale list (a car missing, added or repeated)', () 
   }
 });
 
+test('queueReorder refuses a move made from an old order (two screens moving cars)', () => {
+  // Both screens saw [13, 14]; the first swapped them, so the second screen's view is stale.
+  const swapped = ok(queueReorder(event(), { runIds: [14, 13], fromRunIds: [13, 14] }));
+  assert.equal(
+    /** @type {any} */ (queueReorder(swapped.state, { runIds: [13, 14], fromRunIds: [13, 14] }))
+      .code,
+    'conflict',
+  );
+  ok(queueReorder(swapped.state, { runIds: [13, 14], fromRunIds: [14, 13] }));
+});
+
 test('queueRemove takes a queued car out and closes the gap', () => {
   const r = ok(queueRemove(event(), { runId: 13 }));
   assert.deepEqual(order(r.state), [
