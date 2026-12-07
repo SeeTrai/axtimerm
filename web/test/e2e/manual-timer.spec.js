@@ -110,5 +110,26 @@ test('manual timer: start, split, finish, resets and clear, live', async ({
   await page.getByRole('button', { name: 'Finish', exact: true }).click();
   await expect(log.locator('li').first()).toContainText('no car was queued');
 
+  // Two quick finishes take two different starts: the second car's time is from its own start.
+  for (const carNumber of ['11', '22']) {
+    await api.post(`/api/v1/events/${event.id}/queue`, { data: { carNumber } });
+  }
+  await expect(page.getByTestId('next-up')).toContainText('#11 Avery');
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await expect(timers.locator('li')).toHaveCount(1);
+  await page.waitForTimeout(400);
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await expect(timers.locator('li')).toHaveCount(2);
+  const finishButton = page.getByRole('button', { name: 'Finish', exact: true });
+  // Both presses land before the server's answer to the first one.
+  await finishButton.evaluate((button) => {
+    for (let i = 0; i < 2; i++) {
+      button.dispatchEvent(new PointerEvent('pointerdown', { button: 0, bubbles: true }));
+    }
+  });
+  await expect.poll(async () => (await finished()).length).toBe(3);
+  const [, avery, blake] = await finished();
+  expect(blake.rawMs).toBeLessThan(avery.rawMs);
+
   expect(outsideRequests).toEqual([]);
 });
