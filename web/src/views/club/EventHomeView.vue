@@ -12,6 +12,7 @@ import {
   Radio,
   Settings,
   Timer,
+  TimerReset,
   Trophy,
   UserCheck,
   Users,
@@ -231,6 +232,11 @@ async function toggleLive() {
           <Timer :size="22" aria-hidden="true" />
           <h3><RouterLink :to="`${base}/time-keeper`">Time Keeper</RouterLink></h3>
           <p class="muted">Queue, finished runs and fixes for timing mistakes.</p>
+        </li>
+        <li v-if="may('timing.manage')" class="card section">
+          <TimerReset :size="22" aria-hidden="true" />
+          <h3><RouterLink :to="`${base}/manual-timer`">Manual Timer</RouterLink></h3>
+          <p class="muted">A stopwatch that times cars when there is no timing hardware.</p>
         </li>
         <li v-if="may('cones.enter')" class="card section">
           <ClipboardList :size="22" aria-hidden="true" />

@@ -80,11 +80,11 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 ## Manual Timer (`manualtimer.jade`, `manualtimer.js`)
 | ID | Feature | RM 3 | Status |
 |---|---|---|---|
-| MT-01 | Start / Finish posting to the live event | P4B.7 | Planned |
-| MT-02 | Split button | P4B.7 | Planned (added 2026-12-06) |
-| MT-03 | Reset finish / reset start buttons | P4B.7 | Planned (added 2026-12-06) |
-| MT-04 | Clear all; running timers for every car on course | P4B.7 | Planned (added 2026-12-06) |
-| MT-05 | Warn when no car is queued; show server acks | P4B.7 | Planned (new) |
+| MT-01 | Start / Finish posting to the live event | P4B.7 | Done |
+| MT-02 | Split button | P4B.7 | Done |
+| MT-03 | Reset finish / reset start buttons | P4B.7 | Done |
+| MT-04 | Clear all; running timers for every car on course | P4B.7 | Done |
+| MT-05 | Warn when no car is queued; show server acks | P4B.7 | Done |
 
 ## Registration (`eventregistration.jade`, `eventregistration.js`)
 | ID | Feature | RM 3 | Status |

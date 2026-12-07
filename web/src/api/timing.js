@@ -84,6 +84,23 @@ export const swapDriver = (runId, participantId) =>
 export const changeTimeMoveUp = (runId, rawMs) =>
   post(`/runs/${runId}/change-time-move-up`, { rawMs });
 
+/**
+ * The manual timer's Start: one more car on course. `stamp` is this device's clock reading.
+ * @param {number} eventId
+ * @param {string} stamp
+ * @returns {Promise<{ ok: true }>}
+ */
+export const start = (eventId, stamp) => post(`/events/${eventId}/start`, { stamp });
+
+/**
+ * A finish for the oldest car on course; without `rawMs` the server times it from its start.
+ * `matchedRunId` is null when no car was queued (the time is kept as a raw time).
+ * @param {number} eventId
+ * @param {import('../manualTimer.js').FinishBody} body
+ * @returns {Promise<{ ok: true, matchedRunId: number | null, warning?: string }>}
+ */
+export const finish = (eventId, body) => post(`/events/${eventId}/finish`, body);
+
 /** @param {number} eventId @returns {Promise<{ ok: true, resetRunId: number }>} */
 export const resetFinish = (eventId) => post(`/events/${eventId}/reset-finish`, {});
 

@@ -12,7 +12,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | Feature | rm source | Replaced in | Status |
 |---|---|---|---|
 | Scoring engine (times, PAX, rankings, points, TTOD) | `lib/engine.js` | P4A | ☑ P4A.1–P4A.5 (golden-tested against 5 real events; multi-heat methods P4A.6 only if wanted) |
-| Realtime streams (queue, runs, results, reg, chrono, manualtimer, admin) | `lib/sockets.js` | P0.5, P3.3, P4B.2 | ☐ partly built: reg, queue, runs, results, chrono (P4B.2); manualtimer P4B.7, admin later |
+| Realtime streams (queue, runs, results, reg, chrono, manualtimer, admin) | `lib/sockets.js` | P0.5, P3.3, P4B.2 | ☐ partly built: reg, queue, runs, results, chrono (P4B.2); manualtimer not needed (P4B.7 acks over HTTP), admin later |
 | JaCircuits Normal / Chrono, TLink Direct parsers | `lib/hardwareEvents.js` | P5 | ☐ |
 | RA6X80 scoreboard output | `lib/hardwareEvents.js` | P5.6 (optional) | ☐ |
 | Season leaderboards with drops | `lib/leaderboard2.js` | P7 | ☐ |
@@ -148,7 +148,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/event/leaderboard/:id/export/:board/:type` | GET | P6.5 event / P7 season | ☐ |
 | `/event/liveresults/:id` | GET | P6 | ☐ |
 | `/event/login/:id` | GET/POST | P3.7 (worker PINs) | ☑ P3.7 (`/c/:club/events/:id/login`, `POST /events/:id/worker-login`) |
-| `/event/manualtimer/:id` | GET | P4B | ☐ |
+| `/event/manualtimer/:id` | GET | P4B | ☑ P4B.7 (`/c/:club/events/:id/manual-timer`) |
 | `/event/oncourse/:id` | GET | P6 | ☐ |
 | `/event/printables/:id` | GET | P6 (exports) | ☐ (rm's "printables" is a CSV export of results, so it moves to P6) |
 | `/event/queue/:id` | GET | P4B | ☑ P4B.5 (Time Keeper console at `/c/:club/events/:id/time-keeper`) |
