@@ -75,7 +75,7 @@ Security level for the RM server on the club LAN: enough to stop snoopy people a
 - One namespace (`/`). The client joins **streams** for an event, using the stream names from rm so concepts carry over: `queue`, `runs`, `results`, `reg`, `chrono`, `manualtimer`, `admin`.
 - Room naming: `event:<id>:<stream>` and `admin`.
 - The server sends a full snapshot when a client joins a stream (`<stream>:init`), then incremental messages (`queue:add`, `queue:remove`, `queue:reorder`, `runs:upsert`, `runs:remove`, `results:update`, `reg:upsert`, `chrono:state`, and so on). All names are listed in `server/src/realtime/events.js` and imported by the web app, so the two can't drift.
-- Every message the server sends includes a monotonically increasing `seq` per event. On reconnect, the client sends its last `seq`. If it missed anything, the server resends a snapshot. This handles flaky Wi-Fi without lost updates.
+- Every message the server sends includes a monotonically increasing `seq` per event and stream (one change can update several streams; a client only sees the streams it joined, so a shared counter would look like gaps). On reconnect, the client sends its last `seq`. If it missed anything, the server resends a snapshot. This handles flaky Wi-Fi without lost updates.
 - Client-to-server actions (for example `cones:set`) are **not** accepted over the socket for state changes. State changes go through the HTTP API, which checks permissions and validation in one place, then broadcasts. The socket is for push. (rm mixed both, which spread auth checks around.)
 - The socket handshake reuses the HTTP session cookie, so public streams (`results`, `chrono`) need no login, and operator streams check permissions on join.
 

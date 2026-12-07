@@ -16,15 +16,17 @@ import { regSnapshotOf } from './snapshots.js';
  * What each stream needs to join, and its snapshot.
  * @typedef {object} StreamDef
  * @property {import('../auth/permissions.js').Permission[]} permissions Any one is enough.
+ * @property {boolean} [isPublic] Anyone on the network may join (results are public).
  * @property {string} initEvent
  * @property {(eventId: number) => object} snapshot
  */
 
 /**
  * @param {import('../db/sqlite.js').Db} db
+ * @param {ReturnType<typeof import('../services/timing.js').createTimingService>} [timing]
  * @returns {Record<string, StreamDef>}
  */
-function streamDefs(db) {
+function streamDefs(db, timing) {
   const regSnapshot = regSnapshotOf(db);
   return {
     // Registration has contact-free but still private details (paid, notes), so it needs one of
@@ -34,6 +36,32 @@ function streamDefs(db) {
       initEvent: EVENTS.REG_INIT,
       snapshot: (eventId) => regSnapshot(eventId),
     },
+    ...(timing && {
+      // The event-day screens that work the queue.
+      [STREAMS.QUEUE]: {
+        permissions: ['queue.manage', 'timing.manage', 'cones.enter'],
+        initEvent: EVENTS.QUEUE_INIT,
+        snapshot: timing.snapshots.queue,
+      },
+      [STREAMS.CHRONO]: {
+        permissions: ['queue.manage', 'timing.manage', 'cones.enter'],
+        initEvent: EVENTS.CHRONO_STATE,
+        snapshot: timing.snapshots.chrono,
+      },
+      // Times and results are on the public results sheet anyway (no contact details).
+      [STREAMS.RUNS]: {
+        permissions: [],
+        isPublic: true,
+        initEvent: EVENTS.RUNS_INIT,
+        snapshot: timing.snapshots.runs,
+      },
+      [STREAMS.RESULTS]: {
+        permissions: [],
+        isPublic: true,
+        initEvent: EVENTS.RESULTS_INIT,
+        snapshot: timing.snapshots.results,
+      },
+    }),
   };
 }
 
@@ -47,9 +75,11 @@ function streamDefs(db) {
  * @param {() => number} [deps.clock] Epoch ms.
  * @param {import('../db/sqlite.js').Db} [deps.db] Without it, streams can't be joined.
  * @param {import('./hub.js').Hub} [deps.hub]
+ * @param {ReturnType<typeof import('../services/timing.js').createTimingService>} [deps.timing]
+ *   Gives the queue, runs, results and chrono streams their snapshots.
  * @returns {Server}
  */
-export function attachRealtime(httpServer, { log, version, clock = Date.now, db, hub }) {
+export function attachRealtime(httpServer, { log, version, clock = Date.now, db, hub, timing }) {
   const io = new Server(httpServer, {
     // The web app bundles socket.io-client, so the server doesn't need to serve it.
     serveClient: false,
@@ -60,7 +90,7 @@ export function attachRealtime(httpServer, { log, version, clock = Date.now, db,
 
   const resolveAuth = db ? authResolver(db) : () => null;
   const events = db ? eventsRepo(db) : null;
-  const streams = db ? streamDefs(db) : {};
+  const streams = db ? streamDefs(db, timing) : {};
 
   /**
    * Why a socket may not have a stream of this event, or null when it may.
@@ -71,6 +101,7 @@ export function attachRealtime(httpServer, { log, version, clock = Date.now, db,
    * @returns {string | null}
    */
   function refusal(socket, def, event, options) {
+    if (def.isPublic) return null;
     // The cookie comes from the handshake; logging in or out reconnects the socket (web
     // realtime/socket.js), and an expired or revoked session no longer resolves.
     const auth = resolveAuth(socket.request.headers.cookie, options);
@@ -114,7 +145,7 @@ export function attachRealtime(httpServer, { log, version, clock = Date.now, db,
         return;
       }
       socket.join(roomFor(event.id, stream));
-      const current = hub.currentSeq(event.id);
+      const current = hub.currentSeq(event.id, stream);
       const upToDate = seq === current;
       reply({ ok: true, seq: current, upToDate });
       if (!upToDate) {

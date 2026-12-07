@@ -1,0 +1,521 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+// The single place that changes runs (phase-04b P4B.2). Every operation: one BEGIN IMMEDIATE
+// transaction → load the event's participants and runs → apply a pure operation from
+// domain/queue → rescore the whole event → save only what changed, an audit entry and, for times,
+// a timer event → commit → push the changes to the queue, runs, results (and reg) streams.
+
+import { auditRepo } from '../db/repos/audit.js';
+import { eventStatsRepo } from '../db/repos/eventStats.js';
+import { eventsRepo } from '../db/repos/events.js';
+import { participantsRepo } from '../db/repos/participants.js';
+import { pointsTablesRepo } from '../db/repos/pointsTables.js';
+import { runsRepo } from '../db/repos/runs.js';
+import { seasonsRepo } from '../db/repos/seasons.js';
+import * as queue from '../domain/queue/index.js';
+import { refuse } from '../domain/queue/state.js';
+import { PARTICIPANT_RESULT_FIELDS, runSnapshot, scoreEvent } from '../domain/scoring/index.js';
+import { EVENTS, STREAMS } from '../realtime/events.js';
+import { createChrono } from './chrono.js';
+
+/** @typedef {import('../db/repos/runs.js').Run} Run */
+/** @typedef {import('../db/repos/participants.js').Participant} Participant */
+/** @typedef {import('../domain/queue/state.js').EventState} EventState */
+/** @typedef {import('../domain/queue/state.js').QueueRun} QueueRun */
+/** @typedef {import('../domain/queue/state.js').Refusal} Refusal */
+/** @typedef {import('../domain/scoring/types.js').ParticipantResults} ParticipantResults */
+/** @typedef {import('../db/repos/timerEvents.js').TimerSource} TimerSource */
+
+/**
+ * The operations, by name. Each gets the event's state, the arguments and `{ now }`.
+ * @type {Record<string, (state: EventState, args: any, clock: { now: number }) => ({ ok: true, state: EventState } & Record<string, unknown>) | Refusal>}
+ */
+const OPERATIONS = {
+  queueAdd: (s, a) => queue.queueAdd(s, a),
+  queueAddUnknown: (s, a) => queue.queueAddUnknown(s, a),
+  queueReorder: (s, a) => queue.queueReorder(s, a),
+  queueRemove: (s, a) => queue.queueRemove(s, a),
+  finishNext: queue.finishNext,
+  finishRun: queue.finishRun,
+  quickChange: queue.quickChange,
+  setCones: (s, a) => queue.setCones(s, a),
+  resetFinish: (s) => queue.resetFinish(s),
+  deleteRunKeepTimes: (s, a) => queue.deleteRunKeepTimes(s, a),
+  changeTimeMoveUp: queue.changeTimeMoveUp,
+  swapDriver: (s, a) => queue.swapDriver(s, a),
+  deleteRun: (s, a) => queue.deleteRun(s, a),
+  recalc: (s) => ({ ok: true, state: s }),
+};
+
+/** @typedef {keyof typeof OPERATIONS} OperationName */
+
+/** Result fields an operation returns that name rows (temporary ids become real ones). */
+const RUN_ID_RESULTS = ['runId', 'matchedRunId', 'resetRunId'];
+
+/** Run fields compared to decide whether a stored row needs writing. */
+const RUN_FIELDS = /** @type {const} */ ([
+  'participantId',
+  'runNumber',
+  'driverRunNumber',
+  'session',
+  'runGroupId',
+  'status',
+  'rawMs',
+  'cones',
+  'penalty',
+  'totalMs',
+  'paxMs',
+  'finishedAt',
+  'rankOverall',
+  'rankClass',
+  'rankPax',
+  'rankOverallChange',
+  'rankClassChange',
+  'rankPaxChange',
+  'timeOffBestMs',
+  'timeOffPaxMs',
+]);
+
+/** @param {Run} a @param {Run} b */
+const sameRun = (a, b) =>
+  RUN_FIELDS.every((f) => a[f] === b[f]) &&
+  JSON.stringify(a.splits) === JSON.stringify(b.splits) &&
+  JSON.stringify(a.coneHits) === JSON.stringify(b.coneHits);
+
+const NO_SNAPSHOT = Object.freeze({
+  rankOverall: 0,
+  rankClass: 0,
+  rankPax: 0,
+  rankOverallChange: 0,
+  rankClassChange: 0,
+  rankPaxChange: 0,
+  timeOffBestMs: 0,
+  timeOffPaxMs: 0,
+});
+
+/** @param {Participant} p */
+const toQueueParticipant = (p) => ({
+  id: p.id,
+  carNumber: p.carNumber,
+  firstName: p.firstName,
+  lastName: p.lastName,
+  className: p.className,
+  runGroupId: p.runGroupId,
+  isPlaceholder: p.isPlaceholder,
+});
+
+/** @param {Run} r @returns {QueueRun} */
+const toQueueRun = (r) => ({
+  id: r.id,
+  participantId: r.participantId,
+  runNumber: r.runNumber,
+  session: r.session,
+  runGroupId: r.runGroupId,
+  status: r.status,
+  rawMs: r.rawMs,
+  cones: r.cones,
+  coneHits: r.coneHits,
+  penalty: r.penalty,
+  splits: r.splits,
+  finishedAt: r.finishedAt,
+});
+
+/**
+ * What a driver looks like on the public streams: no contact details, payment or notes.
+ * @param {Participant} p
+ */
+const driverOf = (p) => ({
+  id: p.id,
+  carNumber: p.carNumber,
+  firstName: p.firstName,
+  lastName: p.lastName,
+  className: p.className,
+  paxClass: p.paxClass,
+  isLadies: p.isLadies,
+  isFun: p.isFun,
+  runGroupId: p.runGroupId,
+});
+
+/** @param {Run} r */
+const runItem = (r) => {
+  const { eventId, ...rest } = r;
+  return rest;
+};
+
+/**
+ * @param {object} deps
+ * @param {import('../db/sqlite.js').Db} deps.db
+ * @param {import('../realtime/hub.js').Hub} [deps.hub]
+ * @param {() => number} [deps.clock] Epoch ms.
+ */
+export function createTimingService({ db, hub, clock = Date.now }) {
+  const events = eventsRepo(db);
+  const seasons = seasonsRepo(db);
+  const pointsTables = pointsTablesRepo(db);
+  const participants = participantsRepo(db);
+  const runs = runsRepo(db);
+  const stats = eventStatsRepo(db);
+  const audit = auditRepo(db);
+  const chrono = createChrono({ db });
+
+  /** @param {number} seasonId */
+  function seasonRulesOf(seasonId) {
+    const season = seasons.getById(seasonId);
+    const tables = pointsTables.get(seasonId);
+    return {
+      classPoints: tables.class,
+      paxPoints: tables.pax,
+      classMethod: season?.classPointsMethod ?? 'table',
+      minClassPoints: season?.minClassPoints ?? 0,
+      minPaxPoints: season?.minPaxPoints ?? 0,
+    };
+  }
+
+  /** @param {number} eventId */
+  const queueItems = (eventId) => {
+    const byId = new Map(participants.listByEvent(eventId).map((p) => [p.id, p]));
+    return runs
+      .listByEvent(eventId)
+      .filter((r) => r.status === 'Q')
+      .map((r) => {
+        const p = byId.get(r.participantId);
+        return { ...runItem(r), driver: p ? driverOf(p) : null };
+      });
+  };
+
+  /** @param {number} eventId @param {number} [limit] */
+  const recentRuns = (eventId, limit = 50) =>
+    runs
+      .listByEvent(eventId)
+      .filter((r) => r.status === 'F')
+      .reverse()
+      .slice(0, limit)
+      .map(runItem);
+
+  /** @param {number} eventId */
+  const resultItems = (eventId) => {
+    const results = participants.resultsByEvent(eventId);
+    return participants.listByEvent(eventId).map((p) => ({ ...driverOf(p), ...results.get(p.id) }));
+  };
+
+  /** @param {number} eventId */
+  const chronoMessage = (eventId) => ({
+    onCourse: chrono.get(eventId).onCourse,
+    serverTime: clock(),
+  });
+
+  /**
+   * Applies one operation inside a transaction and returns what to broadcast.
+   * @param {number} eventId
+   * @param {OperationName} name
+   * @param {any} args
+   * @param {{ actor: string | null, source?: TimerSource, stamp?: string | null }} who
+   */
+  function applyInTransaction(eventId, name, args, { actor, source = 'keeper', stamp = null }) {
+    const now = clock();
+    const event = events.getById(eventId);
+    if (!event) return { refusal: refuse('not_found', 'No such event.') };
+
+    const storedParticipants = participants.listByEvent(eventId);
+    const resultsBefore = participants.resultsByEvent(eventId);
+    const storedRuns = runs.listByEvent(eventId);
+    const before = {
+      participants: storedParticipants.map(toQueueParticipant),
+      runs: storedRuns.map(toQueueRun),
+    };
+
+    // A finish with no time from the timer takes it from the oldest car on course.
+    let opArgs = args;
+    if (name === 'finishNext' && args.rawMs === undefined) {
+      const start = chrono.get(eventId).onCourse[0];
+      if (!start) return { refusal: refuse('validation', 'No time given and no car on course.') };
+      opArgs = { ...args, rawMs: now - start.at };
+    }
+
+    const result = OPERATIONS[name](before, opArgs, { now });
+    if (result.ok === false) return { refusal: result };
+    const after = result.state;
+
+    // New placeholder drivers first, so their runs can point at real ids.
+    /** @type {Map<number, number>} */
+    const participantIds = new Map();
+    for (const p of after.participants.filter((x) => x.id < 0)) {
+      participantIds.set(
+        p.id,
+        participants.create({
+          eventId,
+          firstName: p.firstName,
+          lastName: p.lastName,
+          carNumber: p.carNumber,
+          className: p.className,
+          runGroupId: p.runGroupId,
+          isPlaceholder: true,
+        }),
+      );
+    }
+    const allParticipants = participants.listByEvent(eventId);
+    const byId = new Map(allParticipants.map((p) => [p.id, p]));
+    const afterRuns = after.runs.map((r) =>
+      r.participantId < 0
+        ? { ...r, participantId: /** @type {number} */ (participantIds.get(r.participantId)) }
+        : r,
+    );
+
+    const scored = scoreEvent({
+      participants: allParticipants,
+      runs: afterRuns,
+      eventRules: { conePenaltyMs: event.conePenaltyMs, maxRuns: event.maxRunsPerDriver },
+      seasonRules: seasonRulesOf(event.seasonId),
+    });
+    const resultsAfter = new Map(scored.participants.map((p) => [p.id, p]));
+
+    // A run that just finished keeps a snapshot of what it did for its driver (announcer).
+    const storedById = new Map(storedRuns.map((r) => [r.id, r]));
+    /** @type {Run[]} */
+    const finalRuns = scored.runs.map((r) => {
+      const old = storedById.get(r.id);
+      const justFinished = r.status === 'F' && old?.status !== 'F';
+      const keep = old && r.status === 'F' && !justFinished ? old : NO_SNAPSHOT;
+      const snapshot = justFinished
+        ? runSnapshot(
+            resultsBefore.get(r.participantId) ?? { ...NO_SNAPSHOT, bestMs: 0, bestPaxMs: 0 },
+            /** @type {any} */ (resultsAfter.get(r.participantId)),
+            r,
+          )
+        : {
+            rankOverall: keep.rankOverall,
+            rankClass: keep.rankClass,
+            rankPax: keep.rankPax,
+            rankOverallChange: keep.rankOverallChange,
+            rankClassChange: keep.rankClassChange,
+            rankPaxChange: keep.rankPaxChange,
+            timeOffBestMs: keep.timeOffBestMs,
+            timeOffPaxMs: keep.timeOffPaxMs,
+          };
+      return { ...r, eventId, ...snapshot };
+    });
+
+    const keptIds = new Set(finalRuns.map((r) => r.id));
+    const changes = {
+      inserted: finalRuns.filter((r) => r.id < 0),
+      updated: finalRuns.filter((r) => {
+        const old = storedById.get(r.id);
+        return r.id > 0 && old !== undefined && !sameRun(old, r);
+      }),
+      deleted: storedRuns.filter((r) => !keptIds.has(r.id)).map((r) => r.id),
+    };
+    const runIds = runs.saveChanges(eventId, changes);
+    const realId = (/** @type {number} */ id) => runIds.get(id) ?? id;
+    const savedRuns = [...changes.updated, ...changes.inserted].map((r) => ({
+      ...r,
+      id: realId(r.id),
+    }));
+
+    const changedResults = scored.participants.filter((p) => {
+      const old = resultsBefore.get(p.id);
+      const cur = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (p));
+      return (
+        !old ||
+        PARTICIPANT_RESULT_FIELDS.some(
+          (f) =>
+            /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (old))[f] !== cur[f],
+        )
+      );
+    });
+    for (const p of changedResults) {
+      participants.saveResults(
+        p.id,
+        /** @type {ParticipantResults} */ (/** @type {unknown} */ (p)),
+      );
+    }
+    const oldStats = stats.get(eventId);
+    const statsChanged = JSON.stringify(oldStats) !== JSON.stringify(scored.stats);
+    if (statsChanged) stats.save(eventId, scored.stats);
+
+    /** @type {Record<string, unknown>} */
+    const extras = {};
+    for (const [key, value] of Object.entries(result)) {
+      if (key === 'ok' || key === 'state') continue;
+      extras[key] =
+        RUN_ID_RESULTS.includes(key) && typeof value === 'number'
+          ? realId(value)
+          : key === 'participantId' && typeof value === 'number'
+            ? (participantIds.get(value) ?? value)
+            : value;
+    }
+
+    // Times and resets are kept as timer events, matched or not, and drive the on-course list.
+    if (name === 'finishNext') {
+      chrono.record({
+        eventId,
+        source,
+        kind: 'finish',
+        rawMs: opArgs.rawMs,
+        stamp,
+        runId: /** @type {number | null} */ (extras.matchedRunId ?? null),
+        at: now,
+      });
+    } else if (name === 'resetFinish') {
+      chrono.record({
+        eventId,
+        source,
+        kind: 'reset_finish',
+        runId: /** @type {number} */ (extras.resetRunId),
+        at: now,
+      });
+    }
+
+    audit.record({
+      actor,
+      clubId: event.clubId,
+      eventId,
+      action: `timing.${name}`,
+      detail: { args, ...extras },
+    });
+
+    const wasQueued = (/** @type {Run} */ r) => r.status === 'Q';
+    const queueChanged =
+      changes.inserted.some(wasQueued) ||
+      changes.updated.some((r) => wasQueued(r) || storedById.get(r.id)?.status === 'Q') ||
+      changes.deleted.some((id) => storedById.get(id)?.status === 'Q');
+    return {
+      result: { ok: true, ...extras },
+      broadcast: {
+        eventId,
+        queueChanged,
+        upserted: savedRuns.filter((r) => r.status === 'F').map(runItem),
+        removed: [
+          ...changes.deleted.filter((id) => storedById.get(id)?.status === 'F'),
+          ...changes.updated
+            .filter((r) => r.status === 'Q' && storedById.get(r.id)?.status === 'F')
+            .map((r) => r.id),
+        ],
+        results: changedResults.map((p) => ({
+          ...driverOf(/** @type {Participant} */ (byId.get(p.id))),
+          ...Object.fromEntries(
+            PARTICIPANT_RESULT_FIELDS.map((f) => [f, /** @type {any} */ (p)[f]]),
+          ),
+        })),
+        stats: statsChanged ? scored.stats : null,
+        newParticipants: [...participantIds.values()].map((id) => byId.get(id)),
+        chronoChanged: name === 'finishNext' || name === 'resetFinish',
+      },
+    };
+  }
+
+  /** @param {NonNullable<ReturnType<typeof applyInTransaction>['broadcast']>} b */
+  function publish(b) {
+    if (!hub) return;
+    const { eventId } = b;
+    for (const participant of b.newParticipants) {
+      hub.publish(eventId, STREAMS.REG, EVENTS.REG_UPSERT, { participant });
+    }
+    if (b.queueChanged) {
+      hub.publish(eventId, STREAMS.QUEUE, EVENTS.QUEUE_UPDATE, { items: queueItems(eventId) });
+    }
+    if (b.removed.length > 0) {
+      hub.publish(eventId, STREAMS.RUNS, EVENTS.RUNS_REMOVE, { ids: b.removed });
+    }
+    if (b.upserted.length > 0) {
+      hub.publish(eventId, STREAMS.RUNS, EVENTS.RUNS_UPSERT, { items: b.upserted });
+    }
+    if (b.results.length > 0 || b.stats) {
+      hub.publish(eventId, STREAMS.RESULTS, EVENTS.RESULTS_UPDATE, {
+        items: b.results,
+        stats: b.stats ?? stats.get(eventId),
+      });
+    }
+    if (b.chronoChanged) {
+      hub.publish(eventId, STREAMS.CHRONO, EVENTS.CHRONO_STATE, chronoMessage(eventId));
+    }
+  }
+
+  return {
+    /**
+     * Runs one operation. Returns `{ ok: true, ...ids }` (temporary ids replaced by real ones)
+     * or a refusal `{ ok: false, code, message }`; nothing is written when it is refused.
+     * @param {number} eventId
+     * @param {OperationName} name
+     * @param {any} args
+     * @param {{ actor: string | null, source?: TimerSource, stamp?: string | null }} who
+     * @returns {({ ok: true } & Record<string, unknown>) | Refusal}
+     */
+    apply(eventId, name, args, who) {
+      if (!Object.hasOwn(OPERATIONS, name)) throw new TypeError(`Unknown operation ${name}`);
+      /** @type {ReturnType<typeof applyInTransaction>} */
+      let outcome;
+      try {
+        outcome = db.transaction(() => {
+          const done = applyInTransaction(eventId, name, args, who);
+          // A refusal changes nothing; rolling back also keeps a stray write from slipping in.
+          if (done.refusal) throw new Refused(done.refusal);
+          return done;
+        });
+      } catch (err) {
+        chrono.forget(eventId);
+        if (err instanceof Refused) return err.refusal;
+        throw err;
+      }
+      if (outcome.broadcast) publish(outcome.broadcast);
+      return /** @type {{ ok: true } & Record<string, unknown>} */ (outcome.result);
+    },
+
+    /**
+     * A start from the timer or the manual timer: one more car on course.
+     * @param {number} eventId
+     * @param {{ source: TimerSource, stamp?: string | null, actor: string | null }} args
+     */
+    start(eventId, { source, stamp = null, actor }) {
+      return this.timerEvent(eventId, 'start', { source, stamp, actor });
+    },
+
+    /**
+     * Drops the newest start (a false start), or clears everything on course.
+     * @param {number} eventId
+     * @param {'start' | 'reset_start' | 'clear'} kind
+     * @param {{ source: TimerSource, stamp?: string | null, actor: string | null }} args
+     * @returns {{ ok: true } | Refusal}
+     */
+    timerEvent(eventId, kind, { source, stamp = null, actor }) {
+      const event = events.getById(eventId);
+      if (!event) return refuse('not_found', 'No such event.');
+      if (kind === 'reset_start' && chrono.get(eventId).onCourse.length === 0) {
+        return refuse('conflict', 'No car is on course.');
+      }
+      try {
+        db.transaction(() => {
+          chrono.record({ eventId, source, kind, stamp, at: clock() });
+          if (kind !== 'start') {
+            audit.record({ actor, clubId: event.clubId, eventId, action: `timing.${kind}` });
+          }
+        });
+      } catch (err) {
+        chrono.forget(eventId);
+        throw err;
+      }
+      hub?.publish(eventId, STREAMS.CHRONO, EVENTS.CHRONO_STATE, chronoMessage(eventId));
+      return { ok: true };
+    },
+
+    /** Snapshots for the streams' init messages. */
+    snapshots: {
+      /** @param {number} eventId */
+      queue: (eventId) => ({ items: queueItems(eventId) }),
+      /** @param {number} eventId */
+      runs: (eventId) => ({ items: recentRuns(eventId) }),
+      /** @param {number} eventId */
+      results: (eventId) => ({ items: resultItems(eventId), stats: stats.get(eventId) }),
+      /** @param {number} eventId */
+      chrono: (eventId) => chronoMessage(eventId),
+    },
+  };
+}
+
+/** Carries a refusal out of the transaction so it rolls back. */
+class Refused extends Error {
+  /** @param {Refusal} refusal */
+  constructor(refusal) {
+    super(refusal.message);
+    this.refusal = refusal;
+  }
+}

@@ -74,7 +74,7 @@ web/test/e2e/  Playwright
 
 Before saying a task is done, run `npm run check`. If the commands above don't exist yet, you're in Phase 0. Creating them is chunk P0.1.
 
-Gotchas: Biome 2 also formats Markdown, so `biome.json` excludes `*.md` to keep the docs as written. `npm run typecheck` uses TypeScript 7 (the native `tsc`) over JSDoc; `.vue` files are not type checked. `db.transaction(fn)` callbacks must be synchronous (`node:sqlite` is synchronous); do any `await` before or after, never inside. For `npm run test:e2e`, either run `npx playwright install chromium` once or set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to an installed Chromium. Realtime `seq` is per event, shared by all its streams: a page that joins `reg` must listen to every message in `REG_MESSAGES` (web `registration.js`), even ones it ignores, or it sees a gap and resyncs.
+Gotchas: Biome 2 also formats Markdown, so `biome.json` excludes `*.md` to keep the docs as written. `npm run typecheck` uses TypeScript 7 (the native `tsc`) over JSDoc; `.vue` files are not type checked. `db.transaction(fn)` callbacks must be synchronous (`node:sqlite` is synchronous); do any `await` before or after, never inside. For `npm run test:e2e`, either run `npx playwright install chromium` once or set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to an installed Chromium. Realtime `seq` counts per event and stream (since P4B.2): a page that joins a stream must listen to every message of that stream (for example `REG_MESSAGES` in web `registration.js`), even ones it ignores, or it sees a gap and resyncs.
 
 ## 5. How to do a task
 1. **Find the chunk.** Read the phase plan section for your chunk, plus its "Depends on" and "rm reference". If the human gave you a task that isn't a chunk, find where it fits in the plan, or say it doesn't.
@@ -128,7 +128,7 @@ Get these right; they appear in names, UI text and tests.
 
 ## 7. Architecture in one page
 - **Server:** Express 5 JSON API under `/api/v1`, socket.io 4 for push, SQLite (`node:sqlite`, WAL) for storage. Boot order: config → log → db/migrate → app → http → realtime → hardware.
-- **Writes to runs** go through `services/timing.js`: one `BEGIN IMMEDIATE` transaction → load the event's participants and runs → apply a pure operation from `domain/queue/` → rescore the whole event with `domain/scoring/scoreEvent` → save changed rows + audit entry → commit → broadcast minimal socket messages with a per-event `seq`.
+- **Writes to runs** go through `services/timing.js`: one `BEGIN IMMEDIATE` transaction → load the event's participants and runs → apply a pure operation from `domain/queue/` → rescore the whole event with `domain/scoring/scoreEvent` → save changed rows + audit entry → commit → broadcast minimal socket messages, each stream with its own `seq`.
 - **Realtime:** clients join streams (`queue`, `runs`, `results`, `reg`, `chrono`, `manualtimer`, `admin`) for an event; they get `<stream>:init` then incremental messages. Clients send their last `seq` on reconnect and get a fresh snapshot if they missed anything. Event names come only from `server/src/realtime/events.js`.
 - **Auth:** scrypt password hashes, `axt_sid` HttpOnly session cookie stored in SQLite, permissions (not role names) checked via `server/src/auth/permissions.js`. Event-day volunteers log in with per-event role PINs that create event-scoped sessions.
 - **Hardware:** bytes → `framing` → device `parsers` → `timer` state machine (all pure) → `manager` (I/O) → timing service. Replay files (`.axtcap`) feed the same path for tests and demos.

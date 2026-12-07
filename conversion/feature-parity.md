@@ -46,9 +46,9 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 | TK-13 | TLink menu: reset finish, reset start | P5.5, P4B.5 | Planned |
 | TK-14 | TLink battery levels in the header | P5.5 | Partial: P5.5 puts battery on the hardware page and a status indicator on the Time Keeper; confirm battery shows on the Time Keeper too |
 | TK-15 | Banner after 5 failed uploads to RM Live, dismissable | P10.3 | Planned |
-| TK-16 | Cone and penalty updates from Cone Counter appear instantly | P4B.2, P4B.5 | Planned |
+| TK-16 | Cone and penalty updates from Cone Counter appear instantly | P4B.2, P4B.5 | Partial: pushed on the `runs` stream (P4B.2); screen P4B.5 |
 | TK-17 | New registrations appear in the add-driver list live | P3.3 `reg` stream, P4B.5 | Planned |
-| TK-18 | Every change audited with role | P4B.2 | Planned |
+| TK-18 | Every change audited with role | P4B.2 | Partial: every timing operation writes an audit entry with its actor (P4B.2); the API passes the user or worker role in P4B.3 |
 | TK-19 | Keyboard shortcuts | P4B.5 | Changed: new shortcuts (Enter, C, D, O, R); rm had none on this screen |
 
 ## Car Queuer (`carqueuer3.jade`, `carqueuer3.js`; older `carqueuer`, `carqueuer2`)
