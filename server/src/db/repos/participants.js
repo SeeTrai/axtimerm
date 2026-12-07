@@ -25,6 +25,7 @@
  * @property {string} techNote What tech inspection noted (P3.6).
  * @property {boolean} paid
  * @property {boolean} isRookie
+ * @property {boolean} isPlaceholder An "UNKNOWN DRIVER" entry for a car queued before it was found (P4B.1).
  * @property {string} workerRole
  * @property {string} externalId
  * @property {string} notes
@@ -58,6 +59,7 @@ const COLUMNS = /** @type {const} */ ([
   ['techNote', 'tech_note'],
   ['paid', 'paid'],
   ['isRookie', 'is_rookie'],
+  ['isPlaceholder', 'is_placeholder'],
   ['workerRole', 'worker_role'],
   ['externalId', 'external_id'],
   ['notes', 'notes'],
@@ -65,6 +67,32 @@ const COLUMNS = /** @type {const} */ ([
 
 const SELECT = `SELECT id, event_id, ${COLUMNS.map(([, col]) => col).join(', ')}, created_at,
   updated_at FROM participants`;
+
+/**
+ * The cached results the timing service writes after rescoring (phase-04b P4B.2), as
+ * `scoreEvent` names them → column.
+ * @type {readonly (readonly [keyof import('../../domain/scoring/types.js').ParticipantResults, string])[]}
+ */
+const RESULT_COLUMNS = Object.freeze([
+  ['bestMs', 'best_ms'],
+  ['bestPaxMs', 'best_pax_ms'],
+  ['totalRuns', 'total_runs'],
+  ['countedRuns', 'counted_runs'],
+  ['totalCones', 'total_cones'],
+  ['totalDnfs', 'total_dnfs'],
+  ['totalReruns', 'total_reruns'],
+  ['rankOverall', 'rank_overall'],
+  ['diffOverallMs', 'diff_overall_ms'],
+  ['diffPrevOverallMs', 'diff_prev_overall_ms'],
+  ['rankPax', 'rank_pax'],
+  ['diffPaxMs', 'diff_pax_ms'],
+  ['diffPrevPaxMs', 'diff_prev_pax_ms'],
+  ['paxPointsE3', 'pax_points_e3'],
+  ['rankClass', 'rank_class'],
+  ['diffClassMs', 'diff_class_ms'],
+  ['diffPrevClassMs', 'diff_prev_class_ms'],
+  ['classPointsE3', 'class_points_e3'],
+]);
 
 /** @param {unknown} value */
 const toDb = (value) =>
@@ -131,6 +159,40 @@ export function participantsRepo(db) {
         )
         .run(...pairs.map(([, value]) => value), id);
       return Number(result.changes) === 0 ? null : this.getById(id);
+    },
+
+    /**
+     * The cached results of an event's entries, by id.
+     * @param {number} eventId
+     * @returns {Map<number, import('../../domain/scoring/types.js').ParticipantResults>}
+     */
+    resultsByEvent(eventId) {
+      const rows = db
+        .prepare(
+          `SELECT id, ${RESULT_COLUMNS.map(([, col]) => col).join(', ')} FROM participants
+           WHERE event_id = ?`,
+        )
+        .all(eventId);
+      return new Map(
+        rows.map((row) => [
+          Number(row.id),
+          /** @type {import('../../domain/scoring/types.js').ParticipantResults} */ (
+            Object.fromEntries(RESULT_COLUMNS.map(([key, col]) => [key, Number(row[col])]))
+          ),
+        ]),
+      );
+    },
+
+    /**
+     * Writes an entry's cached results. Only the timing service calls this.
+     * @param {number} id
+     * @param {import('../../domain/scoring/types.js').ParticipantResults} results
+     */
+    saveResults(id, results) {
+      db.prepare(
+        `UPDATE participants SET ${RESULT_COLUMNS.map(([, col]) => `${col} = ?`).join(', ')}
+         WHERE id = ?`,
+      ).run(...RESULT_COLUMNS.map(([key]) => results[key]), id);
     },
 
     /** @param {number} id @returns {boolean} */
@@ -257,6 +319,7 @@ function toParticipant(row) {
     techNote: row.tech_note,
     paid: Boolean(row.paid),
     isRookie: Boolean(row.is_rookie),
+    isPlaceholder: Boolean(row.is_placeholder),
     workerRole: row.worker_role,
     externalId: row.external_id,
     notes: row.notes,

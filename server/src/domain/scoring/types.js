@@ -70,4 +70,16 @@
  * }} SeasonRules
  */
 
+/**
+ * A driver's results as `scoreEvent` writes them (the participants' cached columns). Points are
+ * × 1000.
+ * @typedef {{
+ *   bestMs: number, bestPaxMs: number, totalRuns: number, countedRuns: number,
+ *   totalCones: number, totalDnfs: number, totalReruns: number,
+ *   rankOverall: number, diffOverallMs: number, diffPrevOverallMs: number,
+ *   rankPax: number, diffPaxMs: number, diffPrevPaxMs: number, paxPointsE3: number,
+ *   rankClass: number, diffClassMs: number, diffPrevClassMs: number, classPointsE3: number,
+ * }} ParticipantResults
+ */
+
 export {};

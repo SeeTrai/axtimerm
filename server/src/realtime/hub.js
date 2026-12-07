@@ -19,7 +19,7 @@ export const roomFor = (eventId, stream) => `event:${eventId}:${stream}`;
 /**
  * @typedef {object} Hub
  * @property {(io: import('socket.io').Server, guard?: StreamGuard) => void} attach
- * @property {(eventId: number) => number} currentSeq
+ * @property {(eventId: number, stream: string) => number} currentSeq
  * @property {(eventId: number, stream: string, name: string, payload: object) => number} publish
  *   Send `{ eventId, seq, ...payload }` to the stream's room; returns the new seq.
  */
@@ -34,9 +34,11 @@ export function createHub({ clock = Date.now } = {}) {
   /** @type {StreamGuard | null} */
   let guard = null;
   // `seq` starts at the boot time, so it keeps growing across restarts and a client holding a
-  // number from before a restart never looks up to date by accident.
+  // number from before a restart never looks up to date by accident. It counts per event and
+  // stream: a client joins one stream and must see every number in it, so one timing change that
+  // updates the queue, runs and results streams mustn't look like a gap to a queue-only page.
   const start = clock();
-  /** @type {Map<number, number>} */
+  /** @type {Map<string, number>} */
   const seqs = new Map();
 
   return {
@@ -44,12 +46,12 @@ export function createHub({ clock = Date.now } = {}) {
       io = server;
       guard = streamGuard ?? null;
     },
-    currentSeq(eventId) {
-      return seqs.get(eventId) ?? start;
+    currentSeq(eventId, stream) {
+      return seqs.get(roomFor(eventId, stream)) ?? start;
     },
     publish(eventId, stream, name, payload) {
-      const seq = this.currentSeq(eventId) + 1;
-      seqs.set(eventId, seq);
+      const seq = this.currentSeq(eventId, stream) + 1;
+      seqs.set(roomFor(eventId, stream), seq);
       if (!io) return seq;
       const room = roomFor(eventId, stream);
       const message = { eventId, seq, ...payload };

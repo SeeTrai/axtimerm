@@ -11,6 +11,7 @@ import { DB_FILE_NAME, openDatabase } from './db/sqlite.js';
 import { createLogger } from './log.js';
 import { createHub } from './realtime/hub.js';
 import { attachRealtime } from './realtime/index.js';
+import { createTimingService } from './services/timing.js';
 import { VERSION } from './version.js';
 
 /**
@@ -18,6 +19,7 @@ import { VERSION } from './version.js';
  * @property {import('./config.js').Config} config
  * @property {import('./log.js').Logger} log
  * @property {import('./db/sqlite.js').Db} db
+ * @property {ReturnType<typeof createTimingService>} timing The one timing service (P4B.2).
  * @property {http.Server} server
  * @property {import('socket.io').Server} io
  * @property {number} port The port actually bound (useful when the config asks for 0).
@@ -72,6 +74,9 @@ export async function startServer({ env = process.env, cwd = process.cwd(), stdo
   purge.unref();
 
   const hub = createHub();
+  // One timing service per process: it keeps the cars on course in memory (rebuilt from the
+  // database on first use), so the API and the streams must share it.
+  const timing = createTimingService({ db: openDb, hub });
   const app = createApp({
     log,
     hub,
@@ -82,7 +87,7 @@ export async function startServer({ env = process.env, cwd = process.cwd(), stdo
     uploadsDir: path.join(config.dataDir, 'uploads'),
   });
   const server = http.createServer(app);
-  const io = attachRealtime(server, { log, version: VERSION, db: openDb, hub });
+  const io = attachRealtime(server, { log, version: VERSION, db: openDb, hub, timing });
   server.listen(config.port, config.host);
   try {
     await once(server, 'listening');
@@ -116,7 +121,7 @@ export async function startServer({ env = process.env, cwd = process.cwd(), stdo
     return stopping;
   }
 
-  return { config, log, db: openDb, server, io, port: address.port, stop };
+  return { config, log, db: openDb, timing, server, io, port: address.port, stop };
 }
 
 /**
