@@ -2,7 +2,7 @@
 <!-- The registration table (phase-03 P3.3): find a member or add a new driver, then fix numbers,
      classes, run groups and payment inline. Changes from other tablets arrive live. -->
 <script setup>
-import { Pencil, Search, Trash2, UserPlus } from '@lucide/vue';
+import { Pencil, Search, Trash2, Upload, UserPlus } from '@lucide/vue';
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { ApiError } from '../../api/client.js';
@@ -323,6 +323,9 @@ const summary = computed(() => {
     <template v-else>
       <PageHeader title="Registration" :description="summary">
         <template #actions>
+          <RouterLink class="btn" :to="`/c/${route.params.clubShort}/events/${event.id}/registration/import`">
+            <Upload :size="18" aria-hidden="true" /> Import
+          </RouterLink>
           <button class="btn btn-primary" type="button" @click="startRegister(null)">
             <UserPlus :size="18" aria-hidden="true" /> New driver
           </button>
