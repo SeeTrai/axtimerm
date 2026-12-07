@@ -92,6 +92,8 @@ The full pipeline, used for every change:
 `time.js`, `runs.js`: `scoreRun`, `paxTime`, `driverRunNumbers`, `countedRuns`, plus `formatTime(ms)` (`45.123`, `DNF`, `OFF`, `RRN` labels) and `parseTime('45.123')` for manual entry (accepts `45.1`, `45`, `1:05.123`).
 **Tests:** table-driven cases for every penalty, zero times, max runs (0, 1, and the run exactly at the limit), reruns before and after the limit, rounding at PAX boundaries (for example `totalMs = 45999`, index `0.8350`).
 
+**As built:** `time.js`, `runs.js` and `types.js` (the `RunInput` typedef; the other typedefs arrive with the chunks that use them), exported from `scoring/index.js`. `formatTime(ms, penalty)` shows seconds only (`75.010`, never `1:15.010`), as results sheets do, `''` for no time, and the penalty label (`DNF`, `OFF`, `RRN`) when a penalty is passed. `parseTime` refuses more than three decimals (and `1:5`, `45,1`) instead of rounding, so a typo can't change a result. `countedRuns` and `driverRunNumbers` sort by `runNumber` themselves (rm walked runs in database order). A pure `aRun()` builder was added to `server/test/builders.js`.
+
 ### P4A.2 — Participant summary
 `participant.js`. **Tests:** clean runs, all-DNF driver, a rerun that becomes the best run, max runs with DNFs using up runs, totals.
 
