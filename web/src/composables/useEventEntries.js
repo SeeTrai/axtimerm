@@ -32,6 +32,11 @@ export function useEventEntries() {
   const items = ref([]);
   /** @type {number | null} */
   let liveSeq = null;
+  // The newest `seq` shown for each entry, from the stream or a write's answer. Two writes to the
+  // same driver (Paid, then Check in) can answer out of order while the socket is down; the older
+  // answer must not undo the newer one.
+  /** @type {Map<number, number>} */
+  let shownSeq = new Map();
   /** @type {(() => void) | null} */
   let leave = null;
   // Bumped on every load and on unmount, so a slow earlier load can't fill in a different event.
@@ -42,6 +47,7 @@ export function useEventEntries() {
     leave?.();
     leave = null;
     liveSeq = null;
+    shownSeq = new Map();
     loading.value = true;
     error.value = '';
     event.value = null;
@@ -54,14 +60,17 @@ export function useEventEntries() {
       leave = joinStream(found.id, 'reg', EVENTS.REG_INIT, [EVENTS.REG_UPSERT, EVENTS.REG_REMOVE], {
         onInit(snapshot) {
           liveSeq = snapshot.seq;
+          shownSeq = new Map();
           items.value = snapshot.items;
         },
         onMessage(name, message) {
           liveSeq = message.seq;
-          items.value =
-            name === EVENTS.REG_REMOVE
-              ? removeEntry(items.value, message.id)
-              : upsertEntry(items.value, message.participant);
+          if (name === EVENTS.REG_REMOVE) {
+            items.value = removeEntry(items.value, message.id);
+          } else {
+            shownSeq.set(message.participant.id, message.seq);
+            items.value = upsertEntry(items.value, message.participant);
+          }
         },
         onError: (reason) => {
           liveSeq = null;
@@ -88,11 +97,17 @@ export function useEventEntries() {
   });
 
   /**
-   * Show a write's result unless the live stream already brought it or something newer.
+   * Show a write's result unless the live stream already brought it or something newer, a newer
+   * answer for the same entry was shown, or the page has moved on to another event (a write can
+   * finish after the router reuses this page for a different event).
    * @param {{ participant: Participant, seq: number }} result
    */
   function applyResult({ participant, seq }) {
-    if (liveSeq === null || seq > liveSeq) items.value = upsertEntry(items.value, participant);
+    if (participant.eventId !== event.value?.id) return;
+    if (liveSeq !== null && seq <= liveSeq) return;
+    if (seq <= (shownSeq.get(participant.id) ?? Number.NEGATIVE_INFINITY)) return;
+    shownSeq.set(participant.id, seq);
+    items.value = upsertEntry(items.value, participant);
   }
 
   return { club, event, items, loading, error, applyResult };

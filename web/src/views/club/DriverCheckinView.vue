@@ -126,9 +126,9 @@ async function save({ checkIn }) {
   formError.value = '';
   try {
     applyResult(await participantsApi.updateParticipant(entry.id, body));
-    if (checkIn && !entry.checkedIn) {
-      applyResult(await participantsApi.setCheckedIn(entry.id, true));
-    }
+    // Always sent: `entry` is the list as it was when the sheet opened, and another phone may have
+    // unchecked the driver since. Checking in twice is harmless.
+    if (checkIn) applyResult(await participantsApi.setCheckedIn(entry.id, true));
     sheetOpen.value = false;
     toasts.success(
       `${checkIn ? 'Checked in' : 'Saved'} ${entry.firstName} ${entry.lastName}, car ${String(body.carNumber ?? entry.carNumber)}`,
