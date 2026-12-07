@@ -92,6 +92,22 @@ export function runsRepo(db) {
     },
 
     /**
+     * One run (without its cone hits), or null.
+     * @param {number} id
+     * @returns {{ id: number, eventId: number, status: 'Q' | 'F' } | null}
+     */
+    getById(id) {
+      const row = db.prepare('SELECT id, event_id, status FROM runs WHERE id = ?').get(id);
+      return row
+        ? {
+            id: Number(row.id),
+            eventId: Number(row.event_id),
+            status: /** @type {'Q' | 'F'} */ (row.status),
+          }
+        : null;
+    },
+
+    /**
      * Writes one operation's changes. Run numbers are unique per event and an operation can
      * shift many at once, so changed rows are first parked on negative numbers, then written.
      * Call inside the caller's transaction.
