@@ -51,6 +51,18 @@ async function setTech(entry, value, note) {
   }
 }
 
+/**
+ * The browser has already ticked or unticked the box; if saving fails, put it back to what is
+ * saved, so a failed save never looks like a pass.
+ * @param {Participant} entry
+ * @param {Event} domEvent
+ */
+async function onTick(entry, domEvent) {
+  const box = /** @type {HTMLInputElement} */ (domEvent.target);
+  const saved = await setTech(entry, box.checked);
+  if (!saved) box.checked = items.value.find((p) => p.id === entry.id)?.teched ?? entry.teched;
+}
+
 // The note dialog
 const noteOpen = ref(false);
 /** @type {import('vue').Ref<Participant | null>} */
@@ -100,7 +112,7 @@ async function saveNote(passed) {
               type="checkbox"
               :checked="entry.teched"
               :disabled="pending.has(entry.id)"
-              @change="setTech(entry, !entry.teched)"
+              @change="onTick(entry, $event)"
             />
             <span class="number">{{ entry.carNumber }}</span>
             <span class="details">

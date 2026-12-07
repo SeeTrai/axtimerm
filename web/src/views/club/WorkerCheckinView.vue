@@ -91,7 +91,7 @@ async function add(entry) {
       session: Number(session.value),
       runGroupId: runGroupId.value === '' ? null : Number(runGroupId.value),
     });
-    applyWorkerResult(result);
+    applyWorkerResult(result, current.id);
     pickOpen.value = false;
     toasts.success(`${result.checkin.name} checked in at ${result.checkin.station}`);
   } catch (err) {
@@ -104,7 +104,10 @@ async function add(entry) {
 /** @param {WorkerCheckin} worker */
 async function toggle(worker) {
   try {
-    applyWorkerResult(await workersApi.setWorkerCheckedIn(worker.id, !worker.checkedIn));
+    applyWorkerResult(
+      await workersApi.setWorkerCheckedIn(worker.id, !worker.checkedIn),
+      worker.eventId,
+    );
   } catch (err) {
     toasts.error(err);
   }
@@ -120,7 +123,7 @@ async function remove(worker) {
   });
   if (!ok) return;
   try {
-    applyWorkerResult(await workersApi.removeWorkerCheckin(worker.id));
+    applyWorkerResult(await workersApi.removeWorkerCheckin(worker.id), worker.eventId);
   } catch (err) {
     toasts.error(err);
   }

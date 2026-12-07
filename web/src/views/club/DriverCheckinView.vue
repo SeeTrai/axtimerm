@@ -165,22 +165,23 @@ async function save({ checkIn }) {
   formError.value = '';
   try {
     applyResult(await participantsApi.updateParticipant(entry.id, body));
-    if (workStation.value && event.value) {
+    if (workStation.value) {
       // Assigned now; worker check-in marks them here when they report to the station.
       applyWorkerResult(
-        await workersApi.addWorkerCheckin(event.value.id, {
+        await workersApi.addWorkerCheckin(entry.eventId, {
           participantId: entry.id,
           station: workStation.value,
           session: Number(workSession.value),
           runGroupId: null,
           checkedIn: false,
         }),
+        entry.eventId,
       );
       workStation.value = '';
     }
-    if (checkIn && !entry.checkedIn) {
-      applyResult(await participantsApi.setCheckedIn(entry.id, true));
-    }
+    // Always sent: `entry` is the list as it was when the sheet opened, and another phone may have
+    // unchecked the driver since. Checking in twice is harmless.
+    if (checkIn) applyResult(await participantsApi.setCheckedIn(entry.id, true));
     sheetOpen.value = false;
     toasts.success(
       `${checkIn ? 'Checked in' : 'Saved'} ${entry.firstName} ${entry.lastName}, car ${String(body.carNumber ?? entry.carNumber)}`,

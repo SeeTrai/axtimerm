@@ -43,6 +43,14 @@ export function useEventEntries({ withWorkers = false } = {}) {
   const stations = ref([]);
   /** @type {number | null} */
   let liveSeq = null;
+  // The newest `seq` shown for each entry, from the stream or a write's answer. Two writes to the
+  // same driver (Paid, then Check in) can answer out of order while the socket is down; the older
+  // answer must not undo the newer one.
+  /** @type {Map<number, number>} */
+  let shownSeq = new Map();
+  /** The same for worker check-ins, by check-in id. */
+  /** @type {Map<number, number>} */
+  let shownWorkerSeq = new Map();
   /** @type {(() => void) | null} */
   let leave = null;
   // Bumped on every load and on unmount, so a slow earlier load can't fill in a different event.
@@ -53,6 +61,8 @@ export function useEventEntries({ withWorkers = false } = {}) {
     leave?.();
     leave = null;
     liveSeq = null;
+    shownSeq = new Map();
+    shownWorkerSeq = new Map();
     loading.value = true;
     error.value = '';
     event.value = null;
@@ -66,6 +76,8 @@ export function useEventEntries({ withWorkers = false } = {}) {
       leave = joinStream(found.id, 'reg', EVENTS.REG_INIT, REG_MESSAGES, {
         onInit(snapshot) {
           liveSeq = snapshot.seq;
+          shownSeq = new Map();
+          shownWorkerSeq = new Map();
           items.value = snapshot.items;
           workers.value = snapshot.workers ?? [];
         },
@@ -75,10 +87,13 @@ export function useEventEntries({ withWorkers = false } = {}) {
             items.value = removeEntry(items.value, message.id);
             workers.value = removeWorkersOf(workers.value, message.id);
           } else if (name === EVENTS.REG_UPSERT) {
+            shownSeq.set(message.participant.id, message.seq);
             items.value = upsertEntry(items.value, message.participant);
           } else if (name === EVENTS.REG_WORKER_UPSERT) {
+            shownWorkerSeq.set(message.checkin.id, message.seq);
             workers.value = upsertWorker(workers.value, message.checkin);
           } else if (name === EVENTS.REG_WORKER_REMOVE) {
+            shownWorkerSeq.set(message.id, message.seq);
             workers.value = removeWorker(workers.value, message.id);
           }
         },
@@ -114,21 +129,35 @@ export function useEventEntries({ withWorkers = false } = {}) {
   });
 
   /**
-   * Show a write's result unless the live stream already brought it or something newer.
+   * Show a write's result unless the live stream already brought it or something newer, a newer
+   * answer for the same entry was shown, or the page has moved on to another event (a write can
+   * finish after the router reuses this page for a different event).
    * @param {{ participant: Participant, seq: number }} result
    */
   function applyResult({ participant, seq }) {
-    if (liveSeq === null || seq > liveSeq) items.value = upsertEntry(items.value, participant);
+    if (participant.eventId !== event.value?.id) return;
+    if (liveSeq !== null && seq <= liveSeq) return;
+    if (seq <= (shownSeq.get(participant.id) ?? Number.NEGATIVE_INFINITY)) return;
+    shownSeq.set(participant.id, seq);
+    items.value = upsertEntry(items.value, participant);
   }
 
   /**
    * The same for a worker check-in write: the new or changed check-in, or the id of a deleted one.
+   * `eventId` is the event the write was sent for (a delete's answer doesn't say).
    * @param {{ checkin?: import('../api/workers.js').WorkerCheckin, id?: number, seq: number }} result
+   * @param {number} eventId
    */
-  function applyWorkerResult({ checkin, id, seq }) {
+  function applyWorkerResult({ checkin, id, seq }, eventId) {
+    if (eventId !== event.value?.id) return;
     if (liveSeq !== null && seq <= liveSeq) return;
-    if (checkin) workers.value = upsertWorker(workers.value, checkin);
-    else if (id !== undefined) workers.value = removeWorker(workers.value, id);
+    const key = checkin?.id ?? id;
+    if (key === undefined) return;
+    if (seq <= (shownWorkerSeq.get(key) ?? Number.NEGATIVE_INFINITY)) return;
+    shownWorkerSeq.set(key, seq);
+    workers.value = checkin
+      ? upsertWorker(workers.value, checkin)
+      : removeWorker(workers.value, key);
   }
 
   return {

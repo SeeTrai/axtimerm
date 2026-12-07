@@ -129,6 +129,19 @@ test('check drivers in on one phone, pass tech on another, live', async ({
   // Tech sees the changes live, passes one car and notes a problem on the other.
   await expect(tech.locator('li[data-car="71"]')).toContainText('Subaru');
   await expect(tech.locator('li[data-car="7"]')).toContainText('Honda Civic');
+  // A failed save puts the box back, so it never looks passed.
+  await tech.route('**/api/v1/participants/*/tech', (route) =>
+    route.fulfill({
+      status: 500,
+      contentType: 'application/json',
+      body: JSON.stringify({ error: { code: 'internal', message: 'Disk full' } }),
+    }),
+  );
+  await tech.locator('li[data-car="71"]').getByRole('checkbox').click();
+  await expect(tech.getByTestId('toasts')).toContainText('Disk full');
+  await expect(tech.locator('li[data-car="71"]').getByRole('checkbox')).not.toBeChecked();
+  await tech.unroute('**/api/v1/participants/*/tech');
+
   await tech.getByLabel('Find a car').fill('71');
   await tech.locator('li[data-car="71"]').getByRole('checkbox').check();
   await expect(tech.getByText('1 of 2 teched')).toBeVisible();
