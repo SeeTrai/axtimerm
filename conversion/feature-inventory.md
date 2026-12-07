@@ -138,8 +138,8 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/event/carqueuer1/:id` | GET | P4B | ☑ P4B.4 (one screen at `/c/:club/events/:id/queue`) |
 | `/event/carqueuer2/:id` | GET | P4B | ☑ P4B.4 (one screen at `/c/:club/events/:id/queue`) |
 | `/event/chrono/:id` | GET | P6 | ☐ |
-| `/event/conecounter-old/:id` | GET | P4B | ☐ |
-| `/event/conecounter/:id` | GET | P4B | ☐ |
+| `/event/conecounter-old/:id` | GET | P4B | ☑ P4B.6 (one screen at `/c/:club/events/:id/cones`) |
+| `/event/conecounter/:id` | GET | P4B | ☑ P4B.6 (one screen at `/c/:club/events/:id/cones`) |
 | `/event/coursemap/:id` | GET/POST | P3.2 | ☑ |
 | `/event/drivercheckin/:id` | GET | P3 (registration) | ☑ P3.6 |
 | `/event/edit/:id` | GET | P3.2 | ☑ |

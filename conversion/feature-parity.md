@@ -70,11 +70,11 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 ## Cone Counter (`conecounter2.jade`, `conecounter2.js`; older `conecounter`)
 | ID | Feature | RM 3 | Status |
 |---|---|---|---|
-| CC-01 | Boxes for queued cars + last 3 finished, fixed in place | P4B.6 | Planned |
-| CC-02 | Enter cones: station (`??` or course number), cones 0–7, result None/DNF/RERUN/OFF | P4B.3, P4B.6 | Planned |
-| CC-03 | Several stations per run (save each separately) | P4B.2 `run_cone_hits`, P4B.6 | Planned |
-| CC-04 | Several cone counters at once | P4B.6 | Planned |
-| CC-05 | Basic mode (+1 per run, no stations) | P4B.6 | Planned (note: rm 2.3 hard-codes advanced mode for every new event; basic only lives on the old screen) |
+| CC-01 | Boxes for queued cars + last 3 finished, fixed in place | P4B.6 | Done (run order, so a box keeps its place when its car finishes) |
+| CC-02 | Enter cones: station (`??` or course number), cones 0–7, result None/DNF/RERUN/OFF | P4B.3, P4B.6 | Done (stations ?? and 1–12) |
+| CC-03 | Several stations per run (save each separately) | P4B.2 `run_cone_hits`, P4B.6 | Done (each box lists its calls by station) |
+| CC-04 | Several cone counters at once | P4B.6 | Done (live `queue` and `runs` streams) |
+| CC-05 | Basic mode (+1 per run, no stations) | P4B.6 | Done (event setting `coneCounterMode`: big −1 / +1 per box) |
 | CC-06 | Old layout reachable by link | P4B.6 | Changed: one screen |
 
 ## Manual Timer (`manualtimer.jade`, `manualtimer.js`)
