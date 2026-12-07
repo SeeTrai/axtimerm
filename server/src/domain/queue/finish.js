@@ -3,7 +3,7 @@
 // Finishing runs and editing their times (phase-04b P4B.1; rm `timerFinish`, `finishQueue`,
 // `runQuickChange`, `resetFinish`).
 
-import { byRunNumber, isTime, queuedRuns, refuse, withRun } from './state.js';
+import { isTime, queuedRuns, refuse, renumber, withRun } from './state.js';
 
 /** @typedef {import('./state.js').EventState} EventState */
 /** @typedef {import('./state.js').QueueRun} QueueRun */
@@ -107,20 +107,45 @@ export function quickChange(state, args, clock) {
 }
 
 /**
- * Undoes the last finish: the highest-numbered finished run goes back to the queue (so it is the
- * next car again) with its time and splits cleared. Cones and penalty stay, as in rm, because the
- * cone counter may already have called them.
+ * Undoes the last finish: the run that finished most recently (by finish time, then run number)
+ * goes back to the front of the queue, so it is the next car again, with its time and splits
+ * cleared. Cones and penalty stay, as in rm, because the cone counter may already have called them.
+ * Refused when that driver is already queued again, since a driver can be in the queue once.
  * @param {EventState} state
  * @returns {{ ok: true, state: EventState, resetRunId: number } | Refusal}
  */
 export function resetFinish(state) {
-  const last = byRunNumber(state.runs.filter((r) => r.status === 'F')).at(-1);
+  const finished = state.runs.filter((r) => r.status === 'F');
+  // Not simply the highest run number: a car can finish out of turn (finishRun).
+  const last = finished.reduce(
+    (/** @type {QueueRun | undefined} */ best, r) =>
+      !best ||
+      (r.finishedAt ?? 0) > (best.finishedAt ?? 0) ||
+      ((r.finishedAt ?? 0) === (best.finishedAt ?? 0) && r.runNumber > best.runNumber)
+        ? r
+        : best,
+    undefined,
+  );
   if (!last) return refuse('conflict', 'No run has finished yet.');
+  if (state.runs.some((r) => r.status === 'Q' && r.participantId === last.participantId)) {
+    return refuse(
+      'conflict',
+      'That driver is already in the queue again; remove that entry first.',
+    );
+  }
+  const [first] = queuedRuns(state.runs);
   /** @type {QueueRun} */
-  const run = { ...last, status: 'Q', rawMs: 0, splits: [], finishedAt: null };
+  const run = {
+    ...last,
+    status: 'Q',
+    rawMs: 0,
+    splits: [],
+    finishedAt: null,
+    runNumber: first && first.runNumber < last.runNumber ? first.runNumber - 0.5 : last.runNumber,
+  };
   return {
     ok: true,
-    state: { participants: state.participants, runs: withRun(state.runs, run) },
+    state: { participants: state.participants, runs: renumber(withRun(state.runs, run)) },
     resetRunId: run.id,
   };
 }

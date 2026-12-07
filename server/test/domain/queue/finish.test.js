@@ -131,6 +131,29 @@ test('resetFinish puts the last finished run back at the front of the queue', ()
   assert.equal(ok(finishNext(r.state, { rawMs: 47100 }, clock)).matchedRunId, 12);
 });
 
+test('resetFinish undoes the latest finish, not the highest run number', () => {
+  // Run 13 finished out of turn first, then run 12 got the next time.
+  const outOfTurn = ok(finishRun(event(), { runId: 13, rawMs: 48000 }, { now: 5000 })).state;
+  const both = ok(finishNext(outOfTurn, { rawMs: 47000 }, { now: 6000 })).state;
+  const r = ok(resetFinish(both));
+  assert.equal(r.resetRunId, 12);
+  assert.deepEqual([runOf(r.state, 13)?.status, runOf(r.state, 13)?.rawMs], ['F', 48000]);
+});
+
+test('resetFinish moves an out-of-turn finish back to the front of the queue', () => {
+  const outOfTurn = ok(finishRun(event(), { runId: 13, rawMs: 48000 }, clock)).state;
+  const r = ok(resetFinish(outOfTurn));
+  assert.equal(r.resetRunId, 13);
+  assert.deepEqual([runOf(r.state, 13)?.runNumber, runOf(r.state, 12)?.runNumber], [2, 3]);
+  assert.equal(ok(finishNext(r.state, { rawMs: 48100 }, clock)).matchedRunId, 13);
+});
+
+test('resetFinish is refused when the driver is already queued again', () => {
+  const state = event();
+  state.runs.push(aQueueRun(14, 1, 4, { status: 'Q' }));
+  assert.equal(/** @type {any} */ (resetFinish(state)).code, 'conflict');
+});
+
 test('resetFinish with nothing finished is refused', () => {
   const state = { ...event(), runs: event().runs.slice(1) };
   assert.equal(/** @type {any} */ (resetFinish(state)).code, 'conflict');
