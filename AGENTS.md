@@ -155,6 +155,8 @@ Get these right; they appear in names, UI text and tests.
 - Don't weaken, skip or delete existing tests to make a change pass.
 
 ## 10. Security and privacy
+**How much security:** enough to stop snoopy people and cheaters, not public-app or finance grade (Chris, 2026-12-07). The app runs on a club's own Wi-Fi for a community that knows each other; what matters is that results stay accurate and only the right volunteers can change them. Keep the rules below, which are cheap, but don't add friction for volunteers (extra logins, short timeouts, 2FA, password rules) for threats beyond that. Ask before adding security that costs volunteers time.
+
 - Every route that changes data checks permission; public GET routes must not return contact details or PIN hashes.
 - Validate and size-limit every upload. Never trust file names from clients; store uploads under generated names in the data dir. Uploads send the raw file with an `X-AXTime-Upload: 1` header (the CSRF guard in `api/validate.js` allows that instead of JSON); check the type from the file's bytes.
 - Passwords and PINs: `crypto.scrypt` via `server/src/auth/password.js` only. Never log them, never return them.
