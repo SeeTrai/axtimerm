@@ -13,7 +13,9 @@
  *   | { kind: 'disconnected' }
  *   | { kind: 'overflow', bytes: number[] }} Frame
  * `overflow`: more bytes than any frame holds arrived without a terminator (line noise).
- * @typedef {{ pending: number[] }} FramerState
+ * @typedef {{ pending: number[], discarding?: boolean }} FramerState
+ * `discarding`: after an overflow, the rest of that line is dropped up to its terminator, so a
+ * valid-looking tail of noise can never become a frame (a stray reset, say).
  */
 
 export const DEVICES = /** @type {const} */ ([
@@ -29,7 +31,7 @@ const DISCONNECTED = 248;
 export const MAX_FRAME = 32;
 
 /** @returns {FramerState} */
-export const emptyFramer = () => ({ pending: [] });
+export const emptyFramer = () => ({ pending: [], discarding: false });
 
 /**
  * Split newly received bytes into frames.
@@ -42,25 +44,33 @@ export function splitFrames(device, state, chunk) {
   const jacircuits = device !== 'tlink-direct';
   /** @type {Frame[]} */
   const frames = [];
+  const terminator = jacircuits ? LF : CR;
   let pending = state.pending.slice();
+  let discarding = state.discarding ?? false;
   for (let i = 0; i < chunk.length; i++) {
     const byte = chunk[i];
     if (jacircuits && byte === DISCONNECTED) {
       frames.push({ kind: 'disconnected' });
       pending = [];
+      discarding = false;
+      continue;
+    }
+    if (discarding) {
+      if (byte === terminator) discarding = false;
       continue;
     }
     // TLink frames end with CR alone. Tolerate an LF after it (a USB adapter or a different
     // firmware could add one) instead of letting it ruin the next frame, as it did in rm.
     if (!jacircuits && byte === LF && pending.length === 0) continue;
     pending.push(byte);
-    if (byte === (jacircuits ? LF : CR)) {
+    if (byte === terminator) {
       frames.push({ kind: 'frame', bytes: pending });
       pending = [];
     } else if (pending.length > MAX_FRAME) {
       frames.push({ kind: 'overflow', bytes: pending });
       pending = [];
+      discarding = true;
     }
   }
-  return { state: { pending }, frames };
+  return { state: { pending, discarding }, frames };
 }

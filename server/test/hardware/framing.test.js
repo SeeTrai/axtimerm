@@ -15,7 +15,7 @@ function frames(device, ...chunks) {
     state = result.state;
     out.push(...result.frames);
   }
-  return { frames: out, pending: state.pending };
+  return { frames: out, pending: state.pending, discarding: state.discarding };
 }
 
 test('JaCircuits frames end at LF, however the reads are split', () => {
@@ -51,15 +51,52 @@ test('TLink frames end at CR; an LF after the CR is skipped', () => {
 test('noise with no terminator is cut off instead of growing forever', () => {
   const noise = Array.from({ length: MAX_FRAME * 2 + 5 }, () => 65);
   const result = frames('jacircuits-chrono', noise);
+  // One overflow; the rest of the line is dropped until its terminator.
   assert.deepEqual(
     result.frames.map((f) => f.kind),
-    ['overflow', 'overflow'],
+    ['overflow'],
   );
-  assert.ok(result.pending.length <= MAX_FRAME);
+  assert.deepEqual(result.pending, []);
+  assert.equal(result.discarding, true);
+});
+
+test('after an overflow, a valid-looking tail of the noisy line never becomes a frame', () => {
+  const noise = Array.from({ length: MAX_FRAME + 1 }, () => 65);
+  const TL_START = [...ascii('A123456789'), 13];
+  // JaCircuits Chrono reset finish: 0x80, six digits, CR LF.
+  const JA_RESET = [0x80, ...ascii('000000'), 13, 10];
+  const cases = /** @type {const} */ ([
+    ['jacircuits-chrono', JA_RESET, JA_START],
+    ['jacircuits-normal', JA_START, JA_START],
+    ['tlink-direct', TL_START, TL_START],
+  ]);
+  for (const [device, tail, next] of cases) {
+    // In one read, and with the tail arriving in a later read.
+    for (const chunks of [
+      [[...noise, ...tail, ...next]],
+      [noise, tail.slice(0, 3), tail.slice(3), next],
+    ]) {
+      const result = frames(device, ...chunks);
+      assert.deepEqual(
+        result.frames.map((f) => (f.kind === 'frame' ? f.bytes : f.kind)),
+        ['overflow', next],
+        `${device}, ${chunks.length} reads`,
+      );
+    }
+  }
+});
+
+test('a JaCircuits disconnect ends the dropping of an overflowed line', () => {
+  const noise = Array.from({ length: MAX_FRAME + 1 }, () => 65);
+  const result = frames('jacircuits-chrono', noise, [66, 67, 248], JA_START);
+  assert.deepEqual(
+    result.frames.map((f) => (f.kind === 'frame' ? f.bytes : f.kind)),
+    ['overflow', 'disconnected', JA_START],
+  );
 });
 
 test('splitFrames does not change the state it is given', () => {
-  const state = { pending: [65, 49] };
+  const state = { pending: [65, 49], discarding: false };
   splitFrames('jacircuits-chrono', state, [50, 13, 10]);
-  assert.deepEqual(state, { pending: [65, 49] });
+  assert.deepEqual(state, { pending: [65, 49], discarding: false });
 });
