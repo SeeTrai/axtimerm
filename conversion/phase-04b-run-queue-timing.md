@@ -50,7 +50,7 @@ Starts that haven't finished yet (cars on course), split times, and the last fin
 | `runs` | `runs:init` (last 50 finished, newest first) | `runs:upsert`, `runs:remove` | Time Keeper, Cone Counter, run list |
 | `results` | `results:init` (participants + stats) | `results:update` (changed participants + stats) | everyone (Phase 6 screens) |
 | `chrono` | `chrono:state` | `chrono:state` (starts on course, splits, server time) | Time Keeper, chrono display |
-| `manualtimer` | — | `manualtimer:ack` | manual timer |
+| `manualtimer` | — | `manualtimer:ack` | manual timer (not built: the HTTP answers are the acks, see P4B.7) |
 
 ---
 
@@ -125,6 +125,8 @@ Phone-first, works in the sun (high contrast, large buttons). Shows cars in the 
 
 ### P4B.7 — Manual timer
 A phone or laptop page with a big Start and Stop button pair, or "Finish" only for finish-only timing, that posts times to the live event. Like rm, it also has **Split**, **Reset finish**, **Reset start** and **Clear all**, and shows a running timer for every car on course (Chris confirmed on 2026-12-06, parity MT-02 to MT-04); resets use the same timing operations as the hardware buttons. Keeps a local list of what was sent and the server's ack, and warns if no car was queued. This makes the app usable with a stopwatch-style setup and is how Phase 4B gets demoed before hardware exists.
+
+**As built:** `/c/:club/events/:id/manual-timer` (`timing.manage`, linked from the event page); helpers in `web/src/manualTimer.js`. The cars on course are the server's `chrono` stream, so the page shows a running timer for every car whoever started it (another phone, later the hardware). A start pressed here sends this device's clock reading as its `stamp`; when that car finishes here, the time is measured on this device's clock alone (no Wi-Fi delay) and sent as `rawMs`. A car started elsewhere is timed by the server from its start (`POST /finish` without `rawMs`). Times are taken when the button goes down, not on the click. Splits are kept on the page per car (up to the event's number of splits, at least one) and sent with that car's finish. "Finish only" (remembered per device) hides Start and Reset start for a finish-line phone. Reset finish and Clear all ask first. The acks are the HTTP answers, shown in a log of what this device sent (with the car each finish went to, and a warning when no car was queued), so there is no `manualtimer` stream.
 
 ### P4B.8 — Run list, run detail, raw times and audit
 - All runs page (public, filter by driver, class, run group), run detail page, raw timer events page (Time Keeper), and the audit report (Event Admin), replacing `runs`, `run`, `times`, `eventtimes`, `audit`, `audit_report`.

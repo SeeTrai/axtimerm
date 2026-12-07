@@ -120,10 +120,12 @@ A phone screen for the person taking cone calls from course workers.
 
 A software stopwatch for clubs without timing hardware, for testing, and for demos. Times go to the live event exactly like hardware times.
 
-- **Start**, **Split**, **Finish** buttons.
-- **Reset Finish** and **Reset Start** (same meaning as the hardware buttons).
-- **Clear All** to clear the on-screen timers.
-- Running timers for every car on course, plus lists of times, splits and runs.
+- Big **Start** and **Finish** buttons, and **Split**. Times are taken the moment the button goes down. A car started on this device is timed on this device's clock, so Wi-Fi delays don't get into its time.
+- **Reset Finish** and **Reset Start** (same meaning as the hardware buttons), and **Clear All** for every car on course. Reset finish and clear all ask first.
+- A running timer for every car on course, with the car it belongs to, including cars started on another device.
+- Shows the next car to start, and warns when no car is queued (a finish is then kept as a raw time only).
+- A log of everything this device sent and what the server answered, such as which car a finish went to.
+- **Finish only**, for a phone at the finish line while starts come from another phone or the timer.
 
 ### Registration
 
