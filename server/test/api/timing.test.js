@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { io as connect } from 'socket.io-client';
 import { hashPassword } from '../../src/auth/password.js';
+import { EVENTS, STREAMS } from '../../src/realtime/events.js';
 import { aClub, anEvent, aParticipant, aSeason, aUser, TEST_HASH_PARAMS } from '../builders.js';
 import { apiClient } from '../helpers/client.js';
 import { startTestServer } from '../helpers/server.js';
@@ -199,4 +201,23 @@ test('the audit report needs audit.view and lists timing changes', async (t) => 
   assert.equal(report.status, 200);
   assert.equal(report.body.items.at(-1).action, 'timing.queueAdd');
   assert.equal(report.body.items.at(-1).actor, 'keeper');
+});
+
+test('an API finish reaches a phone watching the runs stream', async (t) => {
+  const { url, event, keeper, queue } = await setup(t);
+  await queue('1');
+  const phone = connect(url, { transports: ['websocket'], reconnection: false });
+  t.after(() => phone.close());
+  await new Promise((resolve) => phone.once('connect', () => resolve(undefined)));
+  const init = new Promise((resolve) => phone.once(EVENTS.RUNS_INIT, resolve));
+  const joined = await phone.timeout(2000).emitWithAck(EVENTS.STREAM_JOIN, {
+    eventId: event.id,
+    stream: STREAMS.RUNS,
+  });
+  await init;
+  const upsert = new Promise((resolve) => phone.once(EVENTS.RUNS_UPSERT, resolve));
+  assert.equal((await keeper.post(`/events/${event.id}/finish`, { rawMs: 45678 })).status, 200);
+  const message = /** @type {any} */ (await upsert);
+  assert.equal(message.seq, joined.seq + 1);
+  assert.equal(message.items[0].rawMs, 45678);
 });

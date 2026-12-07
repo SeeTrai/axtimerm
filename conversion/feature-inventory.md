@@ -52,12 +52,12 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/api/driverinfo/:eventid` | GET | P3 (registration) | ☐ |
 | `/api/drivers/:clubname` | GET | P2.4 | ☑ |
 | `/api/event/:eid/participants` | GET | P3 (registration) | ☑ P3.3 |
-| `/api/event/:eid/recalcEvent` | GET | P4B | ☐ |
+| `/api/event/:eid/recalcEvent` | GET | P4B | ☑ `POST /events/:id/recalc` (P4B.3) |
 | `/api/event/:eid/reports/full` | GET | P6 | ☐ |
 | `/api/event/:eid/reports/uploadtocloud` | GET | P10 (live.axti.me); interim HTML export P6.6 | ☐ |
 | `/api/event/:eid/reports/uploadtocloud/:cloudKey` | GET | P10 (live.axti.me); interim HTML export P6.6 | ☐ |
 | `/api/event/:eid/rmlive/sync` | POST | P10 (live.axti.me); interim HTML export P6.6 | ☐ |
-| `/api/event/:eid/run/:id` | DELETE | P4B | ☐ |
+| `/api/event/:eid/run/:id` | DELETE | P4B | ☑ `DELETE /runs/:id` (P4B.3) |
 | `/api/event/:eventId/checkcarnumber` | POST | P3 (registration) | ☑ P3.3 |
 | `/api/event/:id/assignrungroups` | POST | P3 (registration) | ☑ P3.5 (`PUT /events/:id/class-run-groups`, `POST …/apply`) |
 | `/api/event/:id/importmsr` | POST | P11 | ☐ |
