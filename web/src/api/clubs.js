@@ -13,9 +13,10 @@ export const listClubs = () => get('/clubs');
  * @property {string} shortName
  * @property {boolean} uniqueNumberPerClass
  * @property {number} defaultConePenaltyMs
+ * @property {string[]} [workerStations] The stations in use (settings page only).
  */
 
-/** @typedef {{ name?: string, shortName?: string, defaultConePenaltyMs?: number, uniqueNumberPerClass?: boolean }} ClubChanges */
+/** @typedef {{ name?: string, shortName?: string, defaultConePenaltyMs?: number, uniqueNumberPerClass?: boolean, workerStations?: string[] }} ClubChanges */
 
 /** @param {number} id @returns {Promise<{ club: Club }>} */
 export const getClub = (id) => get(`/clubs/${id}`);

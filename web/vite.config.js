@@ -6,7 +6,7 @@ import { defineConfig } from 'vite';
 // scripts/dev.js works out the server's address from its config and passes it in; running Vite
 // on its own falls back to AXTIME_PORT or the default port.
 const target =
-  process.env.AXTIME_DEV_PROXY_TARGET || `http://localhost:${process.env.AXTIME_PORT || '3000'}`;
+  process.env.AXTIME_DEV_PROXY_TARGET || `http://localhost:${process.env.AXTIME_PORT || '5181'}`;
 
 export default defineConfig({
   plugins: [vue()],

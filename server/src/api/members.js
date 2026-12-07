@@ -5,6 +5,7 @@ import { authOf, requirePermission } from '../auth/middleware.js';
 import { auditRepo } from '../db/repos/audit.js';
 import { clubsRepo } from '../db/repos/clubs.js';
 import { membersRepo } from '../db/repos/members.js';
+import { participantsRepo } from '../db/repos/participants.js';
 import { formatCsv } from '../domain/csv.js';
 import { parseCsv } from '../domain/importers/csv.js';
 import { autoMap, IMPORT_FIELDS, planImport, rowChanges } from '../domain/importers/memberCsv.js';
@@ -78,6 +79,7 @@ export function membersRouter({ db }) {
   const clubs = clubsRepo(db);
   const members = membersRepo(db);
   const audit = auditRepo(db);
+  const participants = participantsRepo(db);
 
   /** @param {import('express').Request} req */
   const actorOf = (req) => {
@@ -219,14 +221,18 @@ export function membersRouter({ db }) {
           `The merged member would have ${problems.join(', ')}. Remove some from the records first.`,
         );
       }
-      // Phase 3 adds participants; their member_id must be re-pointed to keep.id here then.
+      // Event entries move to the kept member before the duplicates go.
+      const moved = participants.repointMember(
+        duplicates.map((d) => d.id),
+        keep.id,
+      );
       for (const duplicate of duplicates) members.remove(duplicate.id);
       const merged = members.update(keep.id, plan);
       audit.record({
         actor: actorOf(req),
         clubId: club.id,
         action: 'member.merge',
-        detail: { keepId: keep.id, mergedIds: mergeIds },
+        detail: { keepId: keep.id, mergedIds: mergeIds, entriesMoved: moved },
       });
       return merged;
     });
@@ -354,10 +360,17 @@ export function membersRouter({ db }) {
     res.json({ member });
   });
 
-  // Phase 3: deleting a member who has event entries must be refused (merge instead).
+  // A member with event entries can't be deleted (their results would lose the driver); merge
+  // them into the right record instead.
   router.delete('/members/:id', manageMember, (req, res) => {
     db.transaction(() => {
       const member = memberOf(req);
+      if (participants.countByMember(member.id) > 0) {
+        throw new HttpError(
+          'conflict',
+          'This member has entered events, so they can’t be deleted. Merge them into another member instead.',
+        );
+      }
       members.remove(member.id);
       audit.record({
         actor: actorOf(req),

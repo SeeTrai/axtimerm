@@ -6,7 +6,9 @@ test('with one club, / goes straight to the club home page', async ({ page }) =>
   await page.goto('/');
   await expect(page).toHaveURL(`/c/${CLUB.shortName}`);
   await expect(page.getByRole('heading', { name: CLUB.name, level: 1 })).toBeVisible();
-  await expect(page.getByText('Coming in Phase 3')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Events', level: 2, exact: true })).toBeVisible();
+  await expect(page.getByText('Coming in Phase 7')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'New event' })).toHaveCount(0);
   // Visitors don't see the admin section.
   await expect(page.getByRole('heading', { name: 'Club admin' })).toHaveCount(0);
 });

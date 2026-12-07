@@ -53,17 +53,26 @@ export function clubsRepo(db) {
 
     /**
      * Change club settings. Fields left undefined keep their value.
+     * `settings` keys are merged into the stored settings; a key set to undefined is kept.
      * @param {number} id
-     * @param {{ name?: string, shortName?: string, uniqueNumberPerClass?: boolean, defaultConePenaltyMs?: number }} changes
+     * @param {{ name?: string, shortName?: string, uniqueNumberPerClass?: boolean, defaultConePenaltyMs?: number, settings?: Record<string, unknown> }} changes
      * @returns {Club | null}
      */
-    update(id, { name, shortName, uniqueNumberPerClass, defaultConePenaltyMs }) {
+    update(id, { name, shortName, uniqueNumberPerClass, defaultConePenaltyMs, settings }) {
+      const current = this.getById(id);
+      if (!current) return null;
+      /** @type {Record<string, unknown>} */
+      const merged = { ...current.settings };
+      for (const [key, value] of Object.entries(settings ?? {})) {
+        if (value !== undefined) merged[key] = value;
+      }
       db.prepare(
         `UPDATE clubs SET
            name = COALESCE(?, name),
            short_name = COALESCE(?, short_name),
            unique_number_per_class = COALESCE(?, unique_number_per_class),
            default_cone_penalty_ms = COALESCE(?, default_cone_penalty_ms),
+           settings_json = ?,
            updated_at = ?
          WHERE id = ?`,
       ).run(
@@ -71,6 +80,7 @@ export function clubsRepo(db) {
         shortName ?? null,
         uniqueNumberPerClass === undefined ? null : uniqueNumberPerClass ? 1 : 0,
         defaultConePenaltyMs ?? null,
+        JSON.stringify(merged),
         db.clock(),
         id,
       );

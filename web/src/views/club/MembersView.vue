@@ -225,7 +225,7 @@ async function saveNew() {
   align-items: center;
   max-width: 30rem;
   padding: 0 var(--space-3);
-  border: 1px solid var(--color-border);
+  border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-1);
   background: var(--color-surface);
 }
@@ -248,7 +248,7 @@ async function saveNew() {
 .members th,
 .members td {
   padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--border-width) solid var(--color-border);
   text-align: left;
   white-space: nowrap;
 }

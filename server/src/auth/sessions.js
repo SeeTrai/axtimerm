@@ -66,10 +66,13 @@ export function sessionStore(db) {
     /**
      * Look up a session by cookie token. Expired sessions are deleted and return null. User
      * sessions slide: each use (at most once a minute) pushes the expiry out 14 days again.
+     * `touch: false` only checks (for socket broadcasts, which aren't the user doing anything and
+     * so must not keep an idle session alive).
      * @param {string | null | undefined} token
+     * @param {{ touch?: boolean }} [options]
      * @returns {Session | null}
      */
-    load(token) {
+    load(token, { touch = true } = {}) {
       if (!token) return null;
       const row = repo.get(tokenToId(token));
       if (!row) return null;
@@ -80,7 +83,7 @@ export function sessionStore(db) {
       }
       let { expiresAt } = row;
       let renewed = false;
-      if (now - row.lastSeenAt >= TOUCH_INTERVAL_MS) {
+      if (touch && now - row.lastSeenAt >= TOUCH_INTERVAL_MS) {
         // Worker sessions end with the event day; only user sessions slide.
         if (row.workerPinId == null) {
           expiresAt = now + USER_SESSION_TTL_MS;

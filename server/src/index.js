@@ -9,6 +9,7 @@ import { ConfigError, loadConfig } from './config.js';
 import { MigrationError, migrate } from './db/migrate.js';
 import { DB_FILE_NAME, openDatabase } from './db/sqlite.js';
 import { createLogger } from './log.js';
+import { createHub } from './realtime/hub.js';
 import { attachRealtime } from './realtime/index.js';
 import { VERSION } from './version.js';
 
@@ -70,15 +71,18 @@ export async function startServer({ env = process.env, cwd = process.cwd(), stdo
   );
   purge.unref();
 
+  const hub = createHub();
   const app = createApp({
     log,
+    hub,
     version: VERSION,
     getDbInfo: () => ({ path: dbPath, schemaVersion }),
     db: openDb,
     getLanUrls: () => lanUrls(config.host, address.port),
+    uploadsDir: path.join(config.dataDir, 'uploads'),
   });
   const server = http.createServer(app);
-  const io = attachRealtime(server, { log, version: VERSION });
+  const io = attachRealtime(server, { log, version: VERSION, db: openDb, hub });
   server.listen(config.port, config.host);
   try {
     await once(server, 'listening');

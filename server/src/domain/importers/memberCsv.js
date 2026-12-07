@@ -198,6 +198,42 @@ export function parseDate(text) {
 }
 
 /**
+ * The car from a row's mapped values, or null when the row has none. Shared by the member and
+ * registration importers so both read a car column the same way.
+ * @param {{ carYear?: string, carMake?: string, carModel?: string, carColor?: string }} raw
+ *   Trimmed, non-empty cell values by field.
+ * @param {readonly (string | null)[]} mapping Which field each column holds.
+ * @param {string[]} warnings Added to when the year isn't a year.
+ * @returns {MemberCar | null}
+ */
+export function readCar(raw, mapping, warnings) {
+  if (!(raw.carYear || raw.carMake || raw.carModel || raw.carColor)) return null;
+  let year = null;
+  let make = raw.carMake ?? '';
+  let model = raw.carModel ?? '';
+  if (raw.carYear !== undefined) {
+    const parsed = Number(raw.carYear);
+    if (Number.isInteger(parsed) && parsed >= 1900 && parsed <= 2100) year = parsed;
+    else warnings.push(`Car year “${raw.carYear}” isn’t a year, so it was left out`);
+  } else if (model !== '' && !mapping.includes('carYear') && !mapping.includes('carMake')) {
+    // One column with the whole car, as in AXware's "Car Model": '2019 Testmake Roadster'. Only
+    // when the file has no year or make column, and the make is only split off after a year, so
+    // a model like 'Model 3' stays whole.
+    const split = splitCarYear(model);
+    if (split.year !== null && /\s/.test(split.rest)) {
+      const [first, ...rest] = split.rest.split(/\s+/);
+      year = split.year;
+      make = first;
+      model = rest.join(' ');
+    } else if (split.year !== null) {
+      year = split.year;
+      model = split.rest;
+    }
+  }
+  return { year, make, model, color: raw.carColor ?? '', description: '' };
+}
+
+/**
  * Split a combined car column such as '2019 Testmake Roadster' or "'08 Testmake Coupe" into year
  * and the rest. Two-digit years follow rm's rule: above 40 is 19xx, otherwise 20xx.
  * @param {string} text
@@ -303,33 +339,7 @@ export function readRow(cells, mapping) {
       }
     : null;
 
-  /** @type {MemberCar | null} */
-  let car = null;
-  if (raw.carYear || raw.carMake || raw.carModel || raw.carColor) {
-    let year = null;
-    let make = raw.carMake ?? '';
-    let model = raw.carModel ?? '';
-    if (raw.carYear !== undefined) {
-      const parsed = Number(raw.carYear);
-      if (Number.isInteger(parsed) && parsed >= 1900 && parsed <= 2100) year = parsed;
-      else warnings.push(`Car year “${raw.carYear}” isn’t a year, so it was left out`);
-    } else if (model !== '' && !mapping.includes('carYear') && !mapping.includes('carMake')) {
-      // One column with the whole car, as in AXware's "Car Model": '2019 Testmake Roadster'. Only
-      // when the file has no year or make column, and the make is only split off after a year, so
-      // a model like 'Model 3' stays whole.
-      const split = splitCarYear(model);
-      if (split.year !== null && /\s/.test(split.rest)) {
-        const [first, ...rest] = split.rest.split(/\s+/);
-        year = split.year;
-        make = first;
-        model = rest.join(' ');
-      } else if (split.year !== null) {
-        year = split.year;
-        model = split.rest;
-      }
-    }
-    car = { year, make, model, color: raw.carColor ?? '', description: '' };
-  }
+  const car = readCar(raw, mapping, warnings);
 
   return {
     error,

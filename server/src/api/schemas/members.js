@@ -135,3 +135,12 @@ export const ImportMembersSchema = v.object({
 export const ImportModeSchema = v.object({
   mode: v.optional(v.picklist(['preview', 'apply'], 'Mode must be preview or apply'), 'preview'),
 });
+
+/** `?q=&limit=` for the registration desk's member search (event-scoped, P3.7). */
+export const MemberSearchQuerySchema = v.object({
+  q: v.optional(v.pipe(v.string(), v.maxLength(100, 'Use at most 100 characters')), ''),
+  limit: v.optional(
+    v.pipe(v.string(), v.toNumber(), v.integer(), v.minValue(1), v.maxValue(50)),
+    '8',
+  ),
+});

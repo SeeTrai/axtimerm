@@ -33,7 +33,8 @@ Breaking any of these will get a PR rejected. Check your diff against this list 
 | Coding rules (layout, API, sockets, tests, DoD) | [`conversion/conventions.md`](conversion/conventions.md) |
 | Database schema | [`conversion/data-model.md`](conversion/data-model.md) and `server/src/db/migrations/` |
 | What the old app did, its bugs, hardware protocols | [`conversion/rm-findings.md`](conversion/rm-findings.md) |
-| Which old feature maps to which phase | [`conversion/feature-inventory.md`](conversion/feature-inventory.md) |
+| Which old feature maps to which phase | [`conversion/feature-inventory.md`](conversion/feature-inventory.md) (routes) and [`conversion/feature-parity.md`](conversion/feature-parity.md) (screen behaviours) |
+| What users see, screen by screen | [`docs/features.md`](docs/features.md) |
 | The task you're working on | `conversion/phase-*.md`, find the chunk ID (e.g. `P4B.3`) |
 | Past technical decisions | `conversion/adr/` |
 
@@ -73,7 +74,7 @@ web/test/e2e/  Playwright
 
 Before saying a task is done, run `npm run check`. If the commands above don't exist yet, you're in Phase 0. Creating them is chunk P0.1.
 
-Gotchas: Biome 2 also formats Markdown, so `biome.json` excludes `*.md` to keep the docs as written. `npm run typecheck` uses TypeScript 7 (the native `tsc`) over JSDoc; `.vue` files are not type checked. `db.transaction(fn)` callbacks must be synchronous (`node:sqlite` is synchronous); do any `await` before or after, never inside. For `npm run test:e2e`, either run `npx playwright install chromium` once or set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to an installed Chromium.
+Gotchas: Biome 2 also formats Markdown, so `biome.json` excludes `*.md` to keep the docs as written. `npm run typecheck` uses TypeScript 7 (the native `tsc`) over JSDoc; `.vue` files are not type checked. `db.transaction(fn)` callbacks must be synchronous (`node:sqlite` is synchronous); do any `await` before or after, never inside. For `npm run test:e2e`, either run `npx playwright install chromium` once or set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to an installed Chromium. Realtime `seq` is per event, shared by all its streams: a page that joins `reg` must listen to every message in `REG_MESSAGES` (web `registration.js`), even ones it ignores, or it sees a gap and resyncs.
 
 ## 5. How to do a task
 1. **Find the chunk.** Read the phase plan section for your chunk, plus its "Depends on" and "rm reference". If the human gave you a task that isn't a chunk, find where it fits in the plan, or say it doesn't.
@@ -81,7 +82,7 @@ Gotchas: Biome 2 also formats Markdown, so `biome.json` excludes `*.md` to keep 
 3. **Check rm only for behaviour.** When the plan points to rm files, read them to learn what the feature did. Note the bugs listed in `rm-findings.md` §2 and don't reproduce them.
 4. **Write tests first or alongside.** Domain logic: table-driven `node:test` cases. API: request tests against a server on a random port with a temp database. UI: a Playwright smoke path if the chunk adds a screen.
 5. **Keep the change to the chunk.** Don't refactor unrelated code or reformat files you didn't change. If you notice something else that needs fixing, mention it at the end instead of doing it.
-6. **Update the paperwork:** tick the chunk's rows in `feature-inventory.md`, add a `CHANGELOG.md` line under Unreleased, and update the phase plan if what you built differs from it (say why).
+6. **Update the paperwork:** tick the chunk's rows in `feature-inventory.md`, update their status in `feature-parity.md` (and `docs/features.md` if user-visible behaviour changed), add a `CHANGELOG.md` line under Unreleased, and update the phase plan if what you built differs from it (say why).
 7. **Run `npm run check`** and fix everything it reports.
 8. **Summarize** what you changed, how you tested it, anything you weren't sure about, and any follow-ups.
 
@@ -155,7 +156,7 @@ Get these right; they appear in names, UI text and tests.
 
 ## 10. Security and privacy
 - Every route that changes data checks permission; public GET routes must not return contact details or PIN hashes.
-- Validate and size-limit every upload. Never trust file names from clients; store uploads under generated names in the data dir.
+- Validate and size-limit every upload. Never trust file names from clients; store uploads under generated names in the data dir. Uploads send the raw file with an `X-AXTime-Upload: 1` header (the CSRF guard in `api/validate.js` allows that instead of JSON); check the type from the file's bytes.
 - Passwords and PINs: `crypto.scrypt` via `server/src/auth/password.js` only. Never log them, never return them.
 - Parameterized SQL only (prepared statements with `?` placeholders). No string-built SQL with user input.
 - Exports and the online sync contain only what's on a public results sheet unless the user explicitly exports members.

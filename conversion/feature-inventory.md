@@ -4,6 +4,8 @@ Every route in rm 2.3.7 (from `server.js`, `routes/routes.js`, `routes/api.js`, 
 
 New URLs don't match the old ones (the new app is a Vue SPA with a `/api/v1` JSON API), so this list tracks **features**, not URL compatibility.
 
+For the behaviours inside each screen (what volunteers actually use), see [feature-parity.md](feature-parity.md).
+
 Dropped features are also explained in [rm-findings.md](rm-findings.md) or the phase plan that drops them.
 
 ## Features that aren't routes
@@ -15,7 +17,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | RA6X80 scoreboard output | `lib/hardwareEvents.js` | P5.6 (optional) | ☐ |
 | Season leaderboards with drops | `lib/leaderboard2.js` | P7 | ☐ |
 | Member totals (events, runs) | `engine.updateMemberTotals` | P7.2 | ☐ |
-| CSV / AXware importers | `lib/importer.js` | P2.6, P3.4 | ☐ |
+| CSV / AXware importers | `lib/importer.js` | P2.6, P3.4 | ☑ CSV (AXware on hold) |
 | Backup / restore (local) | `lib/backupRestore.js` | P8.5 | ☐ |
 | Live results upload | `lib/olr.js` | P10 | ☐ |
 | MotorsportReg client | `lib/msr.js` | P11 | ☐ |
@@ -41,31 +43,31 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/api/:clubname/settings` | POST | P1.4 | ☑ |
 | `/api/announcer/:runid` | GET | P6 | ☐ |
 | `/api/checkLatestVersion` | GET | Drop (auto-upgrade); notify-only in P8 | ☐ |
-| `/api/club/:clubname/events` | GET | P3 (events) | ☐ |
+| `/api/club/:clubname/events` | GET | P3.1 | ☑ |
 | `/api/club/:clubname/getliveevent` | GET | P10 (live.axti.me); interim HTML export P6.6 | ☐ |
 | `/api/club/:clubname/importmsr` | POST | P11 | ☐ |
 | `/api/clubs` | GET | P1.4 | ☑ |
-| `/api/driver/:pid` | GET | P3 (registration) | ☐ |
-| `/api/drivercheckin/:eventid` | POST | P3 (registration) | ☐ |
+| `/api/driver/:pid` | GET | P3 (registration) | ☑ P3.3 |
+| `/api/drivercheckin/:eventid` | POST | P3 (registration) | ☑ P3.6 (`POST /participants/:id/check-in`, `…/paid`, `PATCH /participants/:id`) |
 | `/api/driverinfo/:eventid` | GET | P3 (registration) | ☐ |
 | `/api/drivers/:clubname` | GET | P2.4 | ☑ |
-| `/api/event/:eid/participants` | GET | P3 (registration) | ☐ |
+| `/api/event/:eid/participants` | GET | P3 (registration) | ☑ P3.3 |
 | `/api/event/:eid/recalcEvent` | GET | P4B | ☐ |
 | `/api/event/:eid/reports/full` | GET | P6 | ☐ |
 | `/api/event/:eid/reports/uploadtocloud` | GET | P10 (live.axti.me); interim HTML export P6.6 | ☐ |
 | `/api/event/:eid/reports/uploadtocloud/:cloudKey` | GET | P10 (live.axti.me); interim HTML export P6.6 | ☐ |
 | `/api/event/:eid/rmlive/sync` | POST | P10 (live.axti.me); interim HTML export P6.6 | ☐ |
 | `/api/event/:eid/run/:id` | DELETE | P4B | ☐ |
-| `/api/event/:eventId/checkcarnumber` | POST | P3 (registration) | ☐ |
-| `/api/event/:id/assignrungroups` | POST | P3 (registration) | ☐ |
+| `/api/event/:eventId/checkcarnumber` | POST | P3 (registration) | ☑ P3.3 |
+| `/api/event/:id/assignrungroups` | POST | P3 (registration) | ☑ P3.5 (`PUT /events/:id/class-run-groups`, `POST …/apply`) |
 | `/api/event/:id/importmsr` | POST | P11 | ☐ |
 | `/api/event/:id/importmsr2` | POST | P11 | ☐ |
 | `/api/event/:id/msrevents` | POST | P11 | ☐ |
-| `/api/event/changesession/:id` | POST | P3.1 | ☐ |
+| `/api/event/changesession/:id` | POST | P3.1 | ☑ |
 | `/api/event/export/:id` | GET | P6 | ☐ |
-| `/api/events` | POST | P3 (events) | ☐ |
-| `/api/events/:clubname` | GET | P3 (events) | ☐ |
-| `/api/events/:id` | DELETE/GET | P3 (events) | ☐ |
+| `/api/events` | POST | P3.1 | ☑ |
+| `/api/events/:clubname` | GET | P3.1 | ☑ |
+| `/api/events/:id` | DELETE/GET | P3.1 | ☑ |
 | `/api/hardware` | GET/POST | P5 | ☐ |
 | `/api/hardware/batterylevels` | GET | P5 | ☐ |
 | `/api/hardware/resetfinish` | POST | P5 | ☐ |
@@ -77,20 +79,20 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/api/liveevent/login` | POST | P10 (live.axti.me); interim HTML export P6.6 | ☐ |
 | `/api/member/:id` | POST | P2.4 | ☑ |
 | `/api/membermerge` | POST | P2.4 | ☑ |
-| `/api/participants/:eventid` | POST | P3 (registration) | ☐ |
-| `/api/participants/:pid` | DELETE | P3 (registration) | ☐ |
-| `/api/registration/:eventid` | GET | P3 (registration) | ☐ |
+| `/api/participants/:eventid` | POST | P3 (registration) | ☑ P3.3 |
+| `/api/participants/:pid` | DELETE | P3 (registration) | ☑ P3.3 |
+| `/api/registration/:eventid` | GET | P3 (registration) | ☑ P3.3 |
 | `/api/runs/:clubname/:eventnumber` | POST/PUT | P4B.3 | ☐ |
 | `/api/season/:clubid` | POST | P2.2 | ☑ |
 | `/api/season/:year` | DELETE | P2.2 | ☑ |
-| `/api/techinspector/:eventid` | PUT | P3 (registration) | ☐ |
+| `/api/techinspector/:eventid` | PUT | P3 (registration) | ☑ P3.6 (`POST /participants/:id/tech`) |
 | `/api/test/data/:eid` | GET | Drop (dev/test). Demo data → P6.8 | ☐ |
 | `/api/upgrade/:buildId` | POST | Drop (auto-upgrade); notify-only in P8 | ☐ |
 | `/api/upgrade/builds` | GET | Drop (auto-upgrade); notify-only in P8 | ☐ |
-| `/api/workercheckin/:eventid` | POST | P3 (registration) | ☐ |
-| `/api/workercheckin/:eventid/:checkinid` | DELETE | P3 (registration) | ☐ |
+| `/api/workercheckin/:eventid` | POST | P3 (registration) | ☑ P3.7 (`GET/POST /events/:id/worker-checkins`, `PATCH /worker-checkins/:id`) |
+| `/api/workercheckin/:eventid/:checkinid` | DELETE | P3 (registration) | ☑ P3.7 (`DELETE /worker-checkins/:id`) |
 | `/audit` | GET | P4B | ☐ |
-| `/club/:clubname` | GET | P3 (events) | ☐ |
+| `/club/:clubname` | GET | P3.2 | ☑ |
 | `/club/:clubname/admin/changepassword` | GET/POST | P1.2 | ☑ |
 | `/club/:clubname/backup` | GET/POST | P8.5 | ☐ |
 | `/club/:clubname/classimport_axware` | GET/POST | P2.3 (on hold: AXware on the back burner) | ☐ |
@@ -108,7 +110,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/club/:clubname/membermerge/:mid` | GET | P2.5 | ☑ |
 | `/club/:clubname/members` | GET | P2.5 | ☑ |
 | `/club/:clubname/msrimport` | GET | P11 | ☐ |
-| `/club/:clubname/newevent` | GET | P3 (events) | ☐ |
+| `/club/:clubname/newevent` | GET | P3.2 | ☑ |
 | `/club/:clubname/newmember` | GET | P2.5 | ☑ |
 | `/club/:clubname/newseason` | GET | P2.2 | ☑ |
 | `/club/:clubname/restore` | GET | P8.5 | ☐ |
@@ -124,13 +126,13 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/club/:clubname/users` | GET | P1.3 | ☑ |
 | `/demo/:clubname/dataload` | GET | Drop (dev/test). Demo data → P6.8 | ☐ |
 | `/demo/dummydata/:id` | GET | Drop (dev/test). Demo data → P6.8 | ☐ |
-| `/event/:eventid/printlabel/:pid` | GET | P3 (registration) | ☐ |
-| `/event/:id` | GET | P3 (events) | ☐ |
+| `/event/:eventid/printlabel/:pid` | GET | P3 (registration) | ☑ P3.8 |
+| `/event/:id` | GET | P3.2 | ☑ |
 | `/event/:id/importmsr` | GET | P11 | ☐ |
-| `/event/:id/importreg` | GET/POST | P3 (registration) | ☐ |
+| `/event/:id/importreg` | GET/POST | P3 (registration) | ☑ P3.4 |
 | `/event/:id/postresults` | GET | P10 (live.axti.me); interim HTML export P6.6 | ☐ |
-| `/event/:id/registrationimport` | GET | P3 (registration) | ☐ |
-| `/event/:id/rungroupbyclass` | GET | P3 (registration) | ☐ |
+| `/event/:id/registrationimport` | GET | P3 (registration) | ☑ P3.4 |
+| `/event/:id/rungroupbyclass` | GET | P3 (registration) | ☑ P3.5 |
 | `/event/announcer/:id` | GET | P6 | ☐ |
 | `/event/carqueuer/:id` | GET | P4B | ☐ |
 | `/event/carqueuer1/:id` | GET | P4B | ☐ |
@@ -138,34 +140,34 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/event/chrono/:id` | GET | P6 | ☐ |
 | `/event/conecounter-old/:id` | GET | P4B | ☐ |
 | `/event/conecounter/:id` | GET | P4B | ☐ |
-| `/event/coursemap/:id` | GET/POST | P3 (events) | ☐ |
-| `/event/drivercheckin/:id` | GET | P3 (registration) | ☐ |
-| `/event/edit/:id` | GET | P3 (events) | ☐ |
+| `/event/coursemap/:id` | GET/POST | P3.2 | ☑ |
+| `/event/drivercheckin/:id` | GET | P3 (registration) | ☑ P3.6 |
+| `/event/edit/:id` | GET | P3.2 | ☑ |
 | `/event/exports/:id` | GET | P6 | ☐ |
 | `/event/leaderboard/:id` | GET | P6.5 event / P7 season | ☐ |
 | `/event/leaderboard/:id/export/:board/:type` | GET | P6.5 event / P7 season | ☐ |
 | `/event/liveresults/:id` | GET | P6 | ☐ |
-| `/event/login/:id` | GET/POST | P3.7 (worker PINs) | ☐ |
+| `/event/login/:id` | GET/POST | P3.7 (worker PINs) | ☑ P3.7 (`/c/:club/events/:id/login`, `POST /events/:id/worker-login`) |
 | `/event/manualtimer/:id` | GET | P4B | ☐ |
 | `/event/oncourse/:id` | GET | P6 | ☐ |
-| `/event/printables/:id` | GET | P3 (registration) | ☐ |
+| `/event/printables/:id` | GET | P6 (exports) | ☐ (rm's "printables" is a CSV export of results, so it moves to P6) |
 | `/event/queue/:id` | GET | P4B | ☐ |
-| `/event/registration/:id` | GET | P3 (registration) | ☐ |
-| `/event/registration2/:id` | GET | P3 (registration) | ☐ |
-| `/event/registrationimport/:id` | GET/POST | P3 (registration) | ☐ |
+| `/event/registration/:id` | GET | P3 (registration) | ☑ P3.3 |
+| `/event/registration2/:id` | GET | P3 (registration) | ☑ P3.3 |
+| `/event/registrationimport/:id` | GET/POST | P3 (registration) | ☑ P3.4 |
 | `/event/reports/audit/:id` | GET | P4B | ☐ |
 | `/event/results/:id` | GET | P6 | ☐ |
 | `/event/runs/:eventid` | GET | P4B | ☐ |
-| `/event/techinspector/:id` | GET | P3 (registration) | ☐ |
+| `/event/techinspector/:id` | GET | P3 (registration) | ☑ P3.6 |
 | `/event/times/:eventid` | GET | P4B | ☐ |
 | `/event/times/:id` | GET | P4B | ☐ |
-| `/event/workercheckin/:id` | GET | P3 (registration) | ☐ |
+| `/event/workercheckin/:id` | GET | P3 (registration) | ☑ P3.7 |
 | `/help/:clubname/faqs` | GET | P1 (roles help) / docs | ☐ |
 | `/help/:clubname/roles` | GET | P1.3 (`/help/roles`) | ☑ |
 | `/init/loadscca` | GET | Drop (dev/test). Demo data → P6.8 | ☐ |
 | `/initialsetup` | POST | P1.2 | ☑ |
 | `/newgrid` | GET | Drop (dev/test). Demo data → P6.8 | ☐ |
-| `/participant/:pid` | GET | P3 (registration) | ☐ |
+| `/participant/:pid` | GET | P3 (registration) | ☑ P3.3 |
 | `/resetit` | GET | Drop (dev/test). Demo data → P6.8 | ☐ |
 | `/run/:id` | GET | P4B | ☐ |
 | `/test` | GET | Drop (dev/test). Demo data → P6.8 | ☐ |

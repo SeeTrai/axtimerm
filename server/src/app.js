@@ -1,20 +1,26 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import compression from 'compression';
 import express from 'express';
 import { authRouter } from './api/auth.js';
+import { classRunGroupsRouter } from './api/classRunGroups.js';
 import { clubsRouter } from './api/clubs.js';
 import { errorBody, HttpError } from './api/errors.js';
+import { eventsRouter } from './api/events.js';
 import { healthRouter } from './api/health.js';
 import { membersRouter } from './api/members.js';
+import { participantsRouter } from './api/participants.js';
 import { seasonsRouter } from './api/seasons.js';
 import { setupRouter } from './api/setup.js';
 import { usersRouter } from './api/users.js';
 import { requireJsonWrites } from './api/validate.js';
+import { workersRouter } from './api/workers.js';
 import { loadSession } from './auth/middleware.js';
 import { createLoginThrottle } from './auth/throttle.js';
+import { createHub } from './realtime/hub.js';
 
 /** Where `npm run build` puts the web app. */
 export const DEFAULT_WEB_DIST = fileURLToPath(new URL('../../web/dist', import.meta.url));
@@ -43,6 +49,9 @@ const CONTENT_SECURITY_POLICY = [
  *   served (handy for tests of the HTTP plumbing).
  * @param {() => string[]} [deps.getLanUrls] Addresses shown at the end of setup.
  * @param {string} [deps.webDist] Folder with the built web app.
+ * @param {string} [deps.uploadsDir] Folder for uploaded files (course maps). `startServer`
+ *   passes `<dataDir>/uploads`; the temp-folder default is only for tests of the HTTP plumbing.
+ * @param {import('./realtime/hub.js').Hub} [deps.hub] Where routes publish realtime updates.
  * @param {(api: import('express').Router) => void} [deps.mountApi] Hook for later chunks and tests
  *   to add routes under `/api/v1`.
  * @returns {import('express').Express}
@@ -55,6 +64,8 @@ export function createApp({
   db,
   getLanUrls = () => [],
   webDist = DEFAULT_WEB_DIST,
+  uploadsDir = path.join(tmpdir(), 'axtime-uploads'),
+  hub = createHub({ clock }),
   mountApi,
 }) {
   const startedAt = clock();
@@ -85,6 +96,10 @@ export function createApp({
     api.use(usersRouter({ db }));
     api.use(seasonsRouter({ db }));
     api.use(membersRouter({ db }));
+    api.use(eventsRouter({ db, uploadsDir }));
+    api.use(participantsRouter({ db, hub }));
+    api.use(classRunGroupsRouter({ db, hub }));
+    api.use(workersRouter({ db, hub, throttle: createLoginThrottle({ clock }), log, getLanUrls }));
   }
   mountApi?.(api);
   app.use('/api/v1', api);

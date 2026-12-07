@@ -43,6 +43,78 @@ export const routes = [
     meta: { layout: 'public', title: 'Club' },
   },
   {
+    path: '/c/:clubShort/events/new',
+    name: 'event-new',
+    component: () => import('./views/club/NewEventView.vue'),
+    meta: { layout: 'admin', title: 'New event', permission: 'events.manage' },
+  },
+  {
+    path: '/c/:clubShort/events/:id(\\d+)',
+    name: 'event-home',
+    component: () => import('./views/club/EventHomeView.vue'),
+    meta: { layout: 'public', title: 'Event' },
+  },
+  {
+    path: '/c/:clubShort/events/:id(\\d+)/setup',
+    name: 'event-setup',
+    component: () => import('./views/club/EventSetupView.vue'),
+    meta: { layout: 'admin', title: 'Event setup', permission: 'events.manage' },
+  },
+  {
+    path: '/c/:clubShort/events/:id(\\d+)/registration',
+    name: 'event-registration',
+    component: () => import('./views/club/RegistrationView.vue'),
+    meta: { layout: 'admin', title: 'Registration', permission: 'registration.manage' },
+  },
+  {
+    path: '/c/:clubShort/events/:id(\\d+)/registration/run-groups',
+    name: 'event-class-run-groups',
+    component: () => import('./views/club/ClassRunGroupsView.vue'),
+    meta: { layout: 'admin', title: 'Run groups by class', permission: 'registration.manage' },
+  },
+  {
+    path: '/c/:clubShort/events/:id(\\d+)/print',
+    name: 'event-print',
+    component: () => import('./views/club/PrintablesView.vue'),
+    meta: { layout: 'admin', title: 'Printables', permission: 'checkin.drivers' },
+  },
+  {
+    path: '/c/:clubShort/events/:id(\\d+)/pins',
+    name: 'event-pins',
+    component: () => import('./views/club/WorkerPinsView.vue'),
+    meta: { layout: 'admin', title: 'Worker PINs', permission: 'events.manage' },
+  },
+  {
+    path: '/c/:clubShort/events/:id(\\d+)/login',
+    name: 'event-login',
+    component: () => import('./views/auth/WorkerLoginView.vue'),
+    meta: { layout: 'public', title: 'Worker login' },
+  },
+  {
+    path: '/c/:clubShort/events/:id(\\d+)/workers',
+    name: 'event-workers',
+    component: () => import('./views/club/WorkerCheckinView.vue'),
+    meta: { layout: 'operator', title: 'Worker check-in', permission: 'checkin.workers' },
+  },
+  {
+    path: '/c/:clubShort/events/:id(\\d+)/check-in',
+    name: 'event-checkin',
+    component: () => import('./views/club/DriverCheckinView.vue'),
+    meta: { layout: 'operator', title: 'Driver check-in', permission: 'checkin.drivers' },
+  },
+  {
+    path: '/c/:clubShort/events/:id(\\d+)/tech',
+    name: 'event-tech',
+    component: () => import('./views/club/TechView.vue'),
+    meta: { layout: 'operator', title: 'Tech inspection', permission: 'tech.inspect' },
+  },
+  {
+    path: '/c/:clubShort/events/:id(\\d+)/registration/import',
+    name: 'event-registration-import',
+    component: () => import('./views/club/RegistrationImportView.vue'),
+    meta: { layout: 'admin', title: 'Import registrations', permission: 'registration.manage' },
+  },
+  {
     path: '/c/:clubShort/admin/settings',
     name: 'club-settings',
     component: () => import('./views/club/ClubSettingsView.vue'),
@@ -144,7 +216,10 @@ router.beforeEach(async (to) => {
   const permission = /** @type {any} */ (to.meta.permission);
   if (to.meta.requiresAuth || permission) {
     if (!auth.loggedIn) return { name: 'login', query: { next: to.fullPath } };
-    if (permission && !auth.can(permission)) return { name: 'forbidden' };
+    // Event pages pass their event, so event-scoped worker sessions (P3.7) get in.
+    const scope =
+      to.path.includes('/events/') && to.params.id ? { eventId: Number(to.params.id) } : {};
+    if (permission && !auth.can(permission, scope)) return { name: 'forbidden' };
   }
   // A temporary password must be replaced before anything else that needs a login or a
   // permission.

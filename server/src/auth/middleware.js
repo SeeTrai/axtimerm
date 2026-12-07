@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { HttpError } from '../api/errors.js';
 import { usersRepo } from '../db/repos/users.js';
+import { workerPinsRepo } from '../db/repos/workerPins.js';
 import { can } from './permissions.js';
 import { SESSION_COOKIE, sessionCookie, sessionStore } from './sessions.js';
 
@@ -52,37 +53,57 @@ export function readCookie(header, name) {
  * @returns {import('express').RequestHandler}
  */
 export function loadSession(db) {
-  const sessions = sessionStore(db);
-  const users = usersRepo(db);
+  const resolve = authResolver(db);
   return (req, res, next) => {
-    /** @type {Auth | null} */
-    let auth = null;
-    const token = readCookie(req.headers.cookie, SESSION_COOKIE);
-    const session = sessions.load(token);
-    if (session) {
-      const user = session.userId == null ? null : users.getById(session.userId);
-      if (session.userId != null && (!user || user.disabled)) {
-        sessions.destroy(session.id);
-      } else {
-        // A user's role and club come from the user record, so a demotion or a move to another
-        // club takes effect on the next request. Worker sessions have no user; theirs come from
-        // the session.
-        auth = {
-          session,
-          user,
-          role: user ? user.role : session.role,
-          clubId: user ? user.clubId : session.clubId,
-          eventId: session.eventId,
-        };
-      }
-    }
+    const auth = resolve(req.headers.cookie);
     // The cookie slides with the session, or an active user would lose it 14 days after logging
     // in. Routes that set their own cookie (login, logout) replace this header.
-    if (auth && session?.renewed && token) {
-      res.setHeader('Set-Cookie', sessionCookie(token, session.expiresAt - db.clock()));
+    const token = readCookie(req.headers.cookie, SESSION_COOKIE);
+    if (auth?.session.renewed && token) {
+      res.setHeader('Set-Cookie', sessionCookie(token, auth.session.expiresAt - db.clock()));
     }
     /** @type {any} */ (req).auth = auth;
     next();
+  };
+}
+
+/**
+ * Turn a Cookie header into who is asking (or null). Shared by HTTP requests and socket joins.
+ * A session whose user was disabled or deleted is removed.
+ * @param {import('../db/sqlite.js').Db} db
+ * @returns {(cookieHeader: string | undefined, options?: { touch?: boolean }) => Auth | null}
+ *   `touch: false` checks the session without sliding its expiry.
+ */
+export function authResolver(db) {
+  const sessions = sessionStore(db);
+  const users = usersRepo(db);
+  const pins = workerPinsRepo(db);
+  return (cookieHeader, options) => {
+    const session = sessions.load(readCookie(cookieHeader, SESSION_COOKIE), options);
+    if (!session) return null;
+    // A PIN login holds only while its PIN still exists for that event and role (P3.7): a new
+    // PIN, a removed one or a deleted event ends it, even if a row was missed.
+    if (session.workerPinId != null) {
+      const pin = pins.getById(session.workerPinId);
+      if (!pin || pin.eventId !== session.eventId || pin.role !== session.role) {
+        sessions.destroy(session.id);
+        return null;
+      }
+    }
+    const user = session.userId == null ? null : users.getById(session.userId);
+    if (session.userId != null && (!user || user.disabled)) {
+      sessions.destroy(session.id);
+      return null;
+    }
+    // A user's role and club come from the user record, so a demotion or a move to another club
+    // takes effect on the next request. Worker sessions have no user; theirs come from the session.
+    return {
+      session,
+      user,
+      role: user ? user.role : session.role,
+      clubId: user ? user.clubId : session.clubId,
+      eventId: session.eventId,
+    };
   };
 }
 

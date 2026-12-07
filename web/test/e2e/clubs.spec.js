@@ -22,17 +22,28 @@ test('club settings save the cone penalty and number rule', async ({ page, outsi
   const penalty = page.getByLabel('Default cone penalty (seconds)');
   await expect(penalty).toHaveValue('2');
   await penalty.fill('abc');
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Enter a number of seconds')).toBeVisible();
 
   await penalty.fill('1.5');
   await page.getByLabel(/unique within a class/).check();
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByTestId('toasts')).toContainText('Club settings saved');
 
   await page.reload();
   await expect(penalty).toHaveValue('1.5');
   await expect(page.getByLabel(/unique within a class/)).toBeChecked();
+
+  // Worker stations (P3.7): the standard list until the club writes its own.
+  const stations = page.getByLabel('Stations');
+  await expect(stations).toHaveValue(/^Gate Keeper\n/);
+  await stations.fill('Starter\nCourse #1\nstarter\n\nSnack bar');
+  await page.getByRole('button', { name: 'Save stations' }).click();
+  await expect(page.getByTestId('toasts')).toContainText('Worker stations saved');
+  await expect(stations).toHaveValue('Starter\nCourse #1\nSnack bar');
+  await stations.fill('');
+  await page.getByRole('button', { name: 'Save stations' }).click();
+  await expect(stations).toHaveValue(/^Gate Keeper\n/);
   expect(outsideRequests).toEqual([]);
 });
 
@@ -65,7 +76,7 @@ test('renaming a club’s short name moves its pages', async ({ page }) => {
   await logInAsAdmin(page);
   await page.goto('/c/second-club/admin/settings');
   await page.getByLabel('Short name').fill('second-renamed');
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page).toHaveURL('/c/second-renamed/admin/settings');
   await page.goto('/c/second-club');
   await expect(page.getByRole('heading', { name: 'No club here' })).toBeVisible();

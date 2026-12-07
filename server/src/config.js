@@ -17,8 +17,9 @@ export const LOG_LEVELS = /** @type {const} */ (['debug', 'info', 'warn', 'error
 
 /** Values written to a new config file on first run. The data dir is never stored in the file. */
 export const DEFAULTS = Object.freeze({
-  // 3000 rather than 80 so no admin rights are needed (phase-00 open question 2).
-  port: 3000,
+  // Above 1024 so no admin rights are needed (phase-00 open question 2), and clear of common
+  // dev-server ports such as 3000 and 5173.
+  port: 5181,
   host: '0.0.0.0',
   logLevel: 'info',
 });

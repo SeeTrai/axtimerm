@@ -56,7 +56,7 @@ CREATE TABLE clubs (
   short_name         TEXT NOT NULL UNIQUE,        -- used in URLs, lowercase slug
   unique_number_per_class INTEGER NOT NULL DEFAULT 0,
   default_cone_penalty_ms INTEGER NOT NULL DEFAULT 2000,
-  settings_json      TEXT NOT NULL DEFAULT '{}',
+  settings_json      TEXT NOT NULL DEFAULT '{}',   -- { workerStations?: string[] } (P3.7)
   legacy_id          TEXT,
   created_at         INTEGER NOT NULL,
   updated_at         INTEGER NOT NULL
@@ -246,6 +246,7 @@ CREATE TABLE participants (
   run_group_id   INTEGER REFERENCES event_run_groups(id) ON DELETE SET NULL,
   checked_in     INTEGER NOT NULL DEFAULT 0,
   teched         INTEGER NOT NULL DEFAULT 0,
+  tech_note      TEXT NOT NULL DEFAULT '',   -- added in 005 (P3.6)
   paid           INTEGER NOT NULL DEFAULT 0,
   is_rookie      INTEGER NOT NULL DEFAULT 0,
   is_placeholder INTEGER NOT NULL DEFAULT 0,  -- "UNKNOWN DRIVER" entries
@@ -287,7 +288,7 @@ CREATE TABLE worker_checkins (
   station        TEXT NOT NULL,
   session        INTEGER NOT NULL,
   run_group_id   INTEGER REFERENCES event_run_groups(id) ON DELETE SET NULL,
-  kind           TEXT NOT NULL,      -- 'assigned' | 'checked_in'
+  kind           TEXT NOT NULL,      -- 'assigned' (from driver check-in) | 'checked_in' (reported)
   at             INTEGER NOT NULL
 );
 CREATE INDEX worker_checkins_event ON worker_checkins(event_id, session);

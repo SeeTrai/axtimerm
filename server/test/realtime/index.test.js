@@ -2,9 +2,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { io as connect } from 'socket.io-client';
-import { EVENTS } from '../../src/realtime/events.js';
+import { hashPassword } from '../../src/auth/password.js';
+import { sessionStore, tokenToId } from '../../src/auth/sessions.js';
+import { EVENTS, STREAMS } from '../../src/realtime/events.js';
 import { isSameOrigin } from '../../src/realtime/index.js';
 import { VERSION } from '../../src/version.js';
+import { aClub, anEvent, aSeason, aUser, someClasses, TEST_HASH_PARAMS } from '../builders.js';
+import { apiClient } from '../helpers/client.js';
 import { startTestServer } from '../helpers/server.js';
 
 /** @param {import('node:test').TestContext} t */
@@ -83,4 +87,251 @@ test('isSameOrigin compares the Origin header with Host', () => {
   );
   assert.equal(isSameOrigin(req({ host: '192.168.1.5:3000', origin: 'http://other:3000' })), false);
   assert.equal(isSameOrigin(req({ host: 'a', origin: 'not a url' })), false);
+});
+
+/**
+ * Log in through the API and return the session cookie, for socket handshakes.
+ * @param {string} url
+ * @param {import('../../src/db/sqlite.js').Db} db
+ * @param {{ role: string, clubId: number | null }} user
+ */
+async function cookieFor(url, db, { role, clubId }) {
+  const username = `rt-${role}-${clubId}`;
+  aUser(db, {
+    clubId,
+    username,
+    role,
+    passwordHash: await hashPassword('a long test password', TEST_HASH_PARAMS),
+  });
+  const api = apiClient(url);
+  await api.post('/auth/login', { username, password: 'a long test password' });
+  return /** @type {string} */ (api.cookie);
+}
+
+/** @param {import('node:test').TestContext} t */
+async function regSetup(t) {
+  const { url, running } = await start(t);
+  const { db } = running;
+  const club = aClub(db);
+  const season = aSeason(db, club.id);
+  someClasses(db, season.id);
+  const event = anEvent(db, { clubId: club.id, seasonId: season.id });
+  const regCookie = await cookieFor(url, db, { role: 'registrar', clubId: club.id });
+  const reg = apiClient(url);
+  await reg.post('/auth/login', {
+    username: `rt-registrar-${club.id}`,
+    password: 'a long test password',
+  });
+  return { url, db, club, event, regCookie, reg };
+}
+
+test('joining the reg stream needs a registration permission', async (t) => {
+  const { url, db, club, event } = await regSetup(t);
+  const anonymous = client(t, url);
+  await waitFor(anonymous, 'connect');
+  const refused = await anonymous.timeout(2000).emitWithAck(EVENTS.STREAM_JOIN, {
+    eventId: event.id,
+    stream: STREAMS.REG,
+  });
+  assert.deepEqual(refused, { ok: false, error: 'unauthorized' });
+
+  const queuer = client(t, url, {
+    extraHeaders: { cookie: await cookieFor(url, db, { role: 'car_queuer', clubId: club.id }) },
+  });
+  await waitFor(queuer, 'connect');
+  const forbidden = await queuer.timeout(2000).emitWithAck(EVENTS.STREAM_JOIN, {
+    eventId: event.id,
+    stream: STREAMS.REG,
+  });
+  assert.deepEqual(forbidden, { ok: false, error: 'forbidden' });
+
+  const unknown = await queuer.timeout(2000).emitWithAck(EVENTS.STREAM_JOIN, {
+    eventId: event.id,
+    stream: 'nope',
+  });
+  assert.equal(unknown.ok, false);
+});
+
+test('a registration change reaches a second connected client', async (t) => {
+  const { url, event, regCookie, reg } = await regSetup(t);
+  const tablet = client(t, url, { extraHeaders: { cookie: regCookie } });
+  await waitFor(tablet, 'connect');
+  const init = waitFor(tablet, EVENTS.REG_INIT);
+  const joined = await tablet.timeout(2000).emitWithAck(EVENTS.STREAM_JOIN, {
+    eventId: event.id,
+    stream: STREAMS.REG,
+  });
+  assert.equal(joined.ok, true);
+  assert.equal(joined.upToDate, false);
+  const [snapshot] = await init;
+  assert.deepEqual(snapshot.items, []);
+  assert.deepEqual(snapshot.workers, [], 'worker check-ins share the stream (P3.7)');
+  assert.equal(snapshot.seq, joined.seq);
+
+  const upsert = waitFor(tablet, EVENTS.REG_UPSERT);
+  const created = await reg.post(`/events/${event.id}/participants`, {
+    firstName: 'Ada',
+    lastName: 'Tester',
+    carNumber: '12',
+    className: 'SS',
+  });
+  assert.equal(created.status, 201);
+  const [message] = await upsert;
+  assert.equal(message.eventId, event.id);
+  assert.equal(message.seq, joined.seq + 1);
+  assert.equal(message.participant.id, created.body.participant.id);
+
+  const removed = waitFor(tablet, EVENTS.REG_REMOVE);
+  await reg.del(`/participants/${created.body.participant.id}`);
+  const [gone] = await removed;
+  assert.deepEqual(gone, {
+    eventId: event.id,
+    seq: joined.seq + 2,
+    id: created.body.participant.id,
+  });
+});
+
+test('rejoining with the current seq skips the snapshot; a stale seq gets one', async (t) => {
+  const { url, event, regCookie, reg } = await regSetup(t);
+  const first = client(t, url, { extraHeaders: { cookie: regCookie } });
+  await waitFor(first, 'connect');
+  const { seq } = await first.timeout(2000).emitWithAck(EVENTS.STREAM_JOIN, {
+    eventId: event.id,
+    stream: STREAMS.REG,
+  });
+
+  const fresh = client(t, url, { extraHeaders: { cookie: regCookie } });
+  await waitFor(fresh, 'connect');
+  const upToDate = await fresh.timeout(2000).emitWithAck(EVENTS.STREAM_JOIN, {
+    eventId: event.id,
+    stream: STREAMS.REG,
+    seq,
+  });
+  assert.equal(upToDate.upToDate, true);
+
+  // A change happens while this client is away.
+  await reg.post(`/events/${event.id}/participants`, {
+    firstName: 'Bo',
+    lastName: 'Tester',
+    carNumber: '3',
+    className: 'STR',
+  });
+  const stale = client(t, url, { extraHeaders: { cookie: regCookie } });
+  await waitFor(stale, 'connect');
+  const init = waitFor(stale, EVENTS.REG_INIT);
+  const rejoined = await stale.timeout(2000).emitWithAck(EVENTS.STREAM_JOIN, {
+    eventId: event.id,
+    stream: STREAMS.REG,
+    seq,
+  });
+  assert.equal(rejoined.upToDate, false);
+  assert.equal(rejoined.seq, seq + 1);
+  const [snapshot] = await init;
+  assert.equal(snapshot.items.length, 1);
+  assert.equal(snapshot.items[0].carNumber, '3');
+});
+
+test('an import sends one fresh reg snapshot', async (t) => {
+  const { url, event, regCookie, reg } = await regSetup(t);
+  const tablet = client(t, url, { extraHeaders: { cookie: regCookie } });
+  await waitFor(tablet, 'connect');
+  const first = waitFor(tablet, EVENTS.REG_INIT);
+  const joined = await tablet.timeout(2000).emitWithAck(EVENTS.STREAM_JOIN, {
+    eventId: event.id,
+    stream: STREAMS.REG,
+  });
+  await first;
+  const snapshot = waitFor(tablet, EVENTS.REG_INIT);
+  const res = await reg.post(`/events/${event.id}/participants/import?mode=apply`, {
+    csv: 'First,Last,Number,Class\nAda,Tester,12,SS\nBo,Tester,13,STR\n',
+  });
+  assert.equal(res.status, 200);
+  const [message] = await snapshot;
+  assert.equal(message.seq, joined.seq + 1);
+  assert.equal(message.items.length, 2);
+});
+
+test('inherited property names are unknown streams, not a crash', async (t) => {
+  const { url, event } = await regSetup(t);
+  const anonymous = client(t, url);
+  await waitFor(anonymous, 'connect');
+  for (const stream of ['toString', 'constructor', '__proto__', 'hasOwnProperty']) {
+    const reply = await anonymous.timeout(2000).emitWithAck(EVENTS.STREAM_JOIN, {
+      eventId: event.id,
+      stream,
+    });
+    assert.deepEqual(reply, { ok: false, error: 'not_found' }, stream);
+  }
+  // Still serving.
+  const pong = await anonymous.timeout(2000).emitWithAck(EVENTS.SYSTEM_PING);
+  assert.equal(typeof pong.serverTime, 'number');
+});
+
+test('a revoked session stops getting registration updates', async (t) => {
+  const { url, db, event, regCookie, reg } = await regSetup(t);
+  const tablet = client(t, url, { extraHeaders: { cookie: regCookie } });
+  await waitFor(tablet, 'connect');
+  const joined = await tablet.timeout(2000).emitWithAck(EVENTS.STREAM_JOIN, {
+    eventId: event.id,
+    stream: STREAMS.REG,
+  });
+  assert.equal(joined.ok, true);
+  /** @type {string[]} */
+  const got = [];
+  tablet.on(EVENTS.REG_UPSERT, () => got.push('upsert'));
+
+  // Logged out elsewhere (or expired, or the user was disabled): the session row is gone.
+  sessionStore(db).destroy(tokenToId(regCookie.split('=')[1]));
+  const closed = waitFor(tablet, EVENTS.STREAM_CLOSED);
+  const created = await reg.post(`/events/${event.id}/participants`, {
+    firstName: 'Cy',
+    lastName: 'Tester',
+    carNumber: '9',
+    className: 'SS',
+  });
+  assert.equal(created.status, 201);
+  const [message] = await closed;
+  assert.deepEqual(message, { eventId: event.id, stream: STREAMS.REG, error: 'unauthorized' });
+
+  // Out of the room for good: the next change doesn't arrive either.
+  await reg.post(`/events/${event.id}/participants`, {
+    firstName: 'Di',
+    lastName: 'Tester',
+    carNumber: '10',
+    className: 'SS',
+  });
+  const pong = await tablet.timeout(2000).emitWithAck(EVENTS.SYSTEM_PING);
+  assert.equal(typeof pong.serverTime, 'number');
+  assert.deepEqual(got, []);
+});
+
+test('a refused rejoin also ends the earlier subscription', async (t) => {
+  const { url, db, club, event, reg } = await regSetup(t);
+  const tabletCookie = await cookieFor(url, db, { role: 'tech_inspector', clubId: club.id });
+  const tablet = client(t, url, { extraHeaders: { cookie: tabletCookie } });
+  await waitFor(tablet, 'connect');
+  const joined = await tablet.timeout(2000).emitWithAck(EVENTS.STREAM_JOIN, {
+    eventId: event.id,
+    stream: STREAMS.REG,
+  });
+  assert.equal(joined.ok, true);
+  sessionStore(db).destroy(tokenToId(tabletCookie.split('=')[1]));
+  const refused = await tablet.timeout(2000).emitWithAck(EVENTS.STREAM_JOIN, {
+    eventId: event.id,
+    stream: STREAMS.REG,
+  });
+  assert.deepEqual(refused, { ok: false, error: 'unauthorized' });
+  /** @type {string[]} */
+  const got = [];
+  tablet.on(EVENTS.REG_UPSERT, () => got.push('upsert'));
+  tablet.on(EVENTS.STREAM_CLOSED, () => got.push('closed'));
+  await reg.post(`/events/${event.id}/participants`, {
+    firstName: 'Ed',
+    lastName: 'Tester',
+    carNumber: '11',
+    className: 'SS',
+  });
+  const pong = await tablet.timeout(2000).emitWithAck(EVENTS.SYSTEM_PING);
+  assert.equal(typeof pong.serverTime, 'number');
+  assert.deepEqual(got, []);
 });

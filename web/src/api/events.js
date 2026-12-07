@@ -1,0 +1,113 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import { del, get, patch, post, put, upload } from './client.js';
+
+/**
+ * @typedef {object} RunGroup
+ * @property {number} id
+ * @property {string} name
+ * @property {string} color '#rrggbb'
+ * @property {string} label
+ * @property {number} sortOrder
+ */
+
+/**
+ * @typedef {object} Event
+ * @property {number} id
+ * @property {number} clubId
+ * @property {number} seasonId
+ * @property {string} name
+ * @property {string} date YYYY-MM-DD
+ * @property {number} eventNumber
+ * @property {boolean} countsForPoints
+ * @property {string} locationName
+ * @property {number} sessions
+ * @property {number} currentSession
+ * @property {number | null} currentRunGroupId
+ * @property {number} conePenaltyMs
+ * @property {number} maxRunsPerDriver
+ * @property {number} numberOfSplits
+ * @property {'basic' | 'advanced'} coneCounterMode
+ * @property {boolean} uniqueNumberPerClass
+ * @property {boolean} isLive
+ * @property {boolean} hasCourseMap
+ * @property {string} courseDesigner
+ * @property {RunGroup[]} [runGroups] On single-event answers.
+ */
+
+/** @typedef {{ registered: number, checkedIn: number, teched: number, paid: number }} EventCounts */
+
+/** @param {number} clubId @param {{ seasonId?: number }} [filter] @returns {Promise<{ items: Event[] }>} */
+export function listEvents(clubId, { seasonId } = {}) {
+  return get(`/clubs/${clubId}/events${seasonId === undefined ? '' : `?seasonId=${seasonId}`}`);
+}
+
+/** @param {number} id @returns {Promise<{ event: Event, counts: EventCounts }>} */
+export const getEvent = (id) => get(`/events/${id}`);
+
+/** @param {number} clubId @param {object} body @returns {Promise<{ event: Event }>} */
+export const createEvent = (clubId, body) => post(`/clubs/${clubId}/events`, body);
+
+/** @param {number} id @param {object} changes @returns {Promise<{ event: Event }>} */
+export const updateEvent = (id, changes) => patch(`/events/${id}`, changes);
+
+/** @param {number} id @param {string} name The event's name, repeated to confirm. */
+export const deleteEvent = (id, name) => del(`/events/${id}?confirm=${encodeURIComponent(name)}`);
+
+/**
+ * @param {number} id
+ * @param {{ id?: number, name: string, color: string, label: string }[]} runGroups
+ * @returns {Promise<{ items: RunGroup[] }>}
+ */
+export const replaceRunGroups = (id, runGroups) => put(`/events/${id}/run-groups`, { runGroups });
+
+/** @param {number} id @param {boolean} [replace] @returns {Promise<{ event: Event }>} */
+export const goLive = (id, replace = false) => post(`/events/${id}/live`, { replace });
+
+/** @param {number} id @returns {Promise<{ event: Event }>} */
+export const endLive = (id) => del(`/events/${id}/live`);
+
+/**
+ * @param {number} id
+ * @param {number} session
+ * @param {number | null} runGroupId
+ * @returns {Promise<{ event: Event }>}
+ */
+export const setSession = (id, session, runGroupId) =>
+  post(`/events/${id}/session`, { session, runGroupId });
+
+/** @param {number} id @param {File} file @returns {Promise<{ event: Event }>} */
+export const uploadCourseMap = (id, file) => upload(`/events/${id}/course-map`, file);
+
+/** @param {number} id */
+export const deleteCourseMap = (id) => del(`/events/${id}/course-map`);
+
+/** Where the course map is served (a plain link opens it). */
+export const courseMapUrl = (/** @type {number} */ id) => `/api/v1/events/${id}/course-map`;
+
+/**
+ * Run groups by class (P3.5).
+ * @typedef {object} ClassRunGroups
+ * @property {{ className: string, runGroupId: number }[]} items
+ * @property {RunGroup[]} runGroups
+ * @property {{ name: string, paxClass: string }[]} classes The season's classes.
+ * @property {{ byClass: Record<string, number>, byGroup: Record<string, number> }} counts
+ */
+
+/** @param {number} id @returns {Promise<ClassRunGroups>} */
+export const getClassRunGroups = (id) => get(`/events/${id}/class-run-groups`);
+
+/**
+ * @param {number} id
+ * @param {{ className: string, runGroupId: number }[]} items
+ * @returns {Promise<ClassRunGroups>}
+ */
+export const saveClassRunGroups = (id, items) => put(`/events/${id}/class-run-groups`, { items });
+
+/**
+ * Save the assignments and move registered drivers into their class's run group, in one step.
+ * @param {number} id
+ * @param {{ className: string, runGroupId: number }[]} items
+ * @returns {Promise<ClassRunGroups & { changed: number }>}
+ */
+export const applyClassRunGroups = (id, items) =>
+  post(`/events/${id}/class-run-groups/apply`, { items });

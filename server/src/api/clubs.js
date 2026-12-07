@@ -3,9 +3,16 @@ import { Router } from 'express';
 import { authOf, requirePermission } from '../auth/middleware.js';
 import { auditRepo } from '../db/repos/audit.js';
 import { clubsRepo } from '../db/repos/clubs.js';
+import { normalizeStations, stationsOf } from '../domain/workers/stations.js';
 import { HttpError } from './errors.js';
 import { CreateClubSchema, UpdateClubSchema } from './schemas/clubs.js';
 import { parseBody } from './validate.js';
+
+/**
+ * A club for its settings page, with the worker stations in use (its own list or the standard one).
+ * @param {import('../db/repos/clubs.js').Club} club
+ */
+const withStations = (club) => ({ ...club, workerStations: stationsOf(club) });
 
 const SHORT_NAME_TAKEN = 'Another club already uses this short name';
 
@@ -64,7 +71,7 @@ export function clubsRouter({ db }) {
   router.get('/clubs/:clubId', requirePermission('club.manage'), (req, res) => {
     const club = clubs.getById(Number(req.params.clubId));
     if (!club) throw new HttpError('not_found', 'Club not found');
-    res.json({ club });
+    res.json({ club: withStations(club) });
   });
 
   router.patch('/clubs/:clubId', requirePermission('club.manage'), (req, res) => {
@@ -73,11 +80,18 @@ export function clubsRouter({ db }) {
       const id = Number(req.params.clubId);
       if (!clubs.getById(id)) throw new HttpError('not_found', 'Club not found');
       if (changes.shortName !== undefined) assertShortNameFree(changes.shortName, id);
-      const updated = clubs.update(id, changes);
+      const { workerStations, ...fields } = changes;
+      const updated = clubs.update(id, {
+        ...fields,
+        settings: {
+          workerStations:
+            workerStations === undefined ? undefined : normalizeStations(workerStations),
+        },
+      });
       audit.record({ actor: actorOf(req), clubId: id, action: 'club.update', detail: changes });
-      return updated;
+      return /** @type {import('../db/repos/clubs.js').Club} */ (updated);
     });
-    res.json({ club });
+    res.json({ club: withStations(club) });
   });
 
   return router;

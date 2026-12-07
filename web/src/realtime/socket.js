@@ -48,6 +48,15 @@ export function connectSocket() {
 }
 
 /**
+ * Connect again so the server sees the new session cookie (after logging in or out). Streams
+ * rejoin on `connect`, and the server checks permissions again then.
+ */
+export function reconnectSocket() {
+  if (socket.connected || socket.active) socket.disconnect();
+  socket.connect();
+}
+
+/**
  * Connection state for the status badge and anything that should pause while offline.
  * @returns {{ status: Readonly<import('vue').Ref<ConnectionStatus>>, serverVersion: Readonly<import('vue').Ref<string | null>> }}
  */
