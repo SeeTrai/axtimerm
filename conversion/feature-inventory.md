@@ -59,7 +59,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/api/event/:eid/rmlive/sync` | POST | P10 (live.axti.me); interim HTML export P6.6 | ☐ |
 | `/api/event/:eid/run/:id` | DELETE | P4B | ☐ |
 | `/api/event/:eventId/checkcarnumber` | POST | P3 (registration) | ☑ P3.3 |
-| `/api/event/:id/assignrungroups` | POST | P3 (registration) | ☐ |
+| `/api/event/:id/assignrungroups` | POST | P3 (registration) | ☑ P3.5 (`PUT /events/:id/class-run-groups`, `POST …/apply`) |
 | `/api/event/:id/importmsr` | POST | P11 | ☐ |
 | `/api/event/:id/importmsr2` | POST | P11 | ☐ |
 | `/api/event/:id/msrevents` | POST | P11 | ☐ |
@@ -132,7 +132,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/event/:id/importreg` | GET/POST | P3 (registration) | ☑ P3.4 |
 | `/event/:id/postresults` | GET | P10 (live.axti.me); interim HTML export P6.6 | ☐ |
 | `/event/:id/registrationimport` | GET | P3 (registration) | ☑ P3.4 |
-| `/event/:id/rungroupbyclass` | GET | P3 (registration) | ☐ |
+| `/event/:id/rungroupbyclass` | GET | P3 (registration) | ☑ P3.5 |
 | `/event/announcer/:id` | GET | P6 | ☐ |
 | `/event/carqueuer/:id` | GET | P4B | ☐ |
 | `/event/carqueuer1/:id` | GET | P4B | ☐ |

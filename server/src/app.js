@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import compression from 'compression';
 import express from 'express';
 import { authRouter } from './api/auth.js';
+import { classRunGroupsRouter } from './api/classRunGroups.js';
 import { clubsRouter } from './api/clubs.js';
 import { errorBody, HttpError } from './api/errors.js';
 import { eventsRouter } from './api/events.js';
@@ -96,6 +97,7 @@ export function createApp({
     api.use(membersRouter({ db }));
     api.use(eventsRouter({ db, uploadsDir }));
     api.use(participantsRouter({ db, hub }));
+    api.use(classRunGroupsRouter({ db, hub }));
   }
   mountApi?.(api);
   app.use('/api/v1', api);

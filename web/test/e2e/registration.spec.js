@@ -226,3 +226,71 @@ test('import registrations from a CSV with a preview first', async ({
   ).toBeVisible();
   expect(outsideRequests).toEqual([]);
 });
+
+test('run groups by class: balance the groups and move registered drivers', async ({
+  page,
+  outsideRequests,
+}, testInfo) => {
+  const phone = testInfo.project.name === 'phone';
+  const year = phone ? 2049 : 2048;
+  const last = phone ? 'Rgphone' : 'Rgdesk';
+  await logInAsAdmin(page);
+  await page.goto(`/c/${CLUB.shortName}`);
+  const api = page.request;
+  const clubs = await (await api.get('/api/v1/clubs')).json();
+  const clubId = clubs.items.find((/** @type {any} */ c) => c.shortName === CLUB.shortName).id;
+  const season = (
+    await (await api.post(`/api/v1/clubs/${clubId}/seasons`, { data: { year } })).json()
+  ).season;
+  await api.put(`/api/v1/seasons/${season.id}/classes`, {
+    data: { classes: [cls('SS', 8570), cls('STR', 8300)] },
+  });
+  const event = (
+    await (
+      await api.post(`/api/v1/clubs/${clubId}/events`, {
+        data: { seasonId: season.id, name: `Groups ${last}`, date: `${year}-06-01` },
+      })
+    ).json()
+  ).event;
+  for (const [first, number, className] of [
+    ['Avery', '1', 'SS'],
+    ['Blake', '2', 'SS'],
+    ['Casey', '3', 'STR'],
+  ]) {
+    await api.post(`/api/v1/events/${event.id}/participants`, {
+      data: { firstName: first, lastName: last, carNumber: number, className },
+    });
+  }
+
+  await page.goto(`/c/${CLUB.shortName}/events/${event.id}/registration`);
+  await page.getByRole('link', { name: 'Run groups by class' }).click();
+  await expect(page.getByRole('heading', { name: 'Run groups by class', level: 1 })).toBeVisible();
+  const totals = page.getByTestId('group-totals');
+  await expect(totals.locator('[data-group="No run group"]')).toContainText('3');
+
+  await page.getByLabel('Run group for SS', { exact: true }).selectOption({ label: 'Blue' });
+  await page.getByLabel('Run group for STR', { exact: true }).selectOption({ label: 'Red' });
+  // The arrows show the counts after moving.
+  await expect(totals.locator('[data-group="Blue"]')).toContainText('→ 2');
+  await expect(totals.locator('[data-group="Red"]')).toContainText('→ 1');
+  await expectNoSidewaysScroll(page);
+
+  await page.getByRole('button', { name: 'Save and move drivers' }).click();
+  await page.getByRole('button', { name: 'Move 3' }).click();
+  await expect(page.getByTestId('toasts')).toContainText('3 drivers moved');
+  // Counts follow the live registration stream.
+  await expect(totals.locator('[data-group="Blue"]')).toContainText('2');
+  await expect(totals.locator('[data-group="Blue"]')).not.toContainText('→');
+  await expect(totals.locator('[data-group="No run group"]')).toContainText('0');
+
+  // A new registration goes to its class's group.
+  const created = await (
+    await api.post(`/api/v1/events/${event.id}/participants`, {
+      data: { firstName: 'Drew', lastName: last, carNumber: '4', className: 'STR' },
+    })
+  ).json();
+  const red = event.runGroups.find((/** @type {any} */ g) => g.name === 'Red');
+  expect(created.participant.runGroupId).toBe(red.id);
+  await expect(totals.locator('[data-group="Red"]')).toContainText('2');
+  expect(outsideRequests).toEqual([]);
+});

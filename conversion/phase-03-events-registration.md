@@ -94,6 +94,8 @@
 ### P3.5 — Run groups by class, and run-group tools
 **Tasks:** the "assign run groups by class" screen (rm's `event_rungroupbyclass`): a grid of classes × run groups. Applying it updates every participant in those classes. `PUT /api/v1/events/:id/class-run-groups` plus `POST …/apply`. Counts per run group shown live so groups can be balanced.
 
+**As built:** `GET/PUT /api/v1/events/:id/class-run-groups` and `POST …/apply`, all `registration.manage` (rm's roles for the screen). Each class row has a run group picker (one tap on a phone, so rm's shift-click range select isn't needed), plus a "whole PAX class" shortcut. Classes may stay unassigned. Apply moves only drivers in assigned classes and leaves the rest alone (rm cleared them; rm-findings §2), then sends one `reg:init` snapshot. Counts come from the live `reg` stream and show the result of moving before saving. Pure logic in `server/src/domain/classes/runGroups.js`.
+
 ### P3.6 — Driver check-in and tech inspection
 **UI (OperatorLayout, phone-first)**
 - Driver check-in: big search box (name or number), one-tap toggle for checked in and paid, with filters for "not yet".

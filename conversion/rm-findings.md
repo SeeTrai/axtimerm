@@ -52,6 +52,7 @@ Red, Blue, Green, Yellow, Orange, Purple, Cyan (each with a display color).
 | Event `workerRoles` | Per-event role passwords stored in plain text. | Per-event worker PINs, hashed, with expiry (Phase 3). |
 | Event `paxLeaderBoard` | Leaderboards stored on the event with 40 hard-coded `eventN` fields. | A `season_points` table (Phase 7). |
 | Hardware | `_hardwareRawLog.txt` grows forever in the working directory. | Rotating log in the data folder. |
+| `/api/event/:id/assignrungroups` | "Apply to existing" sets every entry's run group from the class list, clearing it for drivers in classes without one (and a class with no group selected crashes the save). | Only entries in assigned classes move; others keep their group (P3.5). |
 
 ## 3. Never finished in rm
 - **Season `timeCalcMethod`** has the options `default`, `multiheatsumbest` and `sumallruns` in `models/config.js`, but **no code implements them**. Only `default` (best single run) works. The new engine implements `best` first. The other two are a later chunk (P4A.6) if Chris wants them: "sum of best run per heat (session)" and "sum of all runs".

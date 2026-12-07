@@ -67,6 +67,12 @@ export const routes = [
     meta: { layout: 'admin', title: 'Registration', permission: 'registration.manage' },
   },
   {
+    path: '/c/:clubShort/events/:id(\\d+)/registration/run-groups',
+    name: 'event-class-run-groups',
+    component: () => import('./views/club/ClassRunGroupsView.vue'),
+    meta: { layout: 'admin', title: 'Run groups by class', permission: 'registration.manage' },
+  },
+  {
     path: '/c/:clubShort/events/:id(\\d+)/registration/import',
     name: 'event-registration-import',
     component: () => import('./views/club/RegistrationImportView.vue'),
