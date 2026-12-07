@@ -19,8 +19,11 @@ import { HttpError } from './errors.js';
 import { ImportModeSchema } from './schemas/members.js';
 import {
   CarNumberCheckQuerySchema,
+  CHECKIN_FIELDS,
   CreateParticipantSchema,
   ImportParticipantsSchema,
+  TechSchema,
+  ToggleSchema,
   UpdateParticipantSchema,
 } from './schemas/participants.js';
 import { parseBody } from './validate.js';
@@ -91,9 +94,20 @@ export function participantsRouter({ db, hub }) {
       return { clubId: event.clubId, eventId: event.id };
     },
   });
-  const onParticipant = requirePermission('registration.manage', {
+  /** @param {import('../auth/permissions.js').Permission | import('../auth/permissions.js').Permission[]} permission */
+  const onEntry = (permission) =>
+    requirePermission(permission, {
+      resolve: (req) => {
+        const event = eventById(participantOf(req).eventId);
+        return { clubId: event.clubId, eventId: event.id };
+      },
+    });
+  const onParticipant = onEntry('registration.manage');
+  // The check-in desk may fix car, number, class, run group and worker role (P3.6).
+  const onCheckinEdit = onEntry(['registration.manage', 'checkin.drivers']);
+  const onCheckinEvent = requirePermission(['registration.manage', 'checkin.drivers'], {
     resolve: (req) => {
-      const event = eventById(participantOf(req).eventId);
+      const event = eventById(Number(req.params.id));
       return { clubId: event.clubId, eventId: event.id };
     },
   });
@@ -418,7 +432,7 @@ export function participantsRouter({ db, hub }) {
     res.json({ counts });
   });
 
-  router.get('/events/:id/car-number-check', onEvent, (req, res) => {
+  router.get('/events/:id/car-number-check', onCheckinEvent, (req, res) => {
     const event = eventById(Number(req.params.id));
     const query = parseBody(CarNumberCheckQuerySchema, req.query);
     const taken = participants
@@ -442,11 +456,19 @@ export function participantsRouter({ db, hub }) {
     });
   });
 
-  router.patch('/participants/:id', onParticipant, (req, res) => {
+  router.patch('/participants/:id', onCheckinEdit, (req, res) => {
     const changes = parseBody(UpdateParticipantSchema, req.body);
     const { participant, eventId } = db.transaction(() => {
       const current = participantOf(req);
       const event = eventById(current.eventId);
+      const scope = { clubId: event.clubId, eventId: event.id };
+      if (!can(authOf(req), 'registration.manage', scope)) {
+        const allowed = new Set(/** @type {readonly string[]} */ (CHECKIN_FIELDS));
+        const other = Object.keys(changes).filter((field) => !allowed.has(field));
+        if (other.length > 0) {
+          throw new HttpError('forbidden', `Only registration can change ${other.join(', ')}`);
+        }
+      }
       /** @type {import('../db/repos/participants.js').ParticipantFields} */
       const update = { ...changes };
       let className = current.className;
@@ -486,6 +508,59 @@ export function participantsRouter({ db, hub }) {
     });
     const seq = hub.publish(eventId, STREAMS.REG, EVENTS.REG_UPSERT, { participant });
     res.json({ participant, seq });
+  });
+
+  /**
+   * Set one flag from check-in or tech, with an audit entry and a live update.
+   * @param {import('express').Request} req
+   * @param {import('express').Response} res
+   * @param {string} action Audit action.
+   * @param {import('../db/repos/participants.js').ParticipantFields} fields
+   */
+  function setFlags(req, res, action, fields) {
+    const { participant, eventId } = db.transaction(() => {
+      const current = participantOf(req);
+      const event = eventById(current.eventId);
+      const updated = /** @type {import('../db/repos/participants.js').Participant} */ (
+        participants.update(current.id, fields)
+      );
+      audit.record({
+        actor: actorOf(req),
+        clubId: event.clubId,
+        eventId: event.id,
+        action,
+        detail: { participantId: current.id, ...fields },
+      });
+      return { participant: updated, eventId: event.id };
+    });
+    const seq = hub.publish(eventId, STREAMS.REG, EVENTS.REG_UPSERT, { participant });
+    res.json({ participant, seq });
+  }
+
+  router.post('/participants/:id/check-in', onEntry('checkin.drivers'), (req, res) => {
+    const { value } = parseBody(ToggleSchema, req.body);
+    setFlags(req, res, 'participant.check_in', { checkedIn: value });
+  });
+
+  router.post('/participants/:id/paid', onEntry('checkin.drivers'), (req, res) => {
+    const { value } = parseBody(ToggleSchema, req.body);
+    setFlags(req, res, 'participant.paid', { paid: value });
+  });
+
+  router.post('/participants/:id/tech', onEntry('tech.inspect'), (req, res) => {
+    const { value, note } = parseBody(TechSchema, req.body);
+    setFlags(req, res, 'participant.tech', {
+      teched: value,
+      ...(note === undefined ? {} : { techNote: note }),
+    });
+  });
+
+  // The member's saved cars, so check-in can pick one instead of typing it (parity DC-03). Cars
+  // only: no contact details.
+  router.get('/participants/:id/cars', onCheckinEdit, (req, res) => {
+    const current = participantOf(req);
+    const member = current.memberId === null ? null : members.getById(current.memberId);
+    res.json({ items: member?.cars ?? [] });
   });
 
   // TODO(P4B): refuse once the driver has finished runs, unless `?force=1` by events.manage

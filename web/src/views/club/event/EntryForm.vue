@@ -22,6 +22,32 @@ const props = defineProps({
   memberId: { type: Number, default: null },
   /** Set when editing. */
   entryId: { type: Number, default: null },
+  /**
+   * The check-in sheet (P3.6): only what the desk may change (car, number, class, run group,
+   * worker role); names, paid, notes and rookie stay with registration.
+   */
+  checkin: { type: Boolean, default: false },
+  /** The member's saved cars, offered as a pick list. @type {import('vue').PropType<import('../../../api/members.js').MemberCar[]>} */
+  savedCars: { type: Array, default: () => [] },
+});
+
+/** @param {import('../../../api/members.js').MemberCar} car */
+const carText = (car) => [car.year, car.make, car.model, car.color].filter(Boolean).join(' ');
+const savedCarOptions = computed(() => [
+  { value: '', label: 'Pick a saved car' },
+  ...props.savedCars.map((car, i) => ({ value: String(i), label: carText(car) })),
+]);
+const pickedCar = ref('');
+watch(pickedCar, (index) => {
+  const car = index === '' ? null : props.savedCars[Number(index)];
+  if (!car) return;
+  // The form object belongs to the parent, which shows these fields; filling it is the point.
+  Object.assign(props.form, {
+    carYear: car.year == null ? '' : String(car.year),
+    carMake: car.make,
+    carModel: car.model,
+    carColor: car.color,
+  });
 });
 
 const groupOptions = computed(() => [
@@ -86,8 +112,10 @@ onBeforeUnmount(() => {
 <template>
   <div class="entry-form">
     <div class="grid">
-      <FormField v-model="form.firstName" label="First name" :error="err('firstName')" autocomplete="off" required />
-      <FormField v-model="form.lastName" label="Last name" :error="err('lastName')" autocomplete="off" required />
+      <template v-if="!checkin">
+        <FormField v-model="form.firstName" label="First name" :error="err('firstName')" autocomplete="off" required />
+        <FormField v-model="form.lastName" label="Last name" :error="err('lastName')" autocomplete="off" required />
+      </template>
       <FormField
         v-model="form.carNumber"
         label="Car number"
@@ -104,6 +132,7 @@ onBeforeUnmount(() => {
       />
       <SelectField v-model="form.runGroupId" label="Run group" :options="groupOptions" :error="err('runGroupId')" />
     </div>
+    <SelectField v-if="savedCars.length > 0" v-model="pickedCar" label="Saved car" :options="savedCarOptions" />
     <div class="grid">
       <FormField v-model="form.carYear" label="Car year" :error="err('carYear')" autocomplete="off" />
       <FormField v-model="form.carMake" label="Make" :error="err('carMake')" autocomplete="off" />
@@ -112,9 +141,9 @@ onBeforeUnmount(() => {
     </div>
     <div class="grid">
       <FormField v-model="form.workerRole" label="Worker role" :error="err('workerRole')" hint="For example Corner 3 or Timing" autocomplete="off" />
-      <FormField v-model="form.notes" label="Notes" :error="err('notes')" autocomplete="off" />
+      <FormField v-if="!checkin" v-model="form.notes" label="Notes" :error="err('notes')" autocomplete="off" />
     </div>
-    <div class="checks">
+    <div v-if="!checkin" class="checks">
       <label class="check"><input v-model="form.paid" type="checkbox" /> Paid</label>
       <label class="check"><input v-model="form.isRookie" type="checkbox" /> Rookie</label>
       <label v-if="isNew && memberId === null" class="check">

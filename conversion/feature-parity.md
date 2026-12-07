@@ -114,16 +114,16 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 ## Driver Check-in (`drivercheckin.jade`, `drivercheckin.js`)
 | ID | Feature | RM 3 | Status |
 |---|---|---|---|
-| DC-01 | Searchable list, checked-in drivers marked | P3.6 | Planned |
-| DC-02 | Check in with one tap | P3.6 | Planned |
-| DC-03 | Change car number, car, PAX class, class, run group at check-in | P3.6 | Planned (added 2026-12-06) |
-| DC-04 | Assign worker role and station at check-in, seeing who's already on each station | P3.6, P3.7 | Planned (added 2026-12-06) |
-| DC-05 | Save & print label | P3.6, P3.8 | Planned (added 2026-12-06) |
+| DC-01 | Searchable list, checked-in drivers marked | P3.6 | Done (search by number first, then name; filters for not checked in and unpaid) |
+| DC-02 | Check in with one tap | P3.6 | Done (plus one-tap paid) |
+| DC-03 | Change car number, car, PAX class, class, run group at check-in | P3.6 | Done (pick a saved car or type one; the PAX class comes with the class) |
+| DC-04 | Assign worker role and station at check-in, seeing who's already on each station | P3.6, P3.7 | Partly (worker role in P3.6; stations come with worker check-in in P3.7) |
+| DC-05 | Save & print label | P3.6, P3.8 | Planned (Save & check in done in P3.6; the label button comes with printables in P3.8) |
 
 ## Tech Inspector (`techinspector.jade`)
 | ID | Feature | RM 3 | Status |
 |---|---|---|---|
-| TI-01 | Checklist of all cars, tick = passed tech, saves at once | P3.6 | Planned (plus search and optional note) |
+| TI-01 | Checklist of all cars, tick = passed tech, saves at once | P3.6 | Done (plus search and optional note) |
 
 ## Worker Check-in (`workercheckin.jade`, `workercheckin.js`)
 | ID | Feature | RM 3 | Status |

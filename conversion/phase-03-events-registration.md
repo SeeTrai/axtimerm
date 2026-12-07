@@ -105,6 +105,8 @@
 
 **API:** `POST /api/v1/participants/:id/check-in`, `…/tech`, `…/paid` (each `{ value: true|false }`), with the matching permissions. Each writes an audit entry.
 
+**As built:** pages at `/c/:club/events/:id/check-in` (`checkin.drivers`) and `/c/:club/events/:id/tech` (`tech.inspect`), both in the operator layout and kept live by the `reg` stream. `check-in` and `paid` need `checkin.drivers`; `tech` needs `tech.inspect` and takes an optional `note` (migration `005_tech_note`, up to 200 characters; left as it was when not sent). `PATCH /participants/:id` is also open to `checkin.drivers`, but without `registration.manage` it only takes the check-in fields (car number, class, car, run group, worker role) and answers 403 for anything else. `GET /participants/:id/cars` lists the member's saved cars for the sheet. Worker station at check-in waits for stations in P3.7, and "Save & print label" for printables in P3.8.
+
 ### P3.7 — Worker PINs and worker check-in
 **Tasks**
 - PIN management on event home (`events.manage`): generate or regenerate a PIN per role, set expiry, show the QR card, print all cards on one page.

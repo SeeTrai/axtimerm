@@ -246,6 +246,7 @@ CREATE TABLE participants (
   run_group_id   INTEGER REFERENCES event_run_groups(id) ON DELETE SET NULL,
   checked_in     INTEGER NOT NULL DEFAULT 0,
   teched         INTEGER NOT NULL DEFAULT 0,
+  tech_note      TEXT NOT NULL DEFAULT '',   -- added in 005 (P3.6)
   paid           INTEGER NOT NULL DEFAULT 0,
   is_rookie      INTEGER NOT NULL DEFAULT 0,
   is_placeholder INTEGER NOT NULL DEFAULT 0,  -- "UNKNOWN DRIVER" entries

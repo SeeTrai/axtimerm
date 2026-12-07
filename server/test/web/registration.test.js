@@ -6,8 +6,10 @@ import {
   byCarNumber,
   entryCarText,
   filterEntries,
+  fromCheckinForm,
   fromEntryForm,
   removeEntry,
+  searchEntries,
   toEntryForm,
   upsertEntry,
 } from '../../../web/src/registration.js';
@@ -134,4 +136,42 @@ test('the entry form fills in from a member and checks its fields', () => {
   });
   assert.equal(edit.body.runGroupId, null);
   assert.equal('memberId' in edit.body, false);
+});
+
+test('searchEntries puts an exact car number first, then numbers that start with it, then names', () => {
+  const items = [
+    entry({ id: 1, carNumber: '12', firstName: 'Ada', lastName: 'Lovelace' }),
+    entry({ id: 2, carNumber: '1', firstName: 'Bo', lastName: 'Smith' }),
+    entry({ id: 3, carNumber: '7', firstName: 'Cy', lastName: 'One1' }),
+    entry({ id: 4, carNumber: '30', firstName: 'Di', lastName: 'Jones' }),
+  ];
+  assert.deepEqual(
+    searchEntries(items, ' 1 ').map((p) => p.id),
+    [2, 1, 3],
+  );
+  assert.deepEqual(
+    searchEntries(items, 'JON').map((p) => p.id),
+    [4],
+  );
+  assert.deepEqual(
+    searchEntries(items, '').map((p) => p.carNumber),
+    ['1', '7', '12', '30'],
+  );
+});
+
+test('fromCheckinForm sends only what the check-in desk may change', () => {
+  const form = toEntryForm({
+    entry: entry({ carNumber: '5', className: 'SS', notes: 'x', paid: true, firstName: '' }),
+  });
+  form.carNumber = '55';
+  form.carMake = 'Mazda';
+  const { body, errors } = fromCheckinForm(form);
+  assert.deepEqual(errors, {});
+  assert.equal(body.carNumber, '55');
+  assert.equal(body.carMake, 'Mazda');
+  for (const key of ['firstName', 'lastName', 'notes', 'paid', 'isRookie', 'memberId']) {
+    assert.ok(!(key in body), `${key} not sent`);
+  }
+  form.carNumber = '';
+  assert.ok(fromCheckinForm(form).errors.carNumber);
 });

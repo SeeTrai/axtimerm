@@ -48,7 +48,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/api/club/:clubname/importmsr` | POST | P11 | ☐ |
 | `/api/clubs` | GET | P1.4 | ☑ |
 | `/api/driver/:pid` | GET | P3 (registration) | ☑ P3.3 |
-| `/api/drivercheckin/:eventid` | POST | P3 (registration) | ☐ |
+| `/api/drivercheckin/:eventid` | POST | P3 (registration) | ☑ P3.6 (`POST /participants/:id/check-in`, `…/paid`, `PATCH /participants/:id`) |
 | `/api/driverinfo/:eventid` | GET | P3 (registration) | ☐ |
 | `/api/drivers/:clubname` | GET | P2.4 | ☑ |
 | `/api/event/:eid/participants` | GET | P3 (registration) | ☑ P3.3 |
@@ -85,7 +85,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/api/runs/:clubname/:eventnumber` | POST/PUT | P4B.3 | ☐ |
 | `/api/season/:clubid` | POST | P2.2 | ☑ |
 | `/api/season/:year` | DELETE | P2.2 | ☑ |
-| `/api/techinspector/:eventid` | PUT | P3 (registration) | ☐ |
+| `/api/techinspector/:eventid` | PUT | P3 (registration) | ☑ P3.6 (`POST /participants/:id/tech`) |
 | `/api/test/data/:eid` | GET | Drop (dev/test). Demo data → P6.8 | ☐ |
 | `/api/upgrade/:buildId` | POST | Drop (auto-upgrade); notify-only in P8 | ☐ |
 | `/api/upgrade/builds` | GET | Drop (auto-upgrade); notify-only in P8 | ☐ |
@@ -141,7 +141,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/event/conecounter-old/:id` | GET | P4B | ☐ |
 | `/event/conecounter/:id` | GET | P4B | ☐ |
 | `/event/coursemap/:id` | GET/POST | P3.2 | ☑ |
-| `/event/drivercheckin/:id` | GET | P3 (registration) | ☐ |
+| `/event/drivercheckin/:id` | GET | P3 (registration) | ☑ P3.6 |
 | `/event/edit/:id` | GET | P3.2 | ☑ |
 | `/event/exports/:id` | GET | P6 | ☐ |
 | `/event/leaderboard/:id` | GET | P6.5 event / P7 season | ☐ |
@@ -158,7 +158,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/event/reports/audit/:id` | GET | P4B | ☐ |
 | `/event/results/:id` | GET | P6 | ☐ |
 | `/event/runs/:eventid` | GET | P4B | ☐ |
-| `/event/techinspector/:id` | GET | P3 (registration) | ☐ |
+| `/event/techinspector/:id` | GET | P3 (registration) | ☑ P3.6 |
 | `/event/times/:eventid` | GET | P4B | ☐ |
 | `/event/times/:id` | GET | P4B | ☐ |
 | `/event/workercheckin/:id` | GET | P3 (registration) | ☐ |
