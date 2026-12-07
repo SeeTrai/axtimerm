@@ -1,0 +1,126 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+// Finishing runs and editing their times (phase-04b P4B.1; rm `timerFinish`, `finishQueue`,
+// `runQuickChange`, `resetFinish`).
+
+import { byRunNumber, isTime, queuedRuns, refuse, withRun } from './state.js';
+
+/** @typedef {import('./state.js').EventState} EventState */
+/** @typedef {import('./state.js').QueueRun} QueueRun */
+/** @typedef {import('./state.js').Refusal} Refusal */
+/** @typedef {import('../scoring/types.js').Penalty} Penalty */
+
+const PENALTIES = new Set(['', 'dnf', 'off', 'rerun']);
+
+/** @param {unknown} p */
+export const isPenalty = (p) => typeof p === 'string' && PENALTIES.has(p);
+
+/** @param {unknown} n */
+const isCount = (n) => Number.isInteger(n) && /** @type {number} */ (n) >= 0;
+
+/**
+ * Gives a time from the timer (or manual timer) to the next car: the lowest-numbered queued run.
+ * With nothing queued the state is unchanged and `matchedRunId` is null, so the service can keep
+ * the time as an unmatched timer event and warn the Time Keeper.
+ * @param {EventState} state
+ * @param {{ rawMs: number, splits?: readonly number[] }} args
+ * @param {{ now: number }} clock
+ * @returns {{ ok: true, state: EventState, matchedRunId: number | null } | Refusal}
+ */
+export function finishNext(state, { rawMs, splits = [] }, { now }) {
+  if (!isTime(rawMs)) return refuse('validation', 'A time must be whole milliseconds, 0 or more.');
+  if (!splits.every(isTime)) return refuse('validation', 'Split times must be whole milliseconds.');
+  const [next] = queuedRuns(state.runs);
+  if (!next) return { ok: true, state, matchedRunId: null };
+  /** @type {QueueRun} */
+  const run = { ...next, status: 'F', rawMs, splits: [...splits], finishedAt: now };
+  return {
+    ok: true,
+    state: { participants: state.participants, runs: withRun(state.runs, run) },
+    matchedRunId: run.id,
+  };
+}
+
+/**
+ * Checks and applies a Time Keeper edit to one run.
+ * @param {QueueRun} run
+ * @param {{ rawMs?: number, cones?: number, penalty?: Penalty }} edit
+ * @param {number} now
+ * @returns {QueueRun | Refusal}
+ */
+function applyEdit(run, { rawMs, cones, penalty }, now) {
+  if (rawMs !== undefined && !isTime(rawMs)) {
+    return refuse('validation', 'A time must be whole milliseconds, 0 or more.');
+  }
+  if (cones !== undefined && !isCount(cones)) {
+    return refuse('validation', 'Cones must be a whole number, 0 or more.');
+  }
+  if (penalty !== undefined && !isPenalty(penalty)) {
+    return refuse('validation', 'Penalty must be empty, dnf, off or rerun.');
+  }
+  if (run.status === 'Q' && rawMs === undefined && !penalty) {
+    return refuse('validation', 'A queued run needs a time or a penalty to finish.');
+  }
+  return {
+    ...run,
+    status: 'F',
+    rawMs: rawMs ?? run.rawMs,
+    // A total typed by the Time Keeper replaces the per-station counts: stations are unknown.
+    ...(cones === undefined ? {} : { cones, coneHits: cones === 0 ? [] : [{ station: 0, cones }] }),
+    penalty: penalty ?? run.penalty,
+    finishedAt: run.status === 'F' ? run.finishedAt : now,
+  };
+}
+
+/**
+ * The Time Keeper enters or edits one run, queued or finished. A queued run finishes out of turn,
+ * which is how a car that went early gets its time.
+ * @param {EventState} state
+ * @param {{ runId: number, rawMs?: number, cones?: number, penalty?: Penalty }} args
+ * @param {{ now: number }} clock
+ * @returns {{ ok: true, state: EventState } | Refusal}
+ */
+export function finishRun(state, { runId, ...edit }, { now }) {
+  const run = state.runs.find((r) => r.id === runId);
+  if (!run) return refuse('not_found', 'That run no longer exists.');
+  const changed = applyEdit(run, edit, now);
+  if ('ok' in changed) return changed;
+  return {
+    ok: true,
+    state: { participants: state.participants, runs: withRun(state.runs, changed) },
+  };
+}
+
+/**
+ * Edits a finished run only: the quick-change box on the run list, which must never finish a car
+ * that is still waiting.
+ * @param {EventState} state
+ * @param {{ runId: number, rawMs?: number, cones?: number, penalty?: Penalty }} args
+ * @param {{ now: number }} clock
+ * @returns {{ ok: true, state: EventState } | Refusal}
+ */
+export function quickChange(state, args, clock) {
+  const run = state.runs.find((r) => r.id === args.runId);
+  if (!run) return refuse('not_found', 'That run no longer exists.');
+  if (run.status !== 'F') return refuse('conflict', 'That car has not run yet.');
+  return finishRun(state, args, clock);
+}
+
+/**
+ * Undoes the last finish: the highest-numbered finished run goes back to the queue (so it is the
+ * next car again) with its time and splits cleared. Cones and penalty stay, as in rm, because the
+ * cone counter may already have called them.
+ * @param {EventState} state
+ * @returns {{ ok: true, state: EventState, resetRunId: number } | Refusal}
+ */
+export function resetFinish(state) {
+  const last = byRunNumber(state.runs.filter((r) => r.status === 'F')).at(-1);
+  if (!last) return refuse('conflict', 'No run has finished yet.');
+  /** @type {QueueRun} */
+  const run = { ...last, status: 'Q', rawMs: 0, splits: [], finishedAt: null };
+  return {
+    ok: true,
+    state: { participants: state.participants, runs: withRun(state.runs, run) },
+    resetRunId: run.id,
+  };
+}
