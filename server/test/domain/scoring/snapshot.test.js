@@ -42,3 +42,10 @@ test('a DNF keeps the places and cuts nothing', () => {
   assert.equal(snap.rankOverall, 5);
   assert.equal(snap.timeOffBestMs, 0);
 });
+
+test('a PAX best truncated to 0 ms still counts as a cut', () => {
+  const tiny = { rankOverall: 1, rankClass: 1, rankPax: 1, bestMs: 2, bestPaxMs: 1 };
+  const after = { ...tiny, bestMs: 1, bestPaxMs: 0 };
+  const snap = runSnapshot(tiny, after, { totalMs: 1, paxMs: 0 });
+  assert.deepEqual([snap.timeOffBestMs, snap.timeOffPaxMs], [1, 1]);
+});
