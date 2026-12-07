@@ -55,6 +55,10 @@ Red, Blue, Green, Yellow, Orange, Purple, Cyan (each with a display color).
 | Event `workerRoles` | Per-event role passwords stored in plain text. | Per-event worker PINs, hashed, with expiry (Phase 3). |
 | Event `paxLeaderBoard` | Leaderboards stored on the event with 40 hard-coded `eventN` fields. | A `season_points` table (Phase 7). |
 | Hardware | `_hardwareRawLog.txt` grows forever in the working directory. | Rotating log in the data folder. |
+| `handleTlinkDirect` | An error frame from the finish sensor (`B` + `E` + code) is handled as a finish: the oldest car leaves the course with a time computed from letters (`NaN`). Errors from sensors C–G are dropped. | Every error frame is a `device_error` warning; only a sensor A error makes the timer ignore the next start (P5.3). |
+| `handleJaChrono` | A stamp that isn't six digits is parsed anyway (`parseInt`), giving nonsense times. | The frame is a `malformed_frame` warning. |
+| `calcTime2` | TLink wraps at 10^(digits of the start stamp after dropping leading zeros), not at the stamp's width. | Wrap at 10^9 (the 9-digit field). |
+| `hardwareEvents.js` | A finish with no car on course, duplicate starts and short frames are only written to the console. | They are warnings shown on the Hardware page (P5.5). |
 | `/api/event/:id/assignrungroups` | "Apply to existing" sets every entry's run group from the class list, clearing it for drivers in classes without one (and a class with no group selected crashes the save). | Only entries in assigned classes move; others keep their group (P3.5). |
 
 ## 3. Never finished in rm
@@ -86,7 +90,7 @@ All three run over serial at **9600 baud, 8N1**. Digits are ASCII `48–57`.
 - TLink elapsed time: same, but the wrap is 10^(number of digits) (`calcTime2`).
 - TLink sends duplicate starts after an error. rm ignores a start whose stamp equals the previous one.
 - Starts form a FIFO queue (cars on course). A finish pairs with the oldest start. Splits pair by position.
-- **We need real byte captures from each device.** The parsers in rm were written against live hardware and the comments may not cover every case.
+- **We need real byte captures from each device.** The parsers in rm were written against live hardware and the comments may not cover every case. Until then, phase 5 works from derived fixtures built from this section ([`server/test/fixtures/hardware/`](../server/test/fixtures/hardware/README.md), with the assumptions listed there).
 
 ## 5. Size of the job
 | Area | rm files | Lines |

@@ -1,0 +1,23 @@
+{
+  "device": "jacircuits-normal",
+  "splits": 0,
+  "derived": true,
+  "source": "Derived from the device formats in rm 2.3.7 lib/hardwareEvents.js (conversion/rm-findings.md §4). Not captured from a real timer.",
+  "notes": "The device sends only finished times. After the third time the operator presses reset finish. The cable is unplugged in the middle of a frame (the partial frame is lost), and a short frame arrives once. Ten times count in total.",
+  "events": [
+    {"type":"finish","rawMs":45123,"splits":[]},
+    {"type":"finish","rawMs":46874,"splits":[]},
+    {"type":"finish","rawMs":44012,"splits":[]},
+    {"type":"resetFinish"},
+    {"type":"finish","rawMs":47001,"splits":[]},
+    {"type":"disconnected"},
+    {"type":"warning","code":"malformed_frame"},
+    {"type":"finish","rawMs":51230,"splits":[]},
+    {"type":"finish","rawMs":47999,"splits":[]},
+    {"type":"finish","rawMs":43567,"splits":[]},
+    {"type":"finish","rawMs":49001,"splits":[]},
+    {"type":"finish","rawMs":45500,"splits":[]},
+    {"type":"finish","rawMs":46250,"splits":[]},
+    {"type":"finish","rawMs":44444,"splits":[]}
+  ]
+}

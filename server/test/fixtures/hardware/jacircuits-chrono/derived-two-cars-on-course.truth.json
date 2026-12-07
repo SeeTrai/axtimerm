@@ -1,0 +1,18 @@
+{
+  "device": "jacircuits-chrono",
+  "splits": 1,
+  "derived": true,
+  "source": "Derived from the device formats in rm 2.3.7 lib/hardwareEvents.js (conversion/rm-findings.md §4). Not captured from a real timer.",
+  "notes": "Car A starts, car B starts 20 s later, A then B pass the split and finish, then car C runs alone. Splits pair with cars by position.",
+  "events": [
+    {"type":"start"},
+    {"type":"start"},
+    {"type":"split","index":1,"ms":21500},
+    {"type":"split","index":1,"ms":21000},
+    {"type":"finish","rawMs":45000,"splits":[21500]},
+    {"type":"finish","rawMs":44500,"splits":[21000]},
+    {"type":"start"},
+    {"type":"split","index":1,"ms":22000},
+    {"type":"finish","rawMs":46100,"splits":[22000]}
+  ]
+}

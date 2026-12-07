@@ -1,0 +1,14 @@
+{"device":"jacircuits-chrono","baud":9600,"splits":0,"capturedAt":null,"derived":true,"source":"Derived from the device formats in rm 2.3.7 lib/hardwareEvents.js (conversion/rm-findings.md §4). Not captured from a real timer.","scenario":"noise-and-malformed","notes":"Noise when the port opens, a start frame that arrives in three reads, a frame one digit short, a split frame when the event has no splits, an unknown flag, and a start whose stamp is not all digits. Only the two good runs count."}
+{"t":0,"b":"AH8NCg=="}
+{"t":1000,"b":"QTY="}
+{"t":1000,"b":"MDEw"}
+{"t":1000,"b":"MDANCg=="}
+{"t":46000,"b":"QjY0NjAwMA0K"}
+{"t":46005,"b":"gDAwMDU0MA0K"}
+{"t":60000,"b":"QTEyMzQ1DQo="}
+{"t":61000,"b":"QzY2MTAwMA0K"}
+{"t":62000,"b":"WDEyMzQ1Ng0K"}
+{"t":63000,"b":"QTEyeDQ1Ng0K"}
+{"t":70000,"b":"QTY3MDAwMA0K"}
+{"t":115500,"b":"QjcxNTUwMA0K"}
+{"t":115505,"b":"gDAwNTU0MA0K"}

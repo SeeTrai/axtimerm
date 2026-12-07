@@ -1,0 +1,21 @@
+{
+  "device": "jacircuits-chrono",
+  "splits": 2,
+  "derived": true,
+  "source": "Derived from the device formats in rm 2.3.7 lib/hardwareEvents.js (conversion/rm-findings.md §4). Not captured from a real timer.",
+  "notes": "Split 1 is tripped with no car on course. Then three cars run one at a time with two splits; the second car misses split 2.",
+  "events": [
+    {"type":"warning","code":"split_without_car"},
+    {"type":"start"},
+    {"type":"split","index":1,"ms":15000},
+    {"type":"split","index":2,"ms":31000},
+    {"type":"finish","rawMs":47250,"splits":[15000,31000]},
+    {"type":"start"},
+    {"type":"split","index":1,"ms":15500},
+    {"type":"finish","rawMs":48000,"splits":[15500,null]},
+    {"type":"start"},
+    {"type":"split","index":1,"ms":16000},
+    {"type":"split","index":2,"ms":32000},
+    {"type":"finish","rawMs":48000,"splits":[16000,32000]}
+  ]
+}

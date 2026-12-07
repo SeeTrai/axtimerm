@@ -1,0 +1,16 @@
+{"device":"jacircuits-chrono","baud":9600,"splits":2,"capturedAt":null,"derived":true,"source":"Derived from the device formats in rm 2.3.7 lib/hardwareEvents.js (conversion/rm-findings.md §4). Not captured from a real timer.","scenario":"two-splits","notes":"Split 1 is tripped with no car on course. Then three cars run one at a time with two splits; the second car misses split 2."}
+{"t":500,"b":"QzI1MDUwMA0K"}
+{"t":1000,"b":"QTI1MTAwMA0K"}
+{"t":16000,"b":"QzI2NjAwMA0K"}
+{"t":32000,"b":"RDI4MjAwMA0K"}
+{"t":48250,"b":"QjI5ODI1MA0K"}
+{"t":48255,"b":"gDA1Mjc0MA0K"}
+{"t":61000,"b":"QTMxMTAwMA0K"}
+{"t":76500,"b":"QzMyNjUwMA0K"}
+{"t":109000,"b":"QjM1OTAwMA0K"}
+{"t":109005,"b":"gDAwMDg0MA0K"}
+{"t":121000,"b":"QTM3MTAwMA0K"}
+{"t":137000,"b":"QzM4NzAwMA0K"}
+{"t":153000,"b":"RDQwMzAwMA0K"}
+{"t":169000,"b":"QjQxOTAwMA0K"}
+{"t":169005,"b":"gDAwMDg0MA0K"}

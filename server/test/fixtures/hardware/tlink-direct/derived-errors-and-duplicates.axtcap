@@ -1,0 +1,13 @@
+{"device":"tlink-direct","baud":9600,"splits":0,"capturedAt":null,"derived":true,"source":"Derived from the device formats in rm 2.3.7 lib/hardwareEvents.js (conversion/rm-findings.md §4). Not captured from a real timer.","scenario":"errors-and-duplicates","notes":"Car A starts, then sensor A reports error E3 and the start is sent again (ignored). Car B starts and the start is sent twice (duplicate ignored). Car C starts and the finish sensor (B) reports error E2 while C is on course: C stays on course and finishes normally. Then a start of all zeros (power cycle) and an error from sensor C."}
+{"t":0,"b":"QTIwMDAwMDAwMA0="}
+{"t":1000,"b":"QUUzMDAwMDAwMA0="}
+{"t":1100,"b":"QTIwMDAwMDAwMA0="}
+{"t":45000,"b":"QjIwMDA0NTAwMA0="}
+{"t":60000,"b":"QTIwMDA2MDAwMA0="}
+{"t":60050,"b":"QTIwMDA2MDAwMA0="}
+{"t":105500,"b":"QjIwMDEwNTUwMA0="}
+{"t":120000,"b":"QTIwMDEyMDAwMA0="}
+{"t":130000,"b":"QkUyMDAwMDAwMA0="}
+{"t":166000,"b":"QjIwMDE2NjAwMA0="}
+{"t":170000,"b":"QTAwMDAwMDAwMA0="}
+{"t":175000,"b":"Q0UxMDAwMDAwMA0="}

@@ -1,0 +1,21 @@
+{
+  "device": "tlink-direct",
+  "splits": 0,
+  "derived": true,
+  "source": "Derived from the device formats in rm 2.3.7 lib/hardwareEvents.js (conversion/rm-findings.md §4). Not captured from a real timer.",
+  "notes": "Car A starts, then sensor A reports error E3 and the start is sent again (ignored). Car B starts and the start is sent twice (duplicate ignored). Car C starts and the finish sensor (B) reports error E2 while C is on course: C stays on course and finishes normally. Then a start of all zeros (power cycle) and an error from sensor C.",
+  "events": [
+    {"type":"start"},
+    {"type":"warning","code":"device_error","sensor":"A","deviceCode":3},
+    {"type":"warning","code":"start_ignored_after_error"},
+    {"type":"finish","rawMs":45000,"splits":[]},
+    {"type":"start"},
+    {"type":"warning","code":"duplicate_start"},
+    {"type":"finish","rawMs":45500,"splits":[]},
+    {"type":"start"},
+    {"type":"warning","code":"device_error","sensor":"B","deviceCode":2},
+    {"type":"finish","rawMs":46000,"splits":[]},
+    {"type":"warning","code":"invalid_start"},
+    {"type":"warning","code":"device_error","sensor":"C","deviceCode":1}
+  ]
+}

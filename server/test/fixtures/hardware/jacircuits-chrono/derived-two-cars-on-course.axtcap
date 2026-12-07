@@ -1,0 +1,13 @@
+{"device":"jacircuits-chrono","baud":9600,"splits":1,"capturedAt":null,"derived":true,"source":"Derived from the device formats in rm 2.3.7 lib/hardwareEvents.js (conversion/rm-findings.md §4). Not captured from a real timer.","scenario":"two-cars-on-course","notes":"Car A starts, car B starts 20 s later, A then B pass the split and finish, then car C runs alone. Splits pair with cars by position."}
+{"t":0,"b":"QTUwMDAwMA0K"}
+{"t":20000,"b":"QTUyMDAwMA0K"}
+{"t":21500,"b":"QzUyMTUwMA0K"}
+{"t":41000,"b":"QzU0MTAwMA0K"}
+{"t":45000,"b":"QjU0NTAwMA0K"}
+{"t":45005,"b":"gDAwMDU0MA0K"}
+{"t":64500,"b":"QjU2NDUwMA0K"}
+{"t":64505,"b":"gDAwNTQ0MA0K"}
+{"t":70000,"b":"QTU3MDAwMA0K"}
+{"t":92000,"b":"QzU5MjAwMA0K"}
+{"t":116100,"b":"QjYxNjEwMA0K"}
+{"t":116105,"b":"gDAwMTY0MA0K"}
