@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Changed
 - Default port is now 5181 instead of 3000, to stay clear of common dev-server ports. Existing `axtime.config.json` files keep their port.
 - The AXti.me logo is back in the header (the orange mark alone on phones when a club name is shown), with the favicon and Apple touch icon from RM 2, replacing the placeholder cone icon.
+- End-to-end tests also run from the repository root (`npx playwright test event-day`), as editor test runners such as Cursor's do: a root `playwright.config.js` re-exports `web/playwright.config.js`, whose paths are now absolute.
 
 ### Added
 - Hardware page (P5.5): connect the timer (port and interface), see its status and the last 50 messages, TLink battery levels, reset start / reset finish / clear all on course, and replay or download recordings; the Time Keeper shows a timer status badge. API under `/api/v1/hardware`.
