@@ -44,6 +44,12 @@ for (const name of names) {
     const fixture = JSON.parse(readFileSync(new URL(name, dir), 'utf8'));
     const result = scoreEvent(fixture);
     const listed = known.filter((k) => k.fixture === fixture.fixture);
+    /** @param {readonly { id: unknown }[]} rows */
+    const ids = (rows) => rows.map((r) => String(r.id)).sort();
+
+    // Every stored run and driver comes back exactly once, so none can be dropped or doubled.
+    assert.deepEqual(ids(result.runs), ids(fixture.expected.runs));
+    assert.deepEqual(ids(result.participants), ids(fixture.expected.participants));
 
     // Runs: total and PAX time.
     const storedRuns = new Map(fixture.expected.runs.map((/** @type {any} */ r) => [r.id, r]));
