@@ -3,6 +3,9 @@
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+### Changed
+- The AXti.me logo is back in the header (the orange mark alone on phones when a club name is shown), with the favicon and Apple touch icon from RM 2, replacing the placeholder cone icon.
+
 ### Added
 - `docs/features.md`: user-facing list of every RM feature, organized by event-day role and screen, with what changes in RM 3; `conversion/feature-parity.md`: the same features mapped to RM 3 chunks with status and open gaps.
 - Rebuild plan for RM 3 in `/conversion`: master plan, conventions, data model, findings from rm 2.3.7, feature inventory, and detailed plans for Phases 0–11.
