@@ -110,6 +110,8 @@ The full pipeline, used for every change:
 3. `server/test/domain/golden.test.js` runs `scoreEvent` on each input and compares ranks, best times, diffs, points and TTOD.
 4. Intentional differences (ties, rounding fixes from [rm-findings.md](rm-findings.md)) are listed in `server/test/fixtures/golden/KNOWN_DIFFERENCES.md`, and the test skips exactly those fields for exactly those drivers, so any *new* difference fails.
 
+**Real events (done ahead of the engine):** `server/test/fixtures/golden/rm-real-01` to `rm-real-05` are five events from a real club backup (rm 2.3.6, 2014–2015), built by `scripts/rm-golden-fixtures.js` with names, cars, numbers, dates and the club removed. For these, the expected values are what rm *stored* at the event, not a fresh run of rm's functions, because that's what drivers saw. Stored values can be stale where rm didn't rescore after an edit; those cases are in `KNOWN_DIFFERENCES.md`. Run-level differences are listed in `known-differences.json` and checked by `server/test/domain/golden-fixtures.test.js`; participant-level ones are described there for this chunk to confirm and list. The fixtures' README describes the format.
+
 **Benchmark:** `scripts/bench-scoring.js` generates a 300-driver, 3,000-run event and times `scoreEvent` (median of 50 runs). Results recorded for a laptop and a Pi 5. Target under 10 ms on the Pi.
 
 ### P4A.6 — Extra time calc methods (only if wanted)
@@ -125,6 +127,6 @@ The full pipeline, used for every change:
 
 ## Open questions
 1. **Tie-break rule.** Is "same rank, then second-best time" right for Chris's clubs, or do they use something else (for example earliest run)?
-2. **Rounding.** We truncate PAX to the millisecond (rm's main behaviour). Some series round. Confirm truncation.
+2. **Rounding.** We truncate PAX to the millisecond (rm's main behaviour). Some series round. Confirm truncation. *Evidence (2026-12): in a real club backup, all 18,000 stored PAX times are truncated, never rounded up; the only differences are float errors where rm landed 1 ms low.*
 3. **Multi-heat methods** (P4A.6): needed?
-4. Can Chris provide backup zips or exports from 3–5 real events with known-correct printed results?
+4. Can Chris provide backup zips or exports from 3–5 real events with known-correct printed results? *Partly answered: five events from a 2015 club backup are in the golden fixtures. Printed results to confirm them are still welcome.*

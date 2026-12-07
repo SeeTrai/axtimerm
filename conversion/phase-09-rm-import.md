@@ -28,6 +28,18 @@ The rm backup zip holds Mongoose documents serialized as JSON. `events.json` and
 
 All rows keep their Mongo `_id` in `legacy_id`, so re-running an import updates instead of duplicating.
 
+### What a real backup looks like
+Findings from one club's backup (rm 2.3.6, dbVersion 1.0.2, 2014–2015, 681 members, 32 events, 18,067 runs, 6,935 timer times), surveyed in December 2026. The backup stays on the owner's machine; see the golden fixtures README for how its events became test data.
+
+- It was an unzipped folder, not a zip, so the reader should accept both. `events.json` and `runs.json` are one document per line; the other files are arrays. There was no `clubClasses` or `audit` file. Version 2.3.6 with dbVersion 1.0.2 must be accepted, not only 2.3.7.
+- **Orphans:** 9 runs point to a participant that no longer exists, 3 participants to a missing member, and 1,042 timer times to deleted events. Skip them with a warning in the report.
+- **Stored settings can disagree with stored results.** Two events say 2 s per cone, but every coned run was scored with 1 s; rm didn't rescore after the setting was edited. Rescoring would change those results. The diff report (P9.3) should name this cause when every coned run implies the same other penalty, and the preview should offer to keep the penalty the results were scored with.
+- Stored `driverRunNumber` is stale on about 1 run in 50; recompute it. rm's `totalCountedRuns` means runs used up (all but reruns), not runs that counted.
+- `seasons[].paxClasses` and class `category` were empty everywhere; `paxClass` was `''` on every class. Classes ending in `L` carry `isLadies`.
+- 76 groups of members share the same first and last name (likely duplicates), so the import report should point to member merge (P2.5).
+- `times.json` holds finish times in float seconds with epoch-ms timestamps and, for most, the `runId` they became. It's usable to replay the timing service and queue, not to test hardware parsers (no raw bytes).
+- `users.json` holds reversibly encrypted passwords, events hold worker-role PINs in plain text, and the club holds a plain-text guest password. None of these are imported, and the docs page should tell clubs to delete old backups once imported.
+
 ---
 
 ## Chunks
