@@ -271,7 +271,7 @@ Upload a JPG, PNG or PDF. It appears on the event home page for everyone.
 
 ### Raw Times
 
-- Every time and button press received from the timer, the manual timer or the Time Keeper, newest first, with the time of day, where it came from, and a link to the run it was given to. Finish times that weren't used for any run are marked and counted, which helps when sorting out a missed or extra time.
+- Every time and button press received from the timer, the manual timer or the Time Keeper, newest first, with the time of day, where it came from, and a link to the run it was given to. Finish times with no run (none was queued, or the run was deleted since) are marked and counted, which helps when sorting out a missed or extra time.
 
 ### Recalculate Event
 

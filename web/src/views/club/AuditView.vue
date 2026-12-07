@@ -64,15 +64,19 @@ async function readReport() {
   const current = event.value;
   if (!current) return;
   const mine = loadCount;
-  /** @type {ListRun[]} */
-  const all = [];
+  // By id: a run that finishes while the report loads can shift the pages and come twice.
+  /** @type {Map<number, ListRun>} */
+  const byId = new Map();
+  let offset = 0;
   let count = Number.POSITIVE_INFINITY;
-  while (all.length < count) {
-    const got = await timingApi.listRuns(current.id, { status: 'F', offset: all.length });
+  while (offset < count) {
+    const got = await timingApi.listRuns(current.id, { status: 'F', offset });
     count = got.total;
-    all.push(.../** @type {ListRun[]} */ (got.items));
+    offset += got.items.length;
+    for (const r of got.items) byId.set(r.id, /** @type {ListRun} */ (r));
     if (got.items.length === 0) break;
   }
+  const all = [...byId.values()].sort((a, b) => a.runNumber - b.runNumber);
   const { items } = await participantsApi.listParticipants(current.id);
   if (mine !== loadCount) return;
   drivers.value = new Map(items.map((p) => [p.id, p]));

@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!-- Raw times (phase-04b P4B.8; replaces rm's times and eventtimes pages): every time and button
      the timer, the manual timer or the Time Keeper sent, newest first, with the run each finish
-     went to. A finish that went to no run is marked, which helps sort out a missed or extra time.
+     went to. A finish with no run (none was queued, or its run was deleted since: the link is
+     cleared then) is marked, which helps sort out a missed or extra time.
      Read again whenever the course or the runs change. -->
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
@@ -121,7 +122,7 @@ watch(() => route.params.id, load);
         title="Raw times"
         description="Every time and button press received, newest first: a backup for when a run was deleted or a time needs checking."
       />
-      <p v-if="unused > 0" class="muted" data-testid="unused-count">{{ unused }} finish {{ unused === 1 ? 'time was' : 'times were' }} not used for a run.</p>
+      <p v-if="unused > 0" class="muted" data-testid="unused-count">{{ unused }} finish {{ unused === 1 ? 'time has' : 'times have' }} no run: none was queued, or the run was deleted since.</p>
 
       <div class="table-wrap">
         <table class="raw" data-testid="raw-times">
@@ -144,7 +145,7 @@ watch(() => route.params.id, load);
                 <RouterLink v-if="t.runId !== null" :to="`${base}/runs/${t.runId}`">
                   {{ runNumbers.has(t.runId) ? `Run ${runNumbers.get(t.runId)}` : 'Run' }}
                 </RouterLink>
-                <span v-else-if="t.kind === 'finish'">Not used for a run</span>
+                <span v-else-if="t.kind === 'finish'">No run</span>
               </td>
             </tr>
           </tbody>
