@@ -95,7 +95,7 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 | RG-04 | Rookie flag | P3.3 | Planned (added 2026-12-06) |
 | RG-05 | Worker role on the form ("No role, just having fun" or an event role) | P3.3, P3.7 | Planned (added 2026-12-06) |
 | RG-06 | Apply class change to existing runs | P3.3 + P4B rescore | Changed: always rescored once Phase 4 exists |
-| RG-07 | Save and print label | P3.8 | Partial: labels planned; one-click from the form not stated |
+| RG-07 | Save and print label | P3.8 | Done ("Register & print label" / "Save & print label" on the registration form) |
 | RG-08 | Delete registration (confirm) | P3.3 | Planned (blocked once runs exist unless forced) |
 | RG-09 | Car number unique per event, or per class when set | P3.3 | Planned |
 | RG-10 | Run group auto-picked from class assignment | P3.3, P3.5 | Done |
@@ -118,7 +118,7 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 | DC-02 | Check in with one tap | P3.6 | Done (plus one-tap paid) |
 | DC-03 | Change car number, car, PAX class, class, run group at check-in | P3.6 | Done (pick a saved car or type one; the PAX class comes with the class) |
 | DC-04 | Assign worker role and station at check-in, seeing who's already on each station | P3.6, P3.7 | Done (station and work session on the check-in sheet, with who is on each station; saved as "assigned") |
-| DC-05 | Save & print label | P3.6, P3.8 | Planned (Save & check in done in P3.6; the label button comes with printables in P3.8) |
+| DC-05 | Save & print label | P3.6, P3.8 | Done ("Check in & print label" on the check-in sheet) |
 
 ## Tech Inspector (`techinspector.jade`)
 | ID | Feature | RM 3 | Status |
@@ -189,7 +189,7 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 | EA-14 | CSV export: name, member #, car #, car, class, best, best indexed, class/PAX/overall rank, rookie, one column per run; optional separate penalty column | `/api/event/export/:id` | P6.6 | Planned |
 | EA-15 | Post results to AXti.me cloud | `event_postresults.jade` | P6.6 HTML export, then P10 | Changed |
 | EA-16 | Sync with RM Live | `/api/event/:eid/rmlive/sync` | P10 | Planned |
-| EA-17 | Print car label | `print_participant_label.jade` | P3.8 | Planned |
+| EA-17 | Print car label | `print_participant_label.jade` | P3.8 | Done (one label per page, or a 30-up sheet) |
 | EA-18 | Live event chosen by today's date | `engine.setLiveEvent` | P3.1 | Changed: explicit Go Live switch |
 | EA-19 | Event home counters (drivers, runs) | `event_home.jade` | P3.2 | Planned (adds checked in, teched, paid) |
 

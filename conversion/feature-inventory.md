@@ -126,7 +126,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/club/:clubname/users` | GET | P1.3 | ☑ |
 | `/demo/:clubname/dataload` | GET | Drop (dev/test). Demo data → P6.8 | ☐ |
 | `/demo/dummydata/:id` | GET | Drop (dev/test). Demo data → P6.8 | ☐ |
-| `/event/:eventid/printlabel/:pid` | GET | P3 (registration) | ☐ |
+| `/event/:eventid/printlabel/:pid` | GET | P3 (registration) | ☑ P3.8 |
 | `/event/:id` | GET | P3.2 | ☑ |
 | `/event/:id/importmsr` | GET | P11 | ☐ |
 | `/event/:id/importreg` | GET/POST | P3 (registration) | ☑ P3.4 |
@@ -150,7 +150,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/event/login/:id` | GET/POST | P3.7 (worker PINs) | ☑ P3.7 (`/c/:club/events/:id/login`, `POST /events/:id/worker-login`) |
 | `/event/manualtimer/:id` | GET | P4B | ☐ |
 | `/event/oncourse/:id` | GET | P6 | ☐ |
-| `/event/printables/:id` | GET | P3 (registration) | ☐ |
+| `/event/printables/:id` | GET | P6 (exports) | ☐ (rm's "printables" is a CSV export of results, so it moves to P6) |
 | `/event/queue/:id` | GET | P4B | ☐ |
 | `/event/registration/:id` | GET | P3 (registration) | ☑ P3.3 |
 | `/event/registration2/:id` | GET | P3 (registration) | ☑ P3.3 |

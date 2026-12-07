@@ -8,6 +8,7 @@ import {
   Flag,
   KeyRound,
   Map as MapIcon,
+  Printer,
   Radio,
   Settings,
   Timer,
@@ -210,6 +211,11 @@ const ROLE_SCREENS = [
             <UserCheck :size="22" aria-hidden="true" />
             <h3><RouterLink :to="`${base}/check-in`">Driver check-in</RouterLink></h3>
             <p class="muted">Check drivers in, mark them paid, fix cars and numbers.</p>
+          </li>
+          <li v-if="may('checkin.drivers')" class="card section">
+            <Printer :size="22" aria-hidden="true" />
+            <h3><RouterLink :to="`${base}/print`">Printables</RouterLink></h3>
+            <p class="muted">Car labels, registration and check-in sheets, worker assignments.</p>
           </li>
           <li v-if="may('events.manage')" class="card section">
             <KeyRound :size="22" aria-hidden="true" />

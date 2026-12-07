@@ -113,13 +113,3 @@ a {
 .layout-main:focus {
   outline: none;
 }
-
-/* Printing (PIN cards now, printables in P3.8): only the page's own content. */
-@media print {
-  .app-header,
-  .club-nav,
-  .skip-link,
-  .toast-host {
-    display: none;
-  }
-}

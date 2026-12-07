@@ -63,4 +63,10 @@ const ICONS = { info: Info, success: CircleCheck, error: CircleAlert };
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* Printed pages (PIN cards, printables) show only their own content. */
+@media print {
+  .toast-host {
+    display: none;
+  }
+}
 </style>

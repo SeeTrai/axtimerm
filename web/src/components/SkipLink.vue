@@ -19,4 +19,10 @@
 .skip-link:focus {
   transform: none;
 }
+/* Printed pages (PIN cards, printables) show only their own content. */
+@media print {
+  .skip-link {
+    display: none;
+  }
+}
 </style>

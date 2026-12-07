@@ -124,6 +124,8 @@
 - Worker assignment sheet per session.
 - Worker PIN cards.
 
+**As built:** one page, `/c/:club/events/:id/print` (`checkin.drivers`), linked from the event home and the registration header, with a picker for car labels, registration sheet, check-in list and worker assignments; sort by name or number, all or checked-in drivers only. Labels print one per page (label printers) or 30 to a US Letter sheet (3×10, 2.625×1 in, Avery 5160 size) using a named `@page`. "Register & print label" on the registration form and "Check in & print label" on the check-in sheet open the single label in a new tab, which prints itself. Worker PIN cards were already built into the Worker PINs page in P3.7, because a PIN is only shown once. rm's `/event/printables/:id` turned out to be a CSV export of results, so it moves to Phase 6. Controls, header and navigation are hidden in print.
+
 ---
 
 ## Done when
