@@ -171,12 +171,20 @@ export function applyMessage(state, message) {
       if (state.device !== 'jacircuits-normal') return { state, events: [] };
       return { state, events: [{ type: 'finish', rawMs: message.ms, splits: [] }] };
 
-    case 'resetStart':
+    case 'resetStart': {
       // Reported even with no car on course, as rm did: the timing service decides what it means.
+      const starts = state.starts.slice(0, -1);
       return {
-        state: { ...state, starts: state.starts.slice(0, -1) },
+        state: {
+          ...state,
+          starts,
+          // A split the cancelled car already reached goes with it, or the next car's split would
+          // be refused and its finish would carry the cancelled car's time.
+          splits: state.splits.map((bucket) => bucket.slice(0, starts.length)),
+        },
         events: [{ type: 'resetStart' }],
       };
+    }
 
     case 'resetFinish': {
       const last = state.finished.at(-1);
@@ -185,9 +193,13 @@ export function applyMessage(state, message) {
         state: {
           ...state,
           starts: [last.start, ...state.starts],
-          // The car's split times go back in front, null placeholders too, so later splits still
-          // pair with the right car.
-          splits: state.splits.map((bucket, i) => [last.splits[i] ?? null, ...bucket]),
+          // The car's split times go back in front. A split it had not reached stays to come, unless
+          // a car behind it has passed that split since: then a null keeps later splits paired
+          // with the right car.
+          splits: state.splits.map((bucket, i) => {
+            const ms = last.splits[i] ?? null;
+            return ms === null && bucket.length === 0 ? [] : [ms, ...bucket];
+          }),
           finished: state.finished.slice(0, -1),
         },
         events: [{ type: 'resetFinish' }],
