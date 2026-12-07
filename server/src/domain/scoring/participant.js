@@ -1,0 +1,51 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+// A driver's totals and best times from their runs (phase-04a P4A.2). Always recomputed from all
+// of the driver's runs: rm's incremental update and its full recalculation disagreed
+// (rm-findings.md §2).
+
+import { countedRuns } from './runs.js';
+import { scoreRun } from './time.js';
+
+/** @typedef {import('./types.js').RunInput} RunInput */
+/** @typedef {import('./types.js').EventRules} EventRules */
+/** @typedef {import('./types.js').ParticipantSummary} ParticipantSummary */
+
+/**
+ * Totals for one driver, from their runs (queued runs are ignored), as rm's
+ * `recalcParticipantRecord` kept them:
+ * - `totalRuns`: finished runs, reruns included.
+ * - `countedRuns`: finished runs that used up one of the driver's runs (all but reruns), DNF and
+ *   off course included. This is the run count rm showed next to each driver
+ *   (`totalCountedRuns`), not the number of runs eligible for best time.
+ * - `totalCones`: cones over every finished run, penalties and reruns included.
+ * - `totalDnfs`, `totalReruns`: finished runs with that penalty (off course has no total).
+ * - `bestMs`, `bestPaxMs`: the lowest total and PAX time of the runs that count toward best time
+ *   (`countedRuns()` in runs.js); 0 when none does.
+ * @param {{ paxIndexE4: number }} participant
+ * @param {readonly RunInput[]} runsOfOneDriver
+ * @param {EventRules} rules
+ * @returns {ParticipantSummary}
+ */
+export function summarizeParticipant(participant, runsOfOneDriver, rules) {
+  const finished = runsOfOneDriver.filter((run) => run.status === 'F');
+  const scoring = { conePenaltyMs: rules.conePenaltyMs, paxIndexE4: participant.paxIndexE4 };
+  let bestMs = 0;
+  let bestPaxMs = 0;
+  for (const run of countedRuns(finished, { maxRuns: rules.maxRuns })) {
+    const { totalMs, paxMs } = scoreRun(run, scoring);
+    if (bestMs === 0 || totalMs < bestMs) bestMs = totalMs;
+    if (bestPaxMs === 0 || paxMs < bestPaxMs) bestPaxMs = paxMs;
+  }
+  const withPenalty = (/** @type {string} */ penalty) =>
+    finished.filter((run) => run.penalty === penalty).length;
+  return {
+    totalRuns: finished.length,
+    countedRuns: finished.length - withPenalty('rerun'),
+    totalCones: finished.reduce((sum, run) => sum + run.cones, 0),
+    totalDnfs: withPenalty('dnf'),
+    totalReruns: withPenalty('rerun'),
+    bestMs,
+    bestPaxMs,
+  };
+}
