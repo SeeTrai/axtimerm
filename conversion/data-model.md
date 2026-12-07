@@ -194,6 +194,7 @@ CREATE TABLE events (
   is_live             INTEGER NOT NULL DEFAULT 0,  -- at most one live event per install (partial unique index)
   course_map_path     TEXT,
   course_designer     TEXT NOT NULL DEFAULT '',
+  data_rev            INTEGER NOT NULL DEFAULT 0,  -- raised by triggers when the event's drivers or runs change (007); the timing service's in-memory copy checks it
   settings_json       TEXT NOT NULL DEFAULT '{}',
   legacy_id           TEXT,
   created_at          INTEGER NOT NULL,

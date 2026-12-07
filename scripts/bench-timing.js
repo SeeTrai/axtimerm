@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 // How long one finish takes through the whole timing service (phase-04b P4B.2): the transaction,
-// loading the event, the full rescore, writing what changed and building the live messages. This
+// checking the event in memory is current, rescoring the touched driver and placing everyone,
+// writing what changed and building the live messages. This
 // is the server's share of "finish line to screen"; the Wi-Fi hop to phones comes on top.
 // Run it on the target machine:
 //   node scripts/bench-timing.js [drivers] [runs]
