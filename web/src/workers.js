@@ -71,6 +71,7 @@ export function readPinHash(hash) {
 
 /** Where each PIN role starts after logging in (path under the event). */
 export const ROLE_HOME = Object.freeze({
+  car_queuer: 'queue',
   registrar: 'registration',
   tech_inspector: 'tech',
   worker_checkin: 'workers',

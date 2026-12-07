@@ -104,6 +104,8 @@ Also from rm's `carqueuer3` (Chris confirmed as features on 2026-12-06, parity C
 - **Hardware keyboard:** digits and letters type, Backspace/Delete edit, Enter adds, Esc closes, arrow keys move the insertion point.
 - Drivers already in the queue are left out of search results.
 
+**As built:** `/c/:club/events/:id/queue` (`queue.manage`, the Car Queuer PIN's home), with the matching, insertion point and key handling as pure functions in `web/src/carQueuer.js`. The queue follows the `queue` stream; the driver list comes from `GET /events/:id/participants` (a car queuer can't join `reg`), loaded again when a typed number matches nobody or the queue names a driver the page hasn't seen. The public entry list gained the car (make, model, color) and `isPlaceholder` for the cards. Auto-add waits while another waiting car's number starts with what was typed (1 doesn't block 12). After a car is added at a chosen point, the next one goes right behind it, so cars typed in order stay in order. Reorder and remove use ▲ ▼ and a bin button, as in rm, instead of the drag and swipe this plan described: they work the same with a thumb, a mouse and a screen reader. Esc clears what was typed. Toasts can now carry one action button (Undo).
+
 ### P4B.5 — Time Keeper console
 Laptop-first, the main event-day screen:
 - Left: the queue (next car highlighted), with insert, reorder and remove.

@@ -134,9 +134,9 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/event/:id/registrationimport` | GET | P3 (registration) | ☑ P3.4 |
 | `/event/:id/rungroupbyclass` | GET | P3 (registration) | ☑ P3.5 |
 | `/event/announcer/:id` | GET | P6 | ☐ |
-| `/event/carqueuer/:id` | GET | P4B | ☐ |
-| `/event/carqueuer1/:id` | GET | P4B | ☐ |
-| `/event/carqueuer2/:id` | GET | P4B | ☐ |
+| `/event/carqueuer/:id` | GET | P4B | ☑ P4B.4 (one screen at `/c/:club/events/:id/queue`) |
+| `/event/carqueuer1/:id` | GET | P4B | ☑ P4B.4 (one screen at `/c/:club/events/:id/queue`) |
+| `/event/carqueuer2/:id` | GET | P4B | ☑ P4B.4 (one screen at `/c/:club/events/:id/queue`) |
 | `/event/chrono/:id` | GET | P6 | ☐ |
 | `/event/conecounter-old/:id` | GET | P4B | ☐ |
 | `/event/conecounter/:id` | GET | P4B | ☐ |

@@ -179,10 +179,14 @@ test('the entry list is reduced for the public and full for registration roles',
   assert.equal(anonymous.status, 200);
   assert.equal(anonymous.body.full, false);
   assert.deepEqual(Object.keys(anonymous.body.items[0]).sort(), [
+    'carColor',
+    'carMake',
+    'carModel',
     'carNumber',
     'className',
     'firstName',
     'id',
+    'isPlaceholder',
     'lastName',
     'runGroupId',
   ]);

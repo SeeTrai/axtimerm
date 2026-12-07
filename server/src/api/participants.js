@@ -33,7 +33,9 @@ import { parseBody } from './validate.js';
 const FULL_VIEW = /** @type {const} */ (['registration.manage', 'checkin.drivers', 'tech.inspect']);
 
 /**
- * What anyone may see of an entry: enough for a public entry list, nothing private.
+ * What anyone may see of an entry: enough for a public entry list, nothing private. The car is on
+ * every results sheet, and the Car Queuer shows it on its cards (P4B.4); `isPlaceholder` lets it
+ * leave "UNKNOWN DRIVER" entries out of its search.
  * @param {import('../db/repos/participants.js').Participant} p
  */
 export const publicEntry = (p) => ({
@@ -43,6 +45,10 @@ export const publicEntry = (p) => ({
   carNumber: p.carNumber,
   className: p.className,
   runGroupId: p.runGroupId,
+  carMake: p.carMake,
+  carModel: p.carModel,
+  carColor: p.carColor,
+  isPlaceholder: p.isPlaceholder,
 });
 
 const VALIDATION = 'Please check the highlighted fields';
