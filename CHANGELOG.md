@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Changed
 - Default port is now 5181 instead of 3000, to stay clear of common dev-server ports. Existing `axtime.config.json` files keep their port.
 - The AXti.me logo is back in the header (the orange mark alone on phones when a club name is shown), with the favicon and Apple touch icon from RM 2, replacing the placeholder cone icon.
+- End-to-end tests also run from the repository root (`npx playwright test event-day`), as editor test runners such as Cursor's do: a root `playwright.config.js` re-exports `web/playwright.config.js`, whose paths are now absolute.
 
 ### Added
 - Timing hardware connection (P5.4): the server opens the configured serial port, feeds timer data into the live event, reconnects after an unplug, records raw bytes (rotating, in the data folder) and can replay a capture file; `scripts/capture-serial.js` records a timer for test fixtures. New dependency: `serialport` 13.
