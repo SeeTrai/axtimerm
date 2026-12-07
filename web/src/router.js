@@ -103,6 +103,12 @@ export const routes = [
     meta: { layout: 'operator', title: 'Driver check-in', permission: 'checkin.drivers' },
   },
   {
+    path: '/c/:clubShort/events/:id(\\d+)/queue',
+    name: 'event-queue',
+    component: () => import('./views/club/CarQueuerView.vue'),
+    meta: { layout: 'operator', title: 'Car Queuer', permission: 'queue.manage' },
+  },
+  {
     path: '/c/:clubShort/events/:id(\\d+)/tech',
     name: 'event-tech',
     component: () => import('./views/club/TechView.vue'),

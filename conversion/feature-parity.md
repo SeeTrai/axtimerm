@@ -54,17 +54,17 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 ## Car Queuer (`carqueuer3.jade`, `carqueuer3.js`; older `carqueuer`, `carqueuer2`)
 | ID | Feature | RM 3 | Status |
 |---|---|---|---|
-| CQ-01 | Big number pad; matches as you type | P4B.4 | Planned |
-| CQ-02 | Auto-add when exactly one driver matches the number | P4B.4 | Planned (added 2026-12-06) |
-| CQ-03 | Letter pad to search by name, first, last or class (2+ letters) | P4B.4 | Planned (added 2026-12-06) |
-| CQ-04 | Drivers already queued are hidden from results | P4B.4 | Planned (added 2026-12-06) |
-| CQ-05 | Result cards show run group color/label, number, class, name, car | P4B.4 | Planned |
-| CQ-06 | Add unknown / missing driver (placeholder fixed later by swap) | P4B.1, P4B.4 | Partial: placeholder logic built in P4B.1; screen P4B.4 |
-| CQ-07 | Choose insertion point: start line, last in line, or between cars | P4B.3 (`afterRunId`), P4B.4 | Planned (added 2026-12-06) |
-| CQ-08 | Queue rows with up, down, remove (remove confirms), driver run number | P4B.4 | Changed: drag to reorder, swipe to remove |
-| CQ-09 | Hardware keyboard: digits, Backspace/Delete, Enter, Esc, arrow keys move insertion point | P4B.4 | Planned (added 2026-12-06) |
-| CQ-10 | Reconnect prompt | P0.5, P4B.4 | Planned |
-| CQ-11 | Help text (queue at most 3 cars) | P4B.4 | Planned |
+| CQ-01 | Big number pad; matches as you type | P4B.4 | Done |
+| CQ-02 | Auto-add when exactly one driver matches the number | P4B.4 | Done (only when no other waiting car's number starts with it, so 1 doesn't block 12; Undo in the toast) |
+| CQ-03 | Letter pad to search by name, first, last or class (2+ letters) | P4B.4 | Done |
+| CQ-04 | Drivers already queued are hidden from results | P4B.4 | Done (placeholders too) |
+| CQ-05 | Result cards show run group color/label, number, class, name, car | P4B.4 | Done (public entry list now includes the car) |
+| CQ-06 | Add unknown / missing driver (placeholder fixed later by swap) | P4B.1, P4B.4 | Done (swap is on the Time Keeper screen, P4B.5) |
+| CQ-07 | Choose insertion point: start line, last in line, or between cars | P4B.3 (`afterRunId`), P4B.4 | Done (the next car typed goes behind the one just added) |
+| CQ-08 | Queue rows with up, down, remove (remove confirms), driver run number | P4B.4 | Done (buttons, as in rm; no drag or swipe) |
+| CQ-09 | Hardware keyboard: digits, Backspace/Delete, Enter, Esc, arrow keys move insertion point | P4B.4 | Done (Esc clears what was typed) |
+| CQ-10 | Reconnect prompt | P0.5, P4B.4 | Done (banner while reconnecting; the queue resyncs on reconnect) |
+| CQ-11 | Help text (queue at most 3 cars) | P4B.4 | Done |
 | CQ-12 | Three layouts (`carqueuer1/2/3`) | P4B.4 | Changed: one screen (P4B open question 1) |
 
 ## Cone Counter (`conecounter2.jade`, `conecounter2.js`; older `conecounter`)
