@@ -11,6 +11,7 @@ import { ApiError } from '../../api/client.js';
 import * as eventsApi from '../../api/events.js';
 import * as workersApi from '../../api/workers.js';
 import EmptyState from '../../components/EmptyState.vue';
+import FormField from '../../components/FormField.vue';
 import PageHeader from '../../components/PageHeader.vue';
 import { formatEventDate } from '../../eventForm.js';
 import { useClubsStore } from '../../stores/clubs.js';
@@ -72,6 +73,10 @@ const pinByRole = computed(() => new Map(pins.value.map((p) => [p.role, p])));
 const chosen = reactive({});
 const chosenRoles = computed(() => roles.value.filter((r) => chosen[r.role]).map((r) => r.role));
 const busy = ref(false);
+// Optional end time. Empty means the end of the event's day; a past event, or one more than a
+// week away, needs one (the server allows at most 7 days).
+const until = ref('');
+const untilError = ref('');
 
 /** @param {number} ms */
 const formatTime = (ms) =>
@@ -91,9 +96,18 @@ async function make() {
     });
     if (!ok) return;
   }
+  untilError.value = '';
+  const expiresAt = until.value ? new Date(until.value).getTime() : undefined;
+  if (expiresAt !== undefined && Number.isNaN(expiresAt)) {
+    untilError.value = 'Enter a date and time';
+    return;
+  }
   busy.value = true;
   try {
-    const { items } = await workersApi.makePins(current.id, { roles: chosenRoles.value });
+    const { items } = await workersApi.makePins(current.id, {
+      roles: chosenRoles.value,
+      ...(expiresAt === undefined ? {} : { expiresAt }),
+    });
     cards.value = items;
     for (const item of items) {
       pins.value = [...pins.value.filter((p) => p.role !== item.role), item];
@@ -101,6 +115,7 @@ async function make() {
     }
     toasts.success(`${items.length} PIN${items.length === 1 ? '' : 's'} ready. Print the cards now.`);
   } catch (err) {
+    if (err instanceof ApiError && err.fields?.expiresAt) untilError.value = err.fields.expiresAt;
     toasts.error(err);
   } finally {
     busy.value = false;
@@ -161,7 +176,7 @@ const print = () => window.print();
 
         <form class="card stack" @submit.prevent="make">
           <h2>Make PINs</h2>
-          <p class="muted">PINs work until the end of the event’s day. They are shown only once, so print the cards right after making them.</p>
+          <p class="muted">PINs are shown only once, so print the cards right after making them.</p>
           <ul class="roles" data-testid="pin-roles">
             <li v-for="r in roles" :key="r.role">
               <label class="check">
@@ -185,6 +200,13 @@ const print = () => window.print();
               </button>
             </li>
           </ul>
+          <FormField
+            v-model="until"
+            label="Works until (optional)"
+            type="datetime-local"
+            hint="Leave empty for the end of the event’s day. At most 7 days from now."
+            :error="untilError"
+          />
           <div class="form-actions">
             <button class="btn btn-primary" type="submit" :disabled="busy || chosenRoles.length === 0">
               <KeyRound :size="18" aria-hidden="true" /> Make {{ chosenRoles.length || '' }} PIN{{ chosenRoles.length === 1 ? '' : 's' }}

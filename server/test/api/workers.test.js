@@ -314,3 +314,81 @@ test('worker check-ins: stations, one per driver per session, live and audited',
   assert.equal(removed.body.id, id);
   assert.equal((await reg.del(`/worker-checkins/${id}`)).status, 404);
 });
+
+test('deleting an event ends its PIN logins, even if a new event gets the same id', async (t) => {
+  const { url, db, club, event, second, loginAs } = await setup(t);
+  // The highest id is the one SQLite may hand out again.
+  const target = event.id > second.id ? event : second;
+  const boss = await loginAs('boss');
+  const { pin } = (
+    await boss.post(`/events/${target.id}/worker-pins`, {
+      roles: ['registrar'],
+      expiresAt: Date.now() + HOUR,
+    })
+  ).body.items[0];
+  const phone = apiClient(url);
+  assert.equal(
+    (await phone.post(`/events/${target.id}/worker-login`, { role: 'registrar', pin })).status,
+    200,
+  );
+  const deleted = await boss.del(`/events/${target.id}?confirm=${encodeURIComponent(target.name)}`);
+  assert.equal(deleted.status, 204);
+  const season = db.prepare('SELECT id FROM seasons WHERE club_id = ?').get(club.id);
+  const reborn = anEvent(db, { clubId: club.id, seasonId: Number(season?.id) });
+  assert.equal(reborn.id, target.id, 'the id was reused');
+  assert.equal((await phone.get('/auth/me')).body.role, undefined);
+  const write = await phone.post(`/events/${reborn.id}/participants`, {
+    firstName: 'Eve',
+    lastName: 'Late',
+    carNumber: '9',
+    className: 'SS',
+  });
+  assert.equal(write.status, 401);
+});
+
+test('a PIN login stops working when its PIN row is gone, even without a session cleanup', async (t) => {
+  const { url, db, event, loginAs } = await setup(t);
+  const admin = await loginAs('admin');
+  const { pin } = (
+    await admin.post(`/events/${event.id}/worker-pins`, {
+      roles: ['car_queuer'],
+      expiresAt: Date.now() + HOUR,
+    })
+  ).body.items[0];
+  const phone = apiClient(url);
+  await phone.post(`/events/${event.id}/worker-login`, { role: 'car_queuer', pin });
+  assert.equal((await phone.get('/auth/me')).body.role, 'car_queuer');
+  db.prepare('DELETE FROM event_worker_pins').run();
+  assert.equal((await phone.get('/auth/me')).body.role, undefined);
+});
+
+test('registrar PIN logins search members through the event, without contact details', async (t) => {
+  const { url, db, club, event, second, loginAs } = await setup(t);
+  db.prepare(
+    `INSERT INTO members (club_id, first_name, last_name, dedicated_number, email, contact_json,
+       created_at, updated_at) VALUES (?, 'Mia', 'Finder', '41', 'mia@example.test', ?, 0, 0)`,
+  ).run(club.id, JSON.stringify({ phone: '555-0100' }));
+  const admin = await loginAs('admin');
+  const { pin } = (
+    await admin.post(`/events/${event.id}/worker-pins`, {
+      roles: ['registrar', 'tech_inspector'],
+      expiresAt: Date.now() + HOUR,
+    })
+  ).body.items.find((/** @type {any} */ p) => p.role === 'registrar');
+  const desk = apiClient(url);
+  await desk.post(`/events/${event.id}/worker-login`, { role: 'registrar', pin });
+
+  assert.equal((await desk.get(`/clubs/${club.id}/members?q=Mia`)).status, 403, 'club route');
+  const found = await desk.get(`/events/${event.id}/member-search?q=Mia`);
+  assert.equal(found.status, 200);
+  assert.equal(found.body.items.length, 1);
+  assert.equal(found.body.items[0].dedicatedNumber, '41');
+  assert.ok(!('email' in found.body.items[0]) && !('contact' in found.body.items[0]));
+  assert.equal((await desk.get(`/events/${second.id}/member-search?q=Mia`)).status, 403);
+  assert.equal((await desk.get(`/events/${event.id}/member-search?limit=999`)).status, 400);
+  assert.equal((await apiClient(url).get(`/events/${event.id}/member-search?q=M`)).status, 401);
+  assert.equal(
+    (await (await loginAs('tech')).get(`/events/${event.id}/member-search`)).status,
+    403,
+  );
+});

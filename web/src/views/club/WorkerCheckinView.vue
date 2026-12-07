@@ -149,7 +149,13 @@ async function remove(worker) {
         <li v-for="row in board" :key="row.station" class="station" :data-station="row.station">
           <div class="station-head">
             <h2>{{ row.station }}</h2>
-            <button class="icon-btn" type="button" :aria-label="`Add a worker to ${row.station}`" @click="openPick(row.station)">
+            <button
+              v-if="stations.includes(row.station)"
+              class="icon-btn"
+              type="button"
+              :aria-label="`Add a worker to ${row.station}`"
+              @click="openPick(row.station)"
+            >
               <Plus :size="20" aria-hidden="true" />
             </button>
           </div>
@@ -159,15 +165,17 @@ async function remove(worker) {
               <span
                 class="dot"
                 :style="{ background: groupById.get(worker.runGroupId ?? -1)?.color ?? 'transparent' }"
-                :title="groupById.get(worker.runGroupId ?? -1)?.name ?? 'No run group'"
                 aria-hidden="true"
               />
-              <span class="name">{{ worker.name }}</span>
+              <span class="name">
+                {{ worker.name }}
+                <span class="muted small group-name">{{ groupById.get(worker.runGroupId ?? -1)?.name ?? 'No run group' }}</span>
+              </span>
               <button
                 class="btn"
                 type="button"
                 :aria-pressed="worker.checkedIn"
-                :aria-label="`${worker.name} ${worker.checkedIn ? 'checked in' : 'assigned'}, tap to change`"
+                :aria-label="`${worker.name}, ${groupById.get(worker.runGroupId ?? -1)?.name ?? 'no run group'}, ${worker.checkedIn ? 'checked in' : 'assigned'}, tap to change`"
                 @click="toggle(worker)"
               >
                 {{ worker.checkedIn ? 'Here' : 'Assigned' }}
@@ -249,6 +257,10 @@ async function remove(worker) {
 }
 .workers .name {
   flex: 1;
+}
+.group-name {
+  display: block;
+  font-weight: 400;
 }
 .workers li.here .name {
   font-weight: 600;

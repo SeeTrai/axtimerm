@@ -21,6 +21,14 @@ export function workerPinsRepo(db) {
         .map(toPin);
     },
 
+    /** @param {number} id @returns {WorkerPin | null} */
+    getById(id) {
+      const row = db
+        .prepare('SELECT id, event_id, role, expires_at FROM event_worker_pins WHERE id = ?')
+        .get(id);
+      return row ? toPin(row) : null;
+    },
+
     /**
      * The PIN record for a role, with its hash (only for checking a login).
      * @param {number} eventId

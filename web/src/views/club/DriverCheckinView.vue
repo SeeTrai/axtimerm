@@ -115,7 +115,11 @@ const shortName = (name) => {
 };
 const stationOptions = computed(() => [
   { value: '', label: 'No station' },
-  ...stationBoard(stations.value, workers.value, Number(workSession.value)).map((row) => ({
+  // Only the club's current stations: a removed one still shows at worker check-in for the people
+  // already on it, but the server takes no new check-ins there.
+  ...stationBoard(stations.value, workers.value, Number(workSession.value))
+    .filter((row) => stations.value.includes(row.station))
+    .map((row) => ({
     value: row.station,
     label:
       row.workers.length > 0

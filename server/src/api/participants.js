@@ -17,7 +17,7 @@ import {
 import { EVENTS, STREAMS } from '../realtime/events.js';
 import { regSnapshotOf } from '../realtime/snapshots.js';
 import { HttpError } from './errors.js';
-import { ImportModeSchema } from './schemas/members.js';
+import { ImportModeSchema, MemberSearchQuerySchema } from './schemas/members.js';
 import {
   CarNumberCheckQuerySchema,
   CHECKIN_FIELDS,
@@ -430,6 +430,26 @@ export function participantsRouter({ db, hub }) {
     // One fresh snapshot instead of an upsert per row.
     hub.publish(event.id, STREAMS.REG, EVENTS.REG_INIT, regSnapshot(event.id));
     res.json({ counts });
+  });
+
+  // Member search for the registration desk, through the event so registrar PIN logins (scoped to
+  // one event) can use it (P3.7). Only what registering needs: no contact details.
+  router.get('/events/:id/member-search', onEvent, (req, res) => {
+    const event = eventById(Number(req.params.id));
+    const { q, limit } = parseBody(MemberSearchQuerySchema, req.query);
+    const { items } = members.search(event.clubId, { q, limit });
+    res.json({
+      items: items.map((m) => ({
+        id: m.id,
+        firstName: m.firstName,
+        lastName: m.lastName,
+        clubMemberNo: m.clubMemberNo,
+        dedicatedNumber: m.dedicatedNumber,
+        dedicatedClass: m.dedicatedClass,
+        lastClass: m.lastClass,
+        cars: m.cars,
+      })),
+    });
   });
 
   router.get('/events/:id/car-number-check', onCheckinEvent, (req, res) => {

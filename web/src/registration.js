@@ -99,7 +99,7 @@ export function entryCarText(p) {
 
 /**
  * Form values for a new entry (from a member's record, when there is one) or an existing entry.
- * @param {{ member?: import('./api/members.js').Member | null, entry?: Participant | null }} [from]
+ * @param {{ member?: Pick<import('./api/members.js').Member, 'firstName' | 'lastName' | 'dedicatedNumber' | 'dedicatedClass' | 'lastClass' | 'cars'> | null, entry?: Participant | null }} [from]
  * @returns {EntryForm}
  */
 export function toEntryForm({ member = null, entry = null } = {}) {

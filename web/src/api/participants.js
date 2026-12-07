@@ -128,3 +128,13 @@ export const setTeched = (id, value, note) =>
  * @returns {Promise<{ items: import('./members.js').MemberCar[] }>}
  */
 export const memberCars = (id) => get(`/participants/${id}/cars`);
+
+/**
+ * Members to register, found through the event (works for event-scoped PIN logins too).
+ * @param {number} eventId
+ * @param {string} q
+ * @param {{ signal?: AbortSignal }} [options]
+ * @returns {Promise<{ items: Pick<import('./members.js').Member, 'id' | 'firstName' | 'lastName' | 'clubMemberNo' | 'dedicatedNumber' | 'dedicatedClass' | 'lastClass' | 'cars'>[] }>}
+ */
+export const searchMembersToRegister = (eventId, q, options) =>
+  get(`/events/${eventId}/member-search?${new URLSearchParams({ q, limit: '8' })}`, options);
