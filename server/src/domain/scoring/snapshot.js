@@ -22,13 +22,16 @@ const change = (before, after) => (before > 0 && after > 0 ? after - before : 0)
 
 /**
  * How much a run cut from a best time: the old best − the run's time when the run is the new
- * best, else 0. 0 too for a driver's first time (rm stored minus the run's time).
+ * best, else 0. 0 too for a driver's first time (rm stored minus the run's time). Whether the
+ * driver had a time, and whether the run has one, come from the total times: a PAX time can be
+ * truncated to 0 ms and still be real.
+ * @param {{ hadTime: boolean, runHasTime: boolean }} times
  * @param {number} oldBest
  * @param {number} newBest
  * @param {number} runTime
  */
-const timeOff = (oldBest, newBest, runTime) =>
-  oldBest > 0 && runTime > 0 && newBest === runTime && runTime < oldBest ? oldBest - runTime : 0;
+const timeOff = ({ hadTime, runHasTime }, oldBest, newBest, runTime) =>
+  hadTime && runHasTime && newBest === runTime && runTime < oldBest ? oldBest - runTime : 0;
 
 /**
  * The snapshot for a run, from the driver's results just before and just after it was scored.
@@ -38,6 +41,7 @@ const timeOff = (oldBest, newBest, runTime) =>
  * @returns {RunSnapshot}
  */
 export function runSnapshot(before, after, run) {
+  const times = { hadTime: before.bestMs > 0, runHasTime: run.totalMs > 0 };
   return {
     rankOverall: after.rankOverall,
     rankClass: after.rankClass,
@@ -45,7 +49,7 @@ export function runSnapshot(before, after, run) {
     rankOverallChange: change(before.rankOverall, after.rankOverall),
     rankClassChange: change(before.rankClass, after.rankClass),
     rankPaxChange: change(before.rankPax, after.rankPax),
-    timeOffBestMs: timeOff(before.bestMs, after.bestMs, run.totalMs),
-    timeOffPaxMs: timeOff(before.bestPaxMs, after.bestPaxMs, run.paxMs),
+    timeOffBestMs: timeOff(times, before.bestMs, after.bestMs, run.totalMs),
+    timeOffPaxMs: timeOff(times, before.bestPaxMs, after.bestPaxMs, run.paxMs),
   };
 }
