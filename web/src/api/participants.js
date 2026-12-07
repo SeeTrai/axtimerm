@@ -22,6 +22,7 @@ import { del, get, patch, post } from './client.js';
  * @property {number | null} runGroupId
  * @property {boolean} checkedIn
  * @property {boolean} teched
+ * @property {string} techNote
  * @property {boolean} paid
  * @property {boolean} isRookie
  * @property {string} workerRole
@@ -105,3 +106,25 @@ export const previewImport = (eventId, body) =>
  */
 export const applyImport = (eventId, body) =>
   post(`/events/${eventId}/participants/import?mode=apply`, body);
+
+/** @param {number} id @param {boolean} value @returns {Promise<{ participant: Participant, seq: number }>} */
+export const setCheckedIn = (id, value) => post(`/participants/${id}/check-in`, { value });
+
+/** @param {number} id @param {boolean} value @returns {Promise<{ participant: Participant, seq: number }>} */
+export const setPaid = (id, value) => post(`/participants/${id}/paid`, { value });
+
+/**
+ * @param {number} id
+ * @param {boolean} value
+ * @param {string} [note] Left as it was when not given.
+ * @returns {Promise<{ participant: Participant, seq: number }>}
+ */
+export const setTeched = (id, value, note) =>
+  post(`/participants/${id}/tech`, note === undefined ? { value } : { value, note });
+
+/**
+ * The member's saved cars, for picking one at check-in.
+ * @param {number} id
+ * @returns {Promise<{ items: import('./members.js').MemberCar[] }>}
+ */
+export const memberCars = (id) => get(`/participants/${id}/cars`);

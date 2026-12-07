@@ -186,3 +186,52 @@ export function fromEntryForm(form, { isNew, memberId = null }) {
   }
   return { body, errors };
 }
+
+/** Fields the check-in desk may change (server CHECKIN_FIELDS). */
+const CHECKIN_KEYS = [
+  'carNumber',
+  'className',
+  'carYear',
+  'carMake',
+  'carModel',
+  'carColor',
+  'runGroupId',
+  'workerRole',
+];
+
+/**
+ * Check the check-in sheet and build the PATCH body: only the fields the desk may change.
+ * @param {EntryForm} form
+ * @returns {{ body: Record<string, unknown>, errors: Record<string, string> }}
+ */
+export function fromCheckinForm(form) {
+  const { body, errors } = fromEntryForm(form, { isNew: false });
+  /** @type {Record<string, unknown>} */
+  const picked = {};
+  for (const key of CHECKIN_KEYS) if (key in body) picked[key] = body[key];
+  const { firstName: _f, lastName: _l, ...kept } = errors;
+  return { body: picked, errors: kept };
+}
+
+/**
+ * Entries matching a check-in or tech search: car number first (exact, then starts with), then
+ * name. Empty text keeps everything, sorted by car number.
+ * @param {readonly Participant[]} items
+ * @param {string} text
+ * @returns {Participant[]}
+ */
+export function searchEntries(items, text) {
+  const q = text.trim().toLowerCase();
+  const sorted = [...items].sort(byCarNumber);
+  if (!q) return sorted;
+  const exact = sorted.filter((p) => p.carNumber.toLowerCase() === q);
+  const starts = sorted.filter(
+    (p) => p.carNumber.toLowerCase() !== q && p.carNumber.toLowerCase().startsWith(q),
+  );
+  const named = sorted.filter(
+    (p) =>
+      !p.carNumber.toLowerCase().startsWith(q) &&
+      `${p.firstName} ${p.lastName}`.toLowerCase().includes(q),
+  );
+  return [...exact, ...starts, ...named];
+}

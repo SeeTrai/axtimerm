@@ -12,6 +12,7 @@ import {
   Settings,
   Timer,
   Trophy,
+  UserCheck,
   Users,
   Wrench,
 } from '@lucide/vue';
@@ -144,7 +145,6 @@ const ROLE_SCREENS = [
   { title: 'Time Keeper', icon: Timer, phase: '4B' },
   { title: 'Car Queuer', icon: Flag, phase: '4B' },
   { title: 'Cone Counter', icon: ClipboardList, phase: '4B' },
-  { title: 'Tech Inspector', icon: Wrench, phase: '3' },
   { title: 'Worker Check-in', icon: Users, phase: '3' },
 ];
 </script>
@@ -195,7 +195,7 @@ const ROLE_SCREENS = [
         <button class="btn btn-primary" type="submit" :disabled="busy">Update</button>
       </form>
 
-      <template v-if="may('registration.manage') || may('events.manage')">
+      <template v-if="may('registration.manage') || may('checkin.drivers') || may('events.manage')">
         <h2>Administration</h2>
         <ul class="sections">
           <li v-if="may('registration.manage')" class="card section">
@@ -203,11 +203,10 @@ const ROLE_SCREENS = [
             <h3><RouterLink :to="`${base}/registration`">Registration</RouterLink></h3>
             <p class="muted">Sign drivers up, numbers and classes.</p>
           </li>
-          <li class="card section soon">
-            <Users :size="22" aria-hidden="true" />
-            <h3>Driver check-in</h3>
-            <p class="muted">Check drivers in and mark them paid.</p>
-            <p class="phase">Coming in Phase 3</p>
+          <li v-if="may('checkin.drivers')" class="card section">
+            <UserCheck :size="22" aria-hidden="true" />
+            <h3><RouterLink :to="`${base}/check-in`">Driver check-in</RouterLink></h3>
+            <p class="muted">Check drivers in, mark them paid, fix cars and numbers.</p>
           </li>
           <li v-if="may('events.manage')" class="card section soon">
             <KeyRound :size="22" aria-hidden="true" />
@@ -220,6 +219,11 @@ const ROLE_SCREENS = [
 
       <h2>Event roles</h2>
       <ul class="sections">
+        <li v-if="may('tech.inspect')" class="card section">
+          <Wrench :size="22" aria-hidden="true" />
+          <h3><RouterLink :to="`${base}/tech`">Tech Inspector</RouterLink></h3>
+          <p class="muted">Tick each car that passes tech.</p>
+        </li>
         <li v-for="screen in ROLE_SCREENS" :key="screen.title" class="card section soon">
           <component :is="screen.icon" :size="22" aria-hidden="true" />
           <h3>{{ screen.title }}</h3>

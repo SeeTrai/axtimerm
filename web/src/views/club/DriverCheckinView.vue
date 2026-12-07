@@ -1,0 +1,331 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- Driver check-in (phase-03 P3.6, rm's checkin screen): find a driver by number or name, check
+     them in and mark them paid with one tap, or open the check-in sheet to fix what changed since
+     registration. Changes from other phones arrive live. -->
+<script setup>
+import { Search } from '@lucide/vue';
+import { computed, reactive, ref, watch } from 'vue';
+import { ApiError } from '../../api/client.js';
+import * as participantsApi from '../../api/participants.js';
+import * as seasonsApi from '../../api/seasons.js';
+import AppDialog from '../../components/AppDialog.vue';
+import EmptyState from '../../components/EmptyState.vue';
+import PageHeader from '../../components/PageHeader.vue';
+import { useEventEntries } from '../../composables/useEventEntries.js';
+import { entryCarText, fromCheckinForm, searchEntries, toEntryForm } from '../../registration.js';
+import { useToastsStore } from '../../stores/toasts.js';
+import EntryForm from './event/EntryForm.vue';
+
+/** @typedef {import('../../api/participants.js').Participant} Participant */
+
+const toasts = useToastsStore();
+const { club, event, items, loading, error, applyResult } = useEventEntries();
+
+/** @type {import('vue').Ref<{ value: string, label: string }[]>} */
+const classOptions = ref([]);
+watch(
+  () => event.value?.seasonId,
+  async (seasonId) => {
+    classOptions.value = [];
+    if (!seasonId) return;
+    try {
+      const classes = await seasonsApi.listClasses(seasonId);
+      if (event.value?.seasonId !== seasonId) return;
+      classOptions.value = classes.items.map((/** @type {{ name: string }} */ c) => ({
+        value: c.name,
+        label: c.name,
+      }));
+    } catch (err) {
+      toasts.error(err);
+    }
+  },
+  { immediate: true },
+);
+
+const runGroups = computed(() => event.value?.runGroups ?? []);
+const groupById = computed(() => new Map(runGroups.value.map((g) => [g.id, g])));
+
+const filter = reactive({ text: '', notCheckedIn: false, unpaid: false });
+const shown = computed(() =>
+  searchEntries(items.value, filter.text).filter(
+    (p) => (!filter.notCheckedIn || !p.checkedIn) && (!filter.unpaid || !p.paid),
+  ),
+);
+const summary = computed(() => {
+  const checked = items.value.filter((p) => p.checkedIn).length;
+  return `${checked} of ${items.value.length} checked in`;
+});
+
+// Entries with a toggle on its way, so a double tap doesn't send it twice.
+const pending = ref(new Set());
+
+/**
+ * @param {Participant} entry
+ * @param {'checkedIn' | 'paid'} field
+ */
+async function toggle(entry, field) {
+  const key = `${entry.id}:${field}`;
+  if (pending.value.has(key)) return;
+  pending.value = new Set([...pending.value, key]);
+  const value = !entry[field];
+  try {
+    const result =
+      field === 'checkedIn'
+        ? await participantsApi.setCheckedIn(entry.id, value)
+        : await participantsApi.setPaid(entry.id, value);
+    applyResult(result);
+  } catch (err) {
+    toasts.error(err);
+  } finally {
+    const next = new Set(pending.value);
+    next.delete(key);
+    pending.value = next;
+  }
+}
+
+// The check-in sheet
+const sheetOpen = ref(false);
+const busy = ref(false);
+const formError = ref('');
+/** @type {import('vue').Ref<Record<string, string>>} */
+const fields = ref({});
+const draft = reactive(toEntryForm());
+/** @type {import('vue').Ref<Participant | null>} */
+const editing = ref(null);
+/** @type {import('vue').Ref<import('../../api/members.js').MemberCar[]>} */
+const savedCars = ref([]);
+
+/** @param {Participant} entry */
+async function openSheet(entry) {
+  Object.assign(draft, toEntryForm({ entry }));
+  editing.value = entry;
+  formError.value = '';
+  fields.value = {};
+  savedCars.value = [];
+  sheetOpen.value = true;
+  if (entry.memberId === null) return;
+  try {
+    const { items: cars } = await participantsApi.memberCars(entry.id);
+    if (editing.value?.id === entry.id) savedCars.value = cars;
+  } catch {
+    // The saved cars are a shortcut; typing the car still works without them.
+  }
+}
+
+/** @param {{ checkIn: boolean }} options */
+async function save({ checkIn }) {
+  const entry = editing.value;
+  if (!entry) return;
+  const { body, errors } = fromCheckinForm(draft);
+  fields.value = errors;
+  if (Object.keys(errors).length > 0) {
+    formError.value = 'Please check the highlighted fields';
+    return;
+  }
+  busy.value = true;
+  formError.value = '';
+  try {
+    applyResult(await participantsApi.updateParticipant(entry.id, body));
+    // Always sent: `entry` is the list as it was when the sheet opened, and another phone may have
+    // unchecked the driver since. Checking in twice is harmless.
+    if (checkIn) applyResult(await participantsApi.setCheckedIn(entry.id, true));
+    sheetOpen.value = false;
+    toasts.success(
+      `${checkIn ? 'Checked in' : 'Saved'} ${entry.firstName} ${entry.lastName}, car ${String(body.carNumber ?? entry.carNumber)}`,
+    );
+  } catch (err) {
+    if (err instanceof ApiError && err.fields) fields.value = err.fields;
+    formError.value = err instanceof Error ? err.message : String(err);
+  } finally {
+    busy.value = false;
+  }
+}
+</script>
+
+<template>
+  <section class="stack">
+    <p v-if="club && event"><RouterLink :to="`/c/${club.shortName}/events/${event.id}`">← {{ event.name }}</RouterLink></p>
+    <p v-if="error" class="alert" role="alert">{{ error }}</p>
+    <p v-if="loading" class="muted">Loading…</p>
+    <EmptyState v-else-if="!event" title="No event here" text="This event doesn’t exist or was deleted." />
+
+    <template v-else>
+      <PageHeader title="Driver check-in" :description="summary" />
+
+      <div class="filters">
+        <label class="search">
+          <Search :size="20" aria-hidden="true" />
+          <span class="visually-hidden">Find a driver</span>
+          <input v-model="filter.text" type="search" placeholder="Car number or name" autocomplete="off" inputmode="search" />
+        </label>
+        <label class="check"><input v-model="filter.notCheckedIn" type="checkbox" /> Not checked in</label>
+        <label class="check"><input v-model="filter.unpaid" type="checkbox" /> Unpaid</label>
+      </div>
+
+      <EmptyState v-if="items.length === 0" title="No drivers yet" text="Drivers appear here once registration adds them." />
+      <p v-else-if="shown.length === 0" class="muted">No drivers match.</p>
+      <ul v-else class="drivers" data-testid="checkin-list">
+        <li v-for="entry in shown" :key="entry.id" class="driver" :class="{ done: entry.checkedIn }" :data-car="entry.carNumber">
+          <button class="who" type="button" :aria-label="`Open check-in sheet for car ${entry.carNumber}`" @click="openSheet(entry)">
+            <span class="number">{{ entry.carNumber }}</span>
+            <span class="details">
+              <strong>{{ entry.lastName }}, {{ entry.firstName }}</strong>
+              <span class="muted">
+                {{ entry.className }}<template v-if="entryCarText(entry)"> · {{ entryCarText(entry) }}</template>
+              </span>
+              <span v-if="entry.runGroupId !== null" class="group">
+                <span class="dot" :style="{ background: groupById.get(entry.runGroupId)?.color ?? 'transparent' }" aria-hidden="true" />
+                {{ groupById.get(entry.runGroupId)?.name }}
+              </span>
+            </span>
+          </button>
+          <span class="toggles">
+            <button
+              class="btn"
+              :class="entry.paid ? 'on' : ''"
+              type="button"
+              :aria-pressed="entry.paid"
+              :disabled="pending.has(`${entry.id}:paid`)"
+              @click="toggle(entry, 'paid')"
+            >
+              Paid
+            </button>
+            <button
+              class="btn"
+              :class="entry.checkedIn ? 'on' : 'btn-primary'"
+              type="button"
+              :aria-pressed="entry.checkedIn"
+              :disabled="pending.has(`${entry.id}:checkedIn`)"
+              @click="toggle(entry, 'checkedIn')"
+            >
+              {{ entry.checkedIn ? 'Checked in' : 'Check in' }}
+            </button>
+          </span>
+        </li>
+      </ul>
+
+      <AppDialog v-model:open="sheetOpen" :title="editing ? `${editing.firstName} ${editing.lastName}` : 'Check in'">
+        <form class="form wide" novalidate @submit.prevent="save({ checkIn: true })">
+          <p v-if="formError" class="alert" role="alert">{{ formError }}</p>
+          <EntryForm
+            v-if="sheetOpen && editing"
+            :form="draft"
+            :fields="fields"
+            :event-id="event.id"
+            :class-options="classOptions"
+            :run-groups="runGroups"
+            :is-new="false"
+            :member-id="editing.memberId"
+            :entry-id="editing.id"
+            :saved-cars="savedCars"
+            checkin
+          />
+          <div class="form-actions">
+            <button class="btn" type="button" @click="sheetOpen = false">Cancel</button>
+            <button class="btn" type="button" :disabled="busy" @click="save({ checkIn: false })">Save</button>
+            <button class="btn btn-primary" type="submit" :disabled="busy">Save &amp; check in</button>
+          </div>
+        </form>
+      </AppDialog>
+    </template>
+  </section>
+</template>
+
+<style scoped>
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+}
+.search {
+  display: flex;
+  flex: 1 1 16rem;
+  gap: var(--space-2);
+  align-items: center;
+  max-width: 30rem;
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-1);
+  background: var(--color-surface);
+}
+.search input {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--tap-target);
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-3);
+}
+.check {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-height: var(--tap-target);
+}
+.drivers {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.driver {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-2);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-2);
+  background: var(--color-surface);
+}
+.driver.done {
+  border-left: calc(var(--border-width) * 4) solid var(--color-ok);
+}
+.who {
+  display: flex;
+  flex: 1 1 14rem;
+  gap: var(--space-3);
+  align-items: center;
+  min-height: var(--tap-target);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.number {
+  min-width: 3ch;
+  font-weight: 700;
+  font-size: var(--font-size-4);
+}
+.details {
+  display: grid;
+}
+.group {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+}
+.dot {
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  border-radius: 50%;
+}
+.toggles {
+  display: flex;
+  gap: var(--space-2);
+}
+.toggles .on {
+  border-color: var(--color-ok);
+  color: var(--color-ok);
+  font-weight: 600;
+}
+</style>

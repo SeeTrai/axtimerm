@@ -95,3 +95,27 @@ export const ImportParticipantsSchema = v.object({
   createMembers: v.optional(v.boolean(), true),
   updateMemberCars: v.optional(v.boolean(), true),
 });
+
+/** One-tap toggles from check-in and tech (P3.6). */
+export const ToggleSchema = v.object({ value: v.boolean('Send true or false') });
+
+/** Tech inspection: passed or not, with an optional note. */
+export const TechSchema = v.object({
+  value: v.boolean('Send true or false'),
+  note: v.optional(text(200)),
+});
+
+/**
+ * Fields the check-in desk may change (Chris, 2026-12-06: parity DC-03, DC-04). Names, paid,
+ * notes and the rookie flag stay with registration.
+ */
+export const CHECKIN_FIELDS = /** @type {const} */ ([
+  'carNumber',
+  'className',
+  'carYear',
+  'carMake',
+  'carModel',
+  'carColor',
+  'runGroupId',
+  'workerRole',
+]);

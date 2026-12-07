@@ -22,6 +22,7 @@
  * @property {number | null} runGroupId
  * @property {boolean} checkedIn
  * @property {boolean} teched
+ * @property {string} techNote What tech inspection noted (P3.6).
  * @property {boolean} paid
  * @property {boolean} isRookie
  * @property {string} workerRole
@@ -54,6 +55,7 @@ const COLUMNS = /** @type {const} */ ([
   ['runGroupId', 'run_group_id'],
   ['checkedIn', 'checked_in'],
   ['teched', 'teched'],
+  ['techNote', 'tech_note'],
   ['paid', 'paid'],
   ['isRookie', 'is_rookie'],
   ['workerRole', 'worker_role'],
@@ -252,6 +254,7 @@ function toParticipant(row) {
     runGroupId: row.run_group_id == null ? null : Number(row.run_group_id),
     checkedIn: Boolean(row.checked_in),
     teched: Boolean(row.teched),
+    techNote: row.tech_note,
     paid: Boolean(row.paid),
     isRookie: Boolean(row.is_rookie),
     workerRole: row.worker_role,

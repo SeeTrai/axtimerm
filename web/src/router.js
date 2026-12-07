@@ -73,6 +73,18 @@ export const routes = [
     meta: { layout: 'admin', title: 'Run groups by class', permission: 'registration.manage' },
   },
   {
+    path: '/c/:clubShort/events/:id(\\d+)/check-in',
+    name: 'event-checkin',
+    component: () => import('./views/club/DriverCheckinView.vue'),
+    meta: { layout: 'operator', title: 'Driver check-in', permission: 'checkin.drivers' },
+  },
+  {
+    path: '/c/:clubShort/events/:id(\\d+)/tech',
+    name: 'event-tech',
+    component: () => import('./views/club/TechView.vue'),
+    meta: { layout: 'operator', title: 'Tech inspection', permission: 'tech.inspect' },
+  },
+  {
     path: '/c/:clubShort/events/:id(\\d+)/registration/import',
     name: 'event-registration-import',
     component: () => import('./views/club/RegistrationImportView.vue'),
