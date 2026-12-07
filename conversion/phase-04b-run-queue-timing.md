@@ -136,13 +136,15 @@ A phone or laptop page with a big Start and Stop button pair, or "Finish" only f
 ### P4B.9 — End-to-end smoke
 Playwright: register 3 drivers → queue them on the car queuer page → enter times on the Time Keeper page → add a cone on the cone counter page → the run list on a fourth page shows the right totals and ranks.
 
+**As built:** `web/test/e2e/event-day.spec.js`: three drivers registered on the Registration page, queued on the Car Queuer's number pad, finished by typed times on the Time Keeper console, a late cone call (after the run finished) on the Cone Counter, then a logged-out visitor's run list checks raw, cones, total and PAX times, and the run detail checks the places after the last run. All four screens are open at once. Ranks are checked on the run detail page, since the run list has no rank column and the results pages come in Phase 6.
+
 ---
 
 ## Done when
-- [ ] An entire event can be run by hand with several devices at once.
-- [ ] Every rm queue operation is implemented and unit tested.
-- [ ] Restarting the server mid-event loses nothing.
-- [ ] Feature inventory rows for queue, timing, cones, manual timer, runs, raw times and audit ticked.
+- [x] An entire event can be run by hand with several devices at once (P4B.9 smoke).
+- [x] Every rm queue operation is implemented and unit tested (P4B.1).
+- [x] Restarting the server mid-event loses nothing (runs are stored as they change; cars on course are rebuilt from timer events, tested in P4B.2).
+- [x] Feature inventory rows for queue, timing, cones, manual timer, runs, raw times and audit ticked.
 
 ## Open questions
 1. Which of rm's three car queuer layouts (and two cone counter layouts) do volunteers actually prefer?
