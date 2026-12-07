@@ -118,9 +118,11 @@ The full pipeline, used for every change:
 3. `server/test/domain/golden.test.js` runs `scoreEvent` on each input and compares ranks, best times, diffs, points and TTOD.
 4. Intentional differences (ties, rounding fixes from [rm-findings.md](rm-findings.md)) are listed in `server/test/fixtures/golden/KNOWN_DIFFERENCES.md`, and the test skips exactly those fields for exactly those drivers, so any *new* difference fails.
 
-**Real events (done ahead of the engine):** `server/test/fixtures/golden/rm-real-01` to `rm-real-05` are five events from a real club backup (rm 2.3.6, 2014–2015), built by `scripts/rm-golden-fixtures.js` with names, cars, numbers, dates and the club removed. For these, the expected values are what rm *stored* at the event, not a fresh run of rm's functions, because that's what drivers saw. Stored values can be stale where rm didn't rescore after an edit; those cases are in `KNOWN_DIFFERENCES.md`. Run-level differences are listed in `known-differences.json` and checked by `server/test/domain/golden-fixtures.test.js`; participant-level ones are described there for this chunk to confirm and list. The fixtures' README describes the format.
+**Real events (done ahead of the engine):** `server/test/fixtures/golden/rm-real-01` to `rm-real-05` are five events from a real club backup (rm 2.3.6, 2014–2015), built by `scripts/rm-golden-fixtures.js` with names, cars, numbers, dates and the club removed. For these, the expected values are what rm *stored* at the event, not a fresh run of rm's functions, because that's what drivers saw. Stored values can be stale where rm didn't rescore after an edit; those cases are in `KNOWN_DIFFERENCES.md`. Run-level differences are listed in `known-differences.json` and checked by `server/test/domain/golden-fixtures.test.js`; participant-level ones were confirmed and listed in P4A.2–P4A.5. The fixtures' README describes the format.
 
 **Benchmark:** `scripts/bench-scoring.js` generates a 300-driver, 3,000-run event and times `scoreEvent` (median of 50 runs). Results recorded for a laptop and a Pi 5. Target under 10 ms on the Pi.
+
+**As built:** `server/test/domain/golden.test.js` runs `scoreEvent` end to end on each real fixture and compares every run's total and PAX time, every driver's totals, places, gaps and points, and the TTOD block with what rm stored. All five pass with every difference listed in `known-differences.json` (participant-level entries carry `participant` instead of `run`; the ones that only show end to end carry `stage: "pipeline"`) and explained in `KNOWN_DIFFERENCES.md`. The per-stage tests (`scoring/participant-golden`, `scoring/rankings-golden`, `scoring/stats`) stay, because they show which stage a difference comes from. The `dummydata.json` demo events were not used: they are generated data (runs handed out to drivers in turn, PAX classes folded into class names like `COMP1-SS`) with no stored results, so they would need rm's code run against a database and would test nothing the real events don't. Benchmark: `node scripts/bench-scoring.js [drivers] [runs]` (seeded, so every machine scores the same event); 300 drivers and 3,000 runs take a median of 3 ms on a cloud Xeon (Node 22) and 3.2 ms with 6,000 runs. The Pi 5 figure is still to be recorded on real hardware.
 
 ### P4A.6 — Extra time calc methods (only if wanted)
 `methods.js` with `sum_best_per_session` and `sum_all`, plus tests. Skipped unless Chris confirms clubs use multi-heat formats.
@@ -128,10 +130,10 @@ The full pipeline, used for every change:
 ---
 
 ## Done when
-- [ ] `server/src/domain/scoring` has over 95% line and branch coverage.
-- [ ] Golden suite passes for all fixtures, with every known difference documented.
-- [ ] Benchmark meets the Pi target.
-- [ ] `tsc` strict mode is clean for this folder.
+- [x] `server/src/domain/scoring` has over 95% line and branch coverage (100% lines, 98% branches).
+- [x] Golden suite passes for all fixtures, with every known difference documented.
+- [ ] Benchmark meets the Pi target (3 ms on a laptop-class CPU; Pi 5 run pending).
+- [x] `tsc` strict mode is clean for this folder.
 
 ## Open questions
 1. ~~**Tie-break rule.**~~ Answered 2026-12-07: SCCA rule, next-best time breaks ties (see P4A.3 As built).

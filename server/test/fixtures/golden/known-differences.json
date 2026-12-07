@@ -1550,5 +1550,1076 @@
     "rm": 8995,
     "new": 9234,
     "reason": "rm-stale-after-all-dnf"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p001",
+    "field": "rankOverall",
+    "rm": 89,
+    "new": 90,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p003",
+    "field": "rankOverall",
+    "rm": 85,
+    "new": 86,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p003",
+    "field": "rankPax",
+    "rm": 89,
+    "new": 90,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p005",
+    "field": "rankOverall",
+    "rm": 61,
+    "new": 62,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p005",
+    "field": "diffPrevOverallMs",
+    "rm": 139,
+    "new": 76,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p006",
+    "field": "rankOverall",
+    "rm": 59,
+    "new": 58,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p006",
+    "field": "diffPrevOverallMs",
+    "rm": 168,
+    "new": 203,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p008",
+    "field": "rankPax",
+    "rm": 84,
+    "new": 85,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p009",
+    "field": "rankOverall",
+    "rm": 58,
+    "new": 61,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p009",
+    "field": "diffOverallMs",
+    "rm": 9171,
+    "new": 9799,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p009",
+    "field": "diffPrevOverallMs",
+    "rm": 33,
+    "new": 63,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p009",
+    "field": "rankPax",
+    "rm": 39,
+    "new": 48,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p009",
+    "field": "diffPaxMs",
+    "rm": 3942,
+    "new": 4461,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p009",
+    "field": "diffPrevPaxMs",
+    "rm": 39,
+    "new": 80,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p009",
+    "field": "diffClassMs",
+    "rm": 3972,
+    "new": 4600,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p009",
+    "field": "diffPrevClassMs",
+    "rm": 981,
+    "new": 1608,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p012",
+    "field": "rankOverall",
+    "rm": 92,
+    "new": 59,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p012",
+    "field": "diffOverallMs",
+    "rm": 12887,
+    "new": 9351,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p012",
+    "field": "diffPrevOverallMs",
+    "rm": 18,
+    "new": 10,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p012",
+    "field": "rankPax",
+    "rm": 113,
+    "new": 78,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p012",
+    "field": "diffPaxMs",
+    "rm": 10043,
+    "new": 6921,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p012",
+    "field": "diffPrevPaxMs",
+    "rm": 7,
+    "new": 29,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p014",
+    "field": "rankOverall",
+    "rm": 115,
+    "new": 123,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p014",
+    "field": "diffOverallMs",
+    "rm": 15587,
+    "new": 16997,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p014",
+    "field": "diffPrevOverallMs",
+    "rm": 438,
+    "new": 180,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p014",
+    "field": "rankPax",
+    "rm": 98,
+    "new": 112,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p014",
+    "field": "diffPaxMs",
+    "rm": 8567,
+    "new": 9715,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p014",
+    "field": "diffPrevPaxMs",
+    "rm": 121,
+    "new": 174,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p014",
+    "field": "diffClassMs",
+    "rm": 2080,
+    "new": 3490,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p014",
+    "field": "diffPrevClassMs",
+    "rm": 2080,
+    "new": 3490,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p015",
+    "field": "rankOverall",
+    "rm": 121,
+    "new": 120,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p016",
+    "field": "rankPax",
+    "rm": 48,
+    "new": 47,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p017",
+    "field": "rankOverall",
+    "rm": 83,
+    "new": 84,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p017",
+    "field": "rankPax",
+    "rm": 90,
+    "new": 91,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p018",
+    "field": "diffPrevOverallMs",
+    "rm": 395,
+    "new": 385,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p018",
+    "field": "rankPax",
+    "rm": 44,
+    "new": 43,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p019",
+    "field": "rankOverall",
+    "rm": 69,
+    "new": 70,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p020",
+    "field": "rankOverall",
+    "rm": 66,
+    "new": 67,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p022",
+    "field": "rankOverall",
+    "rm": 118,
+    "new": 117,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p024",
+    "field": "diffPrevClassMs",
+    "rm": 1106,
+    "new": 739,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p026",
+    "field": "rankOverall",
+    "rm": 72,
+    "new": 73,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p026",
+    "field": "rankPax",
+    "rm": 46,
+    "new": 45,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p027",
+    "field": "rankOverall",
+    "rm": 75,
+    "new": 76,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p027",
+    "field": "diffPrevClassMs",
+    "rm": 1838,
+    "new": 1212,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p031",
+    "field": "rankPax",
+    "rm": 91,
+    "new": 92,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p033",
+    "field": "diffPrevPaxMs",
+    "rm": 204,
+    "new": 124,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p036",
+    "field": "rankOverall",
+    "rm": 91,
+    "new": 92,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p037",
+    "field": "rankOverall",
+    "rm": 65,
+    "new": 66,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p038",
+    "field": "rankOverall",
+    "rm": 71,
+    "new": 72,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p039",
+    "field": "rankPax",
+    "rm": 95,
+    "new": 96,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p041",
+    "field": "rankOverall",
+    "rm": 64,
+    "new": 65,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p042",
+    "field": "rankOverall",
+    "rm": 116,
+    "new": 115,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p042",
+    "field": "diffPrevOverallMs",
+    "rm": 29,
+    "new": 468,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p044",
+    "field": "rankOverall",
+    "rm": 86,
+    "new": 87,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p045",
+    "field": "diffPrevPaxMs",
+    "rm": 493,
+    "new": 201,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p046",
+    "field": "rankOverall",
+    "rm": 87,
+    "new": 88,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p047",
+    "field": "rankPax",
+    "rm": 92,
+    "new": 93,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p048",
+    "field": "rankOverall",
+    "rm": 70,
+    "new": 71,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p048",
+    "field": "rankPax",
+    "rm": 78,
+    "new": 79,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p048",
+    "field": "diffPrevPaxMs",
+    "rm": 46,
+    "new": 17,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p052",
+    "field": "rankPax",
+    "rm": 80,
+    "new": 81,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p053",
+    "field": "rankOverall",
+    "rm": 117,
+    "new": 116,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p059",
+    "field": "rankPax",
+    "rm": 41,
+    "new": 40,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p060",
+    "field": "rankOverall",
+    "rm": 62,
+    "new": 63,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p066",
+    "field": "rankOverall",
+    "rm": 63,
+    "new": 64,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p066",
+    "field": "rankPax",
+    "rm": 47,
+    "new": 46,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p069",
+    "field": "rankPax",
+    "rm": 42,
+    "new": 41,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p071",
+    "field": "rankOverall",
+    "rm": 76,
+    "new": 77,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p072",
+    "field": "rankOverall",
+    "rm": 80,
+    "new": 81,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p073",
+    "field": "rankPax",
+    "rm": 43,
+    "new": 42,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p075",
+    "field": "rankOverall",
+    "rm": 79,
+    "new": 80,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p075",
+    "field": "rankPax",
+    "rm": 83,
+    "new": 84,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p077",
+    "field": "rankPax",
+    "rm": 6,
+    "new": 5,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p077",
+    "field": "diffPrevPaxMs",
+    "rm": 14,
+    "new": 117,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p077",
+    "field": "paxPointsE3",
+    "rm": 5000,
+    "new": 6000,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p082",
+    "field": "rankOverall",
+    "rm": 84,
+    "new": 85,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p082",
+    "field": "rankPax",
+    "rm": 85,
+    "new": 86,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p083",
+    "field": "rankOverall",
+    "rm": 88,
+    "new": 89,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p086",
+    "field": "rankPax",
+    "rm": 88,
+    "new": 89,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p087",
+    "field": "rankPax",
+    "rm": 112,
+    "new": 113,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p087",
+    "field": "diffPrevPaxMs",
+    "rm": 495,
+    "new": 321,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p090",
+    "field": "rankOverall",
+    "rm": 119,
+    "new": 118,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p092",
+    "field": "rankOverall",
+    "rm": 74,
+    "new": 75,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p092",
+    "field": "rankPax",
+    "rm": 96,
+    "new": 97,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p093",
+    "field": "rankOverall",
+    "rm": 77,
+    "new": 78,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p093",
+    "field": "rankPax",
+    "rm": 97,
+    "new": 98,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p094",
+    "field": "diffPrevOverallMs",
+    "rm": 521,
+    "new": 342,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p096",
+    "field": "rankPax",
+    "rm": 82,
+    "new": 83,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p097",
+    "field": "diffPrevOverallMs",
+    "rm": 24,
+    "new": 43,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p097",
+    "field": "rankPax",
+    "rm": 86,
+    "new": 87,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p101",
+    "field": "rankOverall",
+    "rm": 73,
+    "new": 74,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p101",
+    "field": "rankPax",
+    "rm": 94,
+    "new": 95,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p102",
+    "field": "rankPax",
+    "rm": 87,
+    "new": 88,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p105",
+    "field": "rankOverall",
+    "rm": 120,
+    "new": 119,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p109",
+    "field": "rankOverall",
+    "rm": 90,
+    "new": 91,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p109",
+    "field": "rankPax",
+    "rm": 81,
+    "new": 82,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p110",
+    "field": "rankOverall",
+    "rm": 68,
+    "new": 69,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p110",
+    "field": "rankPax",
+    "rm": 79,
+    "new": 80,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p114",
+    "field": "diffOverallMs",
+    "rm": 4741,
+    "new": 5109,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p114",
+    "field": "diffPrevOverallMs",
+    "rm": 122,
+    "new": 490,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p114",
+    "field": "rankPax",
+    "rm": 5,
+    "new": 6,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p114",
+    "field": "diffPaxMs",
+    "rm": 783,
+    "new": 1091,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p114",
+    "field": "diffPrevPaxMs",
+    "rm": 103,
+    "new": 293,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p114",
+    "field": "paxPointsE3",
+    "rm": 6000,
+    "new": 5000,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p114",
+    "field": "diffClassMs",
+    "rm": 936,
+    "new": 1303,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p114",
+    "field": "diffPrevClassMs",
+    "rm": 122,
+    "new": 490,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p118",
+    "field": "rankOverall",
+    "rm": 123,
+    "new": 122,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p120",
+    "field": "diffPrevOverallMs",
+    "rm": 395,
+    "new": 28,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p120",
+    "field": "diffPrevPaxMs",
+    "rm": 54,
+    "new": 175,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p124",
+    "field": "rankOverall",
+    "rm": 67,
+    "new": 68,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p124",
+    "field": "rankPax",
+    "rm": 45,
+    "new": 44,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p125",
+    "field": "rankOverall",
+    "rm": 122,
+    "new": 121,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p129",
+    "field": "rankOverall",
+    "rm": 81,
+    "new": 82,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p129",
+    "field": "rankPax",
+    "rm": 93,
+    "new": 94,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p130",
+    "field": "rankPax",
+    "rm": 40,
+    "new": 39,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p130",
+    "field": "diffPrevPaxMs",
+    "rm": 79,
+    "new": 120,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p131",
+    "field": "rankOverall",
+    "rm": 82,
+    "new": 83,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p131",
+    "field": "diffPrevPaxMs",
+    "rm": 118,
+    "new": 126,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
+  },
+  {
+    "fixture": "rm-real-01",
+    "participant": "p132",
+    "field": "rankOverall",
+    "rm": 78,
+    "new": 79,
+    "reason": "rm-stale-max-runs",
+    "stage": "pipeline"
   }
 ]

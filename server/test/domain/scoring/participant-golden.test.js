@@ -11,7 +11,7 @@ const dir = new URL('../../fixtures/golden/', import.meta.url);
 const names = readdirSync(dir)
   .filter((f) => /^rm-real-\d+\.json$/.test(f))
   .sort();
-/** @type {{ fixture: string, participant?: string, field: string, rm: number, new: number }[]} */
+/** @type {{ fixture: string, participant?: string, field: string, rm: number, new: number, stage?: string }[]} */
 const known = JSON.parse(readFileSync(new URL('known-differences.json', dir), 'utf8'));
 
 // Our field → rm's stored field. `totalReruns` is left out (KNOWN_DIFFERENCES.md).
@@ -44,7 +44,9 @@ for (const name of names) {
       }
     }
     const listed = known
-      .filter((k) => k.fixture === fixture.fixture && k.participant && k.field in FIELDS)
+      .filter(
+        (k) => k.fixture === fixture.fixture && k.participant && !k.stage && k.field in FIELDS,
+      )
       .map(({ participant, field, rm, new: next }) => ({ participant, field, rm, new: next }));
     assert.deepEqual(found, listed);
   });

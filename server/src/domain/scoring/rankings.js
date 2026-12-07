@@ -137,7 +137,9 @@ export function rankClass(participants, season) {
   const groups = new Map();
   for (const p of participants) {
     const key = classGroupOf(p);
-    groups.set(key, [...(groups.get(key) ?? []), p]);
+    const members = groups.get(key);
+    if (members) members.push(p);
+    else groups.set(key, [p]);
   }
   /** @type {Map<P, { rank: number, diffMs: number, diffPrevMs: number, pointsE3: number }>} */
   const byDriver = new Map();

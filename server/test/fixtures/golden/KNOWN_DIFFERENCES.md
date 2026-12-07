@@ -43,8 +43,12 @@ rm stored gaps as `Math.floor((a − b) × 1000) / 1000` on float seconds, so mo
 ### `rm-stale-after-all-dnf`
 `rm-real-04` `p052`: all six runs are DNF now. rm set their places to 0 but kept their old gaps and 1 PAX point (rm never resets those for a driver without a time; the new engine does, rm-findings.md §2). The drivers next to them (`p028`, `p036`, `p064`) still have gaps measured to `p052`'s old time.
 
-## Participant results (to confirm in P4A.5)
+## End to end (P4A.5)
 
-These were found while building the fixtures, checking by hand against the rules in the phase 4A plan. They aren't in `known-differences.json` yet, because nothing tests participant results until the engine exists. Whoever builds P4A.5 should confirm each one and add it there.
+`server/test/domain/golden.test.js` runs `scoreEvent` on each fixture and compares everything above at once. It finds the differences listed above, plus these.
 
-- **Stored `driverRunNumber` goes stale.** 92 runs across the fixtures have a driver run number that doesn't match their order (duplicates, gaps, 9 before 8). rm only renumbered in some code paths. The new engine always derives it from run order, so don't compare this field.
+### `rm-stale-max-runs` (`stage: "pipeline"`): places around the four stale best times
+The rankings test ranks on rm's stored best times, so the four `rm-real-01` drivers whose stored best ignored the run limit (above) change nothing there. End to end, the new engine ranks them on their correct best times, and the places, gaps and PAX points of the drivers around them move with them: 119 entries, all in `rm-real-01`, marked `stage: "pipeline"` so the stage tests leave them out.
+
+### Not compared: `driverRunNumber`
+92 runs across the fixtures have a stored driver run number that doesn't match their order (duplicates, gaps, 9 before 8), because rm only renumbered in some code paths. The new engine always derives it from run order (`driverRunNumbers`, tested on its own), so the golden tests don't compare this field.

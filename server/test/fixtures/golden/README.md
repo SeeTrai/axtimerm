@@ -37,7 +37,7 @@ rm stored float seconds; the script converts with `Math.round(seconds × 1000)`.
 
 ## Known differences
 
-[`KNOWN_DIFFERENCES.md`](KNOWN_DIFFERENCES.md) explains where rm's stored values differ from the new rules and why. [`known-differences.json`](known-differences.json) lists each one (fixture, run, field, rm value, new value); the fixture test fails on any difference that isn't listed, and on any listed one that no longer happens.
+[`KNOWN_DIFFERENCES.md`](KNOWN_DIFFERENCES.md) explains where rm's stored values differ from the new rules and why. [`known-differences.json`](known-differences.json) lists each one: fixture, `run` or `participant`, field, rm value, new value and reason, plus `stage: "pipeline"` for the ones that only show end to end. `server/test/domain/golden.test.js` runs the whole engine on each fixture and fails on any difference that isn't listed, and on any listed one that no longer happens; the `server/test/domain/scoring/*-golden` tests do the same per stage.
 
 ## Adding or regenerating fixtures
 
