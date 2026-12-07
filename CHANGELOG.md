@@ -5,6 +5,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 ### Changed
 - Default port is now 5181 instead of 3000, to stay clear of common dev-server ports. Existing `axtime.config.json` files keep their port.
+- The AXti.me logo is back in the header (the orange mark alone on phones when a club name is shown), with the favicon and Apple touch icon from RM 2, replacing the placeholder cone icon.
 
 ### Added
 - `docs/features.md`: user-facing list of every RM feature, organized by event-day role and screen, with what changes in RM 3; `conversion/feature-parity.md`: the same features mapped to RM 3 chunks with status and open gaps.

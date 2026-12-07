@@ -1,6 +1,5 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <script setup>
-import { Timer } from '@lucide/vue';
 import { useCurrentClub } from '../composables/useCurrentClub.js';
 import ConnectionBadge from './ConnectionBadge.vue';
 import ThemeMenu from './ThemeMenu.vue';
@@ -13,8 +12,14 @@ const club = useCurrentClub();
   <header class="app-header">
     <div class="app-header-start">
       <RouterLink to="/" class="app-header-brand" aria-label="AXti.me RM home">
-        <Timer :size="22" aria-hidden="true" />
-        <span class="app-header-product" :class="{ 'has-club': club }">AXti.me RM</span>
+        <img
+          class="app-header-logo"
+          :class="{ 'has-club': club }"
+          src="/axtime-logo.png"
+          alt=""
+        />
+        <img class="app-header-mark" :class="{ 'has-club': club }" src="/icon-192.png" alt="" />
+        <span class="app-header-product" :class="{ 'has-club': club }">RM</span>
       </RouterLink>
       <RouterLink
         v-if="club"
@@ -61,6 +66,16 @@ const club = useCurrentClub();
   text-decoration: none;
   flex-shrink: 0;
 }
+.app-header-logo {
+  display: block;
+  height: 1.25rem;
+  width: auto;
+}
+.app-header-mark {
+  display: none;
+  height: 1.75rem;
+  width: auto;
+}
 .app-header-club {
   overflow: hidden;
   font-weight: 600;
@@ -80,8 +95,12 @@ const club = useCurrentClub();
   .app-header {
     padding-inline: var(--space-3);
   }
-  .app-header-product.has-club {
+  .app-header-product.has-club,
+  .app-header-logo.has-club {
     display: none;
+  }
+  .app-header-mark.has-club {
+    display: block;
   }
 }
 </style>
