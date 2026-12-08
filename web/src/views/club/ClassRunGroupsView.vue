@@ -243,7 +243,6 @@ async function save(move) {
           <label v-for="pax in paxClasses" :key="pax" class="pax-pick">
             <span>{{ pax }}</span>
             <select
-              class="select"
               :aria-label="`Run group for every ${pax} class`"
               :disabled="busy"
               @change="setPaxClass(pax, $event)"
@@ -275,7 +274,6 @@ async function save(move) {
                     <span class="dot" :style="{ background: groupColor(draft[cls.name]) }" aria-hidden="true" />
                     <select
                       v-model="draft[cls.name]"
-                      class="select"
                       :aria-label="`Run group for ${cls.name}`"
                       :disabled="busy"
                     >
@@ -321,14 +319,6 @@ async function save(move) {
   border-bottom: var(--border-width) solid var(--color-border);
   text-align: left;
   vertical-align: middle;
-}
-.select {
-  min-height: var(--tap-target);
-  padding: var(--space-1) var(--space-2);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-1);
-  background: var(--color-surface);
-  color: var(--color-text);
 }
 .totals ul {
   display: flex;

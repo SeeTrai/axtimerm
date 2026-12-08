@@ -127,3 +127,106 @@ a {
     padding: 0;
   }
 }
+
+/* Form controls: one look for every text box, number box, select and text area, whether it comes
+   from FormField/SelectField or is written straight into a view. :where() keeps these rules at
+   zero specificity, so a view can still set width or font size on its own controls. */
+:where(
+  input:not(
+    [type="checkbox"],
+    [type="radio"],
+    [type="file"],
+    [type="color"],
+    [type="range"],
+    [type="hidden"],
+    [type="button"],
+    [type="submit"],
+    [type="reset"],
+    [type="image"]
+  ),
+  select,
+  textarea
+) {
+  min-height: var(--tap-target);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-1);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font-weight: var(--font-weight-body);
+}
+
+/* Browsers draw their own select (Safari ignores padding and height on it), so it came out shorter
+   than the text boxes beside it. Drop the native look and draw the arrow from two gradients in the
+   text color, so it follows every theme. */
+:where(select:not([multiple], [size])) {
+  appearance: none;
+  padding-inline-end: calc(var(--space-3) + var(--space-5));
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--color-text) 50%),
+    linear-gradient(135deg, var(--color-text) 50%, transparent 50%);
+  background-position:
+    calc(100% - var(--space-3) - var(--select-arrow-size)) 50%,
+    calc(100% - var(--space-3)) 50%;
+  background-size: var(--select-arrow-size) var(--select-arrow-size);
+  background-repeat: no-repeat;
+}
+
+:where(textarea) {
+  resize: vertical;
+}
+
+:where(input[type="number"]) {
+  font-variant-numeric: tabular-nums;
+}
+
+:where(input, select, textarea)::placeholder {
+  color: var(--color-text-muted);
+  opacity: 1;
+}
+
+:where(input, select, textarea)[aria-invalid="true"] {
+  border-color: var(--color-danger);
+}
+
+:where(input, select, textarea):disabled {
+  background-color: var(--color-bg);
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+
+/* The same ring for every control. Text boxes show it on a click too (browsers count typing
+   focus as visible), so selects do the same instead of only on keyboard focus. */
+:where(input, select, textarea):focus-visible,
+:where(select):focus {
+  outline: var(--focus-width) solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+:where(input[type="checkbox"], input[type="radio"]) {
+  flex: none;
+  width: var(--check-size);
+  height: var(--check-size);
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+
+:where(input[type="file"])::file-selector-button {
+  min-height: var(--tap-target);
+  margin-inline-end: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-1);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Windows high contrast mode drops background images, which would hide the select arrow. */
+@media (forced-colors: active) {
+  :where(select:not([multiple], [size])) {
+    appearance: auto;
+  }
+}

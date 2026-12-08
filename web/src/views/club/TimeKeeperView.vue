@@ -9,7 +9,6 @@ import {
   CircleHelp,
   Ellipsis,
   Flag,
-  Search,
   Trash2,
   UserRoundPlus,
 } from '@lucide/vue';
@@ -21,6 +20,7 @@ import { matchesFor, moveInQueue, QUEUE_MESSAGES } from '../../carQueuer.js';
 import AppDialog from '../../components/AppDialog.vue';
 import EmptyState from '../../components/EmptyState.vue';
 import PageHeader from '../../components/PageHeader.vue';
+import SearchField from '../../components/SearchField.vue';
 import SelectField from '../../components/SelectField.vue';
 import { useEventEntries } from '../../composables/useEventEntries.js';
 import { stateLabel } from '../../hardware.js';
@@ -674,11 +674,7 @@ async function courseAction(action) {
           <p v-if="queue.length === 0" class="muted">No cars queued.</p>
 
           <h3>Add driver to queue</h3>
-          <label class="search">
-            <Search :size="18" aria-hidden="true" />
-            <span class="visually-hidden">Car number, name or class</span>
-            <input v-model="addText" type="search" placeholder="Car number, name or class" autocomplete="off" data-testid="tk-add" />
-          </label>
+          <SearchField v-model="addText" label="Car number, name or class" placeholder="Car number, name or class" data-testid="tk-add" />
           <ul class="list" data-testid="tk-add-matches">
             <li v-for="p in addMatches" :key="p.id">
               <button class="row pick" type="button" :disabled="busy || offline" @click="addToQueue(p)">
@@ -782,11 +778,7 @@ async function courseAction(action) {
 
       <AppDialog v-model:open="swapOpen" title="Who really drove this run?">
         <div class="stack">
-          <label class="search">
-            <Search :size="18" aria-hidden="true" />
-            <span class="visually-hidden">Find a driver</span>
-            <input v-model="swapText" type="search" placeholder="Car number or name" autocomplete="off" />
-          </label>
+          <SearchField v-model="swapText" label="Find a driver" placeholder="Car number or name" />
           <ul class="list swap-list" data-testid="tk-swap-matches">
             <li v-for="p in swapMatches" :key="p.id">
               <button class="row pick" type="button" :disabled="busy || offline" @click="swapTo(p)">
@@ -946,24 +938,6 @@ async function courseAction(action) {
   min-height: auto;
   padding: var(--space-1) var(--space-2);
 }
-.search {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-  padding: 0 var(--space-3);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-1);
-  background: var(--color-surface);
-}
-.search input {
-  flex: 1;
-  min-width: 0;
-  min-height: var(--tap-target);
-  border: 0;
-  background: transparent;
-  color: var(--color-text);
-  font: inherit;
-}
 .table-wrap {
   overflow-x: auto;
 }
@@ -995,13 +969,6 @@ async function courseAction(action) {
   gap: var(--space-1);
 }
 .time-input {
-  min-height: var(--tap-target);
-  padding: 0 var(--space-3);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-1);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font: inherit;
   font-size: var(--font-size-4);
   font-variant-numeric: tabular-nums;
 }

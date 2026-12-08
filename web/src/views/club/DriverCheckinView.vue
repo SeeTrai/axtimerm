@@ -3,7 +3,7 @@
      them in and mark them paid with one tap, or open the check-in sheet to fix what changed since
      registration. Changes from other phones arrive live. -->
 <script setup>
-import { Printer, Search } from '@lucide/vue';
+import { Printer } from '@lucide/vue';
 import { computed, reactive, ref, watch } from 'vue';
 import { ApiError } from '../../api/client.js';
 import * as participantsApi from '../../api/participants.js';
@@ -12,6 +12,7 @@ import * as workersApi from '../../api/workers.js';
 import AppDialog from '../../components/AppDialog.vue';
 import EmptyState from '../../components/EmptyState.vue';
 import PageHeader from '../../components/PageHeader.vue';
+import SearchField from '../../components/SearchField.vue';
 import SelectField from '../../components/SelectField.vue';
 import { useEventEntries } from '../../composables/useEventEntries.js';
 import { labelTab } from '../../labelTab.js';
@@ -215,11 +216,7 @@ async function save({ checkIn, printLabel = false }) {
       <PageHeader title="Driver check-in" :description="summary" />
 
       <div class="filters">
-        <label class="search">
-          <Search :size="20" aria-hidden="true" />
-          <span class="visually-hidden">Find a driver</span>
-          <input v-model="filter.text" type="search" placeholder="Car number or name" autocomplete="off" inputmode="search" />
-        </label>
+        <SearchField v-model="filter.text" label="Find a driver" placeholder="Car number or name" large />
         <label class="check"><input v-model="filter.notCheckedIn" type="checkbox" /> Not checked in</label>
         <label class="check"><input v-model="filter.unpaid" type="checkbox" /> Unpaid</label>
       </div>
@@ -333,32 +330,9 @@ async function save({ checkIn, printLabel = false }) {
   gap: var(--space-3);
   align-items: center;
 }
-.search {
-  display: flex;
+.search-field {
   flex: 1 1 16rem;
-  gap: var(--space-2);
-  align-items: center;
   max-width: 30rem;
-  padding: 0 var(--space-3);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-1);
-  background: var(--color-surface);
-}
-.search input {
-  flex: 1;
-  min-width: 0;
-  min-height: var(--tap-target);
-  border: 0;
-  background: transparent;
-  color: var(--color-text);
-  font: inherit;
-  font-size: var(--font-size-3);
-}
-.check {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-  min-height: var(--tap-target);
 }
 .drivers {
   display: grid;

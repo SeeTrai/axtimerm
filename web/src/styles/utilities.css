@@ -112,3 +112,29 @@
   border: var(--border-width) solid var(--color-danger);
   color: var(--color-danger);
 }
+
+/* A checkbox or radio with its label: the box sits centred on the text and the whole row is a
+   tap target. Use .check-top when the label runs to more than one line. */
+.check {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-height: var(--tap-target);
+  font-weight: 600;
+}
+
+.check .muted {
+  font-weight: var(--font-weight-body);
+}
+
+.check-top {
+  align-items: flex-start;
+}
+
+/* Lines the box up with the first line of text: (line height - box size) / 2. */
+.check-top > input {
+  margin-top: calc(
+    (var(--line-height) * 1em - var(--check-size)) /
+    2
+  ); /* tokens-ok: centres the box on one line of text */
+}
