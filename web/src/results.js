@@ -54,15 +54,24 @@ export const PENALTY_MARKS = Object.freeze(
 );
 
 /**
+ * Merges a `results:update` into the results held. The server sends a driver already on the
+ * board only the fields that changed (with `id`), and a driver new to the results whole.
  * @param {readonly ResultItem[]} list
- * @param {readonly ResultItem[]} items Drivers that changed (`results:update`).
+ * @param {readonly (Partial<ResultItem> & { id: number })[]} items Drivers that changed.
  * @returns {ResultItem[]}
  */
 export function mergeResults(list, items) {
   const changed = new Map(items.map((p) => [p.id, p]));
-  const merged = list.map((p) => changed.get(p.id) ?? p);
+  const merged = list.map((p) => {
+    const update = changed.get(p.id);
+    return update ? { ...p, ...update } : p;
+  });
   const known = new Set(list.map((p) => p.id));
-  for (const p of items) if (!known.has(p.id)) merged.push(p);
+  for (const p of items) {
+    // Only a whole line can be added; a part for a driver not held can't be shown.
+    if (!known.has(p.id) && typeof p.carNumber === 'string')
+      merged.push(/** @type {ResultItem} */ (p));
+  }
   return merged;
 }
 

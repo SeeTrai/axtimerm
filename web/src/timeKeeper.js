@@ -25,6 +25,23 @@ import { EVENTS } from '../../server/src/realtime/events.js';
 /** Every incremental message of the streams this page joins (see REG_MESSAGES for why). */
 export const RUNS_MESSAGES = [EVENTS.RUNS_UPSERT, EVENTS.RUNS_REMOVE];
 export const RESULTS_MESSAGES = [EVENTS.RESULTS_UPDATE];
+
+/**
+ * Each driver's counted runs, from `results:init` (every driver whole) or a `results:update`,
+ * which sends a driver already on the board only the fields that changed: a driver whose place
+ * moved but whose runs didn't keeps the count held.
+ * @param {ReadonlyMap<number, number>} base
+ * @param {readonly { id: number, countedRuns?: number }[]} items
+ * @returns {Map<number, number>}
+ */
+export function countedRunsOf(base, items) {
+  const next = new Map(base);
+  for (const item of items) {
+    if (item.countedRuns !== undefined) next.set(item.id, item.countedRuns);
+    else if (!next.has(item.id)) next.set(item.id, 0);
+  }
+  return next;
+}
 export const CHRONO_MESSAGES = [EVENTS.CHRONO_STATE];
 
 /** The longest time the API takes (a typo guard, as in api/schemas/timing.js). */

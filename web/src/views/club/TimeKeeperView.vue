@@ -31,6 +31,7 @@ import { useConfirmStore } from '../../stores/confirm.js';
 import { useToastsStore } from '../../stores/toasts.js';
 import {
   CHRONO_MESSAGES,
+  countedRunsOf,
   editBody,
   editKeyAction,
   formatMs,
@@ -136,10 +137,10 @@ watch(
       }),
       joinStream(eventId, 'results', EVENTS.RESULTS_INIT, RESULTS_MESSAGES, {
         onInit: (s) => {
-          if (mine === joined) counted.value = countedOf(new Map(), s.items);
+          if (mine === joined) counted.value = countedRunsOf(new Map(), s.items);
         },
         onMessage: (_n, m) => {
-          counted.value = countedOf(counted.value, m.items);
+          counted.value = countedRunsOf(counted.value, m.items);
         },
         onError: streamError,
       }),
@@ -184,13 +185,6 @@ async function refreshEvent() {
   } catch {
     // Keep what is shown; the next refresh tries again.
   }
-}
-
-/** @param {Map<number, number>} base @param {{ id: number, countedRuns?: number }[]} items */
-function countedOf(base, items) {
-  const next = new Map(base);
-  for (const item of items) next.set(item.id, item.countedRuns ?? 0);
-  return next;
 }
 
 /** @param {string} code */

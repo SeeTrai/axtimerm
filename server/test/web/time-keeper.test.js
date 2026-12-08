@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  countedRunsOf,
   editBody,
   editKeyAction,
   formatMs,
@@ -151,4 +152,21 @@ test('editBody sends only what changed, and needs a time or penalty for a queued
     ok: true,
     body: { rawMs: 50250 },
   });
+});
+
+test('countedRunsOf keeps the count of a driver whose update did not carry it', () => {
+  const init = countedRunsOf(new Map(), [
+    { id: 1, countedRuns: 2 },
+    { id: 2, countedRuns: 3 },
+  ]);
+  const next = countedRunsOf(init, [{ id: 1, countedRuns: 3 }, { id: 2 }, { id: 9 }]);
+  assert.deepEqual(
+    [...next],
+    [
+      [1, 3],
+      [2, 3],
+      [9, 0],
+    ],
+  );
+  assert.equal(init.get(1), 2, 'input untouched');
 });

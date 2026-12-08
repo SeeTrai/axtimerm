@@ -400,6 +400,11 @@ test('cones called after the finish rescore the whole event and push new places 
     ].sort(),
   );
   assert.equal(update.stats.ttod.participantId, ids.bea);
+  // Bea was on the board already: only what changed comes, not her name, car and class again.
+  const bea = update.items.find((/** @type {any} */ p) => p.id === ids.bea);
+  assert.equal(bea.carNumber, undefined);
+  assert.equal(bea.bestMs, undefined, 'her best time did not change');
+  assert.equal(bea.rankOverall, 1);
   assert.deepEqual(
     hub.sent
       .find((m) => m.name === EVENTS.RUNS_UPSERT)

@@ -177,6 +177,32 @@ const driverOf = (p) => ({
 });
 
 /**
+ * One driver's line in a `results:update` message. A driver already on the board gets only the
+ * fields that changed (with `id`): a new fastest time moves the place and gap of everyone behind
+ * it, and sending each of them whole (name, car, class and every result) made a message over
+ * 100 KB that took 1.5 s to reach 150 phones over the Pi's Wi-Fi. A driver new to the results
+ * gets the whole line. Clients merge it into the line they hold (web `mergeResults`).
+ * @param {object} p the driver as scored
+ * @param {object | undefined} old the driver's results before this change
+ * @param {Map<number, Participant>} byId
+ */
+function resultUpdateItem(p, old, byId) {
+  const cur = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (p));
+  const id = /** @type {number} */ (cur.id);
+  if (!old) {
+    return {
+      ...driverOf(/** @type {Participant} */ (byId.get(id))),
+      ...Object.fromEntries(PARTICIPANT_RESULT_FIELDS.map((f) => [f, cur[f]])),
+    };
+  }
+  const before = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (old));
+  /** @type {Record<string, unknown>} */
+  const item = { id };
+  for (const f of PARTICIPANT_RESULT_FIELDS) if (before[f] !== cur[f]) item[f] = cur[f];
+  return item;
+}
+
+/**
  * Cone hits as the database gives them back: stations with cones, by station. Keeps the copy in
  * memory equal to a fresh read.
  * @param {Run} r
@@ -600,12 +626,7 @@ export function createTimingService({ db, hub, clock = Date.now }) {
             .filter((r) => r.status === 'Q' && storedById.get(r.id)?.status === 'F')
             .map((r) => r.id),
         ],
-        results: changedResults.map((p) => ({
-          ...driverOf(/** @type {Participant} */ (byId.get(p.id))),
-          ...Object.fromEntries(
-            PARTICIPANT_RESULT_FIELDS.map((f) => [f, /** @type {any} */ (p)[f]]),
-          ),
-        })),
+        results: changedResults.map((p) => resultUpdateItem(p, resultsBefore.get(p.id), byId)),
         stats: statsChanged ? scored.stats : null,
         newParticipants: [...participantIds.values()].map((id) => byId.get(id)),
         chronoChanged: name === 'finishNext' || name === 'resetFinish' || removedStart !== null,

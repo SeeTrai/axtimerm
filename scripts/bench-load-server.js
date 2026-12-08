@@ -26,6 +26,7 @@ import { migrate } from '../server/src/db/migrate.js';
 import { clubsRepo } from '../server/src/db/repos/clubs.js';
 import { eventsRepo } from '../server/src/db/repos/events.js';
 import { participantsRepo } from '../server/src/db/repos/participants.js';
+import { runsRepo } from '../server/src/db/repos/runs.js';
 import { seasonsRepo } from '../server/src/db/repos/seasons.js';
 import { usersRepo } from '../server/src/db/repos/users.js';
 import { workerPinsRepo } from '../server/src/db/repos/workerPins.js';
@@ -227,7 +228,15 @@ async function runBenchServer({ drivers, runs, port, host, synchronous }) {
       res.end(JSON.stringify(body));
     };
     if (url.searchParams.get('key') !== key) return send(403, { error: 'Wrong or missing key' });
-    if (url.pathname === '/info') return send(200, info);
+    // Counted afresh: a second client run against the same server must go on with new drivers
+    // and times. Repeating the first run's times would never move anyone's place, and the
+    // standings messages would all be small.
+    if (url.pathname === '/info') {
+      return send(200, {
+        ...info,
+        nextRun: runsRepo(running.db).listByEvent(seeded.eventId).length,
+      });
+    }
     if (url.pathname === '/stats') {
       const since = Number(url.searchParams.get('since') ?? 0);
       // The client asks for one more sample at the end of play, so the saves of the last

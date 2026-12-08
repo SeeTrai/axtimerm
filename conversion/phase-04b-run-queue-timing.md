@@ -48,7 +48,7 @@ Starts that haven't finished yet (cars on course), split times, and the last fin
 |---|---|---|---|
 | `queue` | `queue:init` (queued runs) | `queue:add`, `queue:remove`, `queue:reorder` | Time Keeper, Car Queuer, Cone Counter |
 | `runs` | `runs:init` (last 50 finished, newest first) | `runs:upsert`, `runs:remove` | Time Keeper, Cone Counter, run list |
-| `results` | `results:init` (participants + stats) | `results:update` (changed participants + stats) | everyone (Phase 6 screens) |
+| `results` | `results:init` (participants + stats) | `results:update` (changed participants + stats; a driver already on the board gets only the changed fields, see [master plan §8](00-master-plan.md)) | everyone (Phase 6 screens) |
 | `chrono` | `chrono:state` | `chrono:state` (starts on course, splits, server time) | Time Keeper, chrono display |
 | `manualtimer` | — | `manualtimer:ack` | manual timer (not built: the HTTP answers are the acks, see P4B.7) |
 

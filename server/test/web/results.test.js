@@ -56,6 +56,17 @@ test('mergeResults replaces changed drivers in place and adds new ones', () => {
   assert.equal(list[1].bestMs, 0, 'input untouched');
 });
 
+test('mergeResults merges the changed fields of a driver it holds', () => {
+  const list = [driver(1, { rankOverall: 1 }), driver(2, { rankOverall: 2, bestMs: 46000 })];
+  const merged = mergeResults(list, [{ id: 2, rankOverall: 3, diffOverallMs: 900 }]);
+  assert.equal(merged[1].rankOverall, 3);
+  assert.equal(merged[1].diffOverallMs, 900);
+  assert.equal(merged[1].bestMs, 46000, 'fields not sent are kept');
+  assert.equal(merged[1].carNumber, list[1].carNumber);
+  assert.equal(list[1].rankOverall, 2, 'input untouched');
+  assert.deepEqual(ids(mergeResults(list, [{ id: 9, rankOverall: 1 }])), [1, 2], 'no half lines');
+});
+
 test('overall and PAX order: placed drivers by place, then the rest by car number', () => {
   const list = [
     driver(10),
