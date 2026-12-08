@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { CLUB } from './accounts.js';
+import { ADMIN, CLUB } from './accounts.js';
 import { expect, test } from './fixtures.js';
 
 test('with one club, / goes straight to the club home page', async ({ page }) => {
@@ -44,4 +44,50 @@ test('the connection badge shows when the device goes offline and recovers', asy
   await expect(badge).toHaveAttribute('data-status', 'offline');
   await context.setOffline(false);
   await expect(badge).toHaveAttribute('data-status', 'connected', { timeout: 10_000 });
+});
+
+test('the club home leads with an event and offers the screens each login may open', async ({
+  page,
+  browser,
+  outsideRequests,
+}, testInfo) => {
+  const year = testInfo.project.name === 'phone' ? 2095 : 2094;
+  await page.goto('/login');
+  await page.getByLabel('Username').fill(ADMIN.username);
+  await page.getByLabel('Password').fill(ADMIN.password);
+  await page.getByRole('button', { name: 'Log in' }).click();
+  await expect(page.getByRole('button', { name: 'Log out' })).toBeVisible();
+  const api = page.request;
+  const clubs = await (await api.get('/api/v1/clubs')).json();
+  const clubId = clubs.items.find((/** @type {any} */ c) => c.shortName === CLUB.shortName).id;
+  const season = (
+    await (await api.post(`/api/v1/clubs/${clubId}/seasons`, { data: { year } })).json()
+  ).season;
+  await api.post(`/api/v1/clubs/${clubId}/events`, {
+    data: { seasonId: season.id, name: `Launchpad ${year}`, date: `${year}-06-01` },
+  });
+
+  await page.goto(`/c/${CLUB.shortName}`);
+  // Some event always leads (live, today's, the next or the last one), with its results.
+  const featured = page.getByTestId('featured-event');
+  await expect(featured).toContainText(/Live now|Today|Next event|Last event/);
+  await expect(featured.getByRole('link', { name: /Results/ })).toBeVisible();
+  // The club admin gets every race-day screen as well as the public ones.
+  const screens = page.getByTestId('screens');
+  await expect(screens.getByRole('heading', { name: 'Race-day screens' })).toBeVisible();
+  for (const name of ['Time Keeper', 'Cone Counter', 'Registration', 'Results', 'Announcer']) {
+    await expect(screens.getByRole('link', { name: new RegExp(`^${name}`) })).toBeVisible();
+  }
+  await expect(page.getByTestId('upcoming-events')).toContainText(`Launchpad ${year}`);
+
+  // A visitor only gets the screens anyone may open.
+  const visitorContext = await browser.newContext({ ...testInfo.project.use });
+  const visitor = await visitorContext.newPage();
+  await visitor.goto(`/c/${CLUB.shortName}`);
+  const open = visitor.getByTestId('screens');
+  await expect(open.getByRole('heading', { name: 'Follow the event' })).toBeVisible();
+  await expect(open.getByRole('link', { name: /^Results/ })).toBeVisible();
+  await expect(open.getByRole('link', { name: /^Time Keeper/ })).toHaveCount(0);
+  await visitorContext.close();
+  expect(outsideRequests).toEqual([]);
 });

@@ -82,7 +82,10 @@ test('offline: the results page opens with the last results and catches up when 
   // The way there from the club page is kept too (an installed app opens at /), and opening a
   // picture as a page doesn't replace the app shell.
   await lr.goto(`/c/${CLUB.shortName}`);
-  await expect(lr.getByRole('link', { name: `Offline ${last}` })).toBeVisible();
+  // (In the events list: the event may also lead the page.)
+  await expect(
+    lr.locator('[data-testid$="-events"]').getByRole('link', { name: `Offline ${last}` }),
+  ).toBeVisible();
   await lr.goto(`/c/${CLUB.shortName}/events/${event.id}`);
   await expect(lr.getByRole('link', { name: 'Live results' })).toBeVisible();
   await lr.goto(path);
@@ -101,7 +104,10 @@ test('offline: the results page opens with the last results and catches up when 
   await lr.goto('/icon-192.png');
   await context.setOffline(true);
   await lr.goto(`/c/${CLUB.shortName}`);
-  await lr.getByRole('link', { name: `Offline ${last}` }).click();
+  await lr
+    .locator('[data-testid$="-events"]')
+    .getByRole('link', { name: `Offline ${last}` })
+    .click();
   await lr.getByRole('link', { name: 'Live results' }).click();
   await expect(ss.locator('li[data-car]').first()).toHaveAttribute('data-car', '11');
 

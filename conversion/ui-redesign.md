@@ -20,5 +20,5 @@ Chris asked for a redesign of the web app on 2026-12-08: the look was plain, and
 | 1 | Foundations: tokens, console and club shells, no width caps, sizes, centered dialogs | Done |
 | 2 | Time Keeper | Done |
 | 3 | Cone Counter | Done |
-| 4 | Club home (race-day launchpad) | Designed |
+| 4 | Club home (race-day launchpad) | Done |
 | 5–14 | Car Queuer, Tech, Registration, Check-in, results, event home and setup, other timing screens, club admin, sign-in and help, displays | To design |
