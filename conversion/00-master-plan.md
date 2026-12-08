@@ -236,6 +236,20 @@ The "after" column was measured by Chris on 8 December 2026 on the same Pi 4 (af
 
 Analysis: the run list arrived within 241 ms every time, while the standings, sent right after it in the same burst, sometimes took up to 2 s. The likeliest cause is the bench itself: it could match a later cone call's standings update (0.3 to 1.8 s after the finish) instead of the finish's own. The bench now ties each finish to the standings message sent with it and reports a finish whose standings miss the driver. On the server side, public streams are now sent as one broadcast instead of once per phone. Saves wait for the SD card (`synchronous = FULL`), and node:sqlite holds the whole server during that wait, which fits the 370 ms event loop stall and the 477 ms `POST /queue`; the report now shows save and disk-wait times so the next run can confirm it. The phone targets were set before any Wi-Fi measurement and are now 100 / 250 / 500 ms (see [docs/load-test.md](../docs/load-test.md)); the realistic case is 50 phones, 150 is the stress run. Rerun pending.
 
+**Rerun, 150 phones** (Chris, 8 December 2026, same Pi 4 and router, after the fixes above; a finish every 3 s for 180 s):
+
+| Measure | Result | Target |
+|---|---|---|
+| Finish → phone standings | p50 80 ms, p95 245 ms, p99 1,566 ms, 1.5% over 1 s | 100 / 250 / 500 ms, 0.1%: p99 and late share fail |
+| Finish → phone run list | p50 64 ms, p95 159 ms, max 249 ms | (not a target) |
+| `POST /finish` / `POST /start` / `POST /queue` | p50 69 / 30 / 49 ms, p95 185 / 135 / 131 ms | (not a target) |
+| Timing save / of which disk wait | p50 26 / 9 ms, p99 87 / 62 ms, max 131 / 115 ms | (not a target) |
+| HTTP p95, all routes | 101 ms | 200 ms: pass |
+| Server CPU / RSS / event loop | 22% average (66% peak) of one core, 161 MB, p99 75 ms (max 150 ms) | pass |
+| Dropped / missed / failed | 0 / 0 / 0 | pass |
+
+Analysis: the whole tail is two finishes (9 and 45), whose standings reached all 150 phones about 1.5 s late while their run list arrived within 250 ms; two finishes × 150 phones is the 1.5% late share. Each of them moved the top of the order, so the place and gaps of about 226 drivers changed, and `results:update` sent every one of them whole: a 105 KB message (the usual one is 0.8 KB), about 16 MB through the router at once. The server itself kept up (saves under 131 ms, event loop max 150 ms), and the SD card wait is no longer a suspect. Fix: `results:update` now carries only the changed fields of a driver already on the board (105 KB → 8 KB, 0.8 KB → 0.4 KB locally), and pages merge them. 150-phone rerun pending.
+
 What changed: the timing service keeps the event in memory instead of reading it on every operation, and rescores only the drivers a change touched before placing everyone again ([phase 4B, P4B.2](phase-04b-run-queue-timing.md) "Speed").
 
 | | Check | Command or steps | Record in | Act on it if |
