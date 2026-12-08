@@ -162,7 +162,7 @@ test('reset-password --owner picks the install owner when a club user has the sa
   assert.match(noOwner.message, /no owner "nobody"/);
 });
 
-test('demo needs the setup wizard, then adds a club once', async (t) => {
+test('demo needs the setup wizard, then adds the demo club once; demo remove takes it away', async (t) => {
   const dir = tempDir(t);
   const before = await run(['demo'], dir);
   assert.equal(before.code, 1);
@@ -172,8 +172,17 @@ test('demo needs the setup wizard, then adds a club once', async (t) => {
   });
   const first = await run(['demo'], dir);
   assert.equal(first.code, 0);
-  assert.match(first.out, /Added "Demo Autocross Club"/);
+  assert.match(first.out, /Added "Demo Autocross Club" \(\/c\/demo\): 150 members, 8 events/);
+  assert.match(first.out, /demo-admin/);
   assert.match((await run(['demo'], dir)).out, /already a demo club/);
+  assert.equal((await run(['demo', 'nonsense'], dir)).code, 2);
+  const removed = await run(['demo', 'remove'], dir);
+  assert.equal(removed.code, 0);
+  assert.match(removed.out, /Removed the demo club/);
+  assert.match((await run(['demo', 'remove'], dir)).out, /no demo club/);
+  withDb(dir, (db) => {
+    assert.equal(clubsRepo(db).count(), 0);
+  });
 });
 
 /** @param {string} dir @param {number} id */

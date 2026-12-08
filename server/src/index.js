@@ -23,6 +23,8 @@ import { startMdns } from './mdns.js';
 import { createHub } from './realtime/hub.js';
 import { attachRealtime } from './realtime/index.js';
 import { createBackupService } from './services/backup.js';
+import { createDemoService } from './services/demo.js';
+import { createDemoTimer } from './services/demoTimer.js';
 import { createTimingService } from './services/timing.js';
 import { BUILD, VERSION } from './version.js';
 
@@ -109,6 +111,13 @@ export async function startServer({
   // One timing service per process: it keeps the cars on course in memory (rebuilt from the
   // database on first use), so the API and the streams must share it.
   const timing = createTimingService({ db: openDb, hub });
+  const demo = createDemoService({ db: openDb, timing });
+  const demoTimer = createDemoTimer({
+    db: openDb,
+    timing,
+    demoClubId: () => demo.status()?.clubId ?? null,
+    log,
+  });
   const capturesDir = path.join(config.dataDir, 'captures');
   /** @type {import('socket.io').Server | undefined} */
   let realtime;
@@ -118,7 +127,10 @@ export async function startServer({
     version: VERSION,
     log,
     // The timer must not feed the database while it is swapped.
-    beforeSwap: () => hardware.stop(),
+    beforeSwap: () => {
+      demoTimer.stop();
+      return hardware.stop();
+    },
     afterSwap: async (swapped) => {
       if (swapped) {
         // The restored data replaces what the timing service, the timer and every open screen
@@ -165,6 +177,8 @@ export async function startServer({
     hub,
     timing,
     hardware,
+    demo,
+    demoTimer,
     capturesDir,
     version: VERSION,
     getDbInfo: () => ({ path: dbPath, schemaVersion }),
@@ -205,6 +219,7 @@ export async function startServer({
       clearTimeout(firstDaily);
       clearInterval(hourly);
       responder?.stop();
+      demoTimer.stop();
       await hardware.stop();
       const closed = once(server, 'close');
       // Closes every socket.io connection, then the HTTP server.

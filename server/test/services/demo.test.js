@@ -202,9 +202,7 @@ test('removing the demo deletes only the demo club', async (t) => {
     clubId: club.id,
     eventId: null,
     role: 'club_admin',
-    createdAt: NOW,
     expiresAt: NOW + 1000,
-    lastSeenAt: NOW,
     userAgent: null,
   });
   const before = counts(db, club.id);
@@ -218,9 +216,7 @@ test('removing the demo deletes only the demo club', async (t) => {
     clubId: demoClubId,
     eventId: demo.status()?.todayEventId ?? null,
     role: 'registrar',
-    createdAt: NOW,
     expiresAt: NOW + 1000,
-    lastSeenAt: NOW,
     userAgent: null,
   });
 
