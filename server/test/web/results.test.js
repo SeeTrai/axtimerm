@@ -256,3 +256,28 @@ test('the results tab comes from the address, class by default', async () => {
   assert.equal(updatedText(0, 125_000), 'Updated 2 min ago');
   assert.equal(updatedText(0, 4_000_000), 'Updated over an hour ago');
 });
+
+test('results cache: keeps the last event only, ignores junk and full storage', async () => {
+  const { loadResultsCache, saveResultsCache, RESULTS_CACHE_KEY } = await import(
+    '../../../web/src/results.js'
+  );
+  /** @type {Map<string, string>} */
+  const store = new Map();
+  const storage = {
+    getItem: (/** @type {string} */ k) => store.get(k) ?? null,
+    setItem: (/** @type {string} */ k, /** @type {string} */ v) => void store.set(k, v),
+  };
+  assert.equal(loadResultsCache(storage, 1), null);
+  saveResultsCache(storage, { eventId: 1, items: [], stats: null, at: 5 });
+  assert.deepEqual(loadResultsCache(storage, 1), { eventId: 1, items: [], stats: null, at: 5 });
+  assert.equal(loadResultsCache(storage, 2), null, 'another event');
+  store.set(RESULTS_CACHE_KEY, '{not json');
+  assert.equal(loadResultsCache(storage, 1), null);
+  assert.equal(loadResultsCache(null, 1), null);
+  const full = {
+    setItem: () => {
+      throw new Error('QuotaExceededError');
+    },
+  };
+  assert.doesNotThrow(() => saveResultsCache(full, { eventId: 1, items: [], stats: null, at: 1 }));
+});

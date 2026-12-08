@@ -6,7 +6,7 @@
   from the results and runs streams; a dropped connection shows a banner and catches up by itself.
 -->
 <script setup>
-import { Search } from '@lucide/vue';
+import { Download, Search } from '@lucide/vue';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import * as eventsApi from '../../api/events.js';
@@ -17,6 +17,7 @@ import ResultsTable from '../../components/ResultsTable.vue';
 import TtodCard from '../../components/TtodCard.vue';
 import { useAllRuns } from '../../composables/useAllRuns.js';
 import { useEventResults } from '../../composables/useEventResults.js';
+import { useInstallPrompt } from '../../composables/useInstallPrompt.js';
 import { useConnectionStatus } from '../../realtime/socket.js';
 import {
   classGroups,
@@ -53,6 +54,7 @@ const showError = (code) => {
 const { items, stats, loaded, updatedAt, snapshotAt } = useEventResults(eventId, {
   onError: showError,
 });
+const { canInstall, install } = useInstallPrompt();
 const { runs } = useAllRuns(eventId, { onError: showError });
 const { status } = useConnectionStatus();
 
@@ -173,7 +175,11 @@ watch(() => route.params.id, load);
     <EmptyState v-else-if="!event" title="No event here" text="This event doesn’t exist or was deleted." />
 
     <template v-else>
-      <PageHeader title="Results" :description="`${event.name} · ${event.date}`" />
+      <PageHeader title="Results" :description="`${event.name} · ${event.date}`">
+        <template v-if="canInstall" #actions>
+          <button class="btn" type="button" @click="install"><Download :size="18" aria-hidden="true" /> Install app</button>
+        </template>
+      </PageHeader>
       <p v-if="status !== 'connected'" class="alert" role="status" data-testid="reconnecting">
         Reconnecting… the results below may be behind and will catch up by themselves.
       </p>

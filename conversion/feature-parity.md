@@ -164,7 +164,7 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 | PR-13 | Event leaderboard: class and PAX standings as of event, prev rank, total, with drops; switch events | `event_leaderboard.jade` | P6.5, P7.3 | Partly done (P6.5: this event's class and PAX points; season standings, prior rank, drops, switching events and exports wait for P7.3) |
 | PR-14 | Leaderboard export: HTML, CSV, TSV | `/event/leaderboard/:id/export/:board/:type` | P7.3 | Partial: CSV and printable planned; TSV not |
 | PR-15 | Course map viewer | `event_home.jade` | P6.5 | Done (P6.5: image with zoom, PDF inline with an open link) |
-| PR-16 | "My driver" star, PWA, offline cache | — | P6.1, P6.7 | Planned (new) |
+| PR-16 | "My driver" star, PWA, offline cache | — | P6.1, P6.7 | Done (star P6.1; manifest, service worker, last results kept on the device and Install button P6.7) |
 
 ## App-wide
 | ID | Feature | rm source | RM 3 | Status |

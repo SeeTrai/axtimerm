@@ -373,3 +373,45 @@ export function updatedText(at, now) {
   const m = Math.floor(s / 60);
   return m < 60 ? `Updated ${m} min ago` : 'Updated over an hour ago';
 }
+
+/** Where the last results seen on this device are kept, for opening offline (P6.7). */
+export const RESULTS_CACHE_KEY = 'axtime.results.last';
+
+/**
+ * @typedef {{ eventId: number, items: ResultItem[], stats: EventStats | null, at: number }} ResultsCache
+ */
+
+/**
+ * The last results kept for this event, or null (none, another event's, or unreadable).
+ * @param {Pick<Storage, 'getItem'> | null | undefined} storage
+ * @param {number} eventId
+ * @returns {ResultsCache | null}
+ */
+export function loadResultsCache(storage, eventId) {
+  try {
+    const cached = JSON.parse(storage?.getItem(RESULTS_CACHE_KEY) ?? 'null');
+    if (cached?.eventId !== eventId || !Array.isArray(cached.items)) return null;
+    return {
+      eventId,
+      items: cached.items,
+      stats: cached.stats ?? null,
+      at: Number(cached.at) || 0,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Keeps one event's results on this device (only the last event, so it stays small). A full or
+ * blocked storage just means no offline copy.
+ * @param {Pick<Storage, 'setItem'> | null | undefined} storage
+ * @param {ResultsCache} cache
+ */
+export function saveResultsCache(storage, cache) {
+  try {
+    storage?.setItem(RESULTS_CACHE_KEY, JSON.stringify(cache));
+  } catch {
+    // No room or no storage: the page still works online.
+  }
+}
