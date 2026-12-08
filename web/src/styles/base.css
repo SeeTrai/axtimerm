@@ -153,6 +153,13 @@ a {
   border-radius: var(--radius-1);
   background-color: var(--color-surface);
   color: var(--color-text);
+}
+
+/* Not in :where(): the reset above (`font: inherit`) would win, and a control inside a bold
+   label would take the label's weight. */
+input,
+select,
+textarea {
   font-weight: var(--font-weight-body);
 }
 

@@ -18,6 +18,7 @@ function look(el) {
     background: s.backgroundColor,
     paddingLeft: s.paddingLeft,
     fontSize: s.fontSize,
+    fontWeight: s.fontWeight,
   };
 }
 
@@ -43,6 +44,7 @@ for (const theme of THEMES) {
       expect(other.borderColor).toBe(text.borderColor);
       expect(other.radius).toBe(text.radius);
       expect(other.background).toBe(text.background);
+      expect(other.fontWeight).toBe(text.fontWeight);
     }
     expect(search.height).toBe(text.height);
     expect(textarea.height).toBeGreaterThanOrEqual(text.height);
