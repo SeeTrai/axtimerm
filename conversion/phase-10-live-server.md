@@ -30,6 +30,10 @@ Open question 1. **Recommendation:** a separate repo (`SeeTrai/axtime-live`), be
 - Admin: register a club, rotate its key, hide or delete an event.
 - Hosting: one small VM or container. Backups of its database daily. Chris decides the hosting provider (open question 2).
 
+### Decided since (Chris, 2026-12-07)
+- **Cloud backup (data only), and restore inside RM.** A club can back its RM data up to the live server, and restore it from there inside RM (for example onto a new laptop or after a dead SD card). Only the data goes up (the same contents as a local backup from Phase 8), never program files. Planned as P10.6; not built before then.
+- **No licenses and no downloads** on the live server (rm's cloud had both). In place of licenses, a club registers with **email verification**, plus checks that stop someone taking over an existing club by accident or on purpose and stop duplicate clubs (for example one verified owner per club, a confirmation before a second sign-up with the same name, and the owner approving new admins). The exact checks are designed in P10.2.
+
 ---
 
 ## Chunks
@@ -47,6 +51,10 @@ Background sender with backoff, offline detection, status shown on the event hom
 
 ### P10.4 — Public site
 Club and event pages, live updates, embeddable widget, season standings. Reuses shared Vue components.
+
+### P10.6 — Cloud backup and restore (data only)
+From RM's backup page: send a data backup (Phase 8's backup format) to the live server with the club key, list the club's cloud backups, and restore one inside RM, with the same checks and confirmation as a local restore. Program files are never uploaded or downloaded. Retention and size limits are decided with the hosting (open question 2).
+**Tests:** backup and restore against a fake server; an interrupted upload or download leaves the local data untouched; a restore from another club's key is refused.
 
 ### P10.5 — Hardening and launch
 Security review (key handling, rate limits, input validation), load test with several clubs live at once, privacy page, and DNS cutover for `live.axti.me` (Chris's domain).
