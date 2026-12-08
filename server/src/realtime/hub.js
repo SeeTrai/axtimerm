@@ -12,8 +12,9 @@ export const roomFor = (eventId, stream) => `event:${eventId}:${stream}`;
 /**
  * Decides, at send time, whether each socket in a stream's room may still receive it. Called once
  * per publish with the event and stream; the returned check runs per socket and gives null when
- * allowed or an error code (`unauthorized`, `forbidden`) when not.
- * @typedef {(eventId: number, stream: string) => (socket: import('socket.io').Socket) => string | null} StreamGuard
+ * allowed or an error code (`unauthorized`, `forbidden`) when not. A guard that returns null
+ * instead of a check means everyone may have the stream: the message is broadcast once.
+ * @typedef {(eventId: number, stream: string) => ((socket: import('socket.io').Socket) => string | null) | null} StreamGuard
  */
 
 /**
@@ -70,6 +71,10 @@ export function createHub({ clock = Date.now } = {}) {
       // elsewhere, user disabled, role changed) while the socket stays open, so check again
       // before each private message and drop sockets that no longer qualify.
       const check = guard(eventId, stream);
+      if (!check) {
+        io.to(room).emit(name, message);
+        return seq;
+      }
       const members = io.sockets.adapter.rooms.get(room);
       for (const id of members ? [...members] : []) {
         const socket = io.sockets.sockets.get(id);

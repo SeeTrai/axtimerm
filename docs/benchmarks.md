@@ -28,14 +28,17 @@ The scoring and timing benches build the same event from a fixed seed on every m
 
 ## Race-day load test
 
-Finishes, cone calls, the worker screens and 150 to 200 phones on the live results, measured from a laptop over the event router's Wi-Fi. The full guide is in [load-test.md](load-test.md). In short:
+Finishes, cone calls, the worker screens and 50 phones on the live results (150 as a stress run), measured from a laptop over the event router's Wi-Fi. The full guide is in [load-test.md](load-test.md). In short:
 
 1. On the Pi: `node scripts/bench-load-server.js`. It prints a command for the laptop.
 2. On the laptop, from a clone with `npm ci` done: `ulimit -n 4096`, then the printed `node scripts/bench-load.js --bench "http://<pi>:5191/?key=…"`.
-3. To run everything on the Pi alone, which is harsher: `node scripts/bench-load.js`.
+3. Run it again with `--spectators 150` for the stress run, and once with the server started as `node scripts/bench-load-server.js --synchronous normal` to see what the SD card's flush costs.
+4. To run everything on the Pi alone, which is harsher: `node scripts/bench-load.js`.
+
+While it runs, the bench server's output has links to the bench event's results, announcer, on course and worker screens (with the PIN) to watch in your own browser.
 
 Targets (also in the guide):
-- finish → phone standings p50 / p95 / p99 under 50 / 150 / 300 ms
+- finish → phone standings p50 / p95 / p99 under 100 / 250 / 500 ms (over Wi-Fi)
 - HTTP p95 under 200 ms
 - server CPU under 50% of one core
 - peak RSS under 400 MB

@@ -33,13 +33,32 @@ This is the real thing: the phones' traffic crosses real Wi-Fi.
    ulimit -n 4096
    node scripts/bench-load.js --bench "http://192.168.1.10:5191/?key=7b-1ewzsJ53b"
    ```
-4. Read the report (below). Run the client as many times as you like against the same server: each run adds to the day's board. Stop the server with Ctrl+C; it deletes its data folder.
+4. Read the report (below). Run the client as many times as you like against the same server: each run adds to the day's board (it first takes off any cars an earlier run left queued). Stop the server with Ctrl+C; it deletes its data folder.
+
+Two runs worth doing each time:
+
+```sh
+# Realistic: 50 phones, about the most a 300-driver club has watching at once (three run groups:
+# one driving, one working, one resting).
+node scripts/bench-load.js --bench "…"
+# Stress: three times that.
+node scripts/bench-load.js --bench "…" --spectators 150
+```
+
+### Watching it in your own browser
+
+The bench server also prints links to the bench event's pages on the Pi's network address: results, announcer, on course and runs (public), and the worker login with the bench PIN, which works for the Time Keeper, Cone Counter and Car Queuer screens. Open them on a laptop or phone on the same network while the client runs to see the day from the screens' side. Watch only: the client is queueing cars and sending finishes, and anything you change on these screens changes what it measures. Each open page is one more connection, so a few make no difference to the numbers.
+
+### Is it the SD card?
+
+Every timing change is saved in one transaction, and the app waits for the disk to confirm each save (`synchronous = FULL`), so a power cut can't lose a finish. On a slow SD card that wait can be long, and it holds up the whole server while it lasts. The report's "Server saves" lines show how long saves take and how much of that is waiting for the disk. To see what a lighter flush would change, start the bench server with `--synchronous normal` and compare. This is an experiment only: the app keeps `FULL` unless that decision is revisited.
 
 Things to know:
 
 - All the simulated phones share the laptop's one Wi-Fi radio. That carries the same total traffic as a crowd of phones but not the airtime contention of 150 separate radios, so a real crowd can be a little worse. If the laptop's own event loop gets busy the report says so; use fewer `--spectators` or split them across two laptops (run the client on both at once with half the phones each).
 - If the client can't reach the Pi, check that both are on the same network and nothing blocks ports 5190 and 5191.
 - `--finish-every 3` (the default) is about five to ten times a real day's pace, to leave a margin. `--finish-every 20` is closer to a real day.
+- Laptop Wi-Fi power saving can add latency spikes of its own. Keep the laptop on mains power.
 
 ## Options
 
@@ -51,7 +70,7 @@ Things to know:
 | `--queue N` | 3 | cars kept queued |
 | `--cone-rate R` | 0.3 | share of runs that get a cone call after the finish |
 | `--time-keepers N` / `--cone-counters N` / `--car-queuers N` | 2 / 2 / 1 | worker screens; the first Time Keeper sends the finishes |
-| `--spectators N` | 150 | phones on the results pages |
+| `--spectators N` | 50 | phones on the results pages (150 for a stress run) |
 | `--view-every S` | 20 | average seconds between one phone's page views |
 | `--reconnect-every S` | 300 | average seconds between one phone's Wi-Fi drop-outs (0 = never) |
 | `--late-ms MS` | 1000 | an update slower than this counts as late |
@@ -60,18 +79,19 @@ Things to know:
 
 ## The report and its targets
 
-The client prints update latency (p50, p95, p99, max) for each measure, HTTP response times per route, stream join times (including snapshots after a Wi-Fi drop-out), the server's CPU, memory and event loop delay, then checks these targets and exits with 1 when one is missed:
+The client prints update latency (p50, p95, p99, max) for each measure, HTTP response times per route, stream join times (including snapshots after a Wi-Fi drop-out), how long the server's saves take and how much of that is waiting for the disk, the server's CPU, memory and event loop delay, and the five finishes slowest to reach the phones' standings. One or two finishes far behind the rest point at the server (a stall, a slow flush); all of them a bit slow points at the network. Then it checks these targets and exits with 1 when one is missed:
 
 | Check | Target | Why |
 |---|---|---|
-| Finish → phone standings, p50 / p95 / p99 | 50 / 150 / 300 ms | The server's own share of a finish is budgeted at 50 ms (`bench-timing.js`); this adds HTTP and the fan-out to every socket. People notice a delay past about a third of a second. |
+| Finish → phone standings, p50 / p95 / p99 | 100 / 250 / 500 ms | The server's own share of a finish is budgeted at 50 ms on a Pi (`bench-timing.js`); this adds HTTP, the send to every socket and a Wi-Fi hop each way. Standings that change within a quarter of a second feel instant; the p99 catches stalls that leave phones behind the announcer. (Until December 2026 these were 50 / 150 / 300 ms, set before any Wi-Fi measurement.) |
 | HTTP p95, all routes | 200 ms | Results pages must stay quick while timing runs. |
 | Server CPU, average | 50% of one core | Leaves room for busier moments and for the Time Keeper's browser if it runs on the same Pi. |
 | Server RSS, peak | 400 MB | Well clear of a 2 GB Pi 4. |
 | Server event loop delay, worst p99 over one second | 100 ms | A blocked loop delays everyone's updates. |
 | Dropped updates (gaps in a stream's `seq`) | 0 | A gap forces a resync. |
 | Missed updates (never arrived in 10 s) | 0 | Phones that lost the connection during an update are excused: they get it in the snapshot when they come back. |
+| Standings without the finished driver | 0 | The standings message sent with a finish must include that driver. |
 | Late updates (over `--late-ms`) | 0.1% | |
-| Failed requests | 0 | |
+| Failed requests and skipped finishes | 0 | A skipped finish means the server got less load than asked for. |
 
-Reference, both halves on one 4-core 2.3 GHz Xeon (cloud, Node 22), 300 drivers, 3,000 runs, 200 phones, a finish every 2 s for 90 s: finish → phone standings p50 15 ms, p95 23 ms, p99 118 ms; finish → phone run list p50 9 ms; HTTP p95 7 ms; server CPU 8% average, RSS 207 MB, event loop p99 25 ms; no dropped, missed or late updates. Pi results go in the master plan's [to do on real hardware](../conversion/00-master-plan.md#8-to-do-on-real-hardware). The other benches and hardware checks are in [benchmarks.md](benchmarks.md).
+Reference, both halves on one 4-core 2.3 GHz Xeon (cloud, Node 22), 300 drivers, 3,000 runs, 200 phones, a finish every 2 s for 90 s: finish → phone standings p50 15 ms, p95 23 ms, p99 118 ms; finish → phone run list p50 9 ms; HTTP p95 7 ms; server CPU 8% average, RSS 207 MB, event loop p99 25 ms; no dropped, missed or late updates. Pi 4 results are in the master plan's [to do on real hardware](../conversion/00-master-plan.md#8-to-do-on-real-hardware). The other benches and hardware checks are in [benchmarks.md](benchmarks.md).

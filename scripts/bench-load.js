@@ -45,21 +45,25 @@ const HELP = `Usage: node scripts/bench-load.js [options]
   --time-keepers N     Time Keeper screens (default 2; the first one sends the finishes)
   --cone-counters N    Cone Counter screens (default 2)
   --car-queuers N      Car Queuer screens (default 1)
-  --spectators N       phones on the results pages (default 150)
+  --spectators N       phones on the results pages (default 50, a 300-driver club's busiest
+                       hour; 150 is a stress run)
   --view-every S       average seconds between one phone's HTTP page views (default 20)
   --reconnect-every S  average seconds between one phone's Wi-Fi drop-outs (default 300; 0 = never)
   --late-ms MS         an update slower than this counts as late (default 1000)
   --json               also print the full report as JSON
   --help`;
 
-// Pass targets. The finish-to-screen budget is 50 ms on the server (scripts/bench-timing.js);
-// here the same finish also goes through HTTP and out to every socket, so the phone-side targets
-// allow for the fan-out. Peak RSS keeps well clear of a 2 GB Pi 4 that also runs the OS and a
-// browser for the Time Keeper.
+// Pass targets, for a phone on the event Wi-Fi. The server's own share of a finish is budgeted
+// at 50 ms on a Pi (scripts/bench-timing.js); on top come the HTTP request, the send to every
+// socket and a Wi-Fi hop each way, which on a club's router is a few ms usually and tens of ms
+// at times. Standings that change within a quarter of a second feel instant to someone
+// watching; the p99 and the late share catch stalls (a slow SD card flush, a blocked event
+// loop) that would make a phone lag behind the announcer. Peak RSS keeps well clear of a 2 GB
+// Pi 4 that also runs the OS and a browser for the Time Keeper.
 const TARGETS = {
-  finishToPhoneP50Ms: 50,
-  finishToPhoneP95Ms: 150,
-  finishToPhoneP99Ms: 300,
+  finishToPhoneP50Ms: 100,
+  finishToPhoneP95Ms: 250,
+  finishToPhoneP99Ms: 500,
   httpP95Ms: 200,
   serverCpuAvgPct: 50,
   serverRssPeakMb: 400,
@@ -90,7 +94,7 @@ async function main() {
       'time-keepers': { type: 'string', default: '2' },
       'cone-counters': { type: 'string', default: '2' },
       'car-queuers': { type: 'string', default: '1' },
-      spectators: { type: 'string', default: '150' },
+      spectators: { type: 'string', default: '50' },
       'view-every': { type: 'string', default: '20' },
       'reconnect-every': { type: 'string', default: '300' },
       'late-ms': { type: 'string', default: '1000' },
@@ -181,7 +185,7 @@ async function main() {
     if (!res.ok) throw new Error(`${url.pathname} → ${res.status} ${await res.text()}`);
     return /** @type {any} */ (await res.json());
   };
-  /** @type {{ port: number, eventId: number, pin: string, roles: Record<string, string>, drivers: { id: number, carNumber: string }[], nextRun: number, machine: string, node: string }} */
+  /** @type {{ port: number, eventId: number, pin: string, roles: Record<string, string>, drivers: { id: number, carNumber: string }[], nextRun: number, machine: string, node: string, synchronous?: string }} */
   let ready;
   try {
     ready = await controlGet('/info');
@@ -196,7 +200,10 @@ async function main() {
   const base = serverUrl.origin;
   const { eventId } = ready;
   const ROLES = ready.roles;
-  console.log(`Server: ${ready.machine} · Node ${ready.node} at ${base}`);
+  console.log(
+    `Server: ${ready.machine} · Node ${ready.node} at ${base}` +
+      (ready.synchronous === 'normal' ? ' (saves flushed lightly: synchronous = NORMAL)' : ''),
+  );
   console.log(
     `Client: ${platform()} ${arch()} ${cpus()[0]?.model ?? ''} ×${cpus().length}, ` +
       `${Math.round(totalmem() / 1048576)} MB · Node ${process.versions.node}`,
@@ -271,12 +278,14 @@ async function main() {
    * @property {number} participantId
    * @property {number} t0
    * @property {(item: any) => boolean} matches A runs:upsert item that shows this op.
-   * @property {(item: any) => boolean} [matchesResult] A results:update item that shows it.
    * @property {Set<Client>} expectRuns Clients holding the runs stream at t0.
    * @property {Set<Client>} expectResults Clients holding the results stream at t0 (finishes).
    * @property {Set<Client>} seenRuns
    * @property {Set<Client>} seenResults
    * @property {Set<Client>} excused Lost the connection before the update came.
+   * @property {number} [httpMs] How long the server took to answer the request.
+   * @property {number[]} phoneMs This op's latencies at phones (standings for a finish, run list
+   *   for a cone call), to tell one slow finish from slowness spread over all of them.
    */
   /** @type {Map<number, Op[]>} */
   const openByRun = new Map();
@@ -284,12 +293,6 @@ async function main() {
   const openByParticipant = new Map();
   /** @type {Op[]} */
   const allOps = [];
-  /**
-   * Each driver's run count, from the first results snapshot and counted up with every finish,
-   * so a finish is matched to the standings update that includes it and not to any other update
-   * for the same driver. @type {Map<number, number>}
-   */
-  const totalRuns = new Map();
   /** Ops still waiting for updates. @type {Set<Op>} */
   const openOps = new Set();
   /** Latencies in ms by measure and client group. @type {Record<string, number[]>} */
@@ -312,6 +315,7 @@ async function main() {
       seenRuns: new Set(),
       seenResults: new Set(),
       excused: new Set(),
+      phoneMs: [],
     };
     allOps.push(op);
     openOps.add(op);
@@ -358,6 +362,7 @@ async function main() {
     reconnects: 0,
     joinErrors: 0,
     connectErrors: 0,
+    standingsWithoutDriver: 0,
   };
   /** @type {number[]} */
   const joinTimes = [];
@@ -370,6 +375,8 @@ async function main() {
    * @property {Set<string>} holds Streams joined and up to date.
    * @property {Map<string, number>} seq
    * @property {string | null} cookie
+   * @property {{ id: number }[]} queue The queue as this screen last saw it.
+   * @property {Set<Op>} awaitingStandings Finishes whose run arrived, standings not yet.
    */
   /** @type {Client[]} */
   const clients = [];
@@ -389,7 +396,21 @@ async function main() {
       extraHeaders: cookie ? { cookie } : {},
     });
     /** @type {Client} */
-    const client = { name, group, socket, holds: new Set(), seq: new Map(), cookie };
+    const client = {
+      name,
+      group,
+      socket,
+      holds: new Set(),
+      seq: new Map(),
+      cookie,
+      queue: /** @type {{ id: number }[]} */ ([]),
+      awaitingStandings: new Set(),
+    };
+    for (const event of ['queue:init', 'queue:update']) {
+      socket.on(event, (/** @type {any} */ m) => {
+        client.queue = m.items;
+      });
+    }
     clients.push(client);
 
     /** @param {string} stream */
@@ -411,9 +432,6 @@ async function main() {
       });
       socket.once(INIT[/** @type {keyof typeof INIT} */ (stream)], (/** @type {any} */ m) => {
         if (!initWaiting) return;
-        if (stream === 'results' && totalRuns.size === 0) {
-          for (const item of m.items) totalRuns.set(item.id, item.totalRuns ?? 0);
-        }
         client.seq.set(stream, m.seq);
         client.holds.add(stream);
         if (measuring) {
@@ -452,23 +470,31 @@ async function main() {
                 ) {
                   op.seenRuns.add(client);
                   record(`${op.kind}:runs:${group}`, at - op.t0);
+                  if (op.kind === 'finish' && op.expectResults.has(client)) {
+                    client.awaitingStandings.add(op);
+                  }
+                  if (op.kind === 'cones' && group === 'phone') op.phoneMs.push(at - op.t0);
                 }
               }
             }
           } else if (name === 'results:update') {
-            for (const item of m.items) {
-              for (const op of openByParticipant.get(item.id) ?? []) {
-                if (
-                  op.expectResults.has(client) &&
-                  !op.excused.has(client) &&
-                  !op.seenResults.has(client) &&
-                  op.matchesResult?.(item)
-                ) {
+            // The server sends a change's standings right after its run (same publish, same
+            // connection), so the first standings message after a finish's run belongs to that
+            // finish and must include its driver.
+            for (const op of client.awaitingStandings) {
+              // A finish past its 10 s wait is already counted as missed; a later message
+              // mustn't count for it.
+              if (openOps.has(op) && !op.excused.has(client)) {
+                if (m.items.some((/** @type {any} */ item) => item.id === op.participantId)) {
                   op.seenResults.add(client);
                   record(`${op.kind}:results:${group}`, at - op.t0);
+                  if (group === 'phone') op.phoneMs.push(at - op.t0);
+                } else if (measuring) {
+                  counters.standingsWithoutDriver++;
                 }
               }
             }
+            client.awaitingStandings.clear();
           }
         });
       }
@@ -478,6 +504,7 @@ async function main() {
     });
     socket.on('disconnect', () => {
       client.holds.clear();
+      client.awaitingStandings.clear();
       // Updates it was still waiting for don't count against the server; after reconnecting it
       // gets them in the snapshot instead. The bench's own disconnect at the end excuses nothing.
       if (stopping) return;
@@ -584,6 +611,13 @@ async function main() {
     queued.push({ runId: body.runId, participantId: driver.id });
   }
   try {
+    // Cars an earlier client run left queued would take this run's finishes: take them off.
+    for (const item of carQueuers[0].queue) {
+      await http('DELETE /runs/:id/queue', 'DELETE', `/runs/${item.id}/queue`, {
+        cookie: carQueuers[0].cookie,
+        body: {},
+      });
+    }
     while (queued.length < opts.queue) await queueOne();
   } catch (err) {
     console.error(`\nCould not queue cars: ${/** @type {Error} */ (err).message}`);
@@ -620,21 +654,19 @@ async function main() {
       return;
     }
     const rawMs = rawMsFor(ready.nextRun + finishIndex++);
-    const runsAfter = (totalRuns.get(head.participantId) ?? 0) + 1;
-    totalRuns.set(head.participantId, runsAfter);
-    openOp({
+    const op = openOp({
       kind: 'finish',
       runId: head.runId,
       participantId: head.participantId,
       t0: performance.now(),
       matches: (item) => item.status === 'F' && item.rawMs === rawMs,
-      matchesResult: (item) => item.totalRuns >= runsAfter,
     });
     try {
       const { body } = await http('POST /finish', 'POST', `/events/${eventId}/finish`, {
         cookie: timeKeepers[0].cookie,
         body: { rawMs },
       });
+      op.httpMs = performance.now() - op.t0;
       if (body.matchedRunId !== head.runId) failures.finish++;
     } catch {
       failures.finish++;
@@ -729,9 +761,10 @@ async function main() {
   draining = true;
   for (const t of timers) clearTimeout(t);
   await finishChain;
+  await queueChain;
   /** @type {any[]} */
   const serverStats = (
-    await controlGet('/stats', { since: statsSince }).catch(() => ({ samples: [] }))
+    await controlGet('/stats', { since: statsSince, now: '1' }).catch(() => ({ samples: [] }))
   ).samples;
   // Give the last updates the full time before they count as missed.
   await new Promise((resolve) => setTimeout(resolve, MISS_AFTER_MS + 200));
@@ -822,6 +855,9 @@ function buildReport({
     eventLoopP99Ms: Math.max(0, ...serverStats.map((/** @type {any} */ s) => s.loopP99Ms)),
     eventLoopMaxMs: Math.max(0, ...serverStats.map((/** @type {any} */ s) => s.loopMaxMs)),
     peakSockets: Math.max(0, ...serverStats.map((/** @type {any} */ s) => s.sockets)),
+    // Every change is one save; most of a save on an SD card is waiting for the disk (COMMIT).
+    saves: stats(serverStats.flatMap((/** @type {any} */ s) => s.saveList ?? [])),
+    commits: stats(serverStats.flatMap((/** @type {any} */ s) => s.commitList ?? [])),
   };
   const phoneFinish = updates['finish:results:phone'] ?? updates['finish:runs:phone'];
   const finishes = allOps.filter((/** @type {any} */ o) => o.kind === 'finish').length;
@@ -835,6 +871,7 @@ function buildReport({
     ['Server event loop delay p99', server.eventLoopP99Ms, TARGETS.eventLoopP99Ms, 'ms'],
     ['Dropped updates (seq gaps)', counters.gaps, TARGETS.droppedUpdates, ''],
     ['Missed updates', missed, TARGETS.missedUpdates, ''],
+    ['Standings without the finished driver', counters.standingsWithoutDriver, 0, ''],
     [
       `Late updates (> ${opts.lateMs} ms)`,
       all.length ? late / all.length : 0,
@@ -872,6 +909,20 @@ function buildReport({
     failures,
     server,
     loadGeneratorLoopP99Ms: genLoopP99Ms,
+    // The finishes whose standings were slowest to reach the phones. One or two far behind the
+    // rest point at the server (a stall, a big message); all of them a bit slow points at Wi-Fi.
+    slowestFinishes: allOps
+      .map((/** @type {any} */ op, /** @type {number} */ i) => ({ op, i }))
+      .filter(({ op }) => op.kind === 'finish' && op.phoneMs.length)
+      .map(({ op, i }) => ({
+        finish: allOps.slice(0, i + 1).filter((/** @type {any} */ o) => o.kind === 'finish').length,
+        participantId: op.participantId,
+        coneCall: allOps.some((/** @type {any} */ o) => o.kind === 'cones' && o.runId === op.runId),
+        postMs: op.httpMs,
+        ...stats(op.phoneMs),
+      }))
+      .sort((a, b) => (b.p50 ?? 0) - (a.p50 ?? 0))
+      .slice(0, 5),
     checks,
   };
 }
@@ -903,6 +954,9 @@ function printReport(r) {
     console.log(`${row(label, s)}${s.errors ? `  (${s.errors} errors)` : ''}`);
   }
   console.log(row('Stream join (incl. snapshot)', r.joins));
+  console.log('Server timing saves (one per change; session and other writes not included):');
+  console.log(row('Whole save (rescore + write)', r.server.saves));
+  console.log(row('…of which waiting for the disk', r.server.commits));
   console.log(
     `Server: CPU avg ${r.server.cpuAvgPct.toFixed(0)}% / peak ${r.server.cpuPeakPct.toFixed(0)}% ` +
       `of one core, RSS peak ${r.server.rssPeakMb.toFixed(0)} MB, event loop p99 ` +
@@ -912,8 +966,16 @@ function printReport(r) {
   console.log(
     `Phones: ${r.counters.reconnects} Wi-Fi drop-outs, ${r.counters.snapshots} snapshots sent, ` +
       `${r.counters.resyncs} resyncs, ${r.counters.joinErrors} join errors, ` +
-      `${r.counters.connectErrors} connection errors`,
+      `${r.counters.connectErrors} connection errors, ${r.counters.standingsWithoutDriver} standings ` +
+      'without the finished driver',
   );
+  console.log("Slowest finishes to reach the phones' standings:");
+  for (const f of r.slowestFinishes) {
+    console.log(
+      `  finish ${String(f.finish).padStart(3)} (driver ${f.participantId}${f.coneCall ? ', cones called' : ''}): ` +
+        `POST ${ms(f.postMs)} ms, phones p50 ${ms(f.p50)}  p95 ${ms(f.p95)}  max ${ms(f.max)} ms (${f.n})`,
+    );
+  }
   if (r.loadGeneratorLoopP99Ms > 50) {
     console.log(
       `Note: the load generator itself was busy (event loop p99 ${r.loadGeneratorLoopP99Ms.toFixed(0)} ms), ` +
