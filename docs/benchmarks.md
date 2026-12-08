@@ -33,7 +33,8 @@ Finishes, cone calls, the worker screens and 50 phones on the live results (150 
 1. On the Pi: `node scripts/bench-load-server.js`. It prints a command for the laptop.
 2. On the laptop, from a clone with `npm ci` done: `ulimit -n 4096`, then the printed `node scripts/bench-load.js --bench "http://<pi>:5191/?key=…"`.
 3. Run it again with `--spectators 150` for the stress run, and once with the server started as `node scripts/bench-load-server.js --synchronous normal` to see what the SD card's flush costs.
-4. To run everything on the Pi alone, which is harsher: `node scripts/bench-load.js`.
+4. Once more with `--via timer` on the client: starts and finishes then come from a simulated timer through the hardware manager, as with a USB timer on race day.
+5. To run everything on the Pi alone, which is harsher: `node scripts/bench-load.js`.
 
 While it runs, the bench server's output has links to the bench event's results, announcer, on course and worker screens (with the PIN) to watch in your own browser.
 

@@ -51,6 +51,9 @@ const HELP = `Usage: node scripts/bench-load.js [options]
   --view-every S       average seconds between one phone's HTTP page views (default 20)
   --reconnect-every S  average seconds between one phone's Wi-Fi drop-outs (default 300; 0 = never)
   --late-ms MS         an update slower than this counts as late (default 1000)
+  --via manual|timer   how starts and finishes arrive (default manual): manual = the Time
+                       Keeper's / Manual Timer's POST /start and /finish; timer = a simulated
+                       JaCircuits Chrono timer's bytes through the hardware manager, as on race day
   --json               also print the full report as JSON
   --help`;
 
@@ -100,6 +103,7 @@ async function main() {
       'view-every': { type: 'string', default: '20' },
       'reconnect-every': { type: 'string', default: '300' },
       'late-ms': { type: 'string', default: '1000' },
+      via: { type: 'string', default: 'manual' },
       json: { type: 'boolean', default: false },
       help: { type: 'boolean', default: false },
     },
@@ -131,7 +135,12 @@ async function main() {
     viewEveryS: num('view-every', 1),
     reconnectEveryS: num('reconnect-every', 0),
     lateMs: num('late-ms', 1),
+    via: values.via,
   };
+  if (opts.via !== 'manual' && opts.via !== 'timer') {
+    console.error('--via must be manual or timer');
+    process.exit(2);
+  }
 
   const { io } = await import('socket.io-client');
 
@@ -662,11 +671,38 @@ async function main() {
   const serverTimed = lapS >= 30;
   console.log(
     `${opts.onCourse} cars on course, about ${Math.round(lapS)} s each: ` +
+      (opts.via === 'timer' ? 'starts and finishes from the simulated timer; ' : '') +
       (serverTimed
-        ? 'times measured by the server from each start, as a timer would.'
+        ? `times measured by the ${opts.via === 'timer' ? 'timer' : 'server'} from each start.`
         : 'faster than real laps, so the Time Keeper sends 40–55 s times (the on-course clocks ' +
           'run short of them). Use --finish-every 20 for race-day laps.'),
   );
+
+  /**
+   * `--via timer`: the bench server's simulated timer sends a start or finish frame through the
+   * hardware manager. Timed like an HTTP route: the control request returns once the timing
+   * service has saved it.
+   * @param {'start' | 'finish'} kind
+   * @param {number} [rawMs]
+   */
+  async function timerSend(kind, rawMs) {
+    const started = performance.now();
+    const label = `timer ${kind} (frame)`;
+    try {
+      await controlGet(
+        '/timer',
+        rawMs === undefined ? { send: kind } : { send: kind, rawMs: String(rawMs) },
+      );
+      if (measuring) {
+        const list = httpTimes.get(label) ?? [];
+        list.push(performance.now() - started);
+        httpTimes.set(label, list);
+      }
+    } catch (err) {
+      if (measuring) httpErrors.set(label, (httpErrors.get(label) ?? 0) + 1);
+      throw err;
+    }
+  }
 
   /** The Time Keeper (or the timer) starts the next queued car. */
   async function startOne() {
@@ -678,10 +714,12 @@ async function main() {
       return;
     }
     try {
-      await http('POST /start', 'POST', `/events/${eventId}/start`, {
-        cookie: timeKeepers[0].cookie,
-        body: {},
-      });
+      if (opts.via === 'timer') await timerSend('start');
+      else
+        await http('POST /start', 'POST', `/events/${eventId}/start`, {
+          cookie: timeKeepers[0].cookie,
+          body: {},
+        });
       onCourse.push(head);
     } catch {
       failures.start++;
@@ -701,12 +739,18 @@ async function main() {
       matches: (item) => item.status === 'F' && (rawMs === undefined || item.rawMs === rawMs),
     });
     try {
-      const { body } = await http('POST /finish', 'POST', `/events/${eventId}/finish`, {
-        cookie: timeKeepers[0].cookie,
-        body: rawMs === undefined ? {} : { rawMs },
-      });
-      op.httpMs = performance.now() - op.t0;
-      if (body.matchedRunId !== car.runId) failures.finish++;
+      if (opts.via === 'timer') {
+        // The timer doesn't say which car it finished: the runs update shows it.
+        await timerSend('finish', rawMs);
+        op.httpMs = performance.now() - op.t0;
+      } else {
+        const { body } = await http('POST /finish', 'POST', `/events/${eventId}/finish`, {
+          cookie: timeKeepers[0].cookie,
+          body: rawMs === undefined ? {} : { rawMs },
+        });
+        op.httpMs = performance.now() - op.t0;
+        if (body.matchedRunId !== car.runId) failures.finish++;
+      }
     } catch {
       failures.finish++;
       return;
@@ -1017,7 +1061,7 @@ function printReport(r) {
   for (const f of r.slowestFinishes) {
     console.log(
       `  finish ${String(f.finish).padStart(3)} (driver ${f.participantId}${f.coneCall ? ', cones called' : ''}): ` +
-        `POST ${ms(f.postMs)} ms, phones p50 ${ms(f.p50)}  p95 ${ms(f.p95)}  max ${ms(f.max)} ms (${f.n})`,
+        `${r.options.via === 'timer' ? 'timer frame' : 'POST'} ${ms(f.postMs)} ms, phones p50 ${ms(f.p50)}  p95 ${ms(f.p95)}  max ${ms(f.max)} ms (${f.n})`,
     );
   }
   if (r.loadGeneratorLoopP99Ms > 50) {
