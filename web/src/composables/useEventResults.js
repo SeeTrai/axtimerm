@@ -23,6 +23,9 @@ export function useEventResults(eventId, { onError } = {}) {
   const loaded = ref(false);
   /** @type {import('vue').Ref<number | null>} */
   const updatedAt = ref(null);
+  /** When the last full snapshot arrived (join, resync, registration change). */
+  /** @type {import('vue').Ref<number | null>} */
+  const snapshotAt = ref(null);
   /** @type {(() => void) | null} */
   let leave = null;
 
@@ -35,6 +38,7 @@ export function useEventResults(eventId, { onError } = {}) {
       stats.value = null;
       loaded.value = false;
       updatedAt.value = null;
+      snapshotAt.value = null;
       if (id === null) return;
       leave = joinStream(id, 'results', EVENTS.RESULTS_INIT, RESULTS_MESSAGES, {
         onInit: (s) => {
@@ -42,6 +46,7 @@ export function useEventResults(eventId, { onError } = {}) {
           stats.value = s.stats ?? null;
           loaded.value = true;
           updatedAt.value = Date.now();
+          snapshotAt.value = updatedAt.value;
         },
         onMessage: (_name, m) => {
           items.value = mergeResults(items.value, m.items);
@@ -56,5 +61,5 @@ export function useEventResults(eventId, { onError } = {}) {
 
   onBeforeUnmount(() => leave?.());
 
-  return { items, stats, loaded, updatedAt };
+  return { items, stats, loaded, updatedAt, snapshotAt };
 }
