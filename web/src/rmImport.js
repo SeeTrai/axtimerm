@@ -29,6 +29,9 @@ export function countOf(counts, kind) {
   return c ? c.created + c.updated : 0;
 }
 
+/** @param {number} n @param {string} word One of them, e.g. 'season'. */
+export const plural = (n, word) => `${n.toLocaleString()} ${word}${n === 1 ? '' : 's'}`;
+
 /** @param {number} ms */
 export const seconds = (ms) => `${(ms / 1000).toFixed(ms % 1000 === 0 ? 0 : 1)} s`;
 

@@ -9,7 +9,7 @@ import { ApiError } from '../api/client.js';
 import * as rmImportApi from '../api/rmImport.js';
 import PageHeader from '../components/PageHeader.vue';
 import SelectField from '../components/SelectField.vue';
-import { countOf, reasonLabel, seconds, targetOptions } from '../rmImport.js';
+import { countOf, plural, reasonLabel, seconds, targetOptions } from '../rmImport.js';
 import { useClubsStore } from '../stores/clubs.js';
 
 const clubsStore = useClubsStore();
@@ -132,7 +132,7 @@ function cancel() {
       <div v-for="c in preview.preview.clubs" :key="c.rmId" class="club stack">
         <h3>{{ c.name }}</h3>
         <p>
-          {{ c.members.toLocaleString() }} members, {{ c.events }} events
+          {{ c.members.toLocaleString() }} members, {{ plural(c.events, 'event') }}
           <span v-if="c.firstDate">({{ c.firstDate }} to {{ c.lastDate }})</span>,
           {{ c.runs.toLocaleString() }} runs.
         </p>
@@ -166,12 +166,12 @@ function cancel() {
     </form>
 
     <div v-if="done" class="card stack" role="status" data-testid="rm-done">
-      <h2><CircleCheck :size="20" aria-hidden="true" /> Imported</h2>
+      <h2 class="done-title"><CircleCheck :size="20" aria-hidden="true" /> Imported</h2>
       <ul>
         <li v-for="c in done.clubs" :key="c.rmId">
           <RouterLink :to="`/c/${c.shortName}`">{{ c.name }}</RouterLink>{{ c.created ? ' (new club)' : '' }}:
           {{ countOf(c.counts, 'members').toLocaleString() }} members,
-          {{ countOf(c.counts, 'seasons') }} seasons, {{ countOf(c.counts, 'events') }} events,
+          {{ plural(countOf(c.counts, 'seasons'), 'season') }}, {{ plural(countOf(c.counts, 'events'), 'event') }},
           {{ countOf(c.counts, 'participants').toLocaleString() }} entries,
           {{ countOf(c.counts, 'runs').toLocaleString() }} runs.
         </li>
@@ -184,7 +184,8 @@ function cancel() {
 
       <h3>Results compared with RM 2</h3>
       <p data-testid="rm-diff">
-        {{ done.diff.eventsMatching }} of {{ done.diff.events }} events match RM 2 exactly.
+        {{ done.diff.eventsMatching }} of {{ plural(done.diff.events, 'event') }}
+        {{ done.diff.events === 1 ? 'matches' : 'match' }} RM 2 exactly.
         <template v-if="done.diff.changes > 0">
           {{ done.diff.changes.toLocaleString() }} results differ:
         </template>
@@ -260,6 +261,11 @@ function cancel() {
   padding: var(--space-3);
   border-radius: var(--radius-1);
   border: var(--border-width) solid var(--color-warn);
+}
+.done-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 .club {
   padding-top: var(--space-2);

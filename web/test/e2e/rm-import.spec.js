@@ -36,7 +36,7 @@ test('import from RM 2: a wrong file is refused, a backup is previewed, imported
   });
   const preview = page.getByTestId('rm-preview');
   await expect(preview.getByRole('heading', { name: 'Imported Valley Autocross' })).toBeVisible();
-  await expect(preview).toContainText('3 members, 1 events');
+  await expect(preview).toContainText('3 members, 1 event');
   await expect(page.getByTestId('rm-warnings')).toBeVisible();
   await expect(preview.getByLabel('Import Imported Valley Autocross into')).toHaveValue('new');
 
@@ -44,7 +44,7 @@ test('import from RM 2: a wrong file is refused, a backup is previewed, imported
   const done = page.getByTestId('rm-done');
   await expect(done.getByRole('heading', { name: 'Imported' })).toBeVisible({ timeout: 15_000 });
   await expect(done).toContainText('3 members');
-  await expect(page.getByTestId('rm-diff')).toContainText('of 1 events match RM 2 exactly');
+  await expect(page.getByTestId('rm-diff')).toContainText('of 1 event matches RM 2 exactly');
 
   const link = done.getByRole('link', { name: 'Full report (spreadsheet)' });
   const [download] = await Promise.all([page.waitForEvent('download'), link.click()]);
