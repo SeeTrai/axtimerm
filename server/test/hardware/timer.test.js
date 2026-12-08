@@ -205,3 +205,36 @@ test('applyMessage does not change the state it is given', () => {
     state = next;
   }
 });
+
+test('remove start drops one car on course and the splits it reached; later finishes pair right', () => {
+  const { state } = run({ device: 'jacircuits-chrono', splitCount: 1 }, [
+    { kind: 'start', stamp: '000000' },
+    { kind: 'start', stamp: '010000' },
+    { kind: 'split', index: 1, stamp: '015000' }, // car 1
+    { kind: 'start', stamp: '020000' },
+    { kind: 'split', index: 1, stamp: '022000' }, // car 2, which then drives off
+  ]);
+  const removed = applyMessage(state, { kind: 'removeStart', index: 1 });
+  assert.deepEqual(removed.events, []);
+  assert.deepEqual(removed.state.starts, ['000000', '020000']);
+  assert.deepEqual(removed.state.splits, [[15000]]);
+  let s = removed.state;
+  const events = [];
+  for (const message of /** @type {const} */ ([
+    { kind: 'split', index: 1, stamp: '029000' }, // car 3
+    { kind: 'finish', stamp: '040000' },
+    { kind: 'finish', stamp: '050000' },
+  ])) {
+    const result = applyMessage(s, message);
+    s = result.state;
+    events.push(...result.events);
+  }
+  assert.deepEqual(
+    events.filter((e) => e.type === 'finish').map((e) => [e.rawMs, e.splits]),
+    [
+      [40000, [15000]],
+      [30000, [9000]],
+    ],
+  );
+  assert.equal(applyMessage(s, { kind: 'removeStart', index: 0 }).state, s, 'nobody left');
+});

@@ -92,6 +92,35 @@ export function finishRun(state, { runId, ...edit }, { now }) {
 }
 
 /**
+ * A car on course left without finishing (Time Keeper "Left course"): a DNF. Its queued run
+ * finishes with a DNF and no time, and the result says where it was in the queue, which is also
+ * its place among the cars on course: the service takes that start off course so the next finish
+ * pairs with the car behind it. rm had no way to do this: every later finish took the wrong start
+ * until the course was cleared (rm-findings §2).
+ * @param {EventState} state
+ * @param {{ runId: number }} args
+ * @param {{ now: number }} clock
+ * @returns {{ ok: true, state: EventState, runId: number, courseIndex: number } | Refusal}
+ */
+export function leftCourse(state, { runId }, { now }) {
+  const queued = queuedRuns(state.runs);
+  const courseIndex = queued.findIndex((r) => r.id === runId);
+  if (courseIndex === -1) {
+    return state.runs.some((r) => r.id === runId)
+      ? refuse('conflict', 'That run has already finished.')
+      : refuse('not_found', 'That run no longer exists.');
+  }
+  /** @type {QueueRun} */
+  const run = { ...queued[courseIndex], status: 'F', penalty: 'dnf', finishedAt: now };
+  return {
+    ok: true,
+    state: { participants: state.participants, runs: withRun(state.runs, run) },
+    runId,
+    courseIndex,
+  };
+}
+
+/**
  * Edits a finished run only: the quick-change box on the run list, which must never finish a car
  * that is still waiting.
  * @param {EventState} state
@@ -111,11 +140,16 @@ export function quickChange(state, args, clock) {
  * goes back to the front of the queue, so it is the next car again, with its time and splits
  * cleared. Cones and penalty stay, as in rm, because the cone counter may already have called them.
  * Refused when that driver is already queued again, since a driver can be in the queue once.
+ * Runs that left the course (`exclude`, Time Keeper "Left course") are never picked: they never
+ * crossed the finish, so undoing the last finish must not bring one back in place of the car that
+ * did.
  * @param {EventState} state
+ * @param {{ exclude?: readonly number[] }} [args]
  * @returns {{ ok: true, state: EventState, resetRunId: number } | Refusal}
  */
-export function resetFinish(state) {
-  const finished = state.runs.filter((r) => r.status === 'F');
+export function resetFinish(state, { exclude = [] } = {}) {
+  const skip = new Set(exclude);
+  const finished = state.runs.filter((r) => r.status === 'F' && !skip.has(r.id));
   // Not simply the highest run number: a car can finish out of turn (finishRun).
   const last = finished.reduce(
     (/** @type {QueueRun | undefined} */ best, r) =>
