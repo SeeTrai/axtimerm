@@ -4,7 +4,16 @@
      order. One exact number match is queued at once, with Undo. New cars go to the insertion point:
      the start line, after any car, or last in line. -->
 <script setup>
-import { ChevronDown, ChevronUp, CircleHelp, Delete, Trash2, UserRoundPlus } from '@lucide/vue';
+import {
+  ChevronDown,
+  ChevronUp,
+  CircleHelp,
+  Delete,
+  Flag,
+  GripVertical,
+  Trash2,
+  UserRoundPlus,
+} from '@lucide/vue';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import * as eventsApi from '../../api/events.js';
@@ -18,16 +27,18 @@ import {
   matchesFor,
   moveInQueue,
   moveInsertion,
+  moveToIndex,
   QUEUE_MESSAGES,
   textAfterAdd,
 } from '../../carQueuer.js';
 import EmptyState from '../../components/EmptyState.vue';
-import PageHeader from '../../components/PageHeader.vue';
+import RunningClock from '../../components/RunningClock.vue';
 import { EVENTS, useConnectionStatus } from '../../realtime/socket.js';
 import { joinStream } from '../../realtime/stream.js';
 import { useClubsStore } from '../../stores/clubs.js';
 import { useConfirmStore } from '../../stores/confirm.js';
 import { useToastsStore } from '../../stores/toasts.js';
+import { CHRONO_MESSAGES } from '../../timeKeeper.js';
 
 /** @typedef {import('../../carQueuer.js').QueuerEntry} QueuerEntry */
 /** @typedef {import('../../carQueuer.js').QueueItem} QueueItem */
@@ -57,8 +68,15 @@ const letters = ref(false);
 const insertAt = ref(null);
 const busy = ref(false);
 
+/** Starts of the cars on course, oldest first: they are the front of the queue (chrono stream). */
+const onCourse = ref(/** @type {{ at: number }[]} */ ([]));
+/** Server clock minus this device's clock, for the running clocks. */
+const clockOffset = ref(0);
+
 /** @type {(() => void) | null} */
 let leave = null;
+/** @type {(() => void) | null} */
+let leaveChrono = null;
 let lastEntriesLoad = 0;
 /** Whether a fresh driver list is on its way; auto-add waits for it. */
 const refreshing = ref(false);
@@ -117,6 +135,9 @@ async function load() {
   const mine = ++loadCount;
   leave?.();
   leave = null;
+  leaveChrono?.();
+  leaveChrono = null;
+  onCourse.value = [];
   loading.value = true;
   error.value = '';
   event.value = null;
@@ -147,6 +168,18 @@ async function load() {
         error.value =
           code === 'forbidden' ? 'You can’t see this event’s queue.' : 'The live queue stopped.';
       },
+    });
+    leaveChrono = joinStream(got.id, 'chrono', EVENTS.CHRONO_STATE, CHRONO_MESSAGES, {
+      onInit(s) {
+        onCourse.value = s.onCourse;
+        if (typeof s.serverTime === 'number') clockOffset.value = s.serverTime - Date.now();
+      },
+      onMessage(_name, m) {
+        onCourse.value = m.onCourse;
+        if (typeof m.serverTime === 'number') clockOffset.value = m.serverTime - Date.now();
+      },
+      // The queue still works without the clocks.
+      onError() {},
     });
   } catch (err) {
     if (mine === loadCount) error.value = err instanceof Error ? err.message : String(err);
@@ -189,6 +222,8 @@ onBeforeUnmount(() => {
   loadCount++;
   leave?.();
   leave = null;
+  leaveChrono?.();
+  leaveChrono = null;
   window.removeEventListener('keydown', onKey);
   if (eventTimer) clearInterval(eventTimer);
 });
@@ -299,6 +334,55 @@ async function move(item, delta) {
   }
 }
 
+// --- Drag and drop in the queue (UI redesign, step 5) ---------------------------------------
+
+/**
+ * The car being dragged by its grip, and where it would land. Pointer events, so a finger on a
+ * phone or tablet works as well as a mouse; the up and down buttons stay for keyboards.
+ * @type {import('vue').Ref<{ id: number, over: number } | null>}
+ */
+const drag = ref(null);
+/** The queue order when the drag started: sent as the order seen, so a stale move is refused. */
+let dragSeen = /** @type {number[]} */ ([]);
+// A finish or another queuer changing the queue mid-drag would make the drop index point at a
+// different car: drop the drag instead.
+watch(
+  () => queue.value.map((q) => q.id).join(','),
+  () => {
+    drag.value = null;
+  },
+);
+/** @param {PointerEvent} e @param {QueueItem} item @param {number} index */
+function dragStart(e, item, index) {
+  if (e.button > 0) return;
+  e.preventDefault();
+  /** @type {HTMLElement} */ (e.currentTarget).setPointerCapture?.(e.pointerId);
+  dragSeen = queue.value.map((q) => q.id);
+  drag.value = { id: item.id, over: index };
+}
+/** @param {PointerEvent} e */
+function dragMove(e) {
+  if (!drag.value) return;
+  const row = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-queue-index]');
+  if (row instanceof HTMLElement) drag.value.over = Number(row.dataset.queueIndex);
+}
+async function dragEnd() {
+  const d = drag.value;
+  drag.value = null;
+  const current = event.value;
+  if (!d || !current) return;
+  const order = moveToIndex(queue.value, d.id, d.over);
+  if (!order) return;
+  try {
+    await timingApi.queueOrder(current.id, order, dragSeen);
+  } catch (err) {
+    toasts.error(err);
+  }
+}
+function dragCancel() {
+  drag.value = null;
+}
+
 /** @param {string} char */
 function type(char) {
   if (text.value.length < 30) text.value += char;
@@ -341,118 +425,193 @@ const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 </script>
 
 <template>
-  <section class="stack queuer">
-    <p v-if="club && event"><RouterLink :to="`/c/${club.shortName}/events/${event.id}`">← {{ event.name }}</RouterLink></p>
+  <section class="queuer console-fill">
     <p v-if="error" class="alert" role="alert">{{ error }}</p>
     <p v-if="loading" class="muted">Loading…</p>
     <EmptyState v-else-if="!event" title="No event here" text="This event doesn’t exist or was deleted." />
 
     <template v-else>
-      <PageHeader title="Car Queuer">
-        <template #actions>
-          <details class="help">
-            <summary class="icon-btn" aria-label="How to queue cars"><CircleHelp :size="20" aria-hidden="true" /></summary>
-            <p>
-              Queue cars in the order they pull up to the start line, and keep only about three
-              cars queued ahead. Type a number and tap the driver; a number only one driver has is
-              queued at once. Use <strong>abc</strong> to search by name or class.
-            </p>
-          </details>
-        </template>
-      </PageHeader>
-
-      <p class="now" data-testid="queuer-now">
-        Session {{ event.currentSession }}<template v-if="runningGroup">
-          · <span class="dot" :style="{ background: runningGroup.color }" aria-hidden="true" />{{ runningGroup.name }}
-        </template>
-      </p>
+      <div class="cq-toolbar">
+        <h1>Car Queuer</h1>
+        <p class="now" data-testid="queuer-now">
+          Session {{ event.currentSession }}<template v-if="runningGroup">
+            · <span class="dot" :style="{ background: runningGroup.color }" aria-hidden="true" />{{ runningGroup.name }}
+          </template>
+        </p>
+        <span class="on-course" data-testid="cq-on-course"><Flag :size="16" aria-hidden="true" /> {{ onCourse.length }} on course</span>
+        <span class="spacer" />
+        <details class="help">
+          <summary class="icon-btn" aria-label="How to queue cars"><CircleHelp :size="20" aria-hidden="true" /></summary>
+          <p>
+            Queue cars in the order they pull up to the start line, and keep only about three
+            cars queued ahead. Type a number and tap the driver; a number only one driver has is
+            queued at once. Use <strong>abc</strong> to search by name or class. Drag a car by its
+            grip to move it.
+          </p>
+        </details>
+      </div>
 
       <p v-if="status !== 'connected'" class="alert reconnect" role="status">
         Reconnecting… the queue below may be out of date. Cars you add are still saved.
       </p>
 
-      <div class="entry">
-        <output class="typed" :class="{ empty: !text }" data-testid="typed" :aria-label="text ? `Typed ${text}` : 'Nothing typed'">
-          {{ text || (letters ? 'Name or class' : 'Car number') }}
-        </output>
+      <div class="cq-grid">
+        <div class="entry card">
+          <output class="typed" :class="{ empty: !text }" data-testid="typed" :aria-label="text ? `Typed ${text}` : 'Nothing typed'">
+            {{ text || (letters ? 'Name or class' : 'Car number') }}
+          </output>
 
-        <ul class="matches" data-testid="matches" aria-live="polite">
-          <li v-for="m in found.matches" :key="m.id">
-            <button class="match" type="button" :disabled="busy" @click="add(m)">
-              <span class="stripe" :style="{ background: groupOf(m.runGroupId)?.color ?? 'transparent' }" aria-hidden="true" />
-              <strong class="num">{{ m.carNumber }}</strong>
-              <span class="who">
-                {{ m.firstName }} {{ m.lastName }}
-                <span class="muted small">{{ m.className }}<template v-if="carOf(m)"> · {{ carOf(m) }}</template><template v-if="groupOf(m.runGroupId)"> · {{ groupOf(m.runGroupId)?.label || groupOf(m.runGroupId)?.name }}</template></span>
-              </span>
-            </button>
-          </li>
-          <li v-if="text.trim() && found.matches.length === 0" class="muted">
-            {{ found.mode === 'name' && text.trim().length < 2 ? 'Type another letter' : 'No driver waiting with that' }}
-          </li>
-        </ul>
+          <ul class="matches" data-testid="matches" aria-live="polite">
+            <li v-for="m in found.matches" :key="m.id">
+              <button class="match" type="button" :disabled="busy" @click="add(m)">
+                <span class="stripe" :style="{ background: groupOf(m.runGroupId)?.color ?? 'transparent' }" aria-hidden="true" />
+                <strong class="num">{{ m.carNumber }}</strong>
+                <span class="who">
+                  {{ m.firstName }} {{ m.lastName }}
+                  <span class="muted small">{{ m.className }}<template v-if="carOf(m)"> · {{ carOf(m) }}</template><template v-if="groupOf(m.runGroupId)"> · {{ groupOf(m.runGroupId)?.label || groupOf(m.runGroupId)?.name }}</template></span>
+                </span>
+              </button>
+            </li>
+            <li v-if="text.trim() && found.matches.length === 0" class="muted">
+              {{ found.mode === 'name' && text.trim().length < 2 ? 'Type another letter' : 'No driver waiting with that' }}
+            </li>
+          </ul>
 
-        <div class="insert" data-testid="insert-at">
-          <span class="muted small">New cars go</span>
-          <button class="icon-btn" type="button" aria-label="Move insertion point toward the start line" @click="moveInsert(-1)">
-            <ChevronUp :size="20" aria-hidden="true" />
-          </button>
-          <strong aria-live="polite">{{ insertLabel }}</strong>
-          <button class="icon-btn" type="button" aria-label="Move insertion point toward the end" @click="moveInsert(1)">
-            <ChevronDown :size="20" aria-hidden="true" />
-          </button>
-        </div>
-
-        <div v-if="!letters" class="pad digits" data-testid="pad">
-          <button v-for="d in DIGITS" :key="d" class="key" type="button" @click="type(d)">{{ d }}</button>
-          <button class="key mode" type="button" @click="letters = true; text = ''">abc</button>
-          <button class="key" type="button" @click="type('0')">0</button>
-          <button class="key" type="button" aria-label="Delete last" @click="backspace"><Delete :size="24" aria-hidden="true" /></button>
-        </div>
-        <div v-else class="pad letters" data-testid="pad">
-          <button v-for="l in LETTERS" :key="l" class="key" type="button" @click="type(l.toLowerCase())">{{ l }}</button>
-          <button class="key mode" type="button" @click="letters = false; text = ''">123</button>
-          <button class="key" type="button" aria-label="Delete last" @click="backspace"><Delete :size="24" aria-hidden="true" /></button>
-        </div>
-
-        <button class="btn unknown" type="button" :disabled="busy" @click="add(null)">
-          <UserRoundPlus :size="18" aria-hidden="true" /> Unknown car
-        </button>
-      </div>
-
-      <h2>Queue <span class="muted small">({{ queue.length }})</span></h2>
-      <ol class="queue" data-testid="queue">
-        <li v-if="markerAfter === 0" class="marker" aria-hidden="true">New cars go here</li>
-        <template v-for="(item, index) in queue" :key="item.id">
-          <li class="row" :data-car="item.driver.carNumber">
-            <span class="stripe" :style="{ background: groupOf(item.driver.runGroupId)?.color ?? 'transparent' }" aria-hidden="true" />
-            <strong class="num">{{ item.driver.carNumber }}</strong>
-            <span class="who">
-              {{ item.driver.firstName }} {{ item.driver.lastName }}
-              <span class="muted small">{{ item.driver.className }}<template v-if="item.driverRunNumber"> · run {{ item.driverRunNumber }}</template></span>
-            </span>
-            <button class="icon-btn" type="button" :disabled="index === 0" :aria-label="`Move #${item.driver.carNumber} up`" @click="move(item, -1)">
+          <div class="insert" data-testid="insert-at">
+            <span class="muted small">New cars go</span>
+            <button class="icon-btn" type="button" aria-label="Move insertion point toward the start line" @click="moveInsert(-1)">
               <ChevronUp :size="20" aria-hidden="true" />
             </button>
-            <button class="icon-btn" type="button" :disabled="index === queue.length - 1" :aria-label="`Move #${item.driver.carNumber} down`" @click="move(item, 1)">
+            <strong aria-live="polite">{{ insertLabel }}</strong>
+            <button class="icon-btn" type="button" aria-label="Move insertion point toward the end" @click="moveInsert(1)">
               <ChevronDown :size="20" aria-hidden="true" />
             </button>
-            <button class="icon-btn" type="button" :aria-label="`Take #${item.driver.carNumber} out of the queue`" @click="remove(item)">
-              <Trash2 :size="18" aria-hidden="true" />
-            </button>
-          </li>
-          <li v-if="markerAfter === item.id" class="marker" aria-hidden="true">New cars go here</li>
-        </template>
-        <li v-if="markerAfter === -1 && queue.length > 0" class="marker" aria-hidden="true">New cars go here</li>
-      </ol>
-      <p v-if="live && queue.length === 0" class="muted">No cars queued.</p>
+          </div>
+
+          <div v-if="!letters" class="pad digits" data-testid="pad">
+            <button v-for="d in DIGITS" :key="d" class="key" type="button" @click="type(d)">{{ d }}</button>
+            <button class="key mode" type="button" @click="letters = true; text = ''">abc</button>
+            <button class="key" type="button" @click="type('0')">0</button>
+            <button class="key" type="button" aria-label="Delete last" @click="backspace"><Delete :size="24" aria-hidden="true" /></button>
+          </div>
+          <div v-else class="pad letters" data-testid="pad">
+            <button v-for="l in LETTERS" :key="l" class="key" type="button" @click="type(l.toLowerCase())">{{ l }}</button>
+            <button class="key mode" type="button" @click="letters = false; text = ''">123</button>
+            <button class="key" type="button" aria-label="Delete last" @click="backspace"><Delete :size="24" aria-hidden="true" /></button>
+          </div>
+
+          <button class="btn unknown" type="button" :disabled="busy" @click="add(null)">
+            <UserRoundPlus :size="18" aria-hidden="true" /> Unknown car
+          </button>
+        </div>
+
+        <section class="queue-panel card" aria-labelledby="cq-queue-heading">
+          <h2 id="cq-queue-heading">Queue <span class="muted small">({{ queue.length }})</span></h2>
+          <ol class="queue" data-testid="queue" @pointermove="dragMove" @pointerup="dragEnd" @pointercancel="dragCancel">
+            <li v-if="markerAfter === 0" class="marker" aria-hidden="true">New cars go here</li>
+            <template v-for="(item, index) in queue" :key="item.id">
+              <li
+                class="row"
+                :class="{ 'on-course-row': index < onCourse.length, next: index === onCourse.length, dragging: drag?.id === item.id, 'drop-here': drag && drag.over === index && drag.id !== item.id }"
+                :data-car="item.driver.carNumber"
+                :data-queue-index="index"
+              >
+                <span
+                  class="grip"
+                  role="img"
+                  :aria-label="`Drag #${item.driver.carNumber} to reorder`"
+                  @pointerdown="dragStart($event, item, index)"
+                ><GripVertical :size="18" aria-hidden="true" /></span>
+                <span class="stripe" :style="{ background: groupOf(item.driver.runGroupId)?.color ?? 'transparent' }" aria-hidden="true" />
+                <strong class="num">{{ item.driver.carNumber }}</strong>
+                <span class="who">
+                  {{ item.driver.firstName }} {{ item.driver.lastName }}
+                  <span class="muted small">
+                    <template v-if="index < onCourse.length">On course <RunningClock :start="onCourse[index]" :offset="clockOffset" /> · </template>
+                    <template v-else-if="index === onCourse.length"><strong class="next-tag">Next</strong> · </template>{{ item.driver.className }}<template v-if="item.driverRunNumber"> · run {{ item.driverRunNumber }}</template>
+                  </span>
+                </span>
+                <span class="moves">
+                <button class="icon-btn" type="button" :disabled="index === 0" :aria-label="`Move #${item.driver.carNumber} up`" @click="move(item, -1)">
+                  <ChevronUp :size="20" aria-hidden="true" />
+                </button>
+                <button class="icon-btn" type="button" :disabled="index === queue.length - 1" :aria-label="`Move #${item.driver.carNumber} down`" @click="move(item, 1)">
+                  <ChevronDown :size="20" aria-hidden="true" />
+                </button>
+                </span>
+                <button class="icon-btn" type="button" :aria-label="`Take #${item.driver.carNumber} out of the queue`" @click="remove(item)">
+                  <Trash2 :size="18" aria-hidden="true" />
+                </button>
+              </li>
+              <li v-if="markerAfter === item.id" class="marker" aria-hidden="true">New cars go here</li>
+            </template>
+            <li v-if="markerAfter === -1 && queue.length > 0" class="marker" aria-hidden="true">New cars go here</li>
+          </ol>
+          <p v-if="live && queue.length === 0" class="muted">No cars queued.</p>
+        </section>
+      </div>
     </template>
   </section>
 </template>
 
 <style scoped>
+/* A phone: one column, the number pad first and the queue under it. From 40rem the console
+   fills the window: the pad on the left, the queue on the right scrolling inside its panel. */
 .queuer {
-  max-width: 40rem;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.cq-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+.cq-toolbar h1 {
+  font-size: var(--font-size-4);
+}
+.spacer {
+  flex: 1;
+}
+.on-course {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  font-weight: 600;
+}
+.cq-grid {
+  display: grid;
+  gap: var(--space-3);
+}
+.queue-panel {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+}
+.queue-panel h2 {
+  font-size: var(--font-size-3);
+}
+@media (min-width: 40rem) {
+  .queuer {
+    flex: 1;
+    min-height: 0;
+  }
+  .cq-grid {
+    flex: 1;
+    grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr);
+    align-items: stretch;
+    min-height: 0;
+  }
+  .entry {
+    overflow-y: auto;
+  }
+  .queue {
+    overflow-y: auto;
+    min-height: 0;
+  }
 }
 .now {
   display: flex;
@@ -480,8 +639,10 @@ const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
   max-width: 24rem;
 }
 .entry {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: var(--space-2);
+  min-height: 0;
 }
 .typed {
   display: block;
@@ -582,11 +743,57 @@ const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
   justify-self: start;
 }
 .queue {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: var(--space-1);
   padding: 0;
   margin: 0;
   list-style: none;
+}
+.row {
+  flex: none;
+}
+.row.on-course-row {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+.row.next {
+  border-color: var(--color-text-muted);
+}
+.next-tag {
+  color: var(--color-text);
+}
+.row.dragging {
+  opacity: 0.6;
+}
+.row.drop-here {
+  box-shadow: 0 calc(var(--border-width) * -3) 0 var(--color-accent);
+}
+.moves {
+  display: flex;
+  flex: none;
+}
+/* A narrow queue (half a laptop, a phone): the move buttons stack, so names keep their room. */
+@container (max-width: 26rem) {
+  .moves {
+    flex-direction: column;
+  }
+  .moves .icon-btn {
+    min-height: calc(var(--tap-target) * 0.8);
+  }
+}
+.who {
+  overflow-wrap: anywhere;
+}
+.grip {
+  display: grid;
+  flex: none;
+  place-items: center;
+  align-self: stretch;
+  width: var(--space-5);
+  color: var(--color-text-muted);
+  cursor: grab;
+  touch-action: none;
 }
 .marker {
   padding: 0 var(--space-2);

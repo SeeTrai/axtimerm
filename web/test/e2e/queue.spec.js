@@ -121,6 +121,40 @@ test('car queuer: a volunteer queues cars by number, name and keyboard, and fixe
   await q.getByRole('button', { name: 'Unknown car' }).click();
   await expect(queue.locator('li.row')).toHaveCount(4);
 
+  // Nothing on course yet, so the first car is next.
+  await expect(queue.locator('li.row').first()).toContainText('Next');
+  await expect(q.getByTestId('cq-on-course')).toContainText('0 on course');
+
+  // Drag the second car by its grip to the front (a finger on a phone works the same). Not the
+  // last one: the "queued" toast can sit over the bottom of the list.
+  const lastRow = queue.locator('li.row').nth(1);
+  const lastCar = await lastRow.getAttribute('data-car');
+  const grip = lastRow.getByRole('img', { name: /^Drag #.* to reorder$/ });
+  const from = await grip.boundingBox();
+  const to = await queue.locator('li.row').first().boundingBox();
+  if (!from || !to) throw new Error('no boxes');
+  await q.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await q.mouse.down();
+  await q.mouse.move(to.x + 30, to.y + to.height / 2, { steps: 8 });
+  await q.mouse.up();
+  await expect(queue.locator('li.row').first()).toHaveAttribute('data-car', lastCar ?? '');
+
+  // From half a laptop up the console fits the window; only its panels scroll.
+  if (!phone) {
+    for (const size of [
+      { width: 720, height: 900 },
+      { width: 1024, height: 768 },
+      { width: 820, height: 1180 },
+    ]) {
+      await q.setViewportSize(size);
+      const overflow = await q.evaluate(() => ({
+        down: document.documentElement.scrollHeight - document.documentElement.clientHeight,
+        across: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      }));
+      expect(overflow, `${size.width}×${size.height}`).toEqual({ down: 0, across: 0 });
+    }
+  }
+
   // The PIN opens only what its role may do.
   await q.goto(`${base}/check-in`);
   await expect(q.getByRole('heading', { name: 'Not allowed' })).toBeVisible();
