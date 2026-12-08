@@ -137,6 +137,7 @@ test('season: points by position, rm methods mapped, duplicate classes dropped',
       { ...cls, name: 'SS' },
       { ...cls, name: 'ss' },
     ],
+    paxClasses: [],
     classPoints: [
       { position: 2, points: 9 },
       { position: 1, points: 10 },
@@ -244,4 +245,54 @@ test('club short names become URL slugs', () => {
   assert.equal(slugOf('', 'Sample Valley Autocross Club of the West'), 'sample-valley-autocr');
   assert.equal(slugOf('Café Racers!', ''), 'cafe-racers');
   assert.equal(slugOf('?', '!'), 'club');
+});
+
+test("a PAX class that names rm's group, not a class, becomes a class of its own", () => {
+  const cls = {
+    index: 0.85,
+    category: '',
+    description: '',
+    isLadies: false,
+    isStock: false,
+    include: true,
+  };
+  const plan = mapSeason({
+    id: 's',
+    clubId: 'c',
+    year: 2015,
+    conePenalty: 1,
+    totalEvents: 0,
+    classMaxEvents: 0,
+    paxMaxEvents: 0,
+    eventsToQualify: 0,
+    classPointsCalcMethod: 'default',
+    timeCalcMethod: 'default',
+    minClassPoints: 0,
+    minPaxPoints: 0,
+    classes: [
+      { ...cls, name: 'STR', paxClass: 'Street' },
+      { ...cls, name: 'STU', paxClass: 'street' },
+      { ...cls, name: 'SS', paxClass: '' },
+    ],
+    paxClasses: [
+      {
+        name: 'Street',
+        description: 'Street tires',
+        category: 'S',
+        isLadies: false,
+        isStock: true,
+      },
+    ],
+    classPoints: [],
+    paxPoints: [],
+  });
+  assert.deepEqual(
+    plan.classes.map((c) => [c.name, c.paxClass, c.paxIndexE4, c.description]),
+    [
+      ['STR', 'Street', 8500, ''],
+      ['STU', 'street', 8500, ''],
+      ['SS', '', 8500, ''],
+      ['Street', '', 10000, 'Street tires'],
+    ],
+  );
 });

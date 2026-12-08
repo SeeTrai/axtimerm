@@ -27,6 +27,11 @@ export const RM_BACKUP_FILES = /** @type {const} */ ([
 
 /** Files every backup must have. users.json and times.json may be missing in hand-made copies. */
 const REQUIRED = ['versions.json', 'clubs.json', 'events.json', 'participants.json', 'runs.json'];
+/**
+ * Files whose loss costs no results: a damaged one is left out with a warning. Any other damaged
+ * file refuses the backup, since members and seasons carry what results and standings rest on.
+ */
+const OPTIONAL = ['users.json', 'times.json'];
 
 /**
  * @typedef {object} RmCar
@@ -83,6 +88,9 @@ const REQUIRED = ['versions.json', 'clubs.json', 'events.json', 'participants.js
  * @property {number} minClassPoints
  * @property {number} minPaxPoints
  * @property {RmClass[]} classes
+ * @property {{ name: string, description: string, category: string, isLadies: boolean, isStock: boolean }[]} paxClasses
+ *   rm's PAX class definitions. RM 3 keeps only the grouping name on each class
+ *   (`season_classes.pax_class`), so these are read for the report, not stored.
  * @property {{ position: number, points: number }[]} classPoints
  * @property {{ position: number, points: number }[]} paxPoints
  */
@@ -629,7 +637,18 @@ export function splitDocuments(name, text, warnings) {
     try {
       const parsed = JSON.parse(body);
       if (!Array.isArray(parsed)) throw new Error('not an array');
-      return { ok: true, docs: parsed.filter((d) => obj(d) === d) };
+      /** @type {Record<string, any>[]} */
+      const docs = [];
+      parsed.forEach((d, i) => {
+        if (obj(d) === d) docs.push(d);
+        else
+          warnings.add(
+            'bad_line',
+            'Records that are not valid JSON objects were skipped.',
+            `${name}[${i}]`,
+          );
+      });
+      return { ok: true, docs };
     } catch {
       return { ok: false, problem: `${name} is not valid JSON.` };
     }
@@ -645,7 +664,11 @@ export function splitDocuments(name, text, warnings) {
       if (obj(doc) === doc) docs.push(doc);
       else throw new Error('not an object');
     } catch {
-      warnings.add('bad_line', 'Lines that are not valid JSON were skipped.', `${name}:${i + 1}`);
+      warnings.add(
+        'bad_line',
+        'Records that are not valid JSON objects were skipped.',
+        `${name}:${i + 1}`,
+      );
     }
   }
   if (docs.length === 0 && lines.some((l) => l.trim() !== '')) {
@@ -769,7 +792,13 @@ export function readRmBackup(files) {
       continue;
     }
     const split = splitDocuments(`${name}.json`, text, warnings);
-    if ('problem' in split) return { ok: false, problem: split.problem };
+    if ('problem' in split) {
+      if (!OPTIONAL.includes(`${name}.json`)) return { ok: false, problem: split.problem };
+      // A damaged optional file costs only its own records; the event history can still come in.
+      warnings.add('damaged_file', 'Files that could not be read were left out.', `${name}.json`);
+      raw[name] = [];
+      continue;
+    }
     checkFields(name, split.docs, warnings);
     raw[name] = split.docs;
   }
@@ -816,6 +845,19 @@ export function readRmBackup(files) {
       classes: arr(doc.classes)
         .map(readClass)
         .filter((c) => c.name !== ''),
+      paxClasses: arr(doc.paxClasses)
+        .map((x) => {
+          // rm 2.1 stored bare names; later versions an object per PAX class.
+          const o = typeof x === 'string' ? { name: x } : obj(x);
+          return {
+            name: str(o.name),
+            description: str(o.description),
+            category: str(o.category),
+            isLadies: bool(o.isLadies),
+            isStock: bool(o.isStock),
+          };
+        })
+        .filter((x) => x.name !== ''),
       classPoints: readPoints(doc.classPoints),
       paxPoints: readPoints(doc.paxPoints),
     });
@@ -898,6 +940,7 @@ export function readRmBackup(files) {
     });
   }
   const memberIds = new Set(members.map((m) => m.id));
+  const memberClubs = new Map(members.map((m) => [m.id, m.clubId]));
   /** @type {Map<string, number>} */
   const sameName = new Map();
   for (const m of members) {
@@ -963,6 +1006,7 @@ export function readRmBackup(files) {
     });
   }
   const eventIds = new Set(events.map((e) => e.id));
+  const eventClubs = new Map(events.map((e) => [e.id, e.clubId]));
   for (const e of events) {
     if (!seasons.some((s) => s.clubId === e.clubId && s.year === e.season)) {
       warnings.add(
@@ -988,6 +1032,15 @@ export function readRmBackup(files) {
     const driver = obj(doc.driver);
     // Before database version 1.0.1 the member id lived only in driver.id (rm lib/dbupgrade.js).
     let memberId = mongoId(doc.memberId) ?? mongoId(driver.id);
+    const eventClub = eventClubs.get(eventId);
+    if (memberId && memberIds.has(memberId) && memberClubs.get(memberId) !== eventClub) {
+      warnings.add(
+        'member_other_club',
+        "Entries linked to another club's member were kept without a member link.",
+        id,
+      );
+      memberId = null;
+    }
     if (memberId && !memberIds.has(memberId)) {
       warnings.add(
         'missing_member',
@@ -1098,7 +1151,8 @@ export function readRmBackup(files) {
       stored: { totalTime: num(doc.totalTime), paxTime: num(doc.paxTime) },
     });
   }
-  const runIds = new Set(runs.map((r) => r.id));
+  /** @type {Map<string, string>} run id → event id */
+  const runEvents = new Map(runs.map((r) => [r.id, r.eventId]));
 
   /** @type {RmTime[]} */
   const times = [];
@@ -1117,13 +1171,23 @@ export function readRmBackup(files) {
       warnings.add('time_no_timestamp', 'Timer times without a timestamp were skipped.', id);
       continue;
     }
-    const runId = mongoId(doc.runId);
+    let runId = mongoId(doc.runId);
+    if (runId && runEvents.get(runId) !== eventId) {
+      if (runEvents.has(runId)) {
+        warnings.add(
+          'time_other_event',
+          "Timer times linked to another event's run were kept without the link.",
+          id,
+        );
+      }
+      runId = null;
+    }
     times.push({
       id,
       eventId,
       time: Math.max(0, num(doc.time)),
       at,
-      runId: runId && runIds.has(runId) ? runId : null,
+      runId,
     });
   }
 

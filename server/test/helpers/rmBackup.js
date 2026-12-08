@@ -24,7 +24,7 @@ import { strToU8, zipSync } from 'fflate';
 export function rmBackupBuilder() {
   let counter = 0;
   /** A 24-hex id like Mongo's, unique within the backup. */
-  const oid = () => (++counter).toString(16).padStart(24, 'a0');
+  const oid = () => `a0b1c2d3${(++counter).toString(16).padStart(16, '0')}`;
 
   /** @type {RmBackupDocs} */
   const docs = {

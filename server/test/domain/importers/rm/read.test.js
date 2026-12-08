@@ -204,3 +204,59 @@ test('rm event dates: month first with / or -, ISO, then dateInt', () => {
     assert.equal(parseRmDate(date, dateInt), expected, String(date));
   }
 });
+
+test('non-object records in an array file are counted, not silently dropped', () => {
+  const files = rmBackupFiles(aSmallRmBackup().docs);
+  const members = JSON.parse(String(files['members.json']));
+  files['members.json'] = JSON.stringify([null, 42, [], ...members]);
+  const result = readRmBackup(files);
+  assert.ok(result.ok);
+  assert.equal(result.report.counts.members, 3);
+  const w = result.report.warnings.find((x) => x.code === 'bad_line');
+  assert.deepEqual(w && [w.count, w.examples], [
+    3,
+    ['members.json[0]', 'members.json[1]', 'members.json[2]'],
+  ]);
+});
+
+test('a damaged optional file is left out with a warning; the rest still reads', () => {
+  const files = rmBackupFiles(aSmallRmBackup().docs);
+  const result = readRmBackup({ ...files, 'users.json': '[{"_id": ', 'times.json': '[1, 2' });
+  assert.ok(result.ok);
+  assert.equal(result.report.counts.users, 0);
+  assert.equal(result.report.counts.times, 0);
+  assert.equal(result.report.counts.runs, 4);
+  const w = result.report.warnings.find((x) => x.code === 'damaged_file');
+  assert.deepEqual(w?.examples, ['users.json', 'times.json']);
+});
+
+test('PAX class definitions are kept on the season', () => {
+  const b = aSmallRmBackup();
+  b.docs.seasons[0].paxClasses = [
+    { name: 'Street', description: 'Street tires', category: 'S', isLadies: false, isStock: true },
+    'Prepared',
+  ];
+  const { model } = read(b);
+  assert.deepEqual(model.seasons[0].paxClasses, [
+    { name: 'Street', description: 'Street tires', category: 'S', isLadies: false, isStock: true },
+    { name: 'Prepared', description: '', category: '', isLadies: false, isStock: false },
+  ]);
+});
+
+test("links across clubs or events are cut: another club's member, another event's run", () => {
+  const b = aSmallRmBackup();
+  const other = b.club({ name: 'Other Club', shortName: 'OC' });
+  const stranger = b.member(other);
+  const event = b.docs.events[0];
+  const p = b.participant(event, stranger);
+  const otherEvent = b.event(other);
+  const otherDriver = b.participant(otherEvent, b.member(other));
+  const otherRun = b.run(otherDriver);
+  b.time(event, { runId: otherRun._id });
+
+  const { model, report } = read(b);
+  assert.equal(model.participants.find((x) => x.id === p._id)?.memberId, null);
+  assert.equal(codes(report).member_other_club, 1);
+  assert.equal(codes(report).time_other_event, 1);
+  assert.equal(model.times.filter((t) => t.runId === otherRun._id).length, 0);
+});

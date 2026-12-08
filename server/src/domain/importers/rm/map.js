@@ -129,7 +129,7 @@ export function mapSeason(season) {
       // rm's tie rule (phase 7, migration 009) keeps the standings clubs already published.
       standingsTieRule: /** @type {'rm'} */ ('rm'),
     },
-    classes: uniqueClasses(season.classes.map(mapClass)),
+    classes: withGroupClasses(uniqueClasses(season.classes.map(mapClass)), season.paxClasses),
     points: {
       class: pointsList(season.classPoints),
       pax: pointsList(season.paxPoints),
@@ -165,6 +165,38 @@ export function uniqueClasses(classes) {
 }
 
 /**
+ * RM 3 needs a class's PAX class to be a class in the same list (domain/classes/validate.js);
+ * rm let it name an entry of `season.paxClasses` instead. Each such group becomes a class of its
+ * own, described by rm's definition when there is one, with index 1.000 (nobody drives in it;
+ * it only names the group).
+ * @param {import('../../classes/validate.js').ClassDef[]} classes
+ * @param {import('./read.js').RmSeason['paxClasses']} groups
+ */
+export function withGroupClasses(classes, groups) {
+  const names = new Set(classes.map((c) => c.name.toUpperCase()));
+  /** @type {import('../../classes/validate.js').ClassDef[]} */
+  const added = [];
+  for (const c of classes) {
+    const key = c.paxClass.toUpperCase();
+    if (c.paxClass === '' || names.has(key)) continue;
+    names.add(key);
+    const def = groups.find((g) => g.name.toUpperCase() === key);
+    added.push({
+      name: c.paxClass,
+      paxClass: '',
+      paxIndexE4: 10000,
+      category: def?.category ?? '',
+      description: def?.description ?? '',
+      isLadies: def?.isLadies ?? false,
+      isStock: def?.isStock ?? false,
+      isFun: false,
+      includeInPoints: true,
+    });
+  }
+  return [...classes, ...added];
+}
+
+/**
  * The classes a season with no settings in the backup gets: the ones its drivers ran in, as each
  * driver's copy of the class described them.
  * @param {number} year
@@ -179,7 +211,10 @@ export function seasonFromEvents(year, driverClasses, conePenalty) {
       timeCalcMethod: /** @type {'best'} */ ('best'),
       standingsTieRule: /** @type {'rm'} */ ('rm'),
     },
-    classes: uniqueClasses(driverClasses.map(mapClass)).sort((a, b) => (a.name < b.name ? -1 : 1)),
+    classes: withGroupClasses(
+      uniqueClasses(driverClasses.map(mapClass)).sort((a, b) => (a.name < b.name ? -1 : 1)),
+      [],
+    ),
     points: { class: [], pax: [] },
     unsupportedTimeCalc: null,
   };

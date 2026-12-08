@@ -53,6 +53,8 @@ Findings from one club's backup (rm 2.3.6, dbVersion 1.0.2, 2014–2015, 681 mem
 - An entry whose member was deleted is **kept** without a member link (the plan said skip): its runs and results are part of the event rm showed. Runs, entries and times whose event or driver is missing are skipped.
 - Event dates are read as rm's form stored them (`7/11/2015`, `7-11-2015`, `07-11-2015`, month first), or ISO, else from `dateInt`.
 - Entries from before database version 1.0.1 take the member id from `driver.id` (rm `lib/dbupgrade.js`), and a full-name-only driver is split at the last space.
+- Links are checked within their club and event: an entry linked to another club's member keeps no member link, and a timer time linked to another event's run keeps no run link (warnings `member_other_club`, `time_other_event`). Non-object records in array files are counted as `bad_line`. A damaged `users.json` or `times.json` is left out with a warning; any other damaged file refuses the backup.
+- `seasons[].paxClasses` are kept in the model. RM 3 requires a class's PAX class to be a class in the same list, so the mapper (P9.2) adds each group that only rm's `paxClasses` named as a class with index 1.000 and rm's description.
 - Tests use synthetic backups from `server/test/helpers/rmBackup.js` (invented names, rm 2.3.6 field shapes) instead of `dummydata.json`, which is not a backup.
 - Checked on the 5 real backups on Chris's machine (2.1.0 to 2.3.6, all dbVersion 1.0.2): each reads in under 130 ms. One copy has a truncated `events.json` (edited by hand after the backup); the reader skips the broken line and reports the entries, runs and times left without their event, so the import screen must make that warning prominent.
 
