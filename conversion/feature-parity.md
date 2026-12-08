@@ -50,6 +50,7 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 | TK-17 | New registrations appear in the add-driver list live | P3.3 `reg` stream, P4B.5 | Done |
 | TK-18 | Every change audited with role | P4B.2 | Partial: every timing operation writes an audit entry with its actor (P4B.2); the API passes the user or worker role in P4B.3 |
 | TK-19 | Keyboard shortcuts | P4B.5 | Changed: in the edit dialog, c / C cone ±1, d DNF, o off, r rerun, n none, Enter saves; rm had none on this screen |
+| TK-20 | A car on course drives off without finishing | P5 (after P5.5) | New: **Left course** on each car on course gives it a DNF and takes its start off course in the timing service and the timer (rm had none; Chris chose this 2026-12-07) |
 
 ## Car Queuer (`carqueuer3.jade`, `carqueuer3.js`; older `carqueuer`, `carqueuer2`)
 | ID | Feature | RM 3 | Status |
@@ -238,7 +239,7 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 | HW-03 | TLink Direct (start, finish, battery, integrity, error codes, duplicate-start skip) | `lib/hardwareEvents.js` | P5.2, P5.3 | Done against derived data (P5.1); real capture pending |
 | HW-04 | Hardware page: enable, interface, COM port list, splits, restart | `system/hardware.jade`, `settings.jade` | P5.5 | Done (adds live log, replay, recordings; splits come from the live event) |
 | HW-05 | Reset start, reset finish, full reset | `/api/hardware/reset*` | P5.5 | Done (Hardware page) |
-| HW-06 | RA6X80 scoreboard output | `lib/hardwareEvents.js` | P5.6 | Planned (optional) |
+| HW-06 | RA6X80 scoreboard output | `lib/hardwareEvents.js` | P5.6 | Skipped (Chris, 2026-12-07); can come back if a club needs it |
 | HW-07 | Debug interface type | `settings.jade` | P5.4 | Done, changed: replay `.axtcap` files |
 | HW-08 | Raw hardware log | `_hardwareRawLog.txt` | P5.4 | Done, changed: rotating captures in the data folder |
 
