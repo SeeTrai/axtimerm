@@ -88,13 +88,18 @@ test('a backup holds a manifest, the database and the uploads, with checksums', 
 test('a backup taken while another connection is writing holds only committed data', (t) => {
   const { db, dataDir, service, clubs } = setup(t);
   clubs.create({ name: 'Committed', shortName: 'done' });
+  // Closed here, not in t.after: after hooks run in the order they were added, so the temp
+  // folder would be deleted while this connection still holds the file (EPERM on Windows).
   const other = openDatabase(db.path);
-  t.after(() => other.close());
-  other.exec('BEGIN IMMEDIATE');
-  clubsRepo(other).create({ name: 'Half way', shortName: 'half' });
-
-  const item = service.create('manual');
-  other.exec('COMMIT');
+  let item;
+  try {
+    other.exec('BEGIN IMMEDIATE');
+    clubsRepo(other).create({ name: 'Half way', shortName: 'half' });
+    item = service.create('manual');
+    other.exec('COMMIT');
+  } finally {
+    other.close();
+  }
 
   const read = readBackup(fileIn(dataDir, item.name));
   assert.ok(read.ok);
@@ -105,14 +110,17 @@ test('a backup taken while another connection is writing holds only committed da
   const copy = path.join(tempDir(t), 'copy.db');
   writeFileSync(copy, read.files['axtime.db']);
   const opened = openDatabase(copy);
-  t.after(() => opened.close());
-  assert.equal(opened.raw.prepare('PRAGMA integrity_check').get()?.integrity_check, 'ok');
-  assert.deepEqual(
-    clubsRepo(opened)
-      .list()
-      .map((c) => c.shortName),
-    ['done'],
-  );
+  try {
+    assert.equal(opened.raw.prepare('PRAGMA integrity_check').get()?.integrity_check, 'ok');
+    assert.deepEqual(
+      clubsRepo(opened)
+        .list()
+        .map((c) => c.shortName),
+      ['done'],
+    );
+  } finally {
+    opened.close();
+  }
 });
 
 test('restore round trip: data and uploads come back, the old state is kept as a backup', async (t) => {
