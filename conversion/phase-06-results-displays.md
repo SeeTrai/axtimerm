@@ -69,6 +69,8 @@ Web manifest (icons ported from rm's `public/*-icon-*.png` set, or regenerated),
 - Field test checklist (`conversion/field-test.md`): equipment, fallback plan (rm on a second laptop), what to record (raw hardware capture, server log, any issues).
 - Tag `3.0.0-beta.1` after a successful real event.
 
+*As built (so far):* `npm run demo` (`scripts/demo.js`) adds a "Demo Autocross Club" (`/c/demo`) with a finished two-heat event of 60 made-up drivers and 240 runs through the real timing service, from the pure, seeded generator in `server/src/domain/demo.js` (invented names, cars and times; the same seed gives the same event). **Changed from the plan:** it's an npm script, since the `axtime` command arrives with packaging (Phase 8), and it generates rm's dummydata *shape* rather than copying the file; it needs the setup wizard done (the app shows only the wizard until there's an admin). `conversion/field-test.md` is the field test checklist. The load test is its own PR (#65, `scripts/bench-load*.js`, `docs/load-test.md`). Still open: running a real event and tagging the beta (Chris).
+
 ---
 
 ## Done when

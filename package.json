@@ -15,6 +15,7 @@
   "scripts": {
     "dev": "node scripts/dev.js",
     "build": "npm run build --workspace web",
+    "demo": "node scripts/demo.js",
     "start": "node server/src/index.js",
     "test": "node --test \"server/test/**/*.test.js\"",
     "test:e2e": "npm run test:e2e --workspace web",

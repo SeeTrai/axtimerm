@@ -14,6 +14,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - End-to-end tests also run from the repository root (`npx playwright test event-day`), as editor test runners such as Cursor's do: a root `playwright.config.js` re-exports `web/playwright.config.js`, whose paths are now absolute.
 
 ### Added
+- Demo data (P6.8): `npm run demo` adds a demo club with a finished event of 60 made-up drivers, for screenshots, training and trying the app. A field test checklist for the first real events is in `conversion/field-test.md`.
 - Installable app and offline results (P6.7): a web manifest and service worker keep the app opening on weak or lost Wi-Fi, the last results seen are kept on the device and shown at once (with the reconnecting banner) until the connection is back, and the results page offers Install where the browser supports it.
 - Results exports and printable results (P6.6): a results CSV in rm's columns (overall, class or PAX order, optional separate penalty column), an all-runs CSV for scoring audits and a self-contained HTML results page, under `/api/v1/events/:id/export.csv`, `runs.csv` and `export.html` (need `results.publish`); a printable results page at `/c/:club/events/:id/results/print` with the export links. Columns in `docs/exports.md`.
 - Event leaderboard (P6.5), public at `/c/:club/events/:id/leaderboard`: the class and PAX points this event earns, live as times come in. Course map viewer at `/course-map`: images zoom in steps, PDFs show inline; events now report `courseMapIsPdf`.

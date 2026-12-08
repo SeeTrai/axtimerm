@@ -70,6 +70,7 @@ web/test/e2e/  Playwright
 | Everything CI runs | `npm run check` |
 | Build web app | `npm run build` |
 | Offline check of the build | `node scripts/check-offline.js` |
+| Add a demo club with a finished event (after the setup wizard) | `npm run demo` |
 | Dependency licenses / SPDX headers (both part of `check`) | `npm run check:licenses` / `npm run check:spdx` |
 | Styles use design tokens only (part of `check`) | `npm run check:tokens` |
 
