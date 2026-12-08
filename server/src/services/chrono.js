@@ -46,6 +46,15 @@ export function createChrono({ db }) {
       return id;
     },
 
+    /**
+     * The runs that left the course (Time Keeper "Left course"), so reset finish skips them.
+     * @param {number} eventId
+     * @returns {number[]}
+     */
+    leftCourseRunIds(eventId) {
+      return timerEvents.leftCourseRunIds(eventId);
+    },
+
     /** Drops the cached state so the next `get` rebuilds it (after a rolled-back transaction). */
     /** @param {number} eventId */
     forget(eventId) {

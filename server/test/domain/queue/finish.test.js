@@ -185,3 +185,10 @@ test('leftCourse refuses a finished run and an unknown one', () => {
   assert.equal(/** @type {any} */ (leftCourse(event(), { runId: 11 }, clock)).code, 'conflict');
   assert.equal(/** @type {any} */ (leftCourse(event(), { runId: 99 }, clock)).code, 'not_found');
 });
+
+test('resetFinish skips runs that left the course', () => {
+  const state = ok(leftCourse(event(), { runId: 12 }, { now: 100_000 })).state;
+  const r = ok(resetFinish(state, { exclude: [12] }));
+  assert.equal(r.resetRunId, 11);
+  assert.equal(/** @type {any} */ (resetFinish(state, { exclude: [11, 12] })).code, 'conflict');
+});

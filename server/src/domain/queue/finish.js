@@ -140,11 +140,16 @@ export function quickChange(state, args, clock) {
  * goes back to the front of the queue, so it is the next car again, with its time and splits
  * cleared. Cones and penalty stay, as in rm, because the cone counter may already have called them.
  * Refused when that driver is already queued again, since a driver can be in the queue once.
+ * Runs that left the course (`exclude`, Time Keeper "Left course") are never picked: they never
+ * crossed the finish, so undoing the last finish must not bring one back in place of the car that
+ * did.
  * @param {EventState} state
+ * @param {{ exclude?: readonly number[] }} [args]
  * @returns {{ ok: true, state: EventState, resetRunId: number } | Refusal}
  */
-export function resetFinish(state) {
-  const finished = state.runs.filter((r) => r.status === 'F');
+export function resetFinish(state, { exclude = [] } = {}) {
+  const skip = new Set(exclude);
+  const finished = state.runs.filter((r) => r.status === 'F' && !skip.has(r.id));
   // Not simply the highest run number: a car can finish out of turn (finishRun).
   const last = finished.reduce(
     (/** @type {QueueRun | undefined} */ best, r) =>

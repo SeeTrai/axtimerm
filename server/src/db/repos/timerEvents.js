@@ -72,6 +72,21 @@ export function timerEventsRepo(db) {
     },
 
     /**
+     * The runs taken off course by `remove_start` (Time Keeper "Left course"), at any time.
+     * @param {number} eventId
+     * @returns {number[]}
+     */
+    leftCourseRunIds(eventId) {
+      return db
+        .prepare(
+          `SELECT run_id FROM timer_events
+           WHERE event_id = ? AND kind = 'remove_start' AND run_id IS NOT NULL`,
+        )
+        .all(eventId)
+        .map((row) => Number(row.run_id));
+    },
+
+    /**
      * Timer events since the last `clear` (the chrono service's on-course state is rebuilt from
      * these after a restart).
      * @param {number} eventId

@@ -498,3 +498,38 @@ test('reset start and clear tell the course listeners, with who sent them', (t) 
     { eventId: event.id, kind: 'clear', countBefore: 1, source: 'hardware' },
   ]);
 });
+
+test('reset finish after a car left the course undoes the real finish, not the DNF', (t) => {
+  const { db, event, ids, timing, who, tick, ok } = setup(t);
+  ok(timing.apply(event.id, 'queueAdd', { carNumber: '1', session: 1 }, who));
+  ok(timing.apply(event.id, 'queueAdd', { carNumber: '2', session: 1 }, who));
+  ok(timing.start(event.id, { source: 'manual', actor: 'starter' })); // car 1 at 0
+  tick(10_000);
+  ok(timing.start(event.id, { source: 'manual', actor: 'starter' })); // car 2 at 10 s
+  tick(35_000);
+  ok(timing.apply(event.id, 'finishNext', {}, { ...who, source: 'manual' })); // car 1: 45 s
+  tick(5_000);
+  const carTwo = runsRepo(db)
+    .listByEvent(event.id)
+    .find((r) => r.participantId === ids.bea);
+  ok(timing.apply(event.id, 'leftCourse', { runId: carTwo?.id }, who));
+  // Someone tripped the finish after all: undo car 1's finish, not car 2's DNF.
+  const reset = ok(timing.apply(event.id, 'resetFinish', {}, who));
+  const carOne = runsRepo(db)
+    .listByEvent(event.id)
+    .find((r) => r.participantId === ids.ada);
+  assert.equal(reset.resetRunId, carOne?.id);
+  assert.equal(carOne?.status, 'Q');
+  assert.equal(timing.snapshots.chrono(event.id).onCourse.length, 1);
+  tick(5_000);
+  ok(timing.apply(event.id, 'finishNext', {}, { ...who, source: 'manual' }));
+  assert.deepEqual(
+    runsRepo(db)
+      .listByEvent(event.id)
+      .map((r) => [r.participantId, r.status, r.penalty, r.rawMs]),
+    [
+      [ids.ada, 'F', '', 55_000],
+      [ids.bea, 'F', 'dnf', 0],
+    ],
+  );
+});

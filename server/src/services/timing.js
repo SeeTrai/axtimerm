@@ -79,7 +79,7 @@ const OPERATIONS = {
   leftCourse: queue.leftCourse,
   quickChange: queue.quickChange,
   setCones: (s, a) => queue.setCones(s, a),
-  resetFinish: (s) => queue.resetFinish(s),
+  resetFinish: (s, a) => queue.resetFinish(s, a),
   deleteRunKeepTimes: (s, a) => queue.deleteRunKeepTimes(s, a),
   changeTimeMoveUp: queue.changeTimeMoveUp,
   swapDriver: (s, a) => queue.swapDriver(s, a),
@@ -344,6 +344,8 @@ export function createTimingService({ db, hub, clock = Date.now }) {
 
     // A finish with no time from the timer takes it from the oldest car on course.
     let opArgs = args;
+    // Reset finish undoes a real finish, never a car that left the course.
+    if (name === 'resetFinish') opArgs = { ...args, exclude: chrono.leftCourseRunIds(eventId) };
     if (name === 'finishNext' && args.rawMs === undefined) {
       const start = chrono.get(eventId).onCourse[0];
       if (!start) return { refusal: refuse('validation', 'No time given and no car on course.') };
