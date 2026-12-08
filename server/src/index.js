@@ -142,9 +142,13 @@ export async function startServer({
   // Only when listening on every address: otherwise axtime.local would point phones at a server
   // that isn't listening for them.
   const allInterfaces = config.host === '0.0.0.0' || config.host === '::';
-  const mdnsActive = mdns && allInterfaces && config.mdnsName !== '';
-  /** @type {string | null} */
-  let mdnsUrl = null;
+  const mdnsWanted = mdns && allInterfaces && config.mdnsName !== '';
+  /** @type {import('./mdns.js').MdnsResponder | null} */
+  let responder = null;
+  // Published only while something answers for the name, so pages and the log never offer a
+  // name that doesn't work.
+  const currentMdnsUrl = () =>
+    responder?.active() ? `http://${config.mdnsName}.local:${address.port}` : null;
   const app = createApp({
     log,
     hub,
@@ -155,7 +159,7 @@ export async function startServer({
     getDbInfo: () => ({ path: dbPath, schemaVersion }),
     db: openDb,
     getLanUrls: () => lanUrls(config.host, address.port),
-    getMdnsUrl: () => mdnsUrl,
+    getMdnsUrl: () => currentMdnsUrl(),
     uploadsDir: path.join(config.dataDir, 'uploads'),
     backups,
   });
@@ -175,13 +179,12 @@ export async function startServer({
     throw err;
   }
   const address = /** @type {import('node:net').AddressInfo} */ (server.address());
-  mdnsUrl = mdnsActive ? `http://${config.mdnsName}.local:${address.port}` : null;
 
   // Hardware connects last in the boot order (after listening): the app works without it, so a
   // timer problem only shows up on the Hardware page and in the log.
   await hardware.start();
 
-  const stopMdns = mdnsActive ? await startMdns({ name: config.mdnsName, log }) : () => {};
+  responder = mdnsWanted ? await startMdns({ name: config.mdnsName, log }) : null;
 
   let stopping;
   async function stop() {
@@ -190,7 +193,7 @@ export async function startServer({
       clearInterval(purge);
       clearTimeout(firstDaily);
       clearInterval(hourly);
-      stopMdns();
+      responder?.stop();
       await hardware.stop();
       const closed = once(server, 'close');
       // Closes every socket.io connection, then the HTTP server.
@@ -217,7 +220,7 @@ export async function startServer({
     server,
     io,
     port: address.port,
-    mdnsUrl,
+    mdnsUrl: currentMdnsUrl(),
     stop,
   };
 }
