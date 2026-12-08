@@ -648,7 +648,7 @@ async function remove(entry) {
 }
 .entries th,
 .entries td {
-  padding: var(--space-1) var(--space-2);
+  padding: var(--space-1);
   border-bottom: var(--border-width) solid var(--color-border-subtle);
   text-align: left;
   white-space: nowrap;
@@ -674,7 +674,9 @@ async function remove(entry) {
   display: block;
 }
 .entries .driver {
-  min-width: 14rem;
+  /* Narrow enough that every column fits a portrait tablet (768 px) in the larger-type themes;
+     long names and cars wrap instead. */
+  min-width: 9rem;
   white-space: normal;
 }
 .entries input[type='checkbox'] {

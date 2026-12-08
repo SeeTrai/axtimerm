@@ -149,8 +149,19 @@ test('register drivers, edit them inline, and see changes live on a second scree
   await expect(other.locator('tr[data-car="7"]')).toHaveCount(0);
   await other.close();
 
-  // On a laptop the register panel sits beside the entries, and the page fits the window.
+  // On a portrait tablet every column fits without scrolling sideways, in the larger-type theme
+  // too; on a laptop the register panel sits beside the entries, and the page fits the window.
   if (!phone) {
+    const scroller = page.getByTestId('entries').locator('xpath=..');
+    const overflow = () => scroller.evaluate((el) => el.scrollWidth - el.clientWidth);
+    await page.setViewportSize({ width: 768, height: 1024 });
+    expect(await overflow()).toBeLessThanOrEqual(0);
+    await page.evaluate(() => localStorage.setItem('axt-theme', 'sun'));
+    await page.reload();
+    await expect(page.getByTestId('entries')).toBeVisible();
+    expect(await overflow()).toBeLessThanOrEqual(0);
+    await page.evaluate(() => localStorage.removeItem('axt-theme'));
+    await page.reload();
     await page.setViewportSize({ width: 1280, height: 800 });
     const find = await page.getByRole('region', { name: 'Register a driver' }).boundingBox();
     const list = await page.getByTestId('entries').boundingBox();
