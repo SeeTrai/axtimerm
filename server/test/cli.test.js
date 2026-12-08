@@ -64,6 +64,10 @@ test('--version, --help and unknown commands', async () => {
   assert.equal((await run(['--nope'])).code, 2);
   assert.equal((await run(['reset-password'])).code, 2);
   assert.equal((await run(['start', 'now'])).code, 2);
+  // A mistaken path must not run against the default data folder.
+  assert.equal((await run(['demo', '/other/install'])).code, 2);
+  assert.equal((await run(['doctor', 'extra'])).code, 2);
+  assert.equal((await run(['reset-password', 'chief', '--owner', '--club', 'home'])).code, 2);
 });
 
 test('reset-password gives a temporary password, signs the user out and audits it', async (t) => {
@@ -129,6 +133,33 @@ test('reset-password asks for --club when two clubs share a username', async (t)
     { hashParams: TEST_HASH_PARAMS },
   );
   assert.match(bad.message, /no club with the short name "gone"/);
+});
+
+test('reset-password --owner picks the install owner when a club user has the same name', async (t) => {
+  const dir = tempDir(t);
+  /** @type {number} */
+  let ownerId = 0;
+  withDb(dir, (db) => {
+    ownerId = aUser(db, { clubId: null, username: 'chief', role: 'owner' }).id;
+    aUser(db, { clubId: aClub(db, { shortName: 'home' }).id, username: 'chief' });
+  });
+  const both = await resetPassword(
+    { dataDir: dir, username: 'chief' },
+    { hashParams: TEST_HASH_PARAMS },
+  );
+  assert.equal(both.ok, false);
+  assert.match(both.message, /\(\(owner\), home\)\. .*--owner/);
+  const owner = await resetPassword(
+    { dataDir: dir, username: 'chief', owner: true },
+    { hashParams: TEST_HASH_PARAMS },
+  );
+  assert.equal(owner.ok, true);
+  withDb(dir, (db) => assert.equal(usersRepo(db).getById(ownerId)?.mustChangePassword, true));
+  const noOwner = await resetPassword(
+    { dataDir: dir, username: 'nobody', owner: true },
+    { hashParams: TEST_HASH_PARAMS },
+  );
+  assert.match(noOwner.message, /no owner "nobody"/);
 });
 
 test('demo needs the setup wizard, then adds a club once', async (t) => {

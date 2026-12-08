@@ -35,7 +35,9 @@ function sh(cmd, args) {
 async function health() {
   try {
     const res = await fetch(HEALTH, { signal: AbortSignal.timeout(2000) });
-    return res.ok ? /** @type {{ version: string, build: unknown }} */ (await res.json()) : null;
+    return res.ok
+      ? /** @type {{ version: string, build: unknown, uptimeSec: number }} */ (await res.json())
+      : null;
   } catch {
     return null;
   }
@@ -50,6 +52,23 @@ async function waitFor(up, seconds) {
     await new Promise((r) => setTimeout(r, 500));
   }
   throw new Error(`The service did not ${up ? 'answer' : 'stop'} within ${seconds} s`);
+}
+
+/**
+ * Waits for a server that started after `since`: the killed one can't answer that, so this
+ * works even when the restart is too quick for a poll to see the outage (the Windows task's
+ * minute trigger can fire right away).
+ * @param {number} since Epoch ms of the kill.
+ * @param {number} seconds
+ */
+async function waitForReplacement(since, seconds) {
+  while (Date.now() - since < seconds * 1000) {
+    const h = await health();
+    // uptimeSec is rounded down, so allow one second.
+    if (h && h.uptimeSec * 1000 <= Date.now() - since + 1000) return { ms: Date.now() - since, h };
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  throw new Error(`No new server answered within ${seconds} s of the kill`);
 }
 
 function kill() {
@@ -70,10 +89,12 @@ try {
     console.log(`OK  axtime user groups: ${groups}`);
   }
 
+  // Long enough that the first server's uptime can't be mistaken for a fresh one.
+  await new Promise((r) => setTimeout(r, 3000));
+  const killedAt = Date.now();
   kill();
-  await waitFor(false, 15);
   // systemd waits 5 s, launchd up to 10 s, the Windows task's every-minute trigger up to 60 s.
-  const back = await waitFor(true, win ? 150 : 45);
+  const back = await waitForReplacement(killedAt, win ? 150 : 45);
   console.log(`OK  restarted ${back.ms} ms after being killed`);
 } catch (err) {
   failed = true;
