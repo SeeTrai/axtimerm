@@ -24,6 +24,8 @@ export function useAllRuns(eventId, { onError, onSync } = {}) {
   /** @type {import('vue').Ref<ListRun[]>} */
   const runs = ref([]);
   const loading = ref(false);
+  /** Whether the whole list has been read once for this event (not just the recent runs). */
+  const complete = ref(false);
   /** @type {(() => void) | null} */
   let leave = null;
   /** @type {{ touched: Set<number> } | null} */
@@ -60,6 +62,7 @@ export function useAllRuns(eventId, { onError, onSync } = {}) {
           kept,
         )
       );
+      complete.value = true;
     } catch (err) {
       if (reading === read) onError?.(err instanceof Error ? err.message : String(err));
     } finally {
@@ -77,6 +80,7 @@ export function useAllRuns(eventId, { onError, onSync } = {}) {
       leave = null;
       reading = null;
       runs.value = [];
+      complete.value = false;
       if (id === null) return;
       leave = joinStream(id, 'runs', EVENTS.RUNS_INIT, RUNS_MESSAGES, {
         onInit: (s) => {
@@ -106,5 +110,5 @@ export function useAllRuns(eventId, { onError, onSync } = {}) {
     reading = null;
   });
 
-  return { runs, loading };
+  return { runs, loading, complete };
 }

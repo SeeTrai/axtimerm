@@ -103,21 +103,26 @@ export function resultsHtml({
 
   // Class results with every run.
   out.push('<h2>Class results</h2>');
-  let group = '';
+  // null matches no key: a placeholder driver with no class has the group key ''.
+  /** @type {string | null} */
+  let group = null;
   let open = false;
+  // A group ranks on PAX time when anyone in it runs on PAX, so every Best in it is a PAX time,
+  // including a driver entered straight into the class that others share as their PAX class.
+  let pax = false;
   for (const p of boardOrder(list, 'class')) {
     const key = classGroupOf(p);
     if (key !== group) {
       if (open) out.push('</tbody></table>');
       group = key;
       open = true;
-      const pax = list.some((x) => classGroupOf(x) === key && x.paxClass !== '');
+      pax = list.some((x) => classGroupOf(x) === key && x.paxClass !== '');
       out.push(
         `<h3>${escapeHtml(key)}${pax ? ' <span class="muted">(PAX times)</span>' : ''}</h3><table><thead><tr><th class="num">Place</th><th>Car</th><th>Driver</th><th>Runs</th><th class="num">Best</th><th class="num">Diff</th><th class="num">Diff prev.</th></tr></thead><tbody>`,
       );
     }
     const own = runsByEntry.get(p.id) ?? [];
-    const best = p.paxClass ? p.bestPaxMs : p.bestMs;
+    const best = pax ? p.bestPaxMs : p.bestMs;
     // The best run is the first clean run with the best raw + cones total.
     const bestRun = own.find((r) => !r.penalty && r.totalMs === p.bestMs && p.bestMs > 0);
     const runCells = own

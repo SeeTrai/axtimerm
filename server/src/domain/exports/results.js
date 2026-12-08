@@ -176,6 +176,8 @@ export function resultsCsvRows({ entries, runs, memberNumbers, board, penaltyCol
       if (separate) row.push(r.rawMs > 0 ? seconds(r.rawMs) : '', penaltyText(r));
       else row.push(combinedRun(r));
     }
+    // Every row has every column, so strict CSV readers take the file.
+    while (row.length < header.length) row.push('');
     return row;
   });
   return [header, ...rows];
@@ -213,7 +215,8 @@ export function allRunsCsvRows({ entries, runs }) {
     const p = byId.get(r.participantId);
     const row = [
       String(r.runNumber),
-      r.driverRunNumber > 0 ? String(r.driverRunNumber) : '',
+      // A rerun shares its number with the run that replaces it; only that one shows it.
+      r.penalty !== 'rerun' && r.driverRunNumber > 0 ? String(r.driverRunNumber) : '',
       String(r.session),
       p?.carNumber ?? '',
       p?.firstName ?? '',

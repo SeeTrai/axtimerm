@@ -29,7 +29,9 @@ import { useAuthStore } from '../../stores/auth.js';
 const auth = useAuthStore();
 const { club, event, eventId, loading, error, showError } = useEventPage();
 const { items, stats, loaded } = useEventResults(eventId, { onError: showError });
-const { runs } = useAllRuns(eventId, { onError: showError });
+const { runs, complete } = useAllRuns(eventId, { onError: showError });
+/** The sheet and the Print button wait for the results and every run (not just the recent ones). */
+const ready = computed(() => loaded.value && complete.value);
 
 const groups = computed(() => classGroups(items.value));
 const pax = computed(() => paxOrder(items.value).filter((p) => p.rankPax > 0));
@@ -60,7 +62,7 @@ const print = () => window.print();
           <h1>{{ event.name }}</h1>
           <p class="muted">{{ [club?.name, event.date, event.locationName].filter(Boolean).join(' · ') }}</p>
         </div>
-        <button class="btn btn-primary no-print" type="button" @click="print"><Printer :size="18" aria-hidden="true" /> Print</button>
+        <button class="btn btn-primary no-print" type="button" :disabled="!ready" @click="print"><Printer :size="18" aria-hidden="true" /> Print</button>
       </div>
 
       <section v-if="canExport && urls" class="card no-print stack" aria-labelledby="exports-title" data-testid="exports">
@@ -76,7 +78,7 @@ const print = () => window.print();
         </ul>
       </section>
 
-      <p v-if="!loaded" class="muted">Loading results…</p>
+      <p v-if="!ready" class="muted">Loading results…</p>
       <template v-else>
         <ul v-if="cards.length > 0" class="ttod" data-testid="print-ttod">
           <li v-for="c in cards" :key="c.key"><strong>{{ c.label }}:</strong> #{{ c.driver?.carNumber }} {{ c.driver ? who(c.driver) : '' }} {{ c.text }}</li>
