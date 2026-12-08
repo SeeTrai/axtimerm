@@ -124,3 +124,19 @@ export const exportUrls = (id) => ({
   runsCsv: `/api/v1/events/${id}/runs.csv`,
   html: `/api/v1/events/${id}/export.html`,
 });
+
+/**
+ * A member's season place as of an event (phase-07 P7.3).
+ * @typedef {object} SeasonRank
+ * @property {number} participantId
+ * @property {string} classKey
+ * @property {number | null} classRank
+ * @property {number} classTotalE3
+ * @property {number | null} paxRank
+ * @property {number} paxTotalE3
+ * @property {boolean} classQualified
+ * @property {boolean} paxQualified
+ */
+
+/** @param {number} id @returns {Promise<{ seasonId: number, items: SeasonRank[] }>} */
+export const getSeasonRanks = (id) => get(`/events/${id}/season-ranks`);

@@ -31,6 +31,8 @@ const props = defineProps({
   /** Where a run opens (its detail page with splits and cones by station), or null for no link. */
   /** @type {import('vue').PropType<((run: import('../results.js').ResultRun) => string) | null>} */
   runHref: { type: Function, default: null },
+  /** The driver's season place (P7.3), shown with the runs; '' for none. */
+  seasonText: { type: String, default: '' },
 });
 const emit = defineEmits(['toggle', 'star']);
 
@@ -75,6 +77,7 @@ const who = computed(() => `#${props.driver.carNumber} ${props.driver.firstName}
         <TimeCell v-else :run="r" :best="r.id === best" />
       </li>
       <li v-if="runs.length === 0" class="muted small">No runs yet.</li>
+      <li v-if="seasonText" class="small season" data-testid="season-rank">{{ seasonText }}</li>
     </ol>
   </li>
 </template>
@@ -148,5 +151,8 @@ const who = computed(() => `#${props.driver.carNumber} ${props.driver.firstName}
 }
 .run-link {
   color: inherit;
+}
+.runs .season {
+  flex-basis: 100%;
 }
 </style>

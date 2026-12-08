@@ -47,6 +47,13 @@ export const createSeason = (clubId, body) => post(`/clubs/${clubId}/seasons`, b
 /** @param {number} id @param {Partial<Season>} changes @returns {Promise<{ season: Season }>} */
 export const updateSeason = (id, changes) => patch(`/seasons/${id}`, changes);
 
+/**
+ * Rescores every event of the season and recounts member totals (P7.2).
+ * @param {number} id
+ * @returns {Promise<{ events: number, members: number }>}
+ */
+export const recalcSeason = (id) => post(`/seasons/${id}/recalc`, {});
+
 /** @param {number} id */
 export const deleteSeason = (id) => del(`/seasons/${id}`);
 
@@ -64,3 +71,59 @@ export const replacePointsTables = (id, tables) => put(`/seasons/${id}/points-ta
 
 /** @returns {Promise<{ items: ClassPreset[] }>} */
 export const listClassPresets = () => get('/class-presets');
+
+/**
+ * One entry on a season board (phase-07 P7.3).
+ * @typedef {object} StandingsEntry
+ * @property {number} memberId
+ * @property {string} name
+ * @property {string} classKey Class group on the class board, '' on the PAX board.
+ * @property {Record<string, number>} perEventE3 Points × 1000 by event id.
+ * @property {number[]} droppedEventIds
+ * @property {number} totalE3
+ * @property {number} totalWithDropsE3
+ * @property {number} eventCount
+ * @property {boolean} qualified
+ * @property {number} rank
+ * @property {number | null} priorRank
+ * @property {number | null} rankChange Positive moved up.
+ */
+
+/** @typedef {{ id: number, date: string, name: string }} StandingsEvent */
+
+/**
+ * @typedef {object} StandingsBoard
+ * @property {Pick<Season, 'id' | 'clubId' | 'year' | 'classMaxEvents' | 'paxMaxEvents' | 'eventsToQualify' | 'standingsTieRule'>} season
+ * @property {'class' | 'pax'} board
+ * @property {number | null} asOf
+ * @property {StandingsEvent[]} events Counting events up to `asOf`, in season order.
+ * @property {StandingsEntry[]} entries In board order.
+ */
+
+/**
+ * @param {number} id
+ * @param {{ board?: 'class' | 'pax', asOf?: number | null }} [options]
+ * @returns {Promise<StandingsBoard>}
+ */
+export function getStandings(id, { board = 'class', asOf = null } = {}) {
+  const query = new URLSearchParams({ board });
+  if (asOf !== null) query.set('asOf', String(asOf));
+  return get(`/seasons/${id}/standings?${query}`);
+}
+
+/**
+ * Where the standings CSV downloads from (a plain link: the browser saves the file).
+ * @param {number} id
+ * @param {'class' | 'pax'} board
+ * @param {number | null} [asOf]
+ */
+export const standingsCsvUrl = (id, board, asOf = null) =>
+  `/api/v1/seasons/${id}/standings.csv?board=${board}${asOf === null ? '' : `&asOf=${asOf}`}`;
+
+/**
+ * @param {number} memberId
+ * @param {number} seasonId
+ * @returns {Promise<{ member: { id: number, name: string }, events: StandingsEvent[], class: StandingsEntry[], pax: StandingsEntry | null }>}
+ */
+export const getMemberSeasonSummary = (memberId, seasonId) =>
+  get(`/members/${memberId}/season-summary?seasonId=${seasonId}`);

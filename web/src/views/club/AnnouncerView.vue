@@ -27,9 +27,11 @@ import TimeCell from '../../components/TimeCell.vue';
 import TtodCard from '../../components/TtodCard.vue';
 import { useAllRuns } from '../../composables/useAllRuns.js';
 import { useEventResults } from '../../composables/useEventResults.js';
+import { useSeasonRanks } from '../../composables/useSeasonRanks.js';
 import { EVENTS, useConnectionStatus } from '../../realtime/socket.js';
 import { joinStream } from '../../realtime/stream.js';
 import { bestRunId, bestText, classGroups, runsByDriver, statCards } from '../../results.js';
+import { seasonRankText } from '../../standings.js';
 import { useClubsStore } from '../../stores/clubs.js';
 import { CHRONO_MESSAGES } from '../../timeKeeper.js';
 
@@ -53,6 +55,7 @@ const showError = (code) => {
 };
 const { items: results, stats } = useEventResults(eventId, { onError: showError });
 const { runs } = useAllRuns(eventId, { onError: showError });
+const { ranks: seasonRanks, refresh: refreshSeasonRanks } = useSeasonRanks(eventId);
 const { status } = useConnectionStatus();
 
 /** @type {import('vue').Ref<QueueItem[]>} */
@@ -122,7 +125,10 @@ const openRows = ref(new Set());
 function toggleRow(id) {
   const next = new Set(openRows.value);
   if (next.has(id)) next.delete(id);
-  else next.add(id);
+  else {
+    next.add(id);
+    refreshSeasonRanks();
+  }
   openRows.value = next;
 }
 
@@ -133,6 +139,10 @@ const shown = computed(() => results.value.find((p) => p.id === shownId.value) ?
 const shownRuns = computed(
   () => /** @type {AnnouncedRun[]} */ (driverRuns.value.get(shownId.value ?? -1) ?? []),
 );
+const shownSeason = computed(() => seasonRankText(seasonRanks.value.get(shownId.value ?? -1)));
+watch(shownId, (id) => {
+  if (id !== null) refreshSeasonRanks();
+});
 const shownBest = computed(() => (shown.value ? bestRunId(shownRuns.value, shown.value.bestMs) : null));
 const dialogOpen = computed({
   get: () => shownId.value !== null,
@@ -259,6 +269,7 @@ watch(() => route.params.id, load);
           :open="openRows"
           :can-star="false"
           :label="`${shownGroup.label} standings`"
+          :season-ranks="seasonRanks"
           @toggle="toggleRow"
         />
         <div class="form-actions">
@@ -281,7 +292,7 @@ watch(() => route.params.id, load);
               <span v-if="!r.penalty && r.rankClass" class="muted small"> · P{{ r.rankClass }} in class after it</span>
             </li>
           </ol>
-          <p class="muted small">Season standings come with the championship screens.</p>
+          <p v-if="shownSeason" data-testid="announcer-season">{{ shownSeason }}</p>
           <div class="form-actions">
             <button class="btn" type="button" @click="dialogOpen = false">Close</button>
           </div>

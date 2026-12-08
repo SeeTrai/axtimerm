@@ -56,3 +56,23 @@ Every finished run in run order, for checking the scoring by hand. New in RM 3.
 `GET /api/v1/events/:id/export.html`
 
 One self-contained page, with inline CSS, no scripts and no links, to email or upload to a club website. It replaces rm's "post results to AXti.me Cloud" until the online results service returns (Phase 10). It holds only what's on a public results sheet: no member numbers or contact details. Contents: event name, club, date and location; top times of the day; class results with every run (best run underlined), best, gap to first and to the driver ahead; PAX; overall; and when it was generated.
+
+## Season standings CSV
+
+`GET /api/v1/seasons/:id/standings.csv?board=class|pax&asOf=<eventId>`
+
+One season board (phase-07 P7.3; replaces rm's leaderboard export), from the **CSV** button on the season standings page (`/c/<club>/seasons/<year>/standings`). Public, like the page: names, classes and points only. `board` defaults to `class`; `asOf` gives the standings as they were after that event. Same file rules as above. Points are plain numbers without trailing zeros (`10`, `97.5`, `987.654`). The file is named `<club>-<year>-<board>-standings.csv`.
+
+| Column | Contents |
+|---|---|
+| Class | Class group (class board only) |
+| Rank | Place in the class group or on the PAX board |
+| Prior rank | Place after the previous counting event; empty for a driver new this event |
+| Driver | Name at the driver's latest event on the board |
+| Events | Counting events attended |
+| Qualified | `yes` or `no` (fewer events than the season's events to qualify) |
+| Total with drops | Points from the best N events (the season's maximum); this is what ranks |
+| Total | Points from every event |
+| `<date> <event name>` … | One column per counting event: the points earned there, empty if missed |
+| Dropped | The events left out of the total with drops, `; `-separated |
+

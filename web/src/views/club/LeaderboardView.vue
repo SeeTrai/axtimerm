@@ -2,11 +2,12 @@
 <!--
   Event leaderboard (phase 6, P6.5; the event half of rm's event_leaderboard). Public. The class
   and PAX points this event earned, live as times come in, from the season's points tables.
-  Season totals with drops and previous ranks come with the championship screens (Phase 7).
+  The season standings as of this event are one link away (P7.3).
 -->
 <script setup>
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import * as seasonsApi from '../../api/seasons.js';
 import EmptyState from '../../components/EmptyState.vue';
 import PageHeader from '../../components/PageHeader.vue';
 import { useEventPage } from '../../composables/useEventPage.js';
@@ -34,6 +35,28 @@ const board = computed({
 const classes = computed(() => classBoards(items.value));
 const pax = computed(() => paxBoard(items.value));
 const tablesSet = computed(() => pointsAreSet(items.value));
+// The season's year, for the link to its standings as of this event.
+/** @type {import('vue').Ref<number | null>} */
+const seasonYear = ref(null);
+watch(
+  event,
+  async (e) => {
+    seasonYear.value = null;
+    if (!e) return;
+    try {
+      const { items } = await seasonsApi.listSeasons(e.clubId);
+      if (event.value?.id === e.id) seasonYear.value = items.find((s) => s.id === e.seasonId)?.year ?? null;
+    } catch {
+      // Without the year the page just leaves the link out.
+    }
+  },
+  { immediate: true },
+);
+const standingsHref = computed(() =>
+  club.value && event.value && seasonYear.value
+    ? `/c/${club.value.shortName}/seasons/${seasonYear.value}/standings?asOf=${event.value.id}${board.value === 'pax' ? '&board=pax' : ''}`
+    : null,
+);
 /** @param {{ carNumber: string, firstName: string, lastName: string }} d */
 const who = (d) => `#${d.carNumber} ${d.firstName} ${d.lastName}`;
 </script>
@@ -115,7 +138,7 @@ const who = (d) => `#${d.carNumber} ${d.firstName} ${d.lastName}`;
           <p v-if="pax.length === 0" class="muted">No PAX places yet.</p>
         </template>
       </div>
-      <p class="muted small">Season standings, with drops and each driver’s previous place, come with the championship screens.</p>
+      <p v-if="standingsHref"><RouterLink :to="standingsHref" data-testid="season-standings-link">Season standings as of this event</RouterLink></p>
     </template>
   </section>
 </template>

@@ -49,12 +49,21 @@
 
 **UI:** season leaderboard page (class board grouped by class, PAX board), with per-event columns that scroll horizontally on phones, drops shown struck through, and rank change arrows. Printable version. The driver page from Phase 6 and the announcer view gain "season rank" and points.
 
+*As built:*
+- Both standings reads take `asOf=<eventId>` (an event of the season): the standings as they were after it, which is rm's "pick an event" and the event leaderboard's "as of this event". An event that doesn't count cuts the season at its date. The JSON names the counting events (id, date, name) for the column headings. The routes live in `api/standings.js`.
+- `GET /api/v1/events/:id/season-ranks` (public, added): every member entry's class and PAX season place and total as of that event. The results page's driver rows and the announcer's driver and class dialogs fetch it when a driver opens (at most every 30 s), not on every finish.
+- The page is `/c/:club/seasons/:year/standings` (public), linked from the club home page (which loses its "Coming in Phase 7" card), the event leaderboard and the admin season page. The printable version is the same page: Print hides the controls and lets the event columns run full width, so there is no second route.
+- The CSV has a Dropped column naming the dropped events, so every per-event cell stays a number (docs/exports.md).
+- The admin season page gets a Standings card with **Recalculate standings** (the P7.2 route) and a link to the page.
+- The page reads the board again every minute while it is in view (and when it comes back into view), so totals follow scoring and recalculations; a failed board load clears the table instead of leaving the previous board under the new selection.
+- No cache: one standings read is a few ms; a Pi measurement during a live event is still to do (Done when, second box).
+
 ---
 
 ## Done when
 - [x] A past season's standings match rm's (golden test), with differences documented.
 - [ ] Standings update automatically after events and stay fast during a live event on a Pi.
-- [ ] Feature inventory rows for leaderboards and recalc ticked.
+- [x] Feature inventory rows for leaderboards and recalc ticked.
 
 ## Open questions
 1. Should "events to qualify" exclude drivers from ranking, or just mark them?

@@ -151,6 +151,12 @@ export const routes = [
     meta: { layout: 'public', title: 'Event leaderboard' },
   },
   {
+    path: '/c/:clubShort/seasons/:year(\\d{4})/standings',
+    name: 'season-standings',
+    component: () => import('./views/club/SeasonStandingsView.vue'),
+    meta: { layout: 'public', title: 'Season standings' },
+  },
+  {
     path: '/c/:clubShort/events/:id(\\d+)/course-map',
     name: 'event-course-map',
     component: () => import('./views/club/CourseMapView.vue'),
