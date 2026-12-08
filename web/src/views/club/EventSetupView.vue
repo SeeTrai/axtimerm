@@ -145,8 +145,9 @@ async function chooseMap(e) {
   }
   busy.value = true;
   try {
-    const { hasCourseMap } = (await eventsApi.uploadCourseMap(current.id, file)).event;
-    if (event.value) event.value = { ...event.value, hasCourseMap };
+    const { hasCourseMap, courseMapIsPdf } = (await eventsApi.uploadCourseMap(current.id, file))
+      .event;
+    if (event.value) event.value = { ...event.value, hasCourseMap, courseMapIsPdf };
     toasts.success('Course map saved');
   } catch (err) {
     mapError.value =
@@ -168,7 +169,7 @@ async function removeMap() {
   if (!ok) return;
   try {
     await eventsApi.deleteCourseMap(current.id);
-    if (event.value) event.value = { ...event.value, hasCourseMap: false };
+    if (event.value) event.value = { ...event.value, hasCourseMap: false, courseMapIsPdf: false };
     toasts.success('Course map removed');
   } catch (err) {
     toasts.error(err);
