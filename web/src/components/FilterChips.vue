@@ -54,7 +54,8 @@ const model = defineModel({ type: String, required: true });
 .chip[aria-pressed='true'] {
   background: var(--color-surface);
   color: var(--color-text);
-  outline: var(--border-width) solid var(--color-border);
+  /* A shadow, not an outline, so the global focus ring still shows on the selected chip. */
+  box-shadow: 0 0 0 var(--border-width) var(--color-border);
 }
 .n {
   font-variant-numeric: tabular-nums;
