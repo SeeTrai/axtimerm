@@ -130,16 +130,21 @@ test('the doctor changes nothing: no data folder, config file, WAL switch or mig
   );
   assert.match(byLabel(checks).Database.detail, /^schema 0 /);
   assert.deepEqual(readdirSync(dir), [DB_FILE_NAME]);
+  // Closed here, not in t.after: after hooks run in the order added, so the temp folder would
+  // be deleted first while this connection still holds the file (EPERM on Windows).
   const after = new DatabaseSync(file, { readOnly: true });
-  t.after(() => after.close());
-  assert.equal(after.prepare('PRAGMA journal_mode').get()?.journal_mode, 'delete');
-  assert.deepEqual(
-    after
-      .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
-      .all()
-      .map((r) => r.name),
-    ['note'],
-  );
+  try {
+    assert.equal(after.prepare('PRAGMA journal_mode').get()?.journal_mode, 'delete');
+    assert.deepEqual(
+      after
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
+        .all()
+        .map((r) => r.name),
+      ['note'],
+    );
+  } finally {
+    after.close();
+  }
 });
 
 test('a loopback bind gives phones no address and says how to fix it', async (t) => {
