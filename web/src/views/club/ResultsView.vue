@@ -383,7 +383,8 @@ watch(() => route.params.id, load);
 }
 /* A laptop or TV: the results take the width and the top times sit in a column beside them. */
 @media (min-width: 75rem) {
-  .res-grid {
+  /* Only with top times to show: before the first timed run the results keep the whole width. */
+  .res-grid:has(.res-side) {
     grid-template-columns: minmax(0, 1fr) minmax(16rem, 20rem);
   }
   .res-side {
