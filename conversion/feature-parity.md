@@ -220,7 +220,7 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 | CA-21 | Class presets: SCCA 2012/2013 (± ladies), PCA GGR 2013 | `club_season.jade` | P2.2 | Changed: current SCCA national classes |
 | CA-22 | AXware class import (`class.def`) | `classimport_axware.jade` | P2.3 | On hold (Chris, 2026-12-06) |
 | CA-23 | Class and index points tables | `club_season.jade` | P2.1, P2.2 | PR #18, #19 |
-| CA-24 | Season leaderboards "as of" an event; recalc | `club_leaderboard.jade`, `club_leaderboardrecalc.jade` | P7.2, P7.3 | Planned |
+| CA-24 | Season leaderboards "as of" an event; recalc | `club_leaderboard.jade`, `club_leaderboardrecalc.jade` | P7.2, P7.3 | Partly done (P7.2: season recalculation; standings pages in P7.3) |
 | CA-25 | Import past event from CSV | `club_importeventcsv.jade` | P9.5 | Planned (only if needed) |
 | CA-26 | Import past event from AXware `.rgg` | `club_importaxwareevent.jade` | P9.5 | Planned (only if needed); note it was disabled in rm 2.3.7 |
 | CA-27 | Local backup with label, restore from list | `backup.jade`, `restores.jade`, `restore.jade` | P8.5 | Planned (adds scheduled backups and typed confirmation; rm restored without confirming) |
@@ -251,7 +251,7 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 | SC-03 | Overall, PAX (no FUN), class / PAX-class rankings with gaps | P4A.3 | Done in the engine (ties broken by next-best time, SCCA rule); used from P4B |
 | SC-04 | Class points (table or best-time %), PAX points, minimum points | P4A.3 | Done in the engine (points stored × 1000); season totals in P7 |
 | SC-05 | Per-run rank snapshot and change | P4A.4 | Done in the engine (`runSnapshot`); saved on runs from P4B |
-| SC-06 | Season standings with drops | P7.1 | Done in the domain (`computeStandings`: drops, dense ranks, events to qualify, prior rank); stored and shown from P7.2/P7.3 |
+| SC-06 | Season standings with drops | P7.1 | Done in the domain (`computeStandings`: drops, dense ranks, events to qualify, prior rank); built from the entries' points on request (P7.2), shown in P7.3 |
 | SC-07 | Season time calc methods `multiheatsumbest`, `sumallruns` | P4A.6 | Not in rm (options existed, never implemented); only if wanted |
 
 ---

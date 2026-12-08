@@ -106,7 +106,7 @@ export function createApp({
     api.use(authRouter({ db, throttle: createLoginThrottle({ clock }), log }));
     api.use(clubsRouter({ db }));
     api.use(usersRouter({ db }));
-    api.use(seasonsRouter({ db }));
+    api.use(seasonsRouter({ db, timing }));
     api.use(membersRouter({ db }));
     api.use(eventsRouter({ db, uploadsDir, timing }));
     api.use(exportsRouter({ db, clock }));

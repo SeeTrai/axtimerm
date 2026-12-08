@@ -218,3 +218,19 @@ test('class presets are listed for club admins', async (t) => {
     classCount: 52,
   });
 });
+
+test('season recalculation: club admins only, no body, rescores and audits', async (t) => {
+  const { url, db, club, loginAs, audits } = await setup(t);
+  const season = aSeason(db, club.id, { year: 2026 });
+  const path = `/seasons/${season.id}/recalc`;
+  assert.equal((await apiClient(url).post(path, {})).status, 401);
+  assert.equal((await (await loginAs('reg')).post(path, {})).status, 403);
+  assert.equal((await (await loginAs('away')).post(path, {})).status, 403);
+  const admin = await loginAs('admin');
+  assert.equal((await admin.post(path, { force: true })).status, 400);
+  assert.equal((await admin.post('/seasons/999/recalc', {})).status, 404);
+  const done = await admin.post(path, {});
+  assert.equal(done.status, 200);
+  assert.deepEqual(done.body, { events: 0, members: 0 });
+  assert.equal(audits('season.recalc'), 1);
+});
