@@ -581,7 +581,7 @@ test('left course leaves the timer alone when its cars on course do not match', 
   const port = fakePort();
   const timing = {
     ...fakeTiming(),
-    onStartRemoved: (/** @type {(change: any) => void} */ fn) => {
+    onCourseChange: (/** @type {(change: any) => void} */ fn) => {
       listener = fn;
     },
   };
@@ -598,12 +598,75 @@ test('left course leaves the timer alone when its cars on course do not match', 
   port.emit('data', ja('A100000'));
   port.emit('data', ja('A110000'));
   assert.ok(listener);
-  /** @type {any} */ (listener)({ eventId: 7, index: 0, countBefore: 3 });
+  const removal = { kind: 'remove_start', source: 'keeper' };
+  /** @type {any} */ (listener)({ ...removal, eventId: 7, index: 0, countBefore: 3 });
   assert.equal(other.status().onCourse, 2, 'counts differ: nothing dropped');
   assert.match(other.status().log.at(-1)?.text ?? '', /different number of cars on course/);
-  /** @type {any} */ (listener)({ eventId: 8, index: 0, countBefore: 2 });
+  /** @type {any} */ (listener)({ ...removal, eventId: 8, index: 0, countBefore: 2 });
   assert.equal(other.status().onCourse, 2, 'another event: nothing dropped');
-  /** @type {any} */ (listener)({ eventId: 7, index: 0, countBefore: 2 });
+  /** @type {any} */ (listener)({
+    ...removal,
+    source: 'hardware',
+    eventId: 7,
+    index: 0,
+    countBefore: 2,
+  });
+  assert.equal(other.status().onCourse, 2, 'the timer sent it itself: nothing dropped');
+  /** @type {any} */ (listener)({ ...removal, eventId: 7, index: 0, countBefore: 2 });
   assert.equal(other.status().onCourse, 1);
   await other.stop();
+});
+
+test('reset start and clear course on the Time Keeper reach the timer too', async (t) => {
+  const now = 1_750_000_000_000;
+  const db = testDb(t, { clock: () => now });
+  const club = aClub(db);
+  const season = aSeason(db, club.id);
+  const event = anEvent(db, { clubId: club.id, seasonId: season.id });
+  eventsRepo(db).setLive(event.id);
+  const timing = createTimingService({ db, clock: () => now });
+  const who = { actor: 'keeper' };
+  const drivers = [];
+  for (const car of ['1', '2']) {
+    const id = aParticipant(db, event.id, { carNumber: car });
+    drivers.push(id);
+    assert.equal(
+      timing.apply(event.id, 'queueAdd', { participantId: id, session: 1 }, who).ok,
+      true,
+    );
+  }
+  const port = fakePort();
+  const manager = createHardwareManager({
+    timing,
+    getLiveEvent: () => eventsRepo(db).getLive(),
+    settings: {
+      get: () => ({ enabled: true, port: '/dev/ttyUSB0', interface: 'jacircuits-chrono' }),
+    },
+    openPort: async () => port,
+    clock: () => now,
+  });
+  await manager.start();
+  port.emit('data', ja('A100000'));
+  port.emit('data', ja('A110000')); // a false start
+  assert.equal(timing.timerEvent(event.id, 'reset_start', { source: 'keeper', ...who }).ok, true);
+  assert.equal(manager.status().onCourse, 1);
+  port.emit('data', ja('B146000'));
+  assert.equal(manager.status().onCourse, 0, 'the false start is gone from the timer too');
+  assert.deepEqual(
+    runsRepo(db)
+      .listByEvent(event.id)
+      .map((r) => [r.participantId, r.rawMs]),
+    [
+      [drivers[0], 46000],
+      [drivers[1], 0],
+    ],
+  );
+
+  port.emit('data', ja('A200000'));
+  assert.equal(manager.status().onCourse, 1);
+  assert.equal(timing.timerEvent(event.id, 'clear', { source: 'keeper', ...who }).ok, true);
+  assert.equal(manager.status().onCourse, 0);
+  port.emit('data', ja('B246000'));
+  assert.equal(runsRepo(db).listByEvent(event.id)[1].status, 'Q', 'no start left to pair with');
+  await manager.stop();
 });

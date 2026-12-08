@@ -27,8 +27,17 @@ import { createChrono } from './chrono.js';
 /** @typedef {import('../db/repos/timerEvents.js').TimerSource} TimerSource */
 /** @typedef {import('../domain/scoring/stats.js').EventStats} EventStats */
 /**
- * @typedef {{ eventId: number, index: number, countBefore: number }} StartRemoved
- * `index` is the car's place among the `countBefore` cars that were on course, oldest first.
+ * A change to the cars on course made by someone other than the timer itself, so the hardware
+ * manager can make the timer's own list match: a car that left the course (`remove_start`, with
+ * its place `index`, oldest first), a reset start (the newest car) or a cleared course.
+ * `countBefore` is how many cars were on course before it.
+ * @typedef {{
+ *   eventId: number,
+ *   kind: 'remove_start' | 'reset_start' | 'clear',
+ *   index?: number,
+ *   countBefore: number,
+ *   source: TimerSource,
+ * }} CourseChange
  */
 
 /**
@@ -598,8 +607,13 @@ export function createTimingService({ db, hub, clock = Date.now }) {
         stats: statsChanged ? scored.stats : null,
         newParticipants: [...participantIds.values()].map((id) => byId.get(id)),
         chronoChanged: name === 'finishNext' || name === 'resetFinish' || removedStart !== null,
-        startRemoved: removedStart
-          ? { index: removedStart.index, countBefore: removedStart.countBefore }
+        courseChange: removedStart
+          ? /** @type {Omit<CourseChange, 'eventId'>} */ ({
+              kind: 'remove_start',
+              index: removedStart.index,
+              countBefore: removedStart.countBefore,
+              source,
+            })
           : null,
       },
     };
@@ -633,11 +647,22 @@ export function createTimingService({ db, hub, clock = Date.now }) {
   }
 
   /**
-   * Who wants to hear that a car was taken off course (the hardware manager, whose timer keeps
-   * its own list of start stamps).
-   * @type {Set<(change: StartRemoved) => void>}
+   * Who wants to hear about changes to the cars on course (the hardware manager, whose timer
+   * keeps its own list of start stamps).
+   * @type {Set<(change: CourseChange) => void>}
    */
-  const startRemovedListeners = new Set();
+  const courseListeners = new Set();
+
+  /** Called after the commit. @param {CourseChange} change */
+  function tellCourseListeners(change) {
+    for (const listener of courseListeners) {
+      try {
+        listener(change);
+      } catch {
+        // The change is committed; a listener's trouble must not turn it into an error.
+      }
+    }
+  }
 
   return {
     /**
@@ -668,16 +693,8 @@ export function createTimingService({ db, hub, clock = Date.now }) {
       }
       if (outcome.next) remember(eventId, outcome.next);
       if (outcome.broadcast) publish(outcome.broadcast);
-      const removed = outcome.broadcast?.startRemoved;
-      if (removed) {
-        for (const listener of startRemovedListeners) {
-          try {
-            listener({ eventId, ...removed });
-          } catch {
-            // The change is committed; a listener's trouble must not turn it into an error.
-          }
-        }
-      }
+      const change = outcome.broadcast?.courseChange;
+      if (change) tellCourseListeners({ eventId, ...change });
       return /** @type {{ ok: true } & Record<string, unknown>} */ (outcome.result);
     },
 
@@ -700,7 +717,8 @@ export function createTimingService({ db, hub, clock = Date.now }) {
     timerEvent(eventId, kind, { source, stamp = null, actor }) {
       const event = events.getById(eventId);
       if (!event) return refuse('not_found', 'No such event.');
-      if (kind === 'reset_start' && chrono.get(eventId).onCourse.length === 0) {
+      const countBefore = chrono.get(eventId).onCourse.length;
+      if (kind === 'reset_start' && countBefore === 0) {
         return refuse('conflict', 'No car is on course.');
       }
       try {
@@ -715,16 +733,18 @@ export function createTimingService({ db, hub, clock = Date.now }) {
         throw err;
       }
       hub?.publish(eventId, STREAMS.CHRONO, EVENTS.CHRONO_STATE, chronoMessage(eventId));
+      if (kind !== 'start') tellCourseListeners({ eventId, kind, countBefore, source });
       return { ok: true };
     },
 
     /**
-     * Calls `listener` after a car is taken off course (committed). Returns an unsubscribe.
-     * @param {(change: StartRemoved) => void} listener
+     * Calls `listener` after each committed change to the cars on course other than a start
+     * (left course, reset start, clear), whoever made it. Returns an unsubscribe.
+     * @param {(change: CourseChange) => void} listener
      */
-    onStartRemoved(listener) {
-      startRemovedListeners.add(listener);
-      return () => startRemovedListeners.delete(listener);
+    onCourseChange(listener) {
+      courseListeners.add(listener);
+      return () => courseListeners.delete(listener);
     },
 
     /** Snapshots for the streams' init messages. */

@@ -195,20 +195,38 @@ export function createHardwareManager({
     if (hadCars) note('warn', 'The live event changed: cars on course from before were dropped.');
   }
 
-  // The Time Keeper took a car that left the course off the list. The timer drops the same start,
-  // or every later finish would be timed from the wrong car's start.
-  timing.onStartRemoved?.(({ eventId, index, countBefore }) => {
-    if (!timer || eventId !== pipelineEventId) return;
-    if (timer.starts.length !== countBefore) {
+  // The Time Keeper (or the manual timer) changed the cars on course: a car left the course, a
+  // reset start or a cleared course. The timer makes the same change to its own list of starts,
+  // or every later finish would be timed from the wrong car's start. Changes the timer sent
+  // itself (hardware, replay) already happened here.
+  timing.onCourseChange?.((change) => {
+    if (change.source === 'hardware' || change.source === 'replay') return;
+    if (!timer || change.eventId !== pipelineEventId) return;
+    if (change.kind === 'clear') {
+      if (timer.starts.length > 0) note('info', 'Cars on course cleared (Time Keeper).');
+      timer = applyMessage(timer, { kind: 'clear' }).state;
+      changed();
+      return;
+    }
+    if (timer.starts.length !== change.countBefore) {
       // Manual starts mixed in, or the two lists already disagree: guessing could drop the wrong car.
       note(
         'warn',
-        'A car was taken off course, but the timer has a different number of cars on course. Use Reset all if the next times look wrong.',
+        `${change.kind === 'reset_start' ? 'A start was reset' : 'A car was taken off course'}, but the timer has a different number of cars on course. Use Reset all if the next times look wrong.`,
       );
       return;
     }
-    timer = applyMessage(timer, { kind: 'removeStart', index }).state;
-    note('info', `Car ${index + 1} of ${countBefore} on course left the course (Time Keeper).`);
+    if (change.kind === 'reset_start') {
+      timer = applyMessage(timer, { kind: 'resetStart' }).state;
+      note('info', 'Newest start reset (Time Keeper).');
+    } else {
+      const index = change.index ?? 0;
+      timer = applyMessage(timer, { kind: 'removeStart', index }).state;
+      note(
+        'info',
+        `Car ${index + 1} of ${change.countBefore} on course left the course (Time Keeper).`,
+      );
+    }
     changed();
   });
 

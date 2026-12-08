@@ -421,14 +421,16 @@ test('left course: the car gets a DNF, its start comes off course, the next fini
   ok(timing.start(event.id, { source: 'hardware', stamp: '020000', actor: null }));
   const queued = runsRepo(db).listByEvent(event.id);
   const bea = queued.find((r) => r.participantId === ids.bea);
-  /** @type {StartRemovedCall[]} */
+  /** @type {any[]} */
   const heard = [];
-  timing.onStartRemoved((change) => heard.push(change));
+  timing.onCourseChange((change) => heard.push(change));
   hub.sent.length = 0;
 
   const result = ok(timing.apply(event.id, 'leftCourse', { runId: bea?.id }, who));
   assert.equal(result.courseIndex, 1);
-  assert.deepEqual(heard, [{ eventId: event.id, index: 1, countBefore: 3 }]);
+  assert.deepEqual(heard, [
+    { eventId: event.id, kind: 'remove_start', index: 1, countBefore: 3, source: 'keeper' },
+  ]);
   const run = runsRepo(db).getFull(/** @type {number} */ (bea?.id));
   assert.equal(run?.status, 'F');
   assert.equal(run?.penalty, 'dnf');
@@ -482,4 +484,17 @@ test('left course is refused for a car that has not started or already finished'
   assert.equal(timing.apply(event.id, 'leftCourse', { runId: 999 }, who).ok, false);
 });
 
-/** @typedef {{ eventId: number, index: number, countBefore: number }} StartRemovedCall */
+test('reset start and clear tell the course listeners, with who sent them', (t) => {
+  const { event, timing, ok } = setup(t);
+  /** @type {any[]} */
+  const heard = [];
+  timing.onCourseChange((change) => heard.push(change));
+  ok(timing.start(event.id, { source: 'hardware', stamp: '000100', actor: null }));
+  ok(timing.start(event.id, { source: 'hardware', stamp: '000200', actor: null }));
+  ok(timing.timerEvent(event.id, 'reset_start', { source: 'manual', actor: 'keeper' }));
+  ok(timing.timerEvent(event.id, 'clear', { source: 'hardware', actor: null }));
+  assert.deepEqual(heard, [
+    { eventId: event.id, kind: 'reset_start', countBefore: 2, source: 'manual' },
+    { eventId: event.id, kind: 'clear', countBefore: 1, source: 'hardware' },
+  ]);
+});

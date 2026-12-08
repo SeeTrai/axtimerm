@@ -14,7 +14,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | Scoring engine (times, PAX, rankings, points, TTOD) | `lib/engine.js` | P4A | ☑ P4A.1–P4A.5 (golden-tested against 5 real events; multi-heat methods P4A.6 only if wanted) |
 | Realtime streams (queue, runs, results, reg, chrono, manualtimer, admin) | `lib/sockets.js` | P0.5, P3.3, P4B.2 | ☐ partly built: reg, queue, runs, results, chrono (P4B.2); manualtimer not needed (P4B.7 acks over HTTP), admin later |
 | JaCircuits Normal / Chrono, TLink Direct parsers | `lib/hardwareEvents.js` | P5.2, P5.3 | ☑ |
-| RA6X80 scoreboard output | `lib/hardwareEvents.js` | P5.6 (optional) | ☐ |
+| RA6X80 scoreboard output | `lib/hardwareEvents.js` | P5.6 (optional, skipped 2026-12-07) | ☐ |
 | Season leaderboards with drops | `lib/leaderboard2.js` | P7 | ☐ |
 | Member totals (events, runs) | `engine.updateMemberTotals` | P7.2 | ☐ |
 | CSV / AXware importers | `lib/importer.js` | P2.6, P3.4 | ☑ CSV (AXware on hold) |
