@@ -123,6 +123,32 @@ export function classGroups(list) {
 }
 
 /**
+ * The starred drivers as one or more tables for the open tab. On the Class tab each class group
+ * gets its own table, ranked the way its full group is (PAX times when anyone in the group runs
+ * on PAX), so a starred driver shows the same time, place and gap as in the class list.
+ * @param {readonly ResultItem[]} list All drivers.
+ * @param {ReadonlySet<string>} starred Starred car numbers.
+ * @param {'class' | 'pax' | 'overall' | 'group'} tab
+ * @returns {{ key: string, drivers: ResultItem[], rank: 'overall' | 'pax' | 'class' | 'classPax' }[]}
+ */
+export function starredTables(list, starred, tab) {
+  if (tab === 'class') {
+    return classGroups(list)
+      .map((g) => ({
+        key: g.key,
+        drivers: g.drivers.filter((p) => starred.has(p.carNumber)),
+        rank: /** @type {'class' | 'classPax'} */ (g.usesPax ? 'classPax' : 'class'),
+      }))
+      .filter((t) => t.drivers.length > 0);
+  }
+  const mine = list.filter((p) => starred.has(p.carNumber));
+  if (mine.length === 0) return [];
+  return tab === 'pax'
+    ? [{ key: 'pax', drivers: paxOrder(mine), rank: 'pax' }]
+    : [{ key: tab, drivers: overallOrder(mine), rank: 'overall' }];
+}
+
+/**
  * Drivers by run group, in the event's run group order, each by overall place. Drivers with no
  * run group come last.
  * @param {readonly ResultItem[]} list
@@ -239,7 +265,16 @@ const STAT_CARDS = /** @type {const} */ ([
   ['mens', "Men's top time"],
   ['fun', 'FUN top time'],
   ['coneKiller', 'Cone killer'],
+  ['mostDnfs', 'Most DNFs'],
+  ['mostReruns', 'Most reruns'],
 ]);
+
+/** How a count reads on its card: one and many. */
+const COUNT_WORDS = /** @type {Record<string, [string, string]>} */ ({
+  coneKiller: ['cone', 'cones'],
+  mostDnfs: ['DNF', 'DNFs'],
+  mostReruns: ['rerun', 'reruns'],
+});
 
 /**
  * TTOD and fun cards from the stream's stats block, with the drivers looked up. A category nobody
@@ -261,7 +296,7 @@ export function statCards(stats, list) {
     const text =
       'count' in stat
         ? stat.count > 0
-          ? `${stat.count} ${stat.count === 1 ? 'cone' : 'cones'}`
+          ? `${stat.count} ${COUNT_WORDS[key][stat.count === 1 ? 0 : 1]}`
           : ''
         : bestText(stat.ms);
     if (text) cards.push({ key, label, driver, text });
@@ -303,4 +338,36 @@ export function toggleStarred(starred, carNumber, storage) {
     // Private browsing or a full disk: the star still works until the page closes.
   }
   return next;
+}
+
+/** The live results page's tabs; class is the default (what drivers check first). */
+export const RESULT_TABS = Object.freeze([
+  { key: 'class', label: 'Class' },
+  { key: 'pax', label: 'PAX' },
+  { key: 'overall', label: 'Overall' },
+  { key: 'group', label: 'Run group' },
+]);
+
+/**
+ * The tab named in the address (`?tab=pax`), or class.
+ * @param {unknown} value
+ * @returns {'class' | 'pax' | 'overall' | 'group'}
+ */
+export function tabOf(value) {
+  const key = Array.isArray(value) ? value[0] : value;
+  return /** @type {any} */ (RESULT_TABS.some((t) => t.key === key) ? key : 'class');
+}
+
+/**
+ * "Updated 3 s ago" for the results page.
+ * @param {number | null} at When the last results arrived (device clock).
+ * @param {number} now
+ */
+export function updatedText(at, now) {
+  if (at === null) return 'Waiting for results…';
+  const s = Math.max(0, Math.floor((now - at) / 1000));
+  if (s < 5) return 'Updated just now';
+  if (s < 60) return `Updated ${s} s ago`;
+  const m = Math.floor(s / 60);
+  return m < 60 ? `Updated ${m} min ago` : 'Updated over an hour ago';
 }

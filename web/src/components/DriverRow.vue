@@ -26,6 +26,9 @@ const props = defineProps({
   runGroup: { type: Object, default: null },
   starred: { type: Boolean, default: false },
   open: { type: Boolean, default: false },
+  /** Where a run opens (its detail page with splits and cones by station), or null for no link. */
+  /** @type {import('vue').PropType<((run: import('../results.js').ResultRun) => string) | null>} */
+  runHref: { type: Function, default: null },
 });
 const emit = defineEmits(['toggle', 'star']);
 
@@ -64,7 +67,8 @@ const who = computed(() => `#${props.driver.carNumber} ${props.driver.firstName}
     <ol v-if="open" class="runs" :aria-label="`Runs of ${who}`">
       <li v-for="r in runs" :key="r.id">
         <span class="muted small">Run {{ r.driverRunNumber || '–' }}</span>
-        <TimeCell :run="r" :best="r.id === best" />
+        <RouterLink v-if="runHref" :to="runHref(r)" class="run-link"><TimeCell :run="r" :best="r.id === best" /></RouterLink>
+        <TimeCell v-else :run="r" :best="r.id === best" />
       </li>
       <li v-if="runs.length === 0" class="muted small">No runs yet.</li>
     </ol>
@@ -137,5 +141,8 @@ const who = computed(() => `#${props.driver.carNumber} ${props.driver.firstName}
 }
 .runs li {
   display: grid;
+}
+.run-link {
+  color: inherit;
 }
 </style>

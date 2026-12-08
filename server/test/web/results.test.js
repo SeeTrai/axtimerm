@@ -14,6 +14,7 @@ import {
   runTimeText,
   STARRED_KEY,
   searchResults,
+  starredTables,
   statCards,
   toggleStarred,
 } from '../../../web/src/results.js';
@@ -83,6 +84,33 @@ test('class groups follow the scoring: PAX class when set, names without colons'
       ['STR', false, [2, 1]],
     ],
   );
+});
+
+test('starred tables: per class group on the Class tab, ranked like the full group', () => {
+  const list = [
+    driver(1, { className: 'STR', rankClass: 1, rankOverall: 2, rankPax: 3 }),
+    driver(2, { className: 'SS', paxClass: 'PRO', rankClass: 2, rankOverall: 1, rankPax: 1 }),
+    driver(3, { className: 'CS', paxClass: 'PRO', rankClass: 1, rankOverall: 3, rankPax: 2 }),
+    driver(4, { className: 'STR', rankClass: 2 }),
+  ];
+  const starred = new Set(['1', '2', '3']);
+  assert.deepEqual(
+    starredTables(list, starred, 'class').map((t) => [t.key, t.rank, ids(t.drivers)]),
+    [
+      ['PRO', 'classPax', [3, 2]],
+      ['STR', 'class', [1]],
+    ],
+  );
+  assert.deepEqual(
+    starredTables(list, starred, 'pax').map((t) => [t.rank, ids(t.drivers)]),
+    [['pax', [2, 3, 1]]],
+  );
+  assert.deepEqual(
+    starredTables(list, starred, 'overall').map((t) => [t.rank, ids(t.drivers)]),
+    [['overall', [2, 1, 3]]],
+  );
+  assert.deepEqual(starredTables(list, new Set(), 'class'), []);
+  assert.deepEqual(starredTables(list, new Set(), 'group'), []);
 });
 
 test('run group groups keep the event order, drop empty ones and gather the rest', () => {
@@ -170,7 +198,7 @@ test('stat cards look up drivers and leave out empty categories', () => {
       womens: { participantId: null, ms: 0 },
       fun: { participantId: 99, ms: 50000 },
       coneKiller: { participantId: 2, count: 3 },
-      mostDnfs: { participantId: null, count: 0 },
+      mostDnfs: { participantId: 1, count: 1 },
       mostReruns: { participantId: null, count: 0 },
     },
     list,
@@ -182,6 +210,7 @@ test('stat cards look up drivers and leave out empty categories', () => {
       ['pax', 2, '38.000'],
       ['mens', 1, '45.123'],
       ['coneKiller', 2, '3 cones'],
+      ['mostDnfs', 1, '1 DNF'],
     ],
   );
   assert.deepEqual(statCards(null, list), []);
@@ -213,4 +242,17 @@ test('starred cars are kept on the device and survive bad stored values', () => 
     },
   };
   assert.deepEqual([...toggleStarred(new Set(), '3', failing)], ['3']);
+});
+
+test('the results tab comes from the address, class by default', async () => {
+  const { tabOf, updatedText } = await import('../../../web/src/results.js');
+  assert.equal(tabOf('pax'), 'pax');
+  assert.equal(tabOf(['group']), 'group');
+  assert.equal(tabOf('nonsense'), 'class');
+  assert.equal(tabOf(undefined), 'class');
+  assert.equal(updatedText(null, 0), 'Waiting for results…');
+  assert.equal(updatedText(10_000, 12_000), 'Updated just now');
+  assert.equal(updatedText(10_000, 23_000), 'Updated 13 s ago');
+  assert.equal(updatedText(0, 125_000), 'Updated 2 min ago');
+  assert.equal(updatedText(0, 4_000_000), 'Updated over an hour ago');
 });
