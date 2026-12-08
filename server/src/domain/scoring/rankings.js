@@ -71,7 +71,8 @@ function placings(drivers, timesOf) {
  * @param {number} minimum
  * @param {number} rank
  */
-const tablePointsE3 = (table, minimum, rank) => Math.round((table[rank - 1] ?? minimum) * 1000);
+export const tablePointsE3 = (table, minimum, rank) =>
+  Math.round((table[rank - 1] ?? minimum) * 1000);
 
 /**
  * Overall ranking on best total time, every driver included (FUN too).

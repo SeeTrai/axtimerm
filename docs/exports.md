@@ -59,7 +59,7 @@ One self-contained page, with inline CSS, no scripts and no links, to email or u
 
 ## Season standings CSV
 
-`GET /api/v1/seasons/:id/standings.csv?board=class|pax&asOf=<eventId>`
+`GET /api/v1/seasons/:id/standings.csv?board=class|pax|ladies|rookie&asOf=<eventId>`
 
 One season board (phase-07 P7.3; replaces rm's leaderboard export), from the **CSV** button on the season standings page (`/c/<club>/seasons/<year>/standings`). Public, like the page: names, classes and points only. `board` defaults to `class`; `asOf` gives the standings as they were after that event. Same file rules as above. Points are plain numbers without trailing zeros (`10`, `97.5`, `987.654`). The file is named `<club>-<year>-<board>-standings.csv`.
 

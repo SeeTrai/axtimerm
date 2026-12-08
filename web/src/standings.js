@@ -13,8 +13,33 @@ export const STANDINGS_BOARDS = Object.freeze(
   /** @type {const} */ ([
     { key: 'class', label: 'Class' },
     { key: 'pax', label: 'PAX' },
+    { key: 'ladies', label: 'Ladies' },
+    { key: 'rookie', label: 'Rookies' },
   ]),
 );
+
+/** @typedef {import('./api/seasons.js').StandingsBoardName} StandingsBoardName */
+
+/**
+ * The board named in the address, or the class board.
+ * @param {unknown} value
+ * @returns {StandingsBoardName}
+ */
+export function boardOf(value) {
+  const found = STANDINGS_BOARDS.find((b) => b.key === value);
+  return found ? found.key : 'class';
+}
+
+/**
+ * The tabs to show: class and PAX always, ladies and rookies only when someone is on them (most
+ * clubs have no rookie flags), or when the address asks for one.
+ * @param {Partial<Record<StandingsBoardName, number>> | undefined} counts
+ * @param {StandingsBoardName} current
+ */
+export const visibleBoards = (counts, current) =>
+  STANDINGS_BOARDS.filter(
+    (b) => b.key === 'class' || b.key === 'pax' || b.key === current || (counts?.[b.key] ?? 0) > 0,
+  );
 
 /**
  * An event id from the address (`?asOf=12`), or null for the whole season so far.
@@ -89,7 +114,7 @@ export function eventHeading(event, index) {
 /**
  * The rules line under the page title: drops and qualifying.
  * @param {{ classMaxEvents: number, paxMaxEvents: number, eventsToQualify: number }} season
- * @param {'class' | 'pax'} board
+ * @param {StandingsBoardName} board The ladies and rookie boards follow the PAX maximum.
  */
 export function rulesText(season, board) {
   const max = board === 'class' ? season.classMaxEvents : season.paxMaxEvents;
@@ -102,8 +127,8 @@ export function rulesText(season, board) {
 
 /**
  * A driver's season place for their row on the results and announcer pages:
- * "Season: P2 in SS (19 pts) · P5 PAX (40 pts)", or '' when they aren't on a board. A board the
- * driver hasn't qualified on says so in its own brackets.
+ * "Season: P2 in SS (19 pts) · P5 PAX (40 pts) · P1 Ladies", or '' when they aren't on a board. A
+ * board the driver hasn't qualified on says so in its own brackets.
  * @param {SeasonRank | undefined} rank
  */
 export function seasonRankText(rank) {
@@ -119,6 +144,10 @@ export function seasonRankText(rank) {
   if (rank.paxRank !== null) {
     parts.push(`P${rank.paxRank} PAX ${pts(rank.paxTotalE3, rank.paxQualified)}`);
   }
+  const unqualified = (/** @type {boolean} */ q) => (q ? '' : ' (not yet qualified)');
+  if (rank.ladiesRank) parts.push(`P${rank.ladiesRank} Ladies${unqualified(rank.ladiesQualified)}`);
+  if (rank.rookieRank)
+    parts.push(`P${rank.rookieRank} Rookies${unqualified(rank.rookieQualified)}`);
   if (parts.length === 0) return '';
   return `Season: ${parts.join(' · ')}`;
 }

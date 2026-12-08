@@ -57,7 +57,13 @@ const brief = (board) => board.map((e) => [e.name, e.totalE3 / 1000, e.rank]);
 
 test('finishing a run in a counting event updates the season standings', (t) => {
   const { season, points, anEventWith } = setup(t);
-  assert.deepEqual(points.standings(season.id), { eventIds: [], class: [], pax: [] });
+  assert.deepEqual(points.standings(season.id), {
+    eventIds: [],
+    class: [],
+    pax: [],
+    ladies: [],
+    rookie: [],
+  });
   anEventWith('2026-04-01', [45_000, 46_000]);
   const second = anEventWith('2026-05-01', [47_000, 44_000]);
   const s = points.standings(season.id);
@@ -152,6 +158,64 @@ test('event ranks give each member entry its season place as of that event', (t)
     [1, 19, 1, 19],
   ]);
   assert.deepEqual(points.eventRanks({ id: 999, date: '2026-01-01', seasonId: 999 }), []);
+});
+
+test('ladies and rookie boards read the entry flags and place drivers with the PAX table', (t) => {
+  const { db, club, season, ada, bea, points, timing, who } = setup(t);
+  const event = anEvent(db, { clubId: club.id, seasonId: season.id }, { date: '2026-04-01' });
+  const cal = aMember(db, club.id, { firstName: 'Cal', lastName: 'Reed' });
+  for (const [carNumber, member, flags] of /** @type {const} */ ([
+    ['1', ada, { isLadies: true }],
+    ['2', bea, { isLadies: true, isRookie: true }],
+    ['3', cal, { isRookie: true }],
+  ])) {
+    aParticipant(db, event.id, {
+      carNumber,
+      memberId: member.id,
+      firstName: member.firstName,
+      lastName: member.lastName,
+      ...flags,
+    });
+  }
+  // Cal is fastest on PAX, then Ada, then Bea.
+  for (const [car, rawMs] of [
+    ['3', 44_000],
+    ['1', 45_000],
+    ['2', 46_000],
+  ]) {
+    timing.apply(event.id, 'queueAdd', { carNumber: String(car), session: 1 }, who);
+    timing.apply(event.id, 'finishNext', { rawMs }, who);
+  }
+  const s = points.standings(season.id);
+  // PAX table [10, 9, 8]: Ada is 1st among the ladies, Bea 2nd; Cal 1st among rookies, Bea 2nd.
+  assert.deepEqual(brief(s?.ladies ?? []), [
+    ['Ada Lane', 10, 1],
+    ['Bea Moss', 9, 2],
+  ]);
+  assert.deepEqual(brief(s?.rookie ?? []), [
+    ['Cal Reed', 10, 1],
+    ['Bea Moss', 9, 2],
+  ]);
+  const ranks = points.eventRanks({ ...event, seasonId: season.id });
+  assert.deepEqual(
+    ranks.map((r) => [r.ladiesRank, r.rookieRank]),
+    [
+      [1, null],
+      [2, 2],
+      [null, 1],
+    ],
+  );
+  // Qualification is per board: with two events to qualify, one rookie event isn't enough.
+  seasonsRepo(db).update(season.id, { eventsToQualify: 2 });
+  const later = anEvent(db, { clubId: club.id, seasonId: season.id }, { date: '2026-05-01' });
+  aParticipant(db, later.id, { carNumber: '3', memberId: cal.id });
+  timing.apply(later.id, 'queueAdd', { carNumber: '3', session: 1 }, who);
+  timing.apply(later.id, 'finishNext', { rawMs: 44_000 }, who);
+  const [calRank] = points.eventRanks({ ...later, seasonId: season.id });
+  assert.deepEqual(
+    [calRank.paxQualified, calRank.rookieRank, calRank.rookieQualified],
+    [true, 1, false],
+  );
 });
 
 test('event ranks say per board whether the driver has qualified', (t) => {

@@ -3,12 +3,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   asOfOf,
+  boardOf,
   classGroupsOf,
   eventCell,
   eventHeading,
   rankChangeOf,
   rulesText,
   seasonRankText,
+  visibleBoards,
 } from '../../../web/src/standings.js';
 
 /** @param {Partial<import('../../../web/src/api/seasons.js').StandingsEntry>} over */
@@ -99,6 +101,10 @@ test('a driver row’s season line names both boards and says when not yet quali
     classTotalE3: 19_000,
     paxRank: 5,
     paxTotalE3: 40_500,
+    ladiesRank: null,
+    ladiesQualified: false,
+    rookieRank: null,
+    rookieQualified: false,
     classQualified: true,
     paxQualified: true,
   };
@@ -114,4 +120,23 @@ test('a driver row’s season line names both boards and says when not yet quali
   );
   assert.equal(seasonRankText({ ...rank, classRank: null, paxRank: null }), '');
   assert.equal(seasonRankText(undefined), '');
+  assert.equal(
+    seasonRankText({ ...rank, ladiesRank: 1, ladiesQualified: true, rookieRank: 3 }),
+    'Season: P2 in SS (19 pts) · P5 PAX (40.5 pts) · P1 Ladies · P3 Rookies (not yet qualified)',
+  );
+});
+
+test('boards: the address picks one; ladies and rookies show only when someone is on them', () => {
+  assert.equal(boardOf('rookie'), 'rookie');
+  assert.equal(boardOf('overall'), 'class');
+  assert.equal(boardOf(undefined), 'class');
+  const keys = (/** @type {any} */ counts, /** @type {any} */ current) =>
+    visibleBoards(counts, current).map((b) => b.key);
+  assert.deepEqual(keys({ class: 3, pax: 3, ladies: 0, rookie: 0 }, 'class'), ['class', 'pax']);
+  assert.deepEqual(keys({ class: 3, pax: 3, ladies: 2, rookie: 0 }, 'class'), [
+    'class',
+    'pax',
+    'ladies',
+  ]);
+  assert.deepEqual(keys(undefined, 'rookie'), ['class', 'pax', 'rookie']);
 });

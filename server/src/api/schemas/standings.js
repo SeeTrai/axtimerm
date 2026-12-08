@@ -9,7 +9,7 @@ const Id = (/** @type {string} */ message) =>
 
 export const StandingsQuerySchema = v.strictObject(
   {
-    board: v.optional(v.picklist(STANDINGS_BOARDS, 'Choose class or pax'), 'class'),
+    board: v.optional(v.picklist(STANDINGS_BOARDS, 'Choose class, pax, ladies or rookie'), 'class'),
     asOf: v.optional(Id('Choose one of the season’s events')),
   },
   'Use board and asOf only',

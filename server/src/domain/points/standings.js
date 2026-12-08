@@ -24,8 +24,12 @@
 // - Prior rank: the place after the previous counting event (null for a driver new this event).
 // - A member entered twice in one event in the same class group (two cars) counts once, with
 //   the better result. rm added both, counting the event twice.
+// - Ladies and rookie boards (new in RM 3, Chris 2026-12-08; rm had neither): PAX boards for the
+//   entries flagged ladies (from their class) or rookie at each event. Each event is re-placed
+//   among those entries only, in their PAX order (so PAX ties stay ties), and points come from
+//   the season's PAX points table for that place. Everything else is as on the PAX board.
 
-import { classGroupOf } from '../scoring/rankings.js';
+import { classGroupOf, tablePointsE3 } from '../scoring/rankings.js';
 
 /**
  * @typedef {object} StandingsEvent A counting event of the season.
@@ -45,6 +49,8 @@ import { classGroupOf } from '../scoring/rankings.js';
  * @property {number} paxPointsE3
  * @property {number} [classPlace] Place in the event's class results (0 or missing = none).
  * @property {number} [paxPlace] Place in the event's PAX results.
+ * @property {boolean} [isLadies] In a ladies class at that event (ladies board).
+ * @property {boolean} [isRookie] Registered as a rookie at that event (rookie board).
  */
 
 /**
@@ -53,6 +59,8 @@ import { classGroupOf } from '../scoring/rankings.js';
  * @property {number} paxMaxEvents
  * @property {number} eventsToQualify 0 = no minimum.
  * @property {TieRule} [standingsTieRule] Default 'rm'. Same name as the season's setting.
+ * @property {readonly number[]} [paxPoints] PAX points table, for the ladies and rookie boards.
+ * @property {number} [minPaxPoints] Points past the end of the PAX table.
  */
 
 /** @typedef {'rm' | 'finishes'} TieRule */
@@ -78,6 +86,8 @@ import { classGroupOf } from '../scoring/rankings.js';
  * @property {number[]} eventIds The counting events, in season order.
  * @property {StandingsEntry[]} class Grouped by class key (in name order), each group in rank order.
  * @property {StandingsEntry[]} pax In rank order.
+ * @property {StandingsEntry[]} ladies In rank order.
+ * @property {StandingsEntry[]} rookie In rank order.
  */
 
 const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
@@ -263,6 +273,38 @@ function boardAfter(rows, eventIds, board, season) {
 }
 
 /**
+ * The rows of one sub-board (ladies or rookies), each event re-placed among them on PAX order
+ * with points from the PAX table. Entries without a PAX place (no time, FUN) keep 0 points.
+ * @param {readonly PointsRow[]} rows
+ * @param {'isLadies' | 'isRookie'} flag
+ * @param {StandingsSeason} season
+ * @returns {PointsRow[]}
+ */
+export function subBoardRows(rows, flag, season) {
+  const picked = rows.filter((r) => r[flag] === true && !r.isFun);
+  /** @type {Map<number, number[]>} PAX places of the picked entries, by event. */
+  const placesByEvent = new Map();
+  for (const r of picked) {
+    if (!r.paxPlace || r.paxPlace < 1) continue;
+    const list = placesByEvent.get(r.eventId);
+    if (list) list.push(r.paxPlace);
+    else placesByEvent.set(r.eventId, [r.paxPlace]);
+  }
+  return picked.map((r) => {
+    const own = r.paxPlace ?? 0;
+    if (own < 1) return { ...r, paxPlace: 0, paxPointsE3: 0 };
+    // Competition places (1, 2, 2, 4), as in the event's PAX results.
+    const ahead = (placesByEvent.get(r.eventId) ?? []).filter((p) => p < own).length;
+    const place = ahead + 1;
+    return {
+      ...r,
+      paxPlace: place,
+      paxPointsE3: tablePointsE3(season.paxPoints ?? [], season.minPaxPoints ?? 0, place),
+    };
+  });
+}
+
+/**
  * Season standings after every counting event, with each entry's rank after the event before.
  * @param {{ events: readonly StandingsEvent[], rows: readonly PointsRow[], season: StandingsSeason }} input
  * @returns {Standings}
@@ -270,11 +312,11 @@ function boardAfter(rows, eventIds, board, season) {
 export function computeStandings({ events, rows, season }) {
   const eventIds = seasonOrder(events).map((e) => e.id);
   const before = eventIds.slice(0, -1);
-  /** @param {'class' | 'pax'} board */
-  const withPrior = (board) => {
-    const now = boardAfter(rows, eventIds, board, season);
+  /** @param {'class' | 'pax'} board @param {readonly PointsRow[]} [boardRows] */
+  const withPrior = (board, boardRows = rows) => {
+    const now = boardAfter(boardRows, eventIds, board, season);
     const prior = new Map(
-      boardAfter(rows, before, board, season).map((e) => [
+      boardAfter(boardRows, before, board, season).map((e) => [
         `${e.memberId}\u0000${e.classKey}`,
         e.rank,
       ]),
@@ -284,5 +326,11 @@ export function computeStandings({ events, rows, season }) {
       return { ...e, priorRank, rankChange: priorRank === null ? null : priorRank - e.rank };
     });
   };
-  return { eventIds, class: withPrior('class'), pax: withPrior('pax') };
+  return {
+    eventIds,
+    class: withPrior('class'),
+    pax: withPrior('pax'),
+    ladies: withPrior('pax', subBoardRows(rows, 'isLadies', season)),
+    rookie: withPrior('pax', subBoardRows(rows, 'isRookie', season)),
+  };
 }

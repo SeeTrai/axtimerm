@@ -33,7 +33,8 @@ export function seasonPointsRepo(db) {
       return db
         .prepare(
           `SELECT p.event_id, p.member_id, p.first_name, p.last_name, p.class_name, p.pax_class,
-             p.is_fun, p.class_points_e3, p.pax_points_e3, p.rank_class, p.rank_pax
+             p.is_fun, p.is_ladies, p.is_rookie, p.class_points_e3, p.pax_points_e3, p.rank_class,
+             p.rank_pax
            FROM participants p JOIN events e ON e.id = p.event_id
            WHERE e.season_id = ? AND e.counts_for_points = 1
            ORDER BY p.event_id, p.id`,
@@ -50,6 +51,8 @@ export function seasonPointsRepo(db) {
           paxPointsE3: Number(row.pax_points_e3),
           classPlace: Number(row.rank_class),
           paxPlace: Number(row.rank_pax),
+          isLadies: Number(row.is_ladies) === 1,
+          isRookie: Number(row.is_rookie) === 1,
         }));
     },
 
