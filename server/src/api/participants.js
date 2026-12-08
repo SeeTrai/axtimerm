@@ -8,11 +8,23 @@ import { membersRepo } from '../db/repos/members.js';
 import { participantsRepo } from '../db/repos/participants.js';
 import { runGroupsRepo } from '../db/repos/runGroups.js';
 import { seasonClassesRepo } from '../db/repos/seasonClasses.js';
+import { parseCsv } from '../domain/importers/csv.js';
+import {
+  autoMapRegistration,
+  planRegistrationImport,
+  REG_FIELDS,
+} from '../domain/importers/registrationCsv.js';
 import { EVENTS, STREAMS } from '../realtime/events.js';
+import { regSnapshotOf } from '../realtime/snapshots.js';
 import { HttpError } from './errors.js';
+import { ImportModeSchema, MemberSearchQuerySchema } from './schemas/members.js';
 import {
   CarNumberCheckQuerySchema,
+  CHECKIN_FIELDS,
   CreateParticipantSchema,
+  ImportParticipantsSchema,
+  TechSchema,
+  ToggleSchema,
   UpdateParticipantSchema,
 } from './schemas/participants.js';
 import { parseBody } from './validate.js';
@@ -21,7 +33,9 @@ import { parseBody } from './validate.js';
 const FULL_VIEW = /** @type {const} */ (['registration.manage', 'checkin.drivers', 'tech.inspect']);
 
 /**
- * What anyone may see of an entry: enough for a public entry list, nothing private.
+ * What anyone may see of an entry: enough for a public entry list, nothing private. The car is on
+ * every results sheet, and the Car Queuer shows it on its cards (P4B.4); `isPlaceholder` lets it
+ * leave "UNKNOWN DRIVER" entries out of its search.
  * @param {import('../db/repos/participants.js').Participant} p
  */
 export const publicEntry = (p) => ({
@@ -31,9 +45,17 @@ export const publicEntry = (p) => ({
   carNumber: p.carNumber,
   className: p.className,
   runGroupId: p.runGroupId,
+  carMake: p.carMake,
+  carModel: p.carModel,
+  carColor: p.carColor,
+  isPlaceholder: p.isPlaceholder,
 });
 
 const VALIDATION = 'Please check the highlighted fields';
+
+/** The most data rows one import takes. */
+const MAX_IMPORT_ROWS = 2000;
+const REQUIRED_MISSING = 'Choose the first name, last name, car number and class columns';
 
 /**
  * Event registration (phase-03 P3.3). Every change is audited and pushed to the event's `reg`
@@ -42,9 +64,11 @@ const VALIDATION = 'Please check the highlighted fields';
  * @param {object} deps
  * @param {import('../db/sqlite.js').Db} deps.db
  * @param {import('../realtime/hub.js').Hub} deps.hub
+ * @param {{ publishResults: (eventId: number) => void }} [deps.timing] Refreshes public results
+ *   viewers after a change to who is entered (names, numbers, classes, run groups).
  * @returns {import('express').Router}
  */
-export function participantsRouter({ db, hub }) {
+export function participantsRouter({ db, hub, timing }) {
   const router = Router();
   const events = eventsRepo(db);
   const members = membersRepo(db);
@@ -52,6 +76,7 @@ export function participantsRouter({ db, hub }) {
   const runGroups = runGroupsRepo(db);
   const seasonClasses = seasonClassesRepo(db);
   const audit = auditRepo(db);
+  const regSnapshot = regSnapshotOf(db);
 
   /** @param {import('express').Request} req */
   const actorOf = (req) => {
@@ -79,9 +104,20 @@ export function participantsRouter({ db, hub }) {
       return { clubId: event.clubId, eventId: event.id };
     },
   });
-  const onParticipant = requirePermission('registration.manage', {
+  /** @param {import('../auth/permissions.js').Permission | import('../auth/permissions.js').Permission[]} permission */
+  const onEntry = (permission) =>
+    requirePermission(permission, {
+      resolve: (req) => {
+        const event = eventById(participantOf(req).eventId);
+        return { clubId: event.clubId, eventId: event.id };
+      },
+    });
+  const onParticipant = onEntry('registration.manage');
+  // The check-in desk may fix car, number, class, run group and worker role (P3.6).
+  const onCheckinEdit = onEntry(['registration.manage', 'checkin.drivers']);
+  const onCheckinEvent = requirePermission(['registration.manage', 'checkin.drivers'], {
     resolve: (req) => {
-      const event = eventById(participantOf(req).eventId);
+      const event = eventById(Number(req.params.id));
       return { clubId: event.clubId, eventId: event.id };
     },
   });
@@ -257,10 +293,176 @@ export function participantsRouter({ db, hub }) {
     });
     // `seq` lets the client tell whether the live stream already brought something newer.
     const seq = hub.publish(event.id, STREAMS.REG, EVENTS.REG_UPSERT, { participant });
+    timing?.publishResults(event.id);
     res.status(201).json({ participant, seq });
   });
 
-  router.get('/events/:id/car-number-check', onEvent, (req, res) => {
+  router.post('/events/:id/participants/import', onEvent, (req, res) => {
+    const { mode } = parseBody(ImportModeSchema, req.query);
+    const body = parseBody(ImportParticipantsSchema, req.body);
+    const event = eventById(Number(req.params.id));
+    const { rows, separator } = parseCsv(body.csv);
+    const [headers = [], ...dataRows] = rows;
+    if (dataRows.length === 0) {
+      throw new HttpError('validation', 'Please check the file', {
+        fields: { csv: 'The file needs a header row and at least one driver' },
+      });
+    }
+    if (dataRows.length > MAX_IMPORT_ROWS) {
+      throw new HttpError('validation', 'Please check the file', {
+        fields: { csv: `Import at most ${MAX_IMPORT_ROWS} drivers at a time` },
+      });
+    }
+    const mapping = body.mapping ?? autoMapRegistration(headers);
+    const fieldIds = new Set(REG_FIELDS.map((f) => f.id));
+    const used = mapping.filter((field) => field !== null);
+    const required = /** @type {const} */ (['firstName', 'lastName', 'carNumber', 'className']);
+    const mappingProblem =
+      mapping.length !== headers.length
+        ? 'Choose a field for each column of the file'
+        : used.some((field) => !fieldIds.has(/** @type {any} */ (field)))
+          ? 'Unknown field'
+          : new Set(used).size !== used.length
+            ? 'Each field can only come from one column'
+            : required.some((field) => !used.includes(field))
+              ? REQUIRED_MISSING
+              : '';
+    const typedMapping =
+      /** @type {(import('../domain/importers/registrationCsv.js').RegField | null)[]} */ (mapping);
+    // Headers we don't recognise leave required columns unchosen. The preview still returns the
+    // columns so the person can pick them (as the member import does); nothing is planned or
+    // saved until the mapping is complete.
+    if (mode === 'preview' && mappingProblem === REQUIRED_MISSING) {
+      res.json({
+        headers,
+        sample: dataRows[0],
+        separator,
+        mapping: typedMapping,
+        fields: REG_FIELDS,
+        counts: { register: 0, skip: 0, newMembers: 0 },
+        items: [],
+        mappingProblem,
+      });
+      return;
+    }
+    if (mappingProblem) {
+      throw new HttpError('validation', 'Please check the column mapping', {
+        fields: { mapping: mappingProblem },
+      });
+    }
+    const plan = () =>
+      planRegistrationImport(dataRows, typedMapping, {
+        classes: seasonClasses.list(event.seasonId),
+        members: members.listAll(event.clubId),
+        entries: participants.listByEvent(event.id),
+        uniquePerClass: event.uniqueNumberPerClass,
+      });
+
+    if (mode === 'preview') {
+      const { items, counts } = plan();
+      res.json({
+        headers,
+        sample: dataRows[0],
+        separator,
+        mapping: typedMapping,
+        fields: REG_FIELDS,
+        counts,
+        items: items.map(({ entry: _entry, ...item }) => item),
+      });
+      return;
+    }
+
+    const counts = db.transaction(() => {
+      // Planned again inside the transaction, so the checks see the current entries.
+      const { items } = plan();
+      const classes = seasonClasses.list(event.seasonId);
+      const done = { registered: 0, skipped: 0, membersCreated: 0, carsAdded: 0 };
+      for (const item of items) {
+        if (item.action !== 'register') {
+          done.skipped += 1;
+          continue;
+        }
+        const { entry } = item;
+        const cls = /** @type {import('../db/repos/seasonClasses.js').SeasonClass} */ (
+          classes.find((c) => c.name === item.className)
+        );
+        const snapshot = classSnapshot(cls);
+        let memberId = item.memberId;
+        if (memberId === null && body.createMembers) {
+          memberId = members.create({
+            clubId: event.clubId,
+            firstName: entry.firstName,
+            lastName: entry.lastName,
+            clubMemberNo: entry.clubMemberNo,
+            msrId: entry.msrId,
+            lastClass: snapshot.className,
+            cars: entry.car ? [entry.car] : [],
+          }).id;
+          done.membersCreated += 1;
+        } else if (memberId !== null) {
+          const member = /** @type {import('../db/repos/members.js').Member} */ (
+            members.getById(memberId)
+          );
+          const addCar = body.updateMemberCars && item.addCar && entry.car !== null;
+          members.update(memberId, {
+            lastClass: snapshot.className,
+            ...(addCar ? { cars: [...member.cars, entry.car].slice(0, 20) } : {}),
+          });
+          if (addCar) done.carsAdded += 1;
+        }
+        participants.create({
+          eventId: event.id,
+          memberId,
+          firstName: entry.firstName,
+          lastName: entry.lastName,
+          carNumber: entry.carNumber,
+          carYear: entry.car?.year ?? null,
+          carMake: entry.car?.make ?? '',
+          carModel: entry.car?.model ?? '',
+          carColor: entry.car?.color ?? '',
+          ...snapshot,
+          runGroupId: runGroups.groupForClass(event.id, snapshot.className),
+          paid: entry.paid,
+          notes: entry.notes,
+        });
+        done.registered += 1;
+      }
+      audit.record({
+        actor: actorOf(req),
+        clubId: event.clubId,
+        eventId: event.id,
+        action: 'participant.import',
+        detail: done,
+      });
+      return done;
+    });
+    // One fresh snapshot instead of an upsert per row.
+    hub.publish(event.id, STREAMS.REG, EVENTS.REG_INIT, regSnapshot(event.id));
+    timing?.publishResults(event.id);
+    res.json({ counts });
+  });
+
+  // Member search for the registration desk, through the event so registrar PIN logins (scoped to
+  // one event) can use it (P3.7). Only what registering needs: no contact details.
+  router.get('/events/:id/member-search', onEvent, (req, res) => {
+    const event = eventById(Number(req.params.id));
+    const { q, limit } = parseBody(MemberSearchQuerySchema, req.query);
+    const { items } = members.search(event.clubId, { q, limit });
+    res.json({
+      items: items.map((m) => ({
+        id: m.id,
+        firstName: m.firstName,
+        lastName: m.lastName,
+        clubMemberNo: m.clubMemberNo,
+        dedicatedNumber: m.dedicatedNumber,
+        dedicatedClass: m.dedicatedClass,
+        lastClass: m.lastClass,
+        cars: m.cars,
+      })),
+    });
+  });
+
+  router.get('/events/:id/car-number-check', onCheckinEvent, (req, res) => {
     const event = eventById(Number(req.params.id));
     const query = parseBody(CarNumberCheckQuerySchema, req.query);
     const taken = participants
@@ -284,11 +486,19 @@ export function participantsRouter({ db, hub }) {
     });
   });
 
-  router.patch('/participants/:id', onParticipant, (req, res) => {
+  router.patch('/participants/:id', onCheckinEdit, (req, res) => {
     const changes = parseBody(UpdateParticipantSchema, req.body);
     const { participant, eventId } = db.transaction(() => {
       const current = participantOf(req);
       const event = eventById(current.eventId);
+      const scope = { clubId: event.clubId, eventId: event.id };
+      if (!can(authOf(req), 'registration.manage', scope)) {
+        const allowed = new Set(/** @type {readonly string[]} */ (CHECKIN_FIELDS));
+        const other = Object.keys(changes).filter((field) => !allowed.has(field));
+        if (other.length > 0) {
+          throw new HttpError('forbidden', `Only registration can change ${other.join(', ')}`);
+        }
+      }
       /** @type {import('../db/repos/participants.js').ParticipantFields} */
       const update = { ...changes };
       let className = current.className;
@@ -327,7 +537,61 @@ export function participantsRouter({ db, hub }) {
       return { participant: updated, eventId: event.id };
     });
     const seq = hub.publish(eventId, STREAMS.REG, EVENTS.REG_UPSERT, { participant });
+    timing?.publishResults(eventId);
     res.json({ participant, seq });
+  });
+
+  /**
+   * Set one flag from check-in or tech, with an audit entry and a live update.
+   * @param {import('express').Request} req
+   * @param {import('express').Response} res
+   * @param {string} action Audit action.
+   * @param {import('../db/repos/participants.js').ParticipantFields} fields
+   */
+  function setFlags(req, res, action, fields) {
+    const { participant, eventId } = db.transaction(() => {
+      const current = participantOf(req);
+      const event = eventById(current.eventId);
+      const updated = /** @type {import('../db/repos/participants.js').Participant} */ (
+        participants.update(current.id, fields)
+      );
+      audit.record({
+        actor: actorOf(req),
+        clubId: event.clubId,
+        eventId: event.id,
+        action,
+        detail: { participantId: current.id, ...fields },
+      });
+      return { participant: updated, eventId: event.id };
+    });
+    const seq = hub.publish(eventId, STREAMS.REG, EVENTS.REG_UPSERT, { participant });
+    res.json({ participant, seq });
+  }
+
+  router.post('/participants/:id/check-in', onEntry('checkin.drivers'), (req, res) => {
+    const { value } = parseBody(ToggleSchema, req.body);
+    setFlags(req, res, 'participant.check_in', { checkedIn: value });
+  });
+
+  router.post('/participants/:id/paid', onEntry('checkin.drivers'), (req, res) => {
+    const { value } = parseBody(ToggleSchema, req.body);
+    setFlags(req, res, 'participant.paid', { paid: value });
+  });
+
+  router.post('/participants/:id/tech', onEntry('tech.inspect'), (req, res) => {
+    const { value, note } = parseBody(TechSchema, req.body);
+    setFlags(req, res, 'participant.tech', {
+      teched: value,
+      ...(note === undefined ? {} : { techNote: note }),
+    });
+  });
+
+  // The member's saved cars, so check-in can pick one instead of typing it (parity DC-03). Cars
+  // only: no contact details.
+  router.get('/participants/:id/cars', onCheckinEdit, (req, res) => {
+    const current = participantOf(req);
+    const member = current.memberId === null ? null : members.getById(current.memberId);
+    res.json({ items: member?.cars ?? [] });
   });
 
   // TODO(P4B): refuse once the driver has finished runs, unless `?force=1` by events.manage
@@ -352,6 +616,7 @@ export function participantsRouter({ db, hub }) {
       return { id: current.id, eventId: event.id };
     });
     const seq = hub.publish(eventId, STREAMS.REG, EVENTS.REG_REMOVE, { id });
+    timing?.publishResults(eventId);
     res.json({ id, seq });
   });
 

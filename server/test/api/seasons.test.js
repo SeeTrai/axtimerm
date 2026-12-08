@@ -111,19 +111,26 @@ test('season settings: change, validate, protect the year and delete', async (t)
     totalEvents: 8,
     classMaxEvents: 6,
     classPointsMethod: 'besttimediffpct',
+    standingsTieRule: 'finishes',
   });
   assert.equal(changed.status, 200);
   assert.equal(changed.body.season.classMaxEvents, 6);
+  assert.equal(changed.body.season.standingsTieRule, 'finishes');
   assert.equal(changed.body.season.classPointsMethod, 'besttimediffpct');
   assert.equal(audits('season.update'), 1);
 
   assert.equal((await admin.patch(path, { year: 2027 })).status, 409);
   assert.equal((await admin.patch(path, {})).status, 400);
-  const bad = await admin.patch(path, { conePenaltyMs: 1.5, classPointsMethod: 'votes' });
+  const bad = await admin.patch(path, {
+    conePenaltyMs: 1.5,
+    classPointsMethod: 'votes',
+    standingsTieRule: 'coin toss',
+  });
   assert.equal(bad.status, 400);
   assert.deepEqual(Object.keys(bad.body.error.fields).sort(), [
     'classPointsMethod',
     'conePenaltyMs',
+    'standingsTieRule',
   ]);
 
   assert.equal((await (await loginAs('reg')).del(path)).status, 403);

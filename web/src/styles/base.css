@@ -12,6 +12,7 @@
 }
 
 html {
+  font-size: var(--root-font-size);
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
@@ -21,6 +22,7 @@ body {
   font-family: var(--font-sans);
   font-size: var(--font-size-2);
   line-height: var(--line-height);
+  font-weight: var(--font-weight-body);
   color: var(--color-text);
   background: var(--color-bg);
   -webkit-font-smoothing: antialiased;
@@ -62,7 +64,7 @@ a {
 }
 
 :focus-visible {
-  outline: 3px solid var(--color-focus);
+  outline: var(--focus-width) solid var(--color-focus);
   outline-offset: 2px;
 }
 
@@ -110,4 +112,18 @@ a {
 
 .layout-main:focus {
   outline: none;
+}
+
+/* Laptop consoles (the Time Keeper, P4B.5) use the whole width for their columns. */
+.layout-operator .layout-main:has(.wide-console) {
+  max-width: 96rem;
+}
+
+/* A label sheet (Printables, P3.8) lines up with the label stock only if nothing but the page
+   margins sits around the grid. */
+@media print {
+  .layout-main:has(.label-page.sheet) {
+    max-width: none;
+    padding: 0;
+  }
 }

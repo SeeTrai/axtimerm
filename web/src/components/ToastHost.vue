@@ -19,6 +19,14 @@ const ICONS = { info: Info, success: CircleCheck, error: CircleAlert };
     >
       <component :is="ICONS[toast.kind]" :size="18" aria-hidden="true" />
       <span class="toast-message">{{ toast.message }}</span>
+      <button
+        v-if="toast.action"
+        class="btn toast-action"
+        type="button"
+        @click="toasts.dismiss(toast.id); toast.action.run()"
+      >
+        {{ toast.action.label }}
+      </button>
       <button class="icon-btn" type="button" aria-label="Dismiss" @click="toasts.dismiss(toast.id)">
         <X :size="16" aria-hidden="true" />
       </button>
@@ -44,7 +52,7 @@ const ICONS = { info: Info, success: CircleCheck, error: CircleAlert };
   gap: var(--space-2);
   width: min(28rem, 100%);
   padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border);
+  border: var(--border-width) solid var(--color-border);
   border-left: 4px solid var(--color-focus);
   border-radius: var(--radius-2);
   background: var(--color-surface);
@@ -62,5 +70,11 @@ const ICONS = { info: Info, success: CircleCheck, error: CircleAlert };
   /* Long unbroken text (a 40-character username) wraps instead of pushing Dismiss away. */
   min-width: 0;
   overflow-wrap: anywhere;
+}
+/* Printed pages (PIN cards, printables) show only their own content. */
+@media print {
+  .toast-host {
+    display: none;
+  }
 }
 </style>

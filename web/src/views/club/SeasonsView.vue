@@ -202,7 +202,7 @@ async function saveNew() {
 .seasons th,
 .seasons td {
   padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--border-width) solid var(--color-border);
   text-align: left;
 }
 .choice {

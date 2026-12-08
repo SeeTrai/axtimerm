@@ -143,7 +143,7 @@ The heart of the app. This phase is usable **without timing hardware**.
 ### Phase 5 — Timing hardware
 **Detailed plan:** [phase-05-hardware.md](phase-05-hardware.md)
 **Scope:** serial port discovery and selection, open with auto-reconnect, and the three parsers (JaCircuits Chrono, JaCircuits Normal, TLink Direct) as pure stream-to-event functions. Start/finish/split events feed the Phase 4 queue. Hardware admin page with port, interface type, status, battery levels, reset start/finish/full and restart. Raw stream logging to a file for diagnostics. **Replay mode:** play a recorded stream file as a virtual port, for development, tests and demos.
-**Testing:** capture real byte streams from each device (Chris has the hardware) into `test/fixtures/hardware/`. Parser unit tests assert the decoded events. An integration test replays a stream end to end into a finished, scored run.
+**Testing:** derived byte streams built from rm's device formats (P5.1) until real captures from each device exist (see [to do on real hardware](#8-to-do-on-real-hardware)), in `test/fixtures/hardware/`. Parser unit tests assert the decoded events. An integration test replays a stream end to end into a finished, scored run.
 **rm reference:** `lib/hardwareEvents.js` (parsers around lines 520–640, port handling around 680–790), `lib/hardware.js.deprecated`, `admin/hardware` route, `public/scripts/hardware.js`
 **Done when:** all three devices time a run on Windows, macOS and a Pi, and the replay tests pass in CI.
 
@@ -201,7 +201,7 @@ The heart of the app. This phase is usable **without timing hardware**.
 | Idle memory of the single executable is close to the 120 MB budget ([ADR 001](adr/001-packaging.md)) | Measure on a Pi 5; Phase 8 tries bundling the server code to cut VFS overhead; Phase 6 watches RSS as features land. |
 | `node:sqlite` API still maturing (it was a release candidate in 2026) | Keep all SQL behind `db/sqlite.js` and the repos. If needed we can swap to `better-sqlite3` by changing one file. |
 | Scoring regressions (rm's engine has many edge cases) | Golden fixtures in Phases 4 and 7, plus the import diff report in Phase 9. |
-| Hardware access for testing | Record real streams early (Phase 5), then rely on replay in CI. |
+| Hardware access for testing | No timer is on hand yet: Phase 5 builds on derived streams from rm's device formats, with the assumptions listed. Real captures replace or join them when hardware is available, then replay in CI. |
 | Scope creep from rewriting ~17k lines | Feature inventory, dropped-features log, and an event-ready beta at Phase 6 before the extras. |
 
 ## 7. Open questions
@@ -209,3 +209,29 @@ The heart of the app. This phase is usable **without timing hardware**.
 2. Code signing for Windows and macOS: is a certificate available, or are unsigned builds acceptable for now?
 3. Which past event and season results can we use as golden fixtures?
 4. Should the live.axti.me server live in this repo or its own?
+
+## 8. To do on real hardware
+Checks that need hardware nobody on the project has yet. The work goes ahead without them (December 2026: no Raspberry Pi 5 and no timer captures yet). Tick each one and record its result where the item says. Until a Pi 5 is on hand, a Pi 4 stands in for the speed checks: it is slower, so a Pi 4 pass means a Pi 5 pass.
+
+**Pi 4 results so far** (Chris, 7 December 2026; Raspberry Pi 4, Cortex-A72, 2 GB, Node 26.14.0, linux arm64):
+
+| Bench | Before the speed work | After (PR "Faster finishes") |
+|---|---|---|
+| `node scripts/bench-scoring.js`, full `scoreEvent` (startup and Recalculate), 300 drivers / 3,000 runs | median 13.05 ms (fastest 10.47, slowest 32.58), over the 10 ms target | median 15.13 ms (fastest 11.37, slowest 25.05), under its new 50 ms target |
+| `node scripts/bench-scoring.js`, per-finish `rescoreDrivers`, 300 drivers / 3,000 runs | (did not exist) | median 3.89 ms (fastest 3.81, slowest 6.36), under the 10 ms target |
+| `node scripts/bench-timing.js`, one finish through the timing service | median 94.6 ms, p95 97.0 ms, over the 50 ms target | median 22.1 ms, p95 25.2 ms, under the 50 ms target |
+
+The "after" column was measured by Chris on 8 December 2026 on the same Pi 4 (after PR 59).
+
+What changed: the timing service keeps the event in memory instead of reading it on every operation, and rescores only the drivers a change touched before placing everyone again ([phase 4B, P4B.2](phase-04b-run-queue-timing.md) "Speed").
+
+| | Check | Command or steps | Record in | Act on it if |
+|---|---|---|---|---|
+| [ ] | Pi 5: packaging spike (cold start, idle RSS, RSS with 30 sockets, executable size) | [ADR 001 "Still to check on real hardware"](adr/001-packaging.md) | ADR 001 | cold start over 2 s or idle RSS over 120 MB: revisit packaging decision 1 |
+| [ ] | Pi 5: SQLite and password hashing speeds | `node scripts/bench-sqlite.js`, `node scripts/bench-scrypt.js` | [phase 0, P0.7](phase-00-foundations.md) | far slower than the laptop numbers there |
+| [ ] | Pi 5 (Pi 4 measured, see above): scoring a 300-driver, 3,000-run event | `node scripts/bench-scoring.js` | the table above and [phase 4A](phase-04a-scoring-engine.md) "Done when" | the per-finish rescore over 10 ms or the full rescore over 50 ms |
+| [ ] | Pi 5 (Pi 4 measured, see above): one finish through the timing service | `node scripts/bench-timing.js` | the table above and [phase 4B, P4B.2](phase-04b-run-queue-timing.md) | over 50 ms: profile with `node --cpu-prof scripts/bench-timing.js` |
+| [ ] | Pi 4 or Pi 5: race-day load (finishes and cone calls with the worker screens and 150–200 phones connected), on one machine and from a laptop over the event router's Wi-Fi | On the Pi: `node scripts/bench-load-server.js`, then on the laptop the `node scripts/bench-load.js --bench …` command it prints. On the Pi alone: `node scripts/bench-load.js`. How-to: [docs/load-test.md](../docs/load-test.md) | a row in the table above (finish → phone standings p50/p95/p99, HTTP p95, server CPU and RSS, dropped or missed updates) | any target in the report fails: profile the bench server with `node --cpu-prof scripts/bench-load-server.js` while the client runs |
+| [ ] | Real USB timer read by the spike executable | [ADR 002](adr/002-serialport-in-sea.md) | ADR 002 | the binding fails to load or open the port |
+| [ ] | Real byte captures from each timer (JaCircuits Chrono, JaCircuits Normal, TLink Direct) | `scripts/capture-serial.js` (P5.4), see [phase 5, P5.1](phase-05-hardware.md) | `server/test/fixtures/hardware/` next to the derived files | a capture disagrees with the derived fixtures: fix the parser and drop the assumption |
+| [ ] | Cross-platform hardware check (Windows, macOS, Pi 5, USB-serial adapters) | [phase 5, P5.7](phase-05-hardware.md) | `adr/003-hardware-validation.md` | any platform fails to time runs |

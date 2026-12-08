@@ -62,6 +62,7 @@ The master screen, normally on the timing laptop. A **Help** popup explains the 
 **Queue and runs, side by side**
 - **In Queue:** cars waiting to run, in order, each with run group color, car number, class, driver, car and the driver's run number.
 - **Recent Runs:** finished runs, newest first, with time, cones and penalty (DNF, OFF, RERUN). **Show All Runs** loads the full list.
+- *RM 3:* cars that have started are marked **on course**, each with a **Left course** button for a car that drives off without crossing the finish: its run gets a DNF and it comes off course (on the timer too), so the next finish goes to the car behind it. rm had no way to do this: every later finish took the wrong start until the course was cleared.
 - **Add Driver to Queue:** a number pad (0–9, Del, Clr) and a searchable list of registered drivers (filter by car number, name or class). Each entry shows run group, name, car number, class, car and how many counted runs the driver has so far.
 
 **Finishing and editing a run** (tap a run)
@@ -120,10 +121,12 @@ A phone screen for the person taking cone calls from course workers.
 
 A software stopwatch for clubs without timing hardware, for testing, and for demos. Times go to the live event exactly like hardware times.
 
-- **Start**, **Split**, **Finish** buttons.
-- **Reset Finish** and **Reset Start** (same meaning as the hardware buttons).
-- **Clear All** to clear the on-screen timers.
-- Running timers for every car on course, plus lists of times, splits and runs.
+- Big **Start** and **Finish** buttons, and **Split**. Times are taken the moment the button goes down. A car started on this device is timed on this device's clock, so Wi-Fi delays don't get into its time.
+- **Reset Finish** and **Reset Start** (same meaning as the hardware buttons), and **Clear All** for every car on course. Reset finish and clear all ask first.
+- A running timer for every car on course, with the car it belongs to, including cars started on another device.
+- Shows the next car to start, and warns when no car is queued (a finish is then kept as a raw time only).
+- A log of everything this device sent and what the server answered, such as which car a finish went to.
+- **Finish only**, for a phone at the finish line while starts come from another phone or the timer.
 
 ### Registration
 
@@ -183,6 +186,7 @@ A laptop screen for the PA announcer. Public, no login needed.
 - **Just Finished:** the last finished run with driver, car number, car, class, time, cones (by station), penalty, raw and indexed totals, and the class standings after that run, including gap to first and to the driver ahead.
 - **Class list** down the side: tap a class to see its full standings.
 - Tap any driver for their details and runs.
+- *RM 3:* the "just finished" block is a feed of the last 30 finishes, each with the class place after the run and how it moved (▲1), time cut from the driver's best and the gap to the class leader. **Next to finish** is the oldest car on course.
 
 ---
 
@@ -194,7 +198,7 @@ All of these are open to anyone on the Wi-Fi, no login needed. They update live.
 
 - Club, location, date, whether the event counts for points, number of sessions, run groups, number of drivers and runs.
 - Current session and run group while the event is live.
-- **Course map** (image, or a PDF download).
+- **Course map** (image, or a PDF download). *RM 3:* opens in a viewer page; an image zooms in steps (and pinches on phones), a PDF shows inline with a link to open it on its own.
 - Links to every screen the visitor is allowed to use: roles (after login), administration (for admins) and all results screens.
 - **Role Login** for event-day volunteers.
 
@@ -208,11 +212,13 @@ All of these are open to anyone on the Wi-Fi, no login needed. They update live.
 - Shows run count and last update time. Updates automatically.
 - Tap a driver to see all their runs, grouped by session.
 - After the event, the same page shows final results.
+- *RM 3:* tabs **Class** (default), **PAX**, **Overall** and **Run group**; one search box; tap a driver to open their runs (each links to its run page). Star your car to keep it at the top and highlighted on this phone. No login needed.
 
 ### All Runs
 
-- Every run in the event, in order, with driver, class, raw time, cones, penalty, total and PAX time.
-- Admins can open a run to change its driver, time, cones or result, or delete it.
+- Every finished run in the event, newest first and live, with driver, class, raw time, cones or penalty, total and PAX time. Anyone can open it.
+- Filter by driver name, car number, class or run group.
+- Each run opens its own page: driver, car, run group, raw time, splits, cones by station, result, total and PAX time, and the driver's class, PAX and overall place after that run. Time Keepers get a link to the Time Keeper console, where runs are fixed.
 
 ### Driver page
 
@@ -223,17 +229,20 @@ All of these are open to anyone on the Wi-Fi, no login needed. They update live.
 - **On Course:** cars currently on course with a running clock, split times and cones as they're called in.
 - **Most Recent Finishes:** time, splits, cones and penalty for the last few runs.
 - **At the Start Line:** the next cars in the queue.
+- *RM 3:* at `/c/:club/events/:id/on-course`. Running clocks count from the server's start time, so every phone shows the same clock. Split times arrive with the finish (the timers send them then), so they show under Most Recent Finishes, not on the running car.
 
 ### Chrono display
 
 - A big-screen layout for a TV or projector: up to four timer boxes showing cars on course with a running time, split, cones and penalty, plus a list of recent runs.
 - A second layout (timer display) with a **Change Theme** button (dark or light).
+- *RM 3:* two screens. **Chrono** (`/chrono`) has the four timer boxes and a runs table with splits and totals. **Timer display** (`/timer-display`) shows the last finish in huge type (car, driver, time, total with cones, class place) with who is on course and up next, sized for a 1080p TV, with a Full screen button; light or dark comes from the theme menu every screen has.
 
 ### Event leaderboard
 
 - Class standings and PAX standings for the season, as of this event: rank, previous rank, total points and total with drops.
 - Switch between the season's events to see standings as of any event.
 - **Print or Export** each board as printer-friendly HTML, CSV or tab-separated text.
+- *RM 3 so far:* `/c/:club/events/:id/leaderboard` shows the class and PAX points this event earns, live as times come in, with a note when the event doesn't count for points. The season standings as of the event (previous rank, totals with drops, switching events, exports) come with the championship screens.
 
 ---
 
@@ -268,7 +277,7 @@ Upload a JPG, PNG or PDF. It appears on the event home page for everyone.
 
 ### Raw Times
 
-- Every time received from the timer or manual timer, with its timestamp, and a link to the run it was given to. Times that weren't matched to any run are listed too, which helps when sorting out a missed or extra time.
+- Every time and button press received from the timer, the manual timer or the Time Keeper, newest first, with the time of day, where it came from, and a link to the run it was given to. Finish times with no run (none was queued, or the run was deleted since) are marked and counted, which helps when sorting out a missed or extra time.
 
 ### Recalculate Event
 
@@ -276,13 +285,15 @@ Upload a JPG, PNG or PDF. It appears on the event home page for everyone.
 
 ### Audit Report
 
-- Every timing change made during the event (queue additions, deletions, finishes, edits, cones, swaps), with the time, the role that made it and the details. A printable report lists runs with car number, class, time and penalty.
+- Every change made to the event (queue additions, deletions, finishes, edits, cones, swaps, registration and settings changes), newest first, with the time, who made it and the details. For Event and Club Admins.
+- A printable run report lists every finished run with car number, class, time and penalty or cones.
 
 ### Results output
 
 - **Print Results:** a printer-friendly page with Class, Overall and PAX tables. Class results show position, driver, car, best time, gap to first, gap to the driver ahead and every raw time. Includes driver and run counts.
 - **Export CSV:** one row per driver with first name, last name, member number, car number, car, class, best time, best indexed time, class rank, PAX rank, overall rank, rookie, and one column per run. A second option puts each run's penalty in its own column.
 - **Post Results** to the AXti.me online results site.
+- *RM 3:* **Print and export** on the event page prints the results (TTOD, class results with every run, PAX, overall) and, for organizers, downloads the results CSV (overall, class or PAX order, with or without a separate penalty column), an all-runs CSV for checking the scoring, and a self-contained HTML results page to email or post on the club website in place of Post Results. Columns are in [exports.md](exports.md).
 - **Sync with RM Live** to send the event to the online live results service.
 - **Print a car label** for any driver.
 
@@ -314,7 +325,7 @@ For Club Admins.
 ### Seasons and classes
 
 - **New season**, **Copy existing season** into a new year, and a list of seasons to edit.
-- **Season settings:** year, events to qualify, max indexed (PAX) events, max class events (best N count; the rest are drops), cone penalty.
+- **Season settings:** year, events to qualify, max indexed (PAX) events, max class events (best N count; the rest are drops), cone penalty, season ties (RM 2 rule: shared place, fewer events first in class; or most wins, then most 2nds, and so on).
 - **Class points method:** points table by position, or class best time ÷ driver's best time × 1000.
 - **Minimum participation points** for class and PAX.
 - **PAX classes (rollups):** group small classes so they compete together on indexed time. Each can be ladies-only.
@@ -374,9 +385,10 @@ RM reads timing equipment over a serial (COM/USB) port.
 | **JaCircuits Chrono** | Start, finish, up to 2 splits, and the timer's own reset buttons. RM tracks every car on course. |
 | **TLink Direct (Chrono)** | Start and finish from Race America TLink sensors, with battery levels and error reporting. |
 
-- **Timing Hardware page:** turn hardware on or off, choose the interface and COM port (detected ports are listed), set the number of splits (0 or 1), choose a scoreboard display, and restart the connection.
-- **Reset start / reset finish** from the Time Keeper screen (TLink), plus a full reset.
-- **Battery levels** for TLink sensors on the Time Keeper screen.
+- **Timing Hardware page:** turn hardware on or off, choose the interface and serial port (detected ports are listed), and reconnect. *RM 3:* the number of splits comes from the live event; the page shows the connection state in plain words (for example the fix for "permission denied" on a Pi), the last 50 things the timer sent, and reconnects by itself after the cable is unplugged.
+- *RM 3:* **recordings and replay.** What the timer sends is kept in the data folder (the newest few files), and any recording can be replayed into the live event at real speed, 5× or all at once, for demos or to look into a problem.
+- **Reset start / reset finish** and **clear all on course** (TLink has no buttons of its own). *RM 3:* on the Hardware page; the Time Keeper shows the timer's status.
+- **Battery levels** for TLink sensors (*RM 3:* on the Hardware page).
 - **Scoreboard output:** send finish times to a Race America RA6X80 display.
 - A finish time always goes to the first car still waiting in the queue. With chrono hardware, starts form a list of cars on course, and each finish pairs with the oldest start.
 
@@ -403,10 +415,14 @@ RM 3 is a rebuild of RM on current technology. It aims to keep every feature abo
 
 - **Timing fixes.** Times are stored as exact milliseconds, so the same run always gives the same result. RM 2.3 could show a total a thousandth off, or a wrong total after a cone change in basic mode, until the event was recalculated.
 - **Going live is a switch.** You choose which event the timer feeds, instead of RM guessing from today's date (which failed with two clubs on one day).
-- **Role PINs.** Event-day roles log in with a PIN per role (stored securely, with an expiry, and printable as QR cards) instead of a stored password.
+- **Role PINs.** Event-day roles log in with a PIN per role (stored securely, with an expiry, and printable as QR cards) instead of a stored password. Scanning a card logs the phone in. A new PIN logs out whoever used the old one.
+- **Worker stations per club.** The station list is set once in club settings instead of for each event, and the driver check-in sheet can put a driver on a station (shown as assigned until they report at worker check-in).
 - **Passwords are stored as one-way hashes.** After moving from RM 2.3, users set a new password.
 - **No automatic upgrades.** RM 3 tells you when a new version is out; you install it yourself.
 - **Cloud backup is gone.** Backups are local files (with automatic daily backups), which you can copy anywhere.
+- **Results keep working on weak Wi-Fi.** A results page that's open keeps the last results it saw when the event Wi-Fi drops, and catches up when it's back. Installing RM as an app and reopening it with no Wi-Fi need a secure address (https, or the server's own computer); phones on the event Wi-Fi reach RM over plain http, where browsers don't allow either, so they get the first part only.
 - **Online results come later.** Posting results online returns with a new live results service. Until then, RM 3 can export a single self-contained HTML results page to email or put on your website.
 - **Themes for outdoor use.** Every screen can switch between themes, including a high-contrast one for phones, tablets and laptops in direct sun. The switch is one tap away on every screen and each device remembers its choice. (RM 2.3 only had a dark/light switch on the timer display.)
+- **Run groups by class.** Each class has its own run group picker, with a shortcut to set a whole PAX class at once and live counts per group (with the counts after moving), instead of click and shift-click. Classes can be left without a group. "Save and move drivers" only moves drivers in classes that have a group; others keep the group they were given by hand (RM 2.3 cleared it).
+- **Check-in and tech on a phone.** Driver check-in has a one-tap **Paid** button next to **Check in**, filters for drivers not checked in or unpaid, and the member's saved cars to pick from. Tech inspection searches by car number and can keep a short note per car (for example "loose battery"). Both update live on every phone.
 - **Debug timer removed.** Hardware is tested with recorded timing files instead.

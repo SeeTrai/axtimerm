@@ -28,7 +28,7 @@
 ### P0.2 — Server skeleton
 **Tasks**
 - `server/src/config.js`: load `axtime.config.json` from the data directory (created with defaults on first run), then overlay env vars (`AXTIME_PORT`, `AXTIME_HOST`, `AXTIME_DATA_DIR`, `AXTIME_LOG_LEVEL`). Validate with valibot and fail fast with a readable message.
-  - Defaults: port `3000` (rm used 80/3000; confirm), host `0.0.0.0` (LAN access), data dir `./data` in dev, the OS app-data folder when packaged (decided in Phase 8).
+  - Defaults: port `5181` (rm used 80/3000; changed from 3000 to stay clear of common dev-server ports), host `0.0.0.0` (LAN access), data dir `./data` in dev, the OS app-data folder when packaged (decided in Phase 8).
 - `server/src/log.js`: tiny leveled logger (`debug`/`info`/`warn`/`error`) writing to stdout and a size-rotated file in the data dir. No dependency.
 - `server/src/index.js` boot order: config → logger → db (P0.3) → Express app → HTTP server → socket.io (P0.5) → listen → print the LAN URLs (all non-internal IPv4 addresses) so operators know what to type on phones.
 - Express 5 app (`server/src/app.js`): `express.json({ limit: '1mb' })`, compression (`compression` package), security headers (a small handwritten middleware: `X-Content-Type-Options`, `Referrer-Policy`, a CSP allowing only `'self'`), request logging at debug level, a 404 JSON handler for `/api`, an error handler producing the shape in conventions §5.
@@ -89,7 +89,7 @@
 ### P0.7 — Spike: single executable, serialport, Pi performance
 Timeboxed to about 3 days. The output is an ADR, not production code.
 
-*Result:* [ADR 001](adr/001-packaging.md) and [ADR 002](adr/002-serialport-in-sea.md). Node 26.14's `--build-sea` with a virtual file system runs the unchanged server on linux-x64, linux-arm64, win-x64 and darwin-arm64 (GitHub runners), `node:sqlite` works, and `serialport` loads from inside the executable. Still open: numbers from a real Pi 5 and reading bytes from a real timer, both with the spike executables from the **Spike SEA** workflow.
+*Result:* [ADR 001](adr/001-packaging.md) and [ADR 002](adr/002-serialport-in-sea.md). Node 26.14's `--build-sea` with a virtual file system runs the unchanged server on linux-x64, linux-arm64, win-x64 and darwin-arm64 (GitHub runners), `node:sqlite` works, and `serialport` loads from inside the executable. Still open: numbers from a real Pi 5 and reading bytes from a real timer, both with the spike executables from the **Spike SEA** workflow. Tracked in the master plan's [to do on real hardware](00-master-plan.md#8-to-do-on-real-hardware).
 
 **Questions to answer**
 1. Can we build a Node SEA that bundles the server (bundled to one file with esbuild) plus `web/dist` as SEA assets, on linux-arm64 and win-x64? Does it start and serve the app?
@@ -118,4 +118,4 @@ Not code in this repo, but should happen now:
 
 ## Open questions
 1. Node floor: 24 LTS (wider OS support, `node:sqlite` stable enough) or 26 LTS (newer `node:sqlite`)? **Recommendation: develop on 26, keep CI passing on 24 until Phase 8, then decide.** *P0.1 applied this: `.node-version` is 26.14.0 and `engines.node` is `>=24.11.0`.*
-2. Default port: 80 lets phones use `http://<ip>` with no port, but needs admin rights on macOS/Linux. **Recommendation: 3000 by default, with an option for 80 and the service installer in Phase 8 handling the privileges.**
+2. Default port: 80 lets phones use `http://<ip>` with no port, but needs admin rights on macOS/Linux. **Decision: 5181 by default (was 3000), with an option for 80 and the service installer in Phase 8 handling the privileges.**

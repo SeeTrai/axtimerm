@@ -13,3 +13,4 @@ axtime.config.json
 Thumbs.db
 playwright-report/
 test-results/
+.axtime-bench-*/

@@ -1,0 +1,9 @@
+{"device":"jacircuits-chrono","baud":9600,"splits":1,"capturedAt":null,"derived":true,"source":"Derived from the device formats in rm 2.3.7 lib/hardwareEvents.js (conversion/rm-findings.md §4). Not captured from a real timer.","scenario":"clock-wraparound","notes":"The 6-digit clock wraps from 999999 to 000000 while car A is on course (between its start and its split), then car B runs after the wrap."}
+{"t":0,"b":"QTk4MDAwMA0K"}
+{"t":25000,"b":"QzAwNTAwMA0K"}
+{"t":45678,"b":"QjAyNTY3OA0K"}
+{"t":45683,"b":"gDg3NjU0MA0K"}
+{"t":50000,"b":"QTAzMDAwMA0K"}
+{"t":72000,"b":"QzA1MjAwMA0K"}
+{"t":95000,"b":"QjA3NTAwMA0K"}
+{"t":95005,"b":"gDAwMDU0MA0K"}

@@ -89,8 +89,12 @@
 
 **Tests:** fixture CSVs (including a real export Chris provides from his registration source).
 
+**As built:** page at `/c/:club/events/:id/registration/import`. The body is JSON (`{ csv, mapping?, createMembers = true, updateMemberCars = true }`), as for member import, to avoid an upload dependency. Matching adds MotorsportReg ID first (rm did the same), and member number no longer also needs the last name to match. A number that is another member's dedicated number is a warning, not a skip, the same as at the registration desk (P3.3); rm refused it. Duplicate numbers in the file skip the later row and keep the first (rm rejected both). Members already registered, or a driver twice in the file, are skipped, so running the same file again is safe. Still waiting for a real export from Chris's registration source to add as a fixture.
+
 ### P3.5 — Run groups by class, and run-group tools
 **Tasks:** the "assign run groups by class" screen (rm's `event_rungroupbyclass`): a grid of classes × run groups. Applying it updates every participant in those classes. `PUT /api/v1/events/:id/class-run-groups` plus `POST …/apply`. Counts per run group shown live so groups can be balanced.
+
+**As built:** `GET/PUT /api/v1/events/:id/class-run-groups` and `POST …/apply`, all `registration.manage` (rm's roles for the screen). Each class row has a run group picker (one tap on a phone, so rm's shift-click range select isn't needed), plus a "whole PAX class" shortcut. Classes may stay unassigned. Apply takes the assignments in its body and saves and moves in one transaction (so another registrar's save in between can't change what moves). It moves only drivers in assigned classes and leaves the rest alone (rm cleared them; rm-findings §2), then sends one `reg:init` snapshot. Counts come from the live `reg` stream and show the result of moving before saving. Pure logic in `server/src/domain/classes/runGroups.js`.
 
 ### P3.6 — Driver check-in and tech inspection
 **UI (OperatorLayout, phone-first)**
@@ -101,6 +105,8 @@
 
 **API:** `POST /api/v1/participants/:id/check-in`, `…/tech`, `…/paid` (each `{ value: true|false }`), with the matching permissions. Each writes an audit entry.
 
+**As built:** pages at `/c/:club/events/:id/check-in` (`checkin.drivers`) and `/c/:club/events/:id/tech` (`tech.inspect`), both in the operator layout and kept live by the `reg` stream. `check-in` and `paid` need `checkin.drivers`; `tech` needs `tech.inspect` and takes an optional `note` (migration `005_tech_note`, up to 200 characters; left as it was when not sent). `PATCH /participants/:id` is also open to `checkin.drivers`, but without `registration.manage` it only takes the check-in fields (car number, class, car, run group, worker role) and answers 403 for anything else. `GET /participants/:id/cars` lists the member's saved cars for the sheet. Worker station at check-in waits for stations in P3.7, and "Save & print label" for printables in P3.8.
+
 ### P3.7 — Worker PINs and worker check-in
 **Tasks**
 - PIN management on event home (`events.manage`): generate or regenerate a PIN per role, set expiry, show the QR card, print all cards on one page.
@@ -109,12 +115,16 @@
 
 **Tests:** PIN login creates an event-scoped session; that session gets 403 on a different event; regenerating a PIN revokes existing sessions; expiry.
 
+**As built:** PINs are made on a Worker PINs page from the event home (`/c/:club/events/:id/pins`, `events.manage`) for the event-day roles (Time Keeper, Registrar, Car Queuer, Cone Counter, Tech Inspector, Worker Check-in; not the admin roles). A PIN is 6 random digits, stored as a scrypt hash, and shown only in the answer that made it, so the cards (PIN, QR code, address) are printed then; making a new PIN for a role or removing it logs out its sessions. PINs work until the end of the event's day by default, at most 7 days. The QR code (`uqr`, MIT, no dependencies) opens `/c/:club/events/:id/login#role=…&pin=…`; the PIN is after `#`, so it never reaches the server's logs, and the page logs in and clears it from the address bar. On the server's own screen the card uses the first network address instead of localhost. `GET /events/:id/worker-roles` (public) lists roles with a working PIN. Worker login is throttled per IP, event and role like normal login. A PIN login holds only while its PIN row exists for that event and role, and deleting an event ends its PIN logins (event ids can be reused). The Worker PINs page has an optional "works until" time for past events or events more than a week away. Registration's member search goes through `GET /events/:id/member-search` (`registration.manage`, no contact details), so a registrar PIN login can use it. Stations are one list per club (`workerStations` in club settings, the standard rm list until set), not per event. `GET/POST /events/:id/worker-checkins`, `PATCH`/`DELETE /worker-checkins/:id` (`checkin.workers`); one station per driver per session and run group (409 otherwise, as rm). A check-in is "assigned" (from the driver check-in sheet, P3.6's DC-04) or "here" (tapped at worker check-in). Worker check-ins ride the `reg` stream (`reg:worker`, `reg:worker-remove`, and `workers` in `reg:init`) because `seq` is per event: a separate stream would make every `reg` client see gaps and resync.
+
 ### P3.8 — Printables
 **UI:** print-friendly pages using `@media print` CSS:
 - Car labels (name, class, number, club and date), one or many per page, replacing `print_participant_label.jade`.
 - Registration sheet and check-in list sorted by name or number.
 - Worker assignment sheet per session.
 - Worker PIN cards.
+
+**As built:** one page, `/c/:club/events/:id/print` (`checkin.drivers`), linked from the event home and the registration header, with a picker for car labels, registration sheet, check-in list and worker assignments; sort by name or number, all or checked-in drivers only. Labels print one per page (label printers) or 30 to a US Letter sheet (3×10, 2.625×1 in, Avery 5160 size) using a named `@page`. "Register & print label" on the registration form and "Check in & print label" on the check-in sheet open the single label in a new tab, which prints itself. Worker PIN cards were already built into the Worker PINs page in P3.7, because a PIN is only shown once. rm's `/event/printables/:id` turned out to be a CSV export of results, so it moves to Phase 6. Controls, header and navigation are hidden in print.
 
 ---
 

@@ -3,6 +3,7 @@ import { createPinia } from 'pinia';
 import { createApp } from 'vue';
 import App from './App.vue';
 import { setUnauthorizedHandler } from './api/client.js';
+import { captureInstallPrompt } from './composables/useInstallPrompt.js';
 import { connectSocket } from './realtime/socket.js';
 import { router } from './router.js';
 import { useAuthStore } from './stores/auth.js';
@@ -29,3 +30,15 @@ setUnauthorizedHandler(() => {
 
 app.mount('#app');
 connectSocket();
+
+// The browser may offer "install this app" on any page; keep the offer for the results page.
+captureInstallPrompt();
+
+// The service worker (P6.7) keeps the app and the last results opening when the event Wi-Fi
+// drops. Only in a build: in dev it would cache files Vite is still changing. Browsers allow it
+// only on a secure origin: https, or localhost on the server's own computer. Phones on the
+// event Wi-Fi reach the server over plain http, so they get the results kept in localStorage
+// while the page stays open, but no offline reload or install (see docs/features.md).
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch(() => {});
+}

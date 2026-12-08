@@ -6,19 +6,25 @@ import { fileURLToPath } from 'node:url';
 import compression from 'compression';
 import express from 'express';
 import { authRouter } from './api/auth.js';
+import { classRunGroupsRouter } from './api/classRunGroups.js';
 import { clubsRouter } from './api/clubs.js';
 import { errorBody, HttpError } from './api/errors.js';
 import { eventsRouter } from './api/events.js';
+import { exportsRouter } from './api/exports.js';
+import { hardwareRouter } from './api/hardware.js';
 import { healthRouter } from './api/health.js';
 import { membersRouter } from './api/members.js';
 import { participantsRouter } from './api/participants.js';
 import { seasonsRouter } from './api/seasons.js';
 import { setupRouter } from './api/setup.js';
+import { timingRouter } from './api/timing.js';
 import { usersRouter } from './api/users.js';
 import { requireJsonWrites } from './api/validate.js';
+import { workersRouter } from './api/workers.js';
 import { loadSession } from './auth/middleware.js';
 import { createLoginThrottle } from './auth/throttle.js';
 import { createHub } from './realtime/hub.js';
+import { createTimingService } from './services/timing.js';
 
 /** Where `npm run build` puts the web app. */
 export const DEFAULT_WEB_DIST = fileURLToPath(new URL('../../web/dist', import.meta.url));
@@ -50,6 +56,11 @@ const CONTENT_SECURITY_POLICY = [
  * @param {string} [deps.uploadsDir] Folder for uploaded files (course maps). `startServer`
  *   passes `<dataDir>/uploads`; the temp-folder default is only for tests of the HTTP plumbing.
  * @param {import('./realtime/hub.js').Hub} [deps.hub] Where routes publish realtime updates.
+ * @param {ReturnType<typeof createTimingService>} [deps.timing] The process's one timing service
+ *   (`index.js` shares it with the streams); made here when not given, for tests.
+ * @param {ReturnType<typeof import('./hardware/manager.js').createHardwareManager>} [deps.hardware]
+ *   Timing hardware (P5.4); the hardware API is only mounted with it.
+ * @param {string} [deps.capturesDir] Hardware recordings and files to replay.
  * @param {(api: import('express').Router) => void} [deps.mountApi] Hook for later chunks and tests
  *   to add routes under `/api/v1`.
  * @returns {import('express').Express}
@@ -64,6 +75,9 @@ export function createApp({
   webDist = DEFAULT_WEB_DIST,
   uploadsDir = path.join(tmpdir(), 'axtime-uploads'),
   hub = createHub({ clock }),
+  timing = db ? createTimingService({ db, hub, clock }) : undefined,
+  hardware,
+  capturesDir = path.join(tmpdir(), 'axtime-captures'),
   mountApi,
 }) {
   const startedAt = clock();
@@ -94,8 +108,13 @@ export function createApp({
     api.use(usersRouter({ db }));
     api.use(seasonsRouter({ db }));
     api.use(membersRouter({ db }));
-    api.use(eventsRouter({ db, uploadsDir }));
-    api.use(participantsRouter({ db, hub }));
+    api.use(eventsRouter({ db, uploadsDir, timing }));
+    api.use(exportsRouter({ db, clock }));
+    api.use(participantsRouter({ db, hub, timing }));
+    api.use(classRunGroupsRouter({ db, hub, timing }));
+    api.use(workersRouter({ db, hub, throttle: createLoginThrottle({ clock }), log, getLanUrls }));
+    if (timing) api.use(timingRouter({ db, timing }));
+    if (hardware) api.use(hardwareRouter({ db, hardware, capturesDir }));
   }
   mountApi?.(api);
   app.use('/api/v1', api);

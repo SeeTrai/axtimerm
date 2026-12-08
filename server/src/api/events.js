@@ -11,6 +11,7 @@ import { eventsRepo } from '../db/repos/events.js';
 import { participantsRepo } from '../db/repos/participants.js';
 import { runGroupsRepo } from '../db/repos/runGroups.js';
 import { seasonsRepo } from '../db/repos/seasons.js';
+import { sessionsRepo } from '../db/repos/sessions.js';
 import { HttpError } from './errors.js';
 import {
   CreateEventSchema,
@@ -61,15 +62,18 @@ const COURSE_MAP_TYPES = [
  * @param {object} deps
  * @param {import('../db/sqlite.js').Db} deps.db
  * @param {string} deps.uploadsDir Folder for uploaded files, inside the data folder.
+ * @param {{ publishResults: (eventId: number) => void }} [deps.timing] Refreshes public results
+ *   viewers after a run group change (they show group names and colors).
  * @returns {import('express').Router}
  */
-export function eventsRouter({ db, uploadsDir }) {
+export function eventsRouter({ db, uploadsDir, timing }) {
   const router = Router();
   const clubs = clubsRepo(db);
   const seasons = seasonsRepo(db);
   const events = eventsRepo(db);
   const runGroups = runGroupsRepo(db);
   const audit = auditRepo(db);
+  const sessionRows = sessionsRepo(db);
   const participants = participantsRepo(db);
 
   /** @param {import('express').Request} req */
@@ -187,6 +191,9 @@ export function eventsRouter({ db, uploadsDir }) {
     const mapPath = events.courseMapPath(event.id);
     db.transaction(() => {
       events.remove(event.id);
+      // Worker PIN logins for this event end with it; the sessions table has no foreign key to
+      // events, and a new event could get the same id.
+      sessionRows.removeForEvent(event.id);
       audit.record({
         actor: actorOf(req),
         clubId: event.clubId,
@@ -220,6 +227,7 @@ export function eventsRouter({ db, uploadsDir }) {
       });
       return saved;
     });
+    timing?.publishResults(Number(req.params.id));
     res.json({ items });
   });
 

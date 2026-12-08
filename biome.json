@@ -13,6 +13,8 @@
       "!**/data",
       "!**/playwright-report",
       "!**/test-results",
+      "!server/test/fixtures/golden/rm-real-*.json",
+      "!server/test/fixtures/hardware/**/*.truth.json",
       "!**/*.md"
     ]
   },

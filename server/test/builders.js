@@ -141,3 +141,69 @@ export function aParticipant(db, eventId, overrides = {}) {
     ...overrides,
   });
 }
+
+/**
+ * A run as the scoring engine takes it (no database): finished, clean, 45.000 s, unless overridden.
+ * Run ids and numbers default to a shared counter, so runs built in order are in run order.
+ * @param {Partial<import('../src/domain/scoring/types.js').RunInput>} [overrides]
+ * @returns {import('../src/domain/scoring/types.js').RunInput}
+ */
+export function aRun(overrides = {}) {
+  const n = next();
+  return {
+    id: n,
+    participantId: 1,
+    runNumber: n,
+    session: 1,
+    status: 'F',
+    rawMs: 45000,
+    cones: 0,
+    penalty: '',
+    ...overrides,
+  };
+}
+
+/**
+ * A driver as the queue operations see them (no database). Car number = id unless overridden.
+ * @param {number} id
+ * @param {Partial<import('../src/domain/queue/state.js').QueueParticipant>} [overrides]
+ * @returns {import('../src/domain/queue/state.js').QueueParticipant}
+ */
+export function aQueueDriver(id, overrides = {}) {
+  return {
+    id,
+    carNumber: String(id),
+    firstName: `Driver${id}`,
+    lastName: 'Tester',
+    className: 'SS',
+    runGroupId: 1,
+    ...overrides,
+  };
+}
+
+/**
+ * A run as the queue operations see it: finished, clean, 45.000 s, unless overridden.
+ * @param {number} id
+ * @param {number} participantId
+ * @param {number} runNumber
+ * @param {Partial<import('../src/domain/queue/state.js').QueueRun>} [overrides]
+ * @returns {import('../src/domain/queue/state.js').QueueRun}
+ */
+export function aQueueRun(id, participantId, runNumber, overrides = {}) {
+  const queued = overrides.status === 'Q';
+  return {
+    id,
+    participantId,
+    runNumber,
+    session: 1,
+    runGroupId: 1,
+    status: 'F',
+    rawMs: queued ? 0 : 45000,
+    cones: 0,
+    coneHits: [],
+    penalty: '',
+    splits: [],
+    finishedAt: queued ? null : 1000 * runNumber,
+    ...overrides,
+  };
+}

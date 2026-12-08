@@ -114,6 +114,7 @@ test('season settings form round-trips and reports bad numbers', () => {
     timeCalcMethod: /** @type {const} */ ('best'),
     minClassPoints: 0,
     minPaxPoints: 0,
+    standingsTieRule: /** @type {const} */ ('finishes'),
   };
   const form = toSettingsForm(season);
   assert.equal(form.conePenaltySeconds, '2');

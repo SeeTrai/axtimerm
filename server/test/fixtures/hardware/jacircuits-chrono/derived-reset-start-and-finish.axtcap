@@ -1,0 +1,14 @@
+{"device":"jacircuits-chrono","baud":9600,"splits":1,"capturedAt":null,"derived":true,"source":"Derived from the device formats in rm 2.3.7 lib/hardwareEvents.js (conversion/rm-findings.md §4). Not captured from a real timer.","scenario":"reset-start-and-finish","notes":"Car A starts; a worker walks through the start 5 s later and the timer operator presses reset start (S). A passes the split; someone crosses the finish at 30 s and the operator presses reset finish (time frame 000000), which puts A and its split back on course. A finishes at 47 s, then car B runs normally."}
+{"t":0,"b":"QTMwMDAwMA0K"}
+{"t":5000,"b":"QTMwNTAwMA0K"}
+{"t":6000,"b":"UzMwNjAwMA0K"}
+{"t":22000,"b":"QzMyMjAwMA0K"}
+{"t":30000,"b":"QjMzMDAwMA0K"}
+{"t":30005,"b":"gDAwMDAzMA0K"}
+{"t":31000,"b":"gDAwMDAwMA0K"}
+{"t":47000,"b":"QjM0NzAwMA0K"}
+{"t":47005,"b":"gDAwMDc0MA0K"}
+{"t":60000,"b":"QTM2MDAwMA0K"}
+{"t":82000,"b":"QzM4MjAwMA0K"}
+{"t":105000,"b":"QjQwNTAwMA0K"}
+{"t":105005,"b":"gDAwMDU0MA0K"}

@@ -54,7 +54,7 @@ axtimerm/
 - Timestamps are stored as integer epoch ms (`*_at` columns). Dates without times (event date) are ISO strings `YYYY-MM-DD`.
 
 ## 4. Database
-- One SQLite file, `data/axtime.db`, opened with `node:sqlite` `DatabaseSync`. Settings on open: `journal_mode=WAL`, `synchronous=NORMAL`, `foreign_keys=ON`, `busy_timeout=5000`.
+- One SQLite file, `data/axtime.db`, opened with `node:sqlite` `DatabaseSync`. Settings on open: `journal_mode=WAL`, `synchronous=FULL` (every commit is on disk before it returns, so a power cut can't lose a finish; NORMAL could lose the last commits), `foreign_keys=ON`, `busy_timeout=5000`.
 - Only files in `server/src/db/repos/` contain SQL. Repos take plain objects and return plain objects (camelCase in JS, snake_case in SQL; the repo maps them).
 - Migrations are numbered SQL files (`001_init.sql`). They run in order on boot inside a transaction, recorded in `schema_migrations`. **Never edit a merged migration.** Add a new one.
 - Writes that touch more than one row go through `db.transaction(fn)`.
@@ -62,6 +62,8 @@ axtimerm/
 - Nested data that is only displayed (for example address lists) goes in a `*_json TEXT` column, validated on the way in. Anything we filter, sort or join on gets real columns.
 
 ## 5. HTTP API
+Security level for the RM server on the club LAN: enough to stop snoopy people and cheaters, not public-app grade (AGENTS.md §10). This does not carry over to the internet-facing live server in Phase 10. Every write is still validated and permission-checked, but volunteers shouldn't pay for threats beyond that.
+
 - JSON over `/api/v1/...`. Resource-style routes: `GET /api/v1/events/:eventId/participants`, `POST /api/v1/events/:eventId/participants`, `PATCH /api/v1/participants/:id`, `DELETE ...`.
 - Every write route validates its body with a shared schema (`server/src/api/schemas/*.js`, using **valibot**, which is small and tree-shakable and runs in the browser too). Invalid input returns 400 with `{ error: { code: 'validation', message, fields } }`.
 - Errors use one shape: `{ error: { code, message } }`, with codes `validation`, `unauthorized`, `forbidden`, `not_found`, `conflict` and `internal`.
@@ -73,14 +75,14 @@ axtimerm/
 - One namespace (`/`). The client joins **streams** for an event, using the stream names from rm so concepts carry over: `queue`, `runs`, `results`, `reg`, `chrono`, `manualtimer`, `admin`.
 - Room naming: `event:<id>:<stream>` and `admin`.
 - The server sends a full snapshot when a client joins a stream (`<stream>:init`), then incremental messages (`queue:add`, `queue:remove`, `queue:reorder`, `runs:upsert`, `runs:remove`, `results:update`, `reg:upsert`, `chrono:state`, and so on). All names are listed in `server/src/realtime/events.js` and imported by the web app, so the two can't drift.
-- Every message the server sends includes a monotonically increasing `seq` per event. On reconnect, the client sends its last `seq`. If it missed anything, the server resends a snapshot. This handles flaky Wi-Fi without lost updates.
+- Every message the server sends includes a monotonically increasing `seq` per event and stream (one change can update several streams; a client only sees the streams it joined, so a shared counter would look like gaps). On reconnect, the client sends its last `seq`. If it missed anything, the server resends a snapshot. This handles flaky Wi-Fi without lost updates.
 - Client-to-server actions (for example `cones:set`) are **not** accepted over the socket for state changes. State changes go through the HTTP API, which checks permissions and validation in one place, then broadcasts. The socket is for push. (rm mixed both, which spread auth checks around.)
-- The socket handshake reuses the HTTP session cookie, so public streams (`results`, `chrono`) need no login, and operator streams check permissions on join.
+- The socket handshake reuses the HTTP session cookie, so public streams (`results`, `runs`, `queue`, `chrono`; the last two since P6.3) need no login, and operator streams check permissions on join.
 
 ## 7. Web app
 - Vue 3 `<script setup>` single-file components in plain JavaScript. Vue Router with lazy-loaded route chunks, so public screens stay small. Pinia stores per area.
 - Layouts: `PublicLayout` (results, displays; no chrome, big type), `OperatorLayout` (event-day screens; large touch targets, works one-handed on a phone), `AdminLayout` (club setup; desktop-first, responsive).
-- Plain CSS with design tokens in `styles/tokens.css` (colors, spacing, type scale, run-group colors). Light and dark themes via `prefers-color-scheme` plus a manual toggle (outdoor screens often need high-contrast light mode).
+- Plain CSS with design tokens in `styles/tokens.css` (colors, spacing, type scale, run-group colors). Themes: Match device (`prefers-color-scheme`), Light, Dark, **Sunlight** (black on white, AAA contrast, heavier lines, 112.5% type, for screens in direct sun) and High contrast dark, chosen per device from the header's theme menu and stored in `localStorage`. Themes only change token values, so components never check the theme: use `var(--border-width)` for borders and the `--color-*` tokens, and `server/test/web/theme-contrast.test.js` keeps every theme readable.
 - Icons: `@lucide/vue` (the successor to the deprecated `lucide-vue-next`; tree-shaken SVG components, bundled locally).
 - Every network call goes through `web/src/api/client.js`, which handles JSON, errors, and redirect-to-login on 401.
 - Accessibility basics: real buttons and labels, focus states, color is never the only signal (run groups show the name as well as the color).

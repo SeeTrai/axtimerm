@@ -11,11 +11,11 @@ async function logInAsAdmin(page) {
   await expect(page.getByRole('button', { name: 'Log out' })).toBeVisible();
 }
 
-// A tiny valid PNG header is enough: the server checks the first bytes.
-const PNG = Buffer.concat([
-  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-  Buffer.alloc(64),
-]);
+// A real 1×1 PNG, so the course map viewer can show it.
+const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  'base64',
+);
 
 /** Fail on a horizontal scrollbar. @param {import('@playwright/test').Page} page */
 async function expectNoSidewaysScroll(page) {
@@ -104,7 +104,17 @@ test('create an event, run its day settings, set it up and delete it', async ({
 
   await page.goto(home);
   await expect(page.getByText('Test Lot')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Course map' })).toBeVisible();
+  // The viewer shows the image and zooms it.
+  await page.getByRole('link', { name: 'Course map' }).click();
+  await expect(page.getByRole('heading', { name: 'Course map', level: 1 })).toBeVisible();
+  const map = page.getByTestId('course-map').getByRole('img');
+  await expect(map).toHaveJSProperty('complete', true);
+  expect(
+    await map.evaluate((img) => /** @type {HTMLImageElement} */ (img).naturalWidth),
+  ).toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  await expect(page.getByText('150%')).toBeVisible();
+  await expect(map).toHaveAttribute('style', /width: 150%/);
 
   // The club home lists it.
   await page.goto(`/c/${CLUB.shortName}`);

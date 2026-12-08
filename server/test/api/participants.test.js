@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { io as connect } from 'socket.io-client';
 import { hashPassword } from '../../src/auth/password.js';
 import { membersRepo } from '../../src/db/repos/members.js';
 import { runGroupsRepo } from '../../src/db/repos/runGroups.js';
+import { EVENTS, STREAMS } from '../../src/realtime/events.js';
 import {
   aClub,
   aMember,
@@ -36,6 +38,7 @@ async function setup(t, { uniqueNumberPerClass = false } = {}) {
     ['reg', 'registrar', club.id],
     ['tech', 'tech_inspector', club.id],
     ['queuer', 'car_queuer', club.id],
+    ['desk', 'worker_checkin', club.id],
     ['away', 'club_admin', other.id],
   ])) {
     aUser(db, { clubId, username, role, passwordHash });
@@ -178,10 +181,14 @@ test('the entry list is reduced for the public and full for registration roles',
   assert.equal(anonymous.status, 200);
   assert.equal(anonymous.body.full, false);
   assert.deepEqual(Object.keys(anonymous.body.items[0]).sort(), [
+    'carColor',
+    'carMake',
+    'carModel',
     'carNumber',
     'className',
     'firstName',
     'id',
+    'isPlaceholder',
     'lastName',
     'runGroupId',
   ]);
@@ -289,4 +296,130 @@ test('car number check reports entries and dedicated member numbers', async (t) 
     0,
     'the owner of the number is not a conflict',
   );
+});
+
+test('check-in, paid and tech toggles: permissions, validation, audit', async (t) => {
+  const { url, db, event, loginAs, audits } = await setup(t);
+  const id = aParticipant(db, event.id, { className: 'SS' });
+  const path = (/** @type {string} */ what) => `/participants/${id}/${what}`;
+
+  assert.equal((await apiClient(url).post(path('check-in'), { value: true })).status, 401);
+  const queuer = await loginAs('queuer');
+  for (const what of ['check-in', 'paid', 'tech']) {
+    assert.equal((await queuer.post(path(what), { value: true })).status, 403, what);
+  }
+  const away = await loginAs('away');
+  assert.equal((await away.post(path('check-in'), { value: true })).status, 403);
+
+  const desk = await loginAs('desk');
+  assert.equal((await desk.post(path('check-in'), { value: 'yes' })).status, 400);
+  assert.equal((await desk.post(path('check-in'), {})).status, 400);
+  const checkedIn = await desk.post(path('check-in'), { value: true });
+  assert.equal(checkedIn.status, 200);
+  assert.equal(checkedIn.body.participant.checkedIn, true);
+  assert.equal(typeof checkedIn.body.seq, 'number');
+  assert.equal((await desk.post(path('paid'), { value: true })).body.participant.paid, true);
+  // The check-in desk doesn't do tech.
+  assert.equal((await desk.post(path('tech'), { value: true })).status, 403);
+
+  const tech = await loginAs('tech');
+  assert.equal((await tech.post(path('check-in'), { value: true })).status, 403);
+  assert.equal((await tech.post(path('tech'), { value: true, note: 'x'.repeat(201) })).status, 400);
+  const teched = await tech.post(path('tech'), { value: true, note: 'Loose battery, fixed' });
+  assert.equal(teched.status, 200);
+  assert.equal(teched.body.participant.teched, true);
+  assert.equal(teched.body.participant.techNote, 'Loose battery, fixed');
+  // Without a note the earlier one stays.
+  const untick = await tech.post(path('tech'), { value: false });
+  assert.equal(untick.body.participant.teched, false);
+  assert.equal(untick.body.participant.techNote, 'Loose battery, fixed');
+
+  assert.equal(audits('participant.check_in'), 1);
+  assert.equal(audits('participant.paid'), 1);
+  assert.equal(audits('participant.tech'), 2);
+  assert.equal((await desk.post('/participants/99999/check-in', { value: true })).status, 404);
+
+  // The public list never shows check-in state or the tech note.
+  const pub = await apiClient(url).get(`/events/${event.id}/participants`);
+  assert.equal(pub.body.full, false);
+  assert.equal(pub.body.items[0].techNote, undefined);
+});
+
+test('the check-in desk may fix car, number, class, run group and worker role only', async (t) => {
+  const { db, club, event, groups, loginAs } = await setup(t);
+  const memberId = aMember(db, club.id, {
+    firstName: 'Avery',
+    lastName: 'Sample',
+    cars: [{ year: 2019, make: 'Testmake', model: 'Roadster', color: 'Red', description: '' }],
+  }).id;
+  const id = aParticipant(db, event.id, { className: 'SS', memberId, carNumber: '5' });
+  aParticipant(db, event.id, { className: 'SS', carNumber: '6' });
+  const desk = await loginAs('desk');
+
+  const fixed = await desk.patch(`/participants/${id}`, {
+    carNumber: '55',
+    className: 'STR',
+    carYear: 2020,
+    carMake: 'Testmake',
+    carModel: 'Coupe',
+    carColor: 'Blue',
+    runGroupId: groups[1].id,
+    workerRole: 'Course worker',
+  });
+  assert.equal(fixed.status, 200);
+  assert.equal(fixed.body.participant.className, 'STR');
+  assert.equal(fixed.body.participant.workerRole, 'Course worker');
+  // Same uniqueness check as registration.
+  assert.equal((await desk.patch(`/participants/${id}`, { carNumber: '6' })).status, 409);
+  for (const changes of [{ notes: 'x' }, { paid: true }, { firstName: 'Bo' }, { isRookie: true }]) {
+    const res = await desk.patch(`/participants/${id}`, changes);
+    assert.equal(res.status, 403, Object.keys(changes)[0]);
+  }
+  const check = await desk.get(`/events/${event.id}/car-number-check?number=6`);
+  assert.equal(check.status, 200);
+  assert.equal(check.body.available, false);
+
+  const cars = await desk.get(`/participants/${id}/cars`);
+  assert.equal(cars.status, 200);
+  assert.deepEqual(
+    cars.body.items.map((/** @type {any} */ c) => c.model),
+    ['Roadster'],
+  );
+  assert.equal((await (await loginAs('queuer')).get(`/participants/${id}/cars`)).status, 403);
+});
+
+test('registration changes refresh the public results stream', async (t) => {
+  const { url, event, loginAs } = await setup(t);
+  const viewer = connect(url, { transports: ['websocket'], reconnection: false });
+  t.after(() => viewer.close());
+  await new Promise((resolve) => viewer.once('connect', () => resolve(undefined)));
+  /** @returns {Promise<any>} */
+  const nextSnapshot = () => new Promise((resolve) => viewer.once(EVENTS.RESULTS_INIT, resolve));
+  const first = nextSnapshot();
+  await viewer
+    .timeout(2000)
+    .emitWithAck(EVENTS.STREAM_JOIN, { eventId: event.id, stream: STREAMS.RESULTS });
+  assert.deepEqual((await first).items, []);
+
+  const reg = await loginAs('reg');
+  let snapshot = nextSnapshot();
+  const path = `/events/${event.id}/participants`;
+  const body = { firstName: 'Ada', lastName: 'Tester', carNumber: '12', className: 'SS' };
+  const { id } = (await reg.post(path, body)).body.participant;
+  let message = await snapshot;
+  assert.deepEqual(
+    message.items.map((/** @type {any} */ p) => [p.id, p.carNumber]),
+    [[id, '12']],
+    'a new driver shows up',
+  );
+  assert.equal('email' in message.items[0], false, 'no contact details');
+
+  snapshot = nextSnapshot();
+  assert.equal((await reg.patch(`/participants/${id}`, { carNumber: '21' })).status, 200);
+  message = await snapshot;
+  assert.equal(message.items[0].carNumber, '21', 'an edit shows up');
+
+  snapshot = nextSnapshot();
+  assert.equal((await reg.del(`/participants/${id}`)).status, 200);
+  assert.deepEqual((await snapshot).items, [], 'a removed driver goes away');
 });

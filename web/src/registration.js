@@ -3,6 +3,8 @@
 // Pure helpers for the registration page: keep the list in order as live updates arrive, and
 // filter it. Kept out of the .vue file so they can be unit tested.
 
+import { EVENTS } from '../../server/src/realtime/events.js';
+
 /** @typedef {import('./api/participants.js').Participant} Participant */
 
 /**
@@ -97,7 +99,7 @@ export function entryCarText(p) {
 
 /**
  * Form values for a new entry (from a member's record, when there is one) or an existing entry.
- * @param {{ member?: import('./api/members.js').Member | null, entry?: Participant | null }} [from]
+ * @param {{ member?: Pick<import('./api/members.js').Member, 'firstName' | 'lastName' | 'dedicatedNumber' | 'dedicatedClass' | 'lastClass' | 'cars'> | null, entry?: Participant | null }} [from]
  * @returns {EntryForm}
  */
 export function toEntryForm({ member = null, entry = null } = {}) {
@@ -186,3 +188,63 @@ export function fromEntryForm(form, { isNew, memberId = null }) {
   }
   return { body, errors };
 }
+
+/** Fields the check-in desk may change (server CHECKIN_FIELDS). */
+const CHECKIN_KEYS = [
+  'carNumber',
+  'className',
+  'carYear',
+  'carMake',
+  'carModel',
+  'carColor',
+  'runGroupId',
+  'workerRole',
+];
+
+/**
+ * Check the check-in sheet and build the PATCH body: only the fields the desk may change.
+ * @param {EntryForm} form
+ * @returns {{ body: Record<string, unknown>, errors: Record<string, string> }}
+ */
+export function fromCheckinForm(form) {
+  const { body, errors } = fromEntryForm(form, { isNew: false });
+  /** @type {Record<string, unknown>} */
+  const picked = {};
+  for (const key of CHECKIN_KEYS) if (key in body) picked[key] = body[key];
+  const { firstName: _f, lastName: _l, ...kept } = errors;
+  return { body: picked, errors: kept };
+}
+
+/**
+ * Entries matching a check-in or tech search: car number first (exact, then starts with), then
+ * name. Empty text keeps everything, sorted by car number.
+ * @param {readonly Participant[]} items
+ * @param {string} text
+ * @returns {Participant[]}
+ */
+export function searchEntries(items, text) {
+  const q = text.trim().toLowerCase();
+  const sorted = [...items].sort(byCarNumber);
+  if (!q) return sorted;
+  const exact = sorted.filter((p) => p.carNumber.toLowerCase() === q);
+  const starts = sorted.filter(
+    (p) => p.carNumber.toLowerCase() !== q && p.carNumber.toLowerCase().startsWith(q),
+  );
+  const named = sorted.filter(
+    (p) =>
+      !p.carNumber.toLowerCase().startsWith(q) &&
+      `${p.firstName} ${p.lastName}`.toLowerCase().includes(q),
+  );
+  return [...exact, ...starts, ...named];
+}
+
+/**
+ * Every incremental message of the `reg` stream. A screen must listen to all of them, even those it
+ * ignores, or a message it skipped looks like a gap in `seq` and forces a resync.
+ */
+export const REG_MESSAGES = [
+  EVENTS.REG_UPSERT,
+  EVENTS.REG_REMOVE,
+  EVENTS.REG_WORKER_UPSERT,
+  EVENTS.REG_WORKER_REMOVE,
+];

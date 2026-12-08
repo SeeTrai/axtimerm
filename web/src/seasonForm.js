@@ -129,6 +129,7 @@ export const USUAL_POINTS = Object.freeze([20, 17, 15, 13, 12, 11, 10, 9, 8, 7, 
  * @property {string} timeCalcMethod
  * @property {string} minClassPoints
  * @property {string} minPaxPoints
+ * @property {string} standingsTieRule
  */
 
 const COUNTS = /** @type {const} */ ([
@@ -152,6 +153,7 @@ export function toSettingsForm(season) {
     timeCalcMethod: season.timeCalcMethod,
     minClassPoints: String(season.minClassPoints),
     minPaxPoints: String(season.minPaxPoints),
+    standingsTieRule: season.standingsTieRule,
   };
 }
 
@@ -166,6 +168,7 @@ export function fromSettingsForm(form) {
   const body = {
     classPointsMethod: form.classPointsMethod,
     timeCalcMethod: form.timeCalcMethod,
+    standingsTieRule: form.standingsTieRule,
   };
   const seconds = Number(form.conePenaltySeconds.trim().replace(',', '.'));
   if (form.conePenaltySeconds.trim() === '' || !Number.isFinite(seconds)) {

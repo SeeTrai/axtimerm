@@ -1,0 +1,25 @@
+{"device":"tlink-direct","baud":9600,"splits":0,"capturedAt":null,"derived":true,"source":"Derived from the device formats in rm 2.3.7 lib/hardwareEvents.js (conversion/rm-findings.md §4). Not captured from a real timer.","scenario":"ten-runs-and-battery","notes":"Ten cars, one at a time. Battery levels arrive at the start, again unchanged (not reported), and later with sensor C one step lower. An RF integrity frame is ignored."}
+{"t":0,"b":"WkI5OTg5MDAwOQ0="}
+{"t":1000,"b":"QTEyMzQ1Nzc4OQ0="}
+{"t":30000,"b":"WkI5OTg5MDAwOQ0="}
+{"t":31000,"b":"Wlc5Ojg4MDAwOQ0="}
+{"t":46123,"b":"QjEyMzUwMjkxMg0="}
+{"t":61000,"b":"QTEyMzUxNzc4OQ0="}
+{"t":107874,"b":"QjEyMzU2NDY2Mw0="}
+{"t":121000,"b":"QTEyMzU3Nzc4OQ0="}
+{"t":165012,"b":"QjEyMzYyMTgwMQ0="}
+{"t":181000,"b":"QTEyMzYzNzc4OQ0="}
+{"t":232230,"b":"QjEyMzY4OTAxOQ0="}
+{"t":241000,"b":"QTEyMzY5Nzc4OQ0="}
+{"t":288999,"b":"QjEyMzc0NTc4OA0="}
+{"t":300000,"b":"WkI5OTc5MDAwOQ0="}
+{"t":301000,"b":"QTEyMzc1Nzc4OQ0="}
+{"t":344567,"b":"QjEyMzgwMTM1Ng0="}
+{"t":361000,"b":"QTEyMzgxNzc4OQ0="}
+{"t":410001,"b":"QjEyMzg2Njc5MA0="}
+{"t":421000,"b":"QTEyMzg3Nzc4OQ0="}
+{"t":466500,"b":"QjEyMzkyMzI4OQ0="}
+{"t":481000,"b":"QTEyMzkzNzc4OQ0="}
+{"t":527250,"b":"QjEyMzk4NDAzOQ0="}
+{"t":541000,"b":"QTEyMzk5Nzc4OQ0="}
+{"t":585444,"b":"QjEyNDA0MjIzMw0="}

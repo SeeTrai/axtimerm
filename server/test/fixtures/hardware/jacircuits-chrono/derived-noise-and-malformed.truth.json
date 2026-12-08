@@ -1,0 +1,18 @@
+{
+  "device": "jacircuits-chrono",
+  "splits": 0,
+  "derived": true,
+  "source": "Derived from the device formats in rm 2.3.7 lib/hardwareEvents.js (conversion/rm-findings.md §4). Not captured from a real timer.",
+  "notes": "Noise when the port opens, a start frame that arrives in three reads, a frame one digit short, a split frame when the event has no splits, an unknown flag, and a start whose stamp is not all digits. Only the two good runs count.",
+  "events": [
+    {"type":"warning","code":"malformed_frame"},
+    {"type":"start"},
+    {"type":"finish","rawMs":45000,"splits":[]},
+    {"type":"warning","code":"malformed_frame"},
+    {"type":"warning","code":"split_not_configured"},
+    {"type":"warning","code":"unknown_frame"},
+    {"type":"warning","code":"malformed_frame"},
+    {"type":"start"},
+    {"type":"finish","rawMs":45500,"splits":[]}
+  ]
+}

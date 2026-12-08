@@ -23,7 +23,7 @@ test('applies the connection pragmas', (t) => {
   const pragma = (/** @type {string} */ name) =>
     Object.values(db.prepare(`PRAGMA ${name}`).get() ?? {})[0];
   assert.equal(pragma('journal_mode'), 'wal');
-  assert.equal(pragma('synchronous'), 1); // NORMAL
+  assert.equal(pragma('synchronous'), 2); // FULL: a committed finish survives a power cut
   assert.equal(pragma('foreign_keys'), 1);
   assert.equal(pragma('busy_timeout'), 5000);
 });

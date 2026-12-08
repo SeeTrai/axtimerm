@@ -25,6 +25,7 @@ import { DEFAULT_RUN_GROUPS, runGroupsRepo } from './runGroups.js';
  * @property {boolean} uniqueNumberPerClass
  * @property {boolean} isLive
  * @property {boolean} hasCourseMap
+ * @property {boolean} courseMapIsPdf The course map is a PDF (else an image), for the viewer.
  * @property {string} courseDesigner
  * @property {number} createdAt
  * @property {number} updatedAt
@@ -93,6 +94,17 @@ export function eventsRepo(db) {
     /** @param {number} id @returns {Event | null} */
     getById(id) {
       return toEvent(db.prepare(`${SELECT} WHERE id = ?`).get(id));
+    },
+
+    /**
+     * The event's data counter: triggers raise it whenever its drivers or runs change
+     * (migration 007). The timing service compares it to know its in-memory copy is current.
+     * @param {number} id
+     * @returns {number | null} Null when there is no such event.
+     */
+    dataRev(id) {
+      const row = db.prepare('SELECT data_rev FROM events WHERE id = ?').get(id);
+      return row ? Number(row.data_rev) : null;
     },
 
     /**
@@ -228,6 +240,7 @@ function toEvent(row) {
     uniqueNumberPerClass: Boolean(row.unique_number_per_class),
     isLive: Boolean(row.is_live),
     hasCourseMap: row.course_map_path != null,
+    courseMapIsPdf: String(row.course_map_path ?? '').endsWith('.pdf'),
     courseDesigner: row.course_designer,
     createdAt: Number(row.created_at),
     updatedAt: Number(row.updated_at),

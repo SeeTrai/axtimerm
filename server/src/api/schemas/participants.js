@@ -78,3 +78,44 @@ export const CarNumberCheckQuerySchema = v.object({
   excludeId: v.optional(v.pipe(v.string(), v.toNumber(), v.integer())),
   memberId: v.optional(v.pipe(v.string(), v.toNumber(), v.integer())),
 });
+
+/** Import entries from a registration export (P3.4). The file is sent as text in JSON. */
+export const ImportParticipantsSchema = v.object({
+  csv: v.pipe(
+    v.string('Choose a file'),
+    v.minLength(1, 'The file is empty'),
+    v.maxLength(1_000_000, 'The file is too large'),
+  ),
+  mapping: v.optional(
+    v.pipe(
+      v.array(v.nullable(v.pipe(v.string(), v.maxLength(40)))),
+      v.maxLength(200, 'The file has too many columns'),
+    ),
+  ),
+  createMembers: v.optional(v.boolean(), true),
+  updateMemberCars: v.optional(v.boolean(), true),
+});
+
+/** One-tap toggles from check-in and tech (P3.6). */
+export const ToggleSchema = v.object({ value: v.boolean('Send true or false') });
+
+/** Tech inspection: passed or not, with an optional note. */
+export const TechSchema = v.object({
+  value: v.boolean('Send true or false'),
+  note: v.optional(text(200)),
+});
+
+/**
+ * Fields the check-in desk may change (Chris, 2026-12-06: parity DC-03, DC-04). Names, paid,
+ * notes and the rookie flag stay with registration.
+ */
+export const CHECKIN_FIELDS = /** @type {const} */ ([
+  'carNumber',
+  'className',
+  'carYear',
+  'carMake',
+  'carModel',
+  'carColor',
+  'runGroupId',
+  'workerRole',
+]);

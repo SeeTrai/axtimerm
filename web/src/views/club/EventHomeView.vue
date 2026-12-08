@@ -3,15 +3,26 @@
      event-day screen. Screens that later phases build show when they arrive. -->
 <script setup>
 import {
+  Car,
   ClipboardCheck,
   ClipboardList,
+  Clock,
   Flag,
+  Gauge,
   KeyRound,
+  ListOrdered,
   Map as MapIcon,
+  Medal,
+  Megaphone,
+  Monitor,
+  Printer,
   Radio,
+  ScrollText,
   Settings,
   Timer,
+  TimerReset,
   Trophy,
+  UserCheck,
   Users,
   Wrench,
 } from '@lucide/vue';
@@ -140,13 +151,6 @@ async function toggleLive() {
 }
 
 /** Event-day screens and the phase that builds each. */
-const ROLE_SCREENS = [
-  { title: 'Time Keeper', icon: Timer, phase: '4B' },
-  { title: 'Car Queuer', icon: Flag, phase: '4B' },
-  { title: 'Cone Counter', icon: ClipboardList, phase: '4B' },
-  { title: 'Tech Inspector', icon: Wrench, phase: '3' },
-  { title: 'Worker Check-in', icon: Users, phase: '3' },
-];
 </script>
 
 <template>
@@ -170,6 +174,10 @@ const ROLE_SCREENS = [
         </template>
       </PageHeader>
 
+      <p v-if="!auth.loggedIn">
+        <RouterLink :to="`${base}/login`"><KeyRound :size="16" aria-hidden="true" /> Worker login with a PIN</RouterLink>
+      </p>
+
       <ul class="counters" data-testid="event-counters">
         <li class="card"><strong>{{ counts.registered }}</strong> registered</li>
         <li class="card"><strong>{{ counts.checkedIn }}</strong> checked in</li>
@@ -183,10 +191,11 @@ const ROLE_SCREENS = [
           <span class="group"><span class="dot" :style="{ background: runningGroup.color }" aria-hidden="true" />{{ runningGroup.name }}</span>
         </template>
       </p>
+      <p>
+        <RouterLink :to="`${base}/runs`"><ListOrdered :size="16" aria-hidden="true" /> All runs</RouterLink>
+      </p>
       <p v-if="event.hasCourseMap">
-        <a :href="eventsApi.courseMapUrl(event.id)" target="_blank" rel="noopener">
-          <MapIcon :size="16" aria-hidden="true" /> Course map
-        </a>
+        <RouterLink :to="`${base}/course-map`"><MapIcon :size="16" aria-hidden="true" /> Course map</RouterLink>
       </p>
 
       <form v-if="may('timing.manage')" class="session card" @submit.prevent="saveSession">
@@ -195,7 +204,7 @@ const ROLE_SCREENS = [
         <button class="btn btn-primary" type="submit" :disabled="busy">Update</button>
       </form>
 
-      <template v-if="may('registration.manage') || may('events.manage')">
+      <template v-if="may('registration.manage') || may('checkin.drivers') || may('events.manage') || may('audit.view')">
         <h2>Administration</h2>
         <ul class="sections">
           <li v-if="may('registration.manage')" class="card section">
@@ -203,36 +212,104 @@ const ROLE_SCREENS = [
             <h3><RouterLink :to="`${base}/registration`">Registration</RouterLink></h3>
             <p class="muted">Sign drivers up, numbers and classes.</p>
           </li>
-          <li class="card section soon">
-            <Users :size="22" aria-hidden="true" />
-            <h3>Driver check-in</h3>
-            <p class="muted">Check drivers in and mark them paid.</p>
-            <p class="phase">Coming in Phase 3</p>
+          <li v-if="may('checkin.drivers')" class="card section">
+            <UserCheck :size="22" aria-hidden="true" />
+            <h3><RouterLink :to="`${base}/check-in`">Driver check-in</RouterLink></h3>
+            <p class="muted">Check drivers in, mark them paid, fix cars and numbers.</p>
           </li>
-          <li v-if="may('events.manage')" class="card section soon">
+          <li v-if="may('checkin.drivers')" class="card section">
+            <Printer :size="22" aria-hidden="true" />
+            <h3><RouterLink :to="`${base}/print`">Printables</RouterLink></h3>
+            <p class="muted">Car labels, registration and check-in sheets, worker assignments.</p>
+          </li>
+          <li v-if="may('audit.view')" class="card section">
+            <ScrollText :size="22" aria-hidden="true" />
+            <h3><RouterLink :to="`${base}/audit`">Audit</RouterLink></h3>
+            <p class="muted">Who changed what, and a printable run report.</p>
+          </li>
+          <li v-if="may('events.manage')" class="card section">
             <KeyRound :size="22" aria-hidden="true" />
-            <h3>Worker PINs</h3>
+            <h3><RouterLink :to="`${base}/pins`">Worker PINs</RouterLink></h3>
             <p class="muted">Phone logins for event-day volunteers.</p>
-            <p class="phase">Coming in Phase 3</p>
           </li>
         </ul>
       </template>
 
       <h2>Event roles</h2>
       <ul class="sections">
-        <li v-for="screen in ROLE_SCREENS" :key="screen.title" class="card section soon">
-          <component :is="screen.icon" :size="22" aria-hidden="true" />
-          <h3>{{ screen.title }}</h3>
-          <p class="phase">Coming in Phase {{ screen.phase }}</p>
+        <li v-if="may('checkin.workers')" class="card section">
+          <Users :size="22" aria-hidden="true" />
+          <h3><RouterLink :to="`${base}/workers`">Worker Check-in</RouterLink></h3>
+          <p class="muted">Who works which station, each session.</p>
+        </li>
+        <li v-if="may('timing.manage')" class="card section">
+          <Timer :size="22" aria-hidden="true" />
+          <h3><RouterLink :to="`${base}/time-keeper`">Time Keeper</RouterLink></h3>
+          <p class="muted">Queue, finished runs and fixes for timing mistakes.</p>
+        </li>
+        <li v-if="may('timing.manage')" class="card section">
+          <TimerReset :size="22" aria-hidden="true" />
+          <h3><RouterLink :to="`${base}/manual-timer`">Manual Timer</RouterLink></h3>
+          <p class="muted">A stopwatch that times cars when there is no timing hardware.</p>
+        </li>
+        <li v-if="may('timing.manage')" class="card section">
+          <Clock :size="22" aria-hidden="true" />
+          <h3><RouterLink :to="`${base}/raw-times`">Raw times</RouterLink></h3>
+          <p class="muted">Every time received, and the run it went to.</p>
+        </li>
+        <li v-if="may('cones.enter')" class="card section">
+          <ClipboardList :size="22" aria-hidden="true" />
+          <h3><RouterLink :to="`${base}/cones`">Cone Counter</RouterLink></h3>
+          <p class="muted">Enter cone calls and penalties from the course.</p>
+        </li>
+        <li v-if="may('queue.manage')" class="card section">
+          <Flag :size="22" aria-hidden="true" />
+          <h3><RouterLink :to="`${base}/queue`">Car Queuer</RouterLink></h3>
+          <p class="muted">Put cars in line for the start as they pull up.</p>
+        </li>
+        <li v-if="may('tech.inspect')" class="card section">
+          <Wrench :size="22" aria-hidden="true" />
+          <h3><RouterLink :to="`${base}/tech`">Tech Inspector</RouterLink></h3>
+          <p class="muted">Tick each car that passes tech.</p>
         </li>
       </ul>
 
       <h2>Results</h2>
       <ul class="sections">
-        <li class="card section soon">
+        <li class="card section">
           <Trophy :size="22" aria-hidden="true" />
-          <h3>Live results</h3>
-          <p class="phase">Coming in Phase 6</p>
+          <h3><RouterLink :to="`${base}/results`">Live results</RouterLink></h3>
+          <p class="muted">Class, PAX and overall results, live on any phone. No login needed.</p>
+        </li>
+        <li class="card section">
+          <Megaphone :size="22" aria-hidden="true" />
+          <h3><RouterLink :to="`${base}/announcer`">Announcer</RouterLink></h3>
+          <p class="muted">Every finish with places gained and gaps, plus who is on course and up next.</p>
+        </li>
+        <li class="card section">
+          <Medal :size="22" aria-hidden="true" />
+          <h3><RouterLink :to="`${base}/leaderboard`">Event leaderboard</RouterLink></h3>
+          <p class="muted">Class and PAX points this event earns, live as times come in.</p>
+        </li>
+        <li class="card section">
+          <Printer :size="22" aria-hidden="true" />
+          <h3><RouterLink :to="`${base}/results/print`">Print and export</RouterLink></h3>
+          <p class="muted">Results laid out for paper; organizers also download CSV and an HTML results page here.</p>
+        </li>
+        <li class="card section">
+          <Car :size="22" aria-hidden="true" />
+          <h3><RouterLink :to="`${base}/on-course`">On course</RouterLink></h3>
+          <p class="muted">Cars on course with running clocks, the newest finishes and who is at the start line.</p>
+        </li>
+        <li class="card section">
+          <Gauge :size="22" aria-hidden="true" />
+          <h3><RouterLink :to="`${base}/chrono`">Chrono</RouterLink></h3>
+          <p class="muted">Timer boxes for each car on course and every run with its splits, for the timing crew.</p>
+        </li>
+        <li class="card section">
+          <Monitor :size="22" aria-hidden="true" />
+          <h3><RouterLink :to="`${base}/timer-display`">Timer display</RouterLink></h3>
+          <p class="muted">The last finish in huge type for a TV, with who is on course and up next.</p>
         </li>
       </ul>
     </template>

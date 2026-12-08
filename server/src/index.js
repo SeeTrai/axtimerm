@@ -7,10 +7,15 @@ import { createApp } from './app.js';
 import { sessionStore } from './auth/sessions.js';
 import { ConfigError, loadConfig } from './config.js';
 import { MigrationError, migrate } from './db/migrate.js';
+import { eventsRepo } from './db/repos/events.js';
+import { settingsRepo } from './db/repos/settings.js';
 import { DB_FILE_NAME, openDatabase } from './db/sqlite.js';
+import { createHardwareManager } from './hardware/manager.js';
+import { createRecorder } from './hardware/recorder.js';
 import { createLogger } from './log.js';
 import { createHub } from './realtime/hub.js';
 import { attachRealtime } from './realtime/index.js';
+import { createTimingService } from './services/timing.js';
 import { VERSION } from './version.js';
 
 /**
@@ -18,6 +23,8 @@ import { VERSION } from './version.js';
  * @property {import('./config.js').Config} config
  * @property {import('./log.js').Logger} log
  * @property {import('./db/sqlite.js').Db} db
+ * @property {ReturnType<typeof createTimingService>} timing The one timing service (P4B.2).
+ * @property {ReturnType<typeof createHardwareManager>} hardware Timing hardware (P5.4).
  * @property {http.Server} server
  * @property {import('socket.io').Server} io
  * @property {number} port The port actually bound (useful when the config asks for 0).
@@ -72,9 +79,24 @@ export async function startServer({ env = process.env, cwd = process.cwd(), stdo
   purge.unref();
 
   const hub = createHub();
+  // One timing service per process: it keeps the cars on course in memory (rebuilt from the
+  // database on first use), so the API and the streams must share it.
+  const timing = createTimingService({ db: openDb, hub });
+  const capturesDir = path.join(config.dataDir, 'captures');
+  const events = eventsRepo(openDb);
+  const hardware = createHardwareManager({
+    timing,
+    getLiveEvent: () => events.getLive(),
+    settings: settingsRepo(openDb),
+    log,
+    createRecorder: ({ device, splits }) => createRecorder({ dir: capturesDir, device, splits }),
+  });
   const app = createApp({
     log,
     hub,
+    timing,
+    hardware,
+    capturesDir,
     version: VERSION,
     getDbInfo: () => ({ path: dbPath, schemaVersion }),
     db: openDb,
@@ -82,7 +104,7 @@ export async function startServer({ env = process.env, cwd = process.cwd(), stdo
     uploadsDir: path.join(config.dataDir, 'uploads'),
   });
   const server = http.createServer(app);
-  const io = attachRealtime(server, { log, version: VERSION, db: openDb, hub });
+  const io = attachRealtime(server, { log, version: VERSION, db: openDb, hub, timing });
   server.listen(config.port, config.host);
   try {
     await once(server, 'listening');
@@ -95,11 +117,16 @@ export async function startServer({ env = process.env, cwd = process.cwd(), stdo
   }
   const address = /** @type {import('node:net').AddressInfo} */ (server.address());
 
+  // Hardware connects last in the boot order (after listening): the app works without it, so a
+  // timer problem only shows up on the Hardware page and in the log.
+  await hardware.start();
+
   let stopping;
   async function stop() {
     stopping ??= (async () => {
       log.info('Shutting down');
       clearInterval(purge);
+      await hardware.stop();
       const closed = once(server, 'close');
       // Closes every socket.io connection, then the HTTP server.
       io.close();
@@ -116,7 +143,7 @@ export async function startServer({ env = process.env, cwd = process.cwd(), stdo
     return stopping;
   }
 
-  return { config, log, db: openDb, server, io, port: address.port, stop };
+  return { config, log, db: openDb, timing, hardware, server, io, port: address.port, stop };
 }
 
 /**

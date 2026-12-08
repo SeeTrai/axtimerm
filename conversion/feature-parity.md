@@ -23,7 +23,7 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 | R-01 | Roles: Club Admin, Event Admin, Time Keeper, Cone Counter, Car Queuer, Tech Inspector, Registrar, Worker Check-in | `models/config.js` | P1.1 | PR #9 |
 | R-02 | Each role sees only its screens (menu and route checks) | `menupanel-event.jade`, `authorize()` in `routes.js` | P1.1 permissions, P1.5 shell | PR #9, #13 |
 | R-03 | Club admin login (username + password) | `login.jade` | P1.2 | PR #10 |
-| R-04 | Event role login (role + per-event password) from the event home | `login.jade`, `/event/login/:id` | P3.7 | Changed: per-role PIN, hashed, with expiry and QR card |
+| R-04 | Event role login (role + per-event password) from the event home | `login.jade`, `/event/login/:id` | P3.7 | Done, changed: per-role PIN, hashed, with expiry and QR card |
 | R-05 | Roles help page | `help-roles.jade` | P1.3 | PR #11 |
 | R-06 | FAQs / getting started page | `getting_started.jade` | P8.6 docs | Planned (moves to `docs/`) |
 | R-07 | Event-day screens live-update and show a reconnect notice | `lib/sockets.js`, page scripts | P0.5 badge, per-screen chunks | Merged (badge); rest Planned |
@@ -31,60 +31,61 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 ## Time Keeper (`timekeeper.jade`, `queue.js`)
 | ID | Feature | RM 3 | Status |
 |---|---|---|---|
-| TK-01 | Queue and recent runs side by side | P4B.5 | Planned |
-| TK-02 | "Show all runs" | P4B.5 | Planned |
-| TK-03 | Current session and run group shown, with run group color and label | P4B.5 | Planned |
-| TK-04 | Switch session / run group | P3.1 API, P4B.5 UI | PR #23 (API); UI Planned |
-| TK-05 | Add driver to queue: number pad + searchable list (number, name, class) with counted-run count | P4B.5 | Planned |
-| TK-06 | Edit run: type time on pad, +1/−1 cone, result None/DNF/RERUN/OFF, finish & save, delete | P4B.3, P4B.5 | Planned |
-| TK-07 | View driver info from a run | P4B.5, P6.2 | Planned |
-| TK-08 | Delete run (permanent) | P4B.3 | Planned |
-| TK-09 | Remove driver but keep times (shift times down) | P4B.1, P4B.3 | Planned |
-| TK-10 | Swap the car/driver of a run (recomputes PAX for the new class) | P4B.1, P4B.3 | Planned |
-| TK-11 | Someone tripped the finish: erase time, back to front of queue, restore last start | P4B.1, P4B.3 | Planned |
-| TK-12 | Change this driver's time and move times up | P4B.1, P4B.3 | Planned |
-| TK-13 | TLink menu: reset finish, reset start | P5.5, P4B.5 | Planned |
-| TK-14 | TLink battery levels in the header | P5.5 | Partial: P5.5 puts battery on the hardware page and a status indicator on the Time Keeper; confirm battery shows on the Time Keeper too |
+| TK-01 | Queue and recent runs side by side | P4B.5 | Done (stacked on a phone) |
+| TK-02 | "Show all runs" | P4B.5 | Done |
+| TK-03 | Current session and run group shown, with run group color and label | P4B.5 | Done |
+| TK-04 | Switch session / run group | P3.1 API, P4B.5 UI | Done (Change dialog on the console) |
+| TK-05 | Add driver to queue: number pad + searchable list (number, name, class) with counted-run count | P4B.5 | Done (search box rather than a pad on the laptop screen; the Car Queuer has the pad) |
+| TK-06 | Edit run: type time on pad, +1/−1 cone, result None/DNF/RERUN/OFF, finish & save, delete | P4B.3, P4B.5 | Done (edit dialog; Finish on a queued car finishes it out of turn) |
+| TK-07 | View driver info from a run | P4B.5, P6.2 | Planned: the driver page is P6.2 |
+| TK-08 | Delete run (permanent) | P4B.3, P4B.5 | Done |
+| TK-09 | Remove driver but keep times (shift times down) | P4B.1, P4B.3, P4B.5 | Done |
+| TK-10 | Swap the car/driver of a run (recomputes PAX for the new class) | P4B.1, P4B.3, P4B.5 | Done |
+| TK-11 | Someone tripped the finish: erase time, back to front of queue, restore last start | P4B.1, P4B.3, P4B.5 | Done (Reset finish on the console; it always undoes the latest finish) |
+| TK-12 | Change this driver's time and move times up | P4B.1, P4B.3, P4B.5 | Done |
+| TK-13 | TLink menu: reset finish, reset start | P5.5, P4B.5 | Partial: Reset finish / Reset start / Clear course buttons on the console (P4B.5); sending them to TLink hardware is P5.5 |
+| TK-14 | TLink battery levels in the header | P5.5 | Partial: battery levels on the Hardware page and a timer status on the Time Keeper (links to the page); battery on the Time Keeper itself not yet |
 | TK-15 | Banner after 5 failed uploads to RM Live, dismissable | P10.3 | Planned |
-| TK-16 | Cone and penalty updates from Cone Counter appear instantly | P4B.2, P4B.5 | Planned |
-| TK-17 | New registrations appear in the add-driver list live | P3.3 `reg` stream, P4B.5 | Planned |
-| TK-18 | Every change audited with role | P4B.2 | Planned |
-| TK-19 | Keyboard shortcuts | P4B.5 | Changed: new shortcuts (Enter, C, D, O, R); rm had none on this screen |
+| TK-16 | Cone and penalty updates from Cone Counter appear instantly | P4B.2, P4B.5 | Done (`runs` stream) |
+| TK-17 | New registrations appear in the add-driver list live | P3.3 `reg` stream, P4B.5 | Done |
+| TK-18 | Every change audited with role | P4B.2 | Partial: every timing operation writes an audit entry with its actor (P4B.2); the API passes the user or worker role in P4B.3 |
+| TK-19 | Keyboard shortcuts | P4B.5 | Changed: in the edit dialog, c / C cone ±1, d DNF, o off, r rerun, n none, Enter saves; rm had none on this screen |
+| TK-20 | A car on course drives off without finishing | P5 (after P5.5) | New: **Left course** on each car on course gives it a DNF and takes its start off course in the timing service and the timer (rm had none; Chris chose this 2026-12-07) |
 
 ## Car Queuer (`carqueuer3.jade`, `carqueuer3.js`; older `carqueuer`, `carqueuer2`)
 | ID | Feature | RM 3 | Status |
 |---|---|---|---|
-| CQ-01 | Big number pad; matches as you type | P4B.4 | Planned |
-| CQ-02 | Auto-add when exactly one driver matches the number | P4B.4 | Planned (added 2026-12-06) |
-| CQ-03 | Letter pad to search by name, first, last or class (2+ letters) | P4B.4 | Planned (added 2026-12-06) |
-| CQ-04 | Drivers already queued are hidden from results | P4B.4 | Planned (added 2026-12-06) |
-| CQ-05 | Result cards show run group color/label, number, class, name, car | P4B.4 | Planned |
-| CQ-06 | Add unknown / missing driver (placeholder fixed later by swap) | P4B.1, P4B.4 | Planned |
-| CQ-07 | Choose insertion point: start line, last in line, or between cars | P4B.3 (`afterRunId`), P4B.4 | Planned (added 2026-12-06) |
-| CQ-08 | Queue rows with up, down, remove (remove confirms), driver run number | P4B.4 | Changed: drag to reorder, swipe to remove |
-| CQ-09 | Hardware keyboard: digits, Backspace/Delete, Enter, Esc, arrow keys move insertion point | P4B.4 | Planned (added 2026-12-06) |
-| CQ-10 | Reconnect prompt | P0.5, P4B.4 | Planned |
-| CQ-11 | Help text (queue at most 3 cars) | P4B.4 | Planned |
+| CQ-01 | Big number pad; matches as you type | P4B.4 | Done |
+| CQ-02 | Auto-add when exactly one driver matches the number | P4B.4 | Done (only when no other waiting car's number starts with it, so 1 doesn't block 12; Undo in the toast) |
+| CQ-03 | Letter pad to search by name, first, last or class (2+ letters) | P4B.4 | Done |
+| CQ-04 | Drivers already queued are hidden from results | P4B.4 | Done (placeholders too) |
+| CQ-05 | Result cards show run group color/label, number, class, name, car | P4B.4 | Done (public entry list now includes the car) |
+| CQ-06 | Add unknown / missing driver (placeholder fixed later by swap) | P4B.1, P4B.4 | Done (swap is on the Time Keeper screen, P4B.5) |
+| CQ-07 | Choose insertion point: start line, last in line, or between cars | P4B.3 (`afterRunId`), P4B.4 | Done (the next car typed goes behind the one just added) |
+| CQ-08 | Queue rows with up, down, remove (remove confirms), driver run number | P4B.4 | Done (buttons, as in rm; no drag or swipe) |
+| CQ-09 | Hardware keyboard: digits, Backspace/Delete, Enter, Esc, arrow keys move insertion point | P4B.4 | Done (Esc clears what was typed) |
+| CQ-10 | Reconnect prompt | P0.5, P4B.4 | Done (banner while reconnecting; the queue resyncs on reconnect) |
+| CQ-11 | Help text (queue at most 3 cars) | P4B.4 | Done |
 | CQ-12 | Three layouts (`carqueuer1/2/3`) | P4B.4 | Changed: one screen (P4B open question 1) |
 
 ## Cone Counter (`conecounter2.jade`, `conecounter2.js`; older `conecounter`)
 | ID | Feature | RM 3 | Status |
 |---|---|---|---|
-| CC-01 | Boxes for queued cars + last 3 finished, fixed in place | P4B.6 | Planned |
-| CC-02 | Enter cones: station (`??` or course number), cones 0–7, result None/DNF/RERUN/OFF | P4B.3, P4B.6 | Planned |
-| CC-03 | Several stations per run (save each separately) | P4B.2 `run_cone_hits`, P4B.6 | Planned |
-| CC-04 | Several cone counters at once | P4B.6 | Planned |
-| CC-05 | Basic mode (+1 per run, no stations) | P4B.6 | Planned (note: rm 2.3 hard-codes advanced mode for every new event; basic only lives on the old screen) |
+| CC-01 | Boxes for queued cars + last 3 finished, fixed in place | P4B.6 | Done (run order, so a box keeps its place when its car finishes) |
+| CC-02 | Enter cones: station (`??` or course number), cones 0–7, result None/DNF/RERUN/OFF | P4B.3, P4B.6 | Done (stations ?? and 1–12) |
+| CC-03 | Several stations per run (save each separately) | P4B.2 `run_cone_hits`, P4B.6 | Done (each box lists its calls by station) |
+| CC-04 | Several cone counters at once | P4B.6 | Done (live `queue` and `runs` streams) |
+| CC-05 | Basic mode (+1 per run, no stations) | P4B.6 | Done (event setting `coneCounterMode`: big −1 / +1 per box) |
 | CC-06 | Old layout reachable by link | P4B.6 | Changed: one screen |
 
 ## Manual Timer (`manualtimer.jade`, `manualtimer.js`)
 | ID | Feature | RM 3 | Status |
 |---|---|---|---|
-| MT-01 | Start / Finish posting to the live event | P4B.7 | Planned |
-| MT-02 | Split button | P4B.7 | Planned (added 2026-12-06) |
-| MT-03 | Reset finish / reset start buttons | P4B.7 | Planned (added 2026-12-06) |
-| MT-04 | Clear all; running timers for every car on course | P4B.7 | Planned (added 2026-12-06) |
-| MT-05 | Warn when no car is queued; show server acks | P4B.7 | Planned (new) |
+| MT-01 | Start / Finish posting to the live event | P4B.7 | Done |
+| MT-02 | Split button | P4B.7 | Done |
+| MT-03 | Reset finish / reset start buttons | P4B.7 | Done |
+| MT-04 | Clear all; running timers for every car on course | P4B.7 | Done |
+| MT-05 | Warn when no car is queued; show server acks | P4B.7 | Done |
 
 ## Registration (`eventregistration.jade`, `eventregistration.js`)
 | ID | Feature | RM 3 | Status |
@@ -95,10 +96,10 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 | RG-04 | Rookie flag | P3.3 | Planned (added 2026-12-06) |
 | RG-05 | Worker role on the form ("No role, just having fun" or an event role) | P3.3, P3.7 | Planned (added 2026-12-06) |
 | RG-06 | Apply class change to existing runs | P3.3 + P4B rescore | Changed: always rescored once Phase 4 exists |
-| RG-07 | Save and print label | P3.8 | Partial: labels planned; one-click from the form not stated |
+| RG-07 | Save and print label | P3.8 | Done ("Register & print label" / "Save & print label" on the registration form) |
 | RG-08 | Delete registration (confirm) | P3.3 | Planned (blocked once runs exist unless forced) |
 | RG-09 | Car number unique per event, or per class when set | P3.3 | Planned |
-| RG-10 | Run group auto-picked from class assignment | P3.5 | Planned |
+| RG-10 | Run group auto-picked from class assignment | P3.3, P3.5 | Done |
 | RG-11 | Sort by car #, name, run group | P3.3 | Partial: not stated |
 | RG-12 | Filters: checked in/not, paid/not, teched/not, each run group, clear | P3.3 | Partial: plan lists unpaid, not checked in, by run group; add teched and the positive filters |
 | RG-13 | Type-ahead search and count | P3.3 | Planned |
@@ -114,56 +115,56 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 ## Driver Check-in (`drivercheckin.jade`, `drivercheckin.js`)
 | ID | Feature | RM 3 | Status |
 |---|---|---|---|
-| DC-01 | Searchable list, checked-in drivers marked | P3.6 | Planned |
-| DC-02 | Check in with one tap | P3.6 | Planned |
-| DC-03 | Change car number, car, PAX class, class, run group at check-in | P3.6 | Planned (added 2026-12-06) |
-| DC-04 | Assign worker role and station at check-in, seeing who's already on each station | P3.6, P3.7 | Planned (added 2026-12-06) |
-| DC-05 | Save & print label | P3.6, P3.8 | Planned (added 2026-12-06) |
+| DC-01 | Searchable list, checked-in drivers marked | P3.6 | Done (search by number first, then name; filters for not checked in and unpaid) |
+| DC-02 | Check in with one tap | P3.6 | Done (plus one-tap paid) |
+| DC-03 | Change car number, car, PAX class, class, run group at check-in | P3.6 | Done (pick a saved car or type one; the PAX class comes with the class) |
+| DC-04 | Assign worker role and station at check-in, seeing who's already on each station | P3.6, P3.7 | Done (station and work session on the check-in sheet, with who is on each station; saved as "assigned") |
+| DC-05 | Save & print label | P3.6, P3.8 | Done ("Check in & print label" on the check-in sheet) |
 
 ## Tech Inspector (`techinspector.jade`)
 | ID | Feature | RM 3 | Status |
 |---|---|---|---|
-| TI-01 | Checklist of all cars, tick = passed tech, saves at once | P3.6 | Planned (plus search and optional note) |
+| TI-01 | Checklist of all cars, tick = passed tech, saves at once | P3.6 | Done (plus search and optional note) |
 
 ## Worker Check-in (`workercheckin.jade`, `workercheckin.js`)
 | ID | Feature | RM 3 | Status |
 |---|---|---|---|
-| WC-01 | Pick run group and session | P3.7 | Planned |
-| WC-02 | Station list with current check-ins per session | P3.7 | Planned |
-| WC-03 | Tap station → pick driver from searchable list | P3.7 | Planned |
-| WC-04 | Delete a check-in (confirm) | P3.7 | Planned |
-| WC-05 | Station list per event, chosen from the standard list | P3.2, P3.7 | Changed: configurable per club |
+| WC-01 | Pick run group and session | P3.7 | Done (starts at what is on course now) |
+| WC-02 | Station list with current check-ins per session | P3.7 | Done (live; assigned vs here) |
+| WC-03 | Tap station → pick driver from searchable list | P3.7 | Done |
+| WC-04 | Delete a check-in (confirm) | P3.7 | Done |
+| WC-05 | Station list per event, chosen from the standard list | P3.2, P3.7 | Done, changed: one list per club in club settings (standard list until set) |
 
 ## Announcer (`announcer.jade`, `announcer.js`, `/api/announcer/:runid`)
 | ID | Feature | RM 3 | Status |
 |---|---|---|---|
-| AN-01 | TTOD strip | P6.3 | Planned |
-| AN-02 | Up next (queue) | P6.3 | Planned |
-| AN-03 | Next to finish: current overall/class/PAX rank and gaps, previous runs, class standings | P6.3 | Partial: plan has "on course now"; confirm the pre-finish block |
-| AN-04 | Just finished: time, cones by station, penalty, raw and indexed totals, class standings with gaps | P6.3 | Planned |
-| AN-05 | Class list sidebar → class standings popup | P6.3 | Partial: not stated |
-| AN-06 | Tap driver → details and runs | P6.3 | Planned |
-| AN-07 | Rank change after each run | P4A.4, P6.3 | Planned |
+| AN-01 | TTOD strip | P6.3 | Done |
+| AN-02 | Up next (queue) | P6.3 | Done: on course now and the next 5 |
+| AN-03 | Next to finish: current overall/class/PAX rank and gaps, previous runs, class standings | P6.3 | Done: oldest car on course with best, places and runs so far |
+| AN-04 | Just finished: time, cones by station, penalty, raw and indexed totals, class standings with gaps | P6.3 | Changed: a feed of the last 30 finishes with time, cones, penalty, class place and move, time off best, gap to class leader, overall and PAX place; cones by station are on the run page |
+| AN-05 | Class list sidebar → class standings popup | P6.3 | Done |
+| AN-06 | Tap driver → details and runs | P6.3 | Done (season stats in Phase 7) |
+| AN-07 | Rank change after each run | P4A.4, P6.3 | Done |
 
 ## Public results screens
 | ID | Feature | rm source | RM 3 | Status |
 |---|---|---|---|---|
 | PR-01 | Event home: details, current session/run group, course map, role links | `event_home.jade` | P3.2 | Planned |
-| PR-02 | Live results: Raw / Class / PAX views, class picker | `liveresults.jade` | P6.2 | Planned (adds run group tab) |
-| PR-03 | Result row: ranks, number, class, name, best with cones/penalty, gaps; details toggle (DNFs, reruns, cones) | `liveresults.js` | P6.1, P6.2 | Planned |
-| PR-04 | Filter box and car search | `liveresults.jade` | P6.2 | Planned |
-| PR-05 | TTOD: overall, PAX, men's, women's, FUN, cone killer, most DNFs, most reruns | `liveresults.js`, `engine.js` | P4A.4, P6.2 | Planned |
+| PR-02 | Live results: Raw / Class / PAX views, class picker | `liveresults.jade` | P6.2 | Done: Class, PAX, Overall and Run group tabs, class picker |
+| PR-03 | Result row: ranks, number, class, name, best with cones/penalty, gaps; details toggle (DNFs, reruns, cones) | `liveresults.js` | P6.1, P6.2 | Done: the row opens to every run with cones and penalty marks, best marked |
+| PR-04 | Filter box and car search | `liveresults.jade` | P6.2 | Done: one search box (car, name or class) |
+| PR-05 | TTOD: overall, PAX, men's, women's, FUN, cone killer, most DNFs, most reruns | `liveresults.js`, `engine.js` | P4A.4, P6.2 | Done |
 | PR-06 | TTOD "Stock" | `liveresults.js` | — | Dropped: rm shows the slot but never computes it |
-| PR-07 | Run count and last-updated time | `liveresults.jade` | P6.2 | Planned |
-| PR-08 | Driver detail: runs by session, splits, cones by station, best/DNF/rerun marked | `participant.jade`, `liveresults.js` | P6.2 | Planned |
-| PR-09 | All runs list (public) | `runs.jade` | P4B.8 | Planned |
-| PR-10 | On course: running clock, splits, cones; recent finishes; at the start line | `event_oncourse.jade` | P6.4 | Planned |
-| PR-11 | Chrono display: 4 timer boxes + recent runs | `event_chrono.jade` | P6.4 | Planned |
-| PR-12 | Timer display with dark/light theme | `event_timerdisplay.jade` | P6.4 + app-wide themes (UI-01) | Planned (added 2026-12-06) |
-| PR-13 | Event leaderboard: class and PAX standings as of event, prev rank, total, with drops; switch events | `event_leaderboard.jade` | P6.5, P7.3 | Planned |
+| PR-07 | Run count and last-updated time | `liveresults.jade` | P6.2 | Done |
+| PR-08 | Driver detail: runs by session, splits, cones by station, best/DNF/rerun marked | `participant.jade`, `liveresults.js` | P6.2 | Partial: runs in the opened row, each linking to its run page (splits, cones by station); a driver page is P6.3 |
+| PR-09 | All runs list (public) | `runs.jade` | P4B.8 | Done |
+| PR-10 | On course: running clock, splits, cones; recent finishes; at the start line | `event_oncourse.jade` | P6.4 | Done (P6.4; splits show with the finish) |
+| PR-11 | Chrono display: 4 timer boxes + recent runs | `event_chrono.jade` | P6.4 | Done (P6.4) |
+| PR-12 | Timer display with dark/light theme | `event_timerdisplay.jade` | P6.4 + app-wide themes (UI-01) | Done (P6.4, theme from the shared menu) |
+| PR-13 | Event leaderboard: class and PAX standings as of event, prev rank, total, with drops; switch events | `event_leaderboard.jade` | P6.5, P7.3 | Partly done (P6.5: this event's class and PAX points; season standings, prior rank, drops, switching events and exports wait for P7.3) |
 | PR-14 | Leaderboard export: HTML, CSV, TSV | `/event/leaderboard/:id/export/:board/:type` | P7.3 | Partial: CSV and printable planned; TSV not |
-| PR-15 | Course map viewer | `event_home.jade` | P6.5 | Planned |
-| PR-16 | "My driver" star, PWA, offline cache | — | P6.1, P6.7 | Planned (new) |
+| PR-15 | Course map viewer | `event_home.jade` | P6.5 | Done (P6.5: image with zoom, PDF inline with an open link) |
+| PR-16 | "My driver" star, PWA, offline cache | — | P6.1, P6.7 | Done (star P6.1; manifest, service worker, last results kept on the device and Install button P6.7) |
 
 ## App-wide
 | ID | Feature | rm source | RM 3 | Status |
@@ -176,20 +177,20 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 | EA-01 | Event fields: date, number, location, sessions, cone penalty, max runs, splits (0–3), counts for points, unique # per class | `newevent.jade`, `editevent.jade` | P3.1, P3.2 | PR #23 (API); UI Planned |
 | EA-02 | "Online live results" flag | `newevent.jade` | P10 | Planned |
 | EA-03 | Run groups on/off with one-letter label | `editevent.jade` | P3.1, P3.2 | PR #23 (API); UI Planned (adds rename/recolor) |
-| EA-04 | Worker roles on/off with password | `newevent.jade` | P3.7 | Changed: PINs |
+| EA-04 | Worker roles on/off with password | `newevent.jade` | P3.7 | Done, changed: Worker PINs page from the event home |
 | EA-05 | Worker stations selection | `newevent.jade` | P3.2, P3.7 | Planned |
 | EA-06 | Delete event with confirmation | `deleteevent_confirm.jade` | P3.1 | PR #23 |
 | EA-07 | Course map upload (JPG/PNG/PDF) | `coursemap_upload.jade` | P3.1 | PR #23 (API); UI Planned |
-| EA-08 | Assign run groups by class, shift-select, apply to existing yes/no | `event_rungroupbyclass.jade` | P3.5 | Planned |
-| EA-09 | Raw times list linked to runs | `eventtimes.jade` | P4B.8 | Planned |
-| EA-10 | Run detail: change driver, change time/cones, delete | `run.jade`, `runs.jade` | P4B.8 | Planned |
+| EA-08 | Assign run groups by class, shift-select, apply to existing yes/no | `event_rungroupbyclass.jade` | P3.5 | Done (picker per class plus "whole PAX class"; Save vs Save and move drivers) |
+| EA-09 | Raw times list linked to runs | `eventtimes.jade` | P4B.8 | Done |
+| EA-10 | Run detail: change driver, change time/cones, delete | `run.jade`, `runs.jade` | P4B.8 | Changed: run detail is read-only and links to the Time Keeper console, which has every fix (P4B.5) |
 | EA-11 | Recalculate event | `/api/event/:eid/recalcEvent` | P4B.3 | Planned |
-| EA-12 | Audit log and printable audit report | `audit.jade`, `audit_report.jade` | P4B.8 | Planned |
-| EA-13 | Print results: Class (with all raw times, diff, diff prev), Overall, PAX | `/api/event/:eid/reports/full` | P6.6 | Planned (adds TTOD) |
-| EA-14 | CSV export: name, member #, car #, car, class, best, best indexed, class/PAX/overall rank, rookie, one column per run; optional separate penalty column | `/api/event/export/:id` | P6.6 | Planned |
+| EA-12 | Audit log and printable audit report | `audit.jade`, `audit_report.jade` | P4B.8 | Done |
+| EA-13 | Print results: Class (with all raw times, diff, diff prev), Overall, PAX | `/api/event/:eid/reports/full` | P6.6 | Done (P6.6, with TTOD) |
+| EA-14 | CSV export: name, member #, car #, car, class, best, best indexed, class/PAX/overall rank, rookie, one column per run; optional separate penalty column | `/api/event/export/:id` | P6.6 | Done (P6.6; empty cells instead of `-`) |
 | EA-15 | Post results to AXti.me cloud | `event_postresults.jade` | P6.6 HTML export, then P10 | Changed |
 | EA-16 | Sync with RM Live | `/api/event/:eid/rmlive/sync` | P10 | Planned |
-| EA-17 | Print car label | `print_participant_label.jade` | P3.8 | Planned |
+| EA-17 | Print car label | `print_participant_label.jade` | P3.8 | Done (one label per page, or a 30-up sheet) |
 | EA-18 | Live event chosen by today's date | `engine.setLiveEvent` | P3.1 | Changed: explicit Go Live switch |
 | EA-19 | Event home counters (drivers, runs) | `event_home.jade` | P3.2 | Planned (adds checked in, teched, paid) |
 
@@ -233,24 +234,24 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 ## Timing hardware
 | ID | Feature | rm source | RM 3 | Status |
 |---|---|---|---|---|
-| HW-01 | JaCircuits Normal | `lib/hardwareEvents.js` | P5.2, P5.3 | Planned |
-| HW-02 | JaCircuits Chrono (start, finish, 2 splits, reset start, reset-finish zero time, disconnect) | `lib/hardwareEvents.js` | P5.2, P5.3 | Planned |
-| HW-03 | TLink Direct (start, finish, battery, integrity, error codes, duplicate-start skip) | `lib/hardwareEvents.js` | P5.2, P5.3 | Planned |
-| HW-04 | Hardware page: enable, interface, COM port list, splits, restart | `system/hardware.jade`, `settings.jade` | P5.5 | Planned (adds live log, replay) |
-| HW-05 | Reset start, reset finish, full reset | `/api/hardware/reset*` | P5.5 | Planned |
-| HW-06 | RA6X80 scoreboard output | `lib/hardwareEvents.js` | P5.6 | Planned (optional) |
-| HW-07 | Debug interface type | `settings.jade` | P5.4 | Changed: replay `.axtcap` files |
-| HW-08 | Raw hardware log | `_hardwareRawLog.txt` | P5.4 | Changed: rotating log and captures in data dir |
+| HW-01 | JaCircuits Normal | `lib/hardwareEvents.js` | P5.2, P5.3 | Done against derived data (P5.1); real capture pending |
+| HW-02 | JaCircuits Chrono (start, finish, 2 splits, reset start, reset-finish zero time, disconnect) | `lib/hardwareEvents.js` | P5.2, P5.3 | Done against derived data (P5.1); real capture pending |
+| HW-03 | TLink Direct (start, finish, battery, integrity, error codes, duplicate-start skip) | `lib/hardwareEvents.js` | P5.2, P5.3 | Done against derived data (P5.1); real capture pending |
+| HW-04 | Hardware page: enable, interface, COM port list, splits, restart | `system/hardware.jade`, `settings.jade` | P5.5 | Done (adds live log, replay, recordings; splits come from the live event) |
+| HW-05 | Reset start, reset finish, full reset | `/api/hardware/reset*` | P5.5 | Done (Hardware page) |
+| HW-06 | RA6X80 scoreboard output | `lib/hardwareEvents.js` | P5.6 | Skipped (Chris, 2026-12-07); can come back if a club needs it |
+| HW-07 | Debug interface type | `settings.jade` | P5.4 | Done, changed: replay `.axtcap` files |
+| HW-08 | Raw hardware log | `_hardwareRawLog.txt` | P5.4 | Done, changed: rotating captures in the data folder |
 
 ## Scoring
 | ID | Feature | RM 3 | Status |
 |---|---|---|---|
-| SC-01 | Total = raw + cones × penalty; PAX = total × index | P4A.1 | Planned (integer ms) |
-| SC-02 | Counted runs, max runs, DNF/off use a run, reruns don't | P4A.1, P4A.2 | Planned |
-| SC-03 | Overall, PAX (no FUN), class / PAX-class rankings with gaps | P4A.3 | Planned |
-| SC-04 | Class points (table or best-time %), PAX points, minimum points | P4A.3 | Planned |
-| SC-05 | Per-run rank snapshot and change | P4A.4 | Planned |
-| SC-06 | Season standings with drops | P7.1 | Planned |
+| SC-01 | Total = raw + cones × penalty; PAX = total × index | P4A.1 | Done in the engine (integer ms, PAX truncated); used from P4B |
+| SC-02 | Counted runs, max runs, DNF/off use a run, reruns don't | P4A.1, P4A.2 | Done in the engine (counted runs, driver run numbers, participant totals); used from P4B |
+| SC-03 | Overall, PAX (no FUN), class / PAX-class rankings with gaps | P4A.3 | Done in the engine (ties broken by next-best time, SCCA rule); used from P4B |
+| SC-04 | Class points (table or best-time %), PAX points, minimum points | P4A.3 | Done in the engine (points stored × 1000); season totals in P7 |
+| SC-05 | Per-run rank snapshot and change | P4A.4 | Done in the engine (`runSnapshot`); saved on runs from P4B |
+| SC-06 | Season standings with drops | P7.1 | Done in the domain (`computeStandings`: drops, dense ranks, events to qualify, prior rank); stored and shown from P7.2/P7.3 |
 | SC-07 | Season time calc methods `multiheatsumbest`, `sumallruns` | P4A.6 | Not in rm (options existed, never implemented); only if wanted |
 
 ---

@@ -7,7 +7,15 @@ import { sessionStore, tokenToId } from '../../src/auth/sessions.js';
 import { EVENTS, STREAMS } from '../../src/realtime/events.js';
 import { isSameOrigin } from '../../src/realtime/index.js';
 import { VERSION } from '../../src/version.js';
-import { aClub, anEvent, aSeason, aUser, someClasses, TEST_HASH_PARAMS } from '../builders.js';
+import {
+  aClub,
+  anEvent,
+  aParticipant,
+  aSeason,
+  aUser,
+  someClasses,
+  TEST_HASH_PARAMS,
+} from '../builders.js';
 import { apiClient } from '../helpers/client.js';
 import { startTestServer } from '../helpers/server.js';
 
@@ -165,6 +173,7 @@ test('a registration change reaches a second connected client', async (t) => {
   assert.equal(joined.upToDate, false);
   const [snapshot] = await init;
   assert.deepEqual(snapshot.items, []);
+  assert.deepEqual(snapshot.workers, [], 'worker check-ins share the stream (P3.7)');
   assert.equal(snapshot.seq, joined.seq);
 
   const upsert = waitFor(tablet, EVENTS.REG_UPSERT);
@@ -228,6 +237,26 @@ test('rejoining with the current seq skips the snapshot; a stale seq gets one', 
   const [snapshot] = await init;
   assert.equal(snapshot.items.length, 1);
   assert.equal(snapshot.items[0].carNumber, '3');
+});
+
+test('an import sends one fresh reg snapshot', async (t) => {
+  const { url, event, regCookie, reg } = await regSetup(t);
+  const tablet = client(t, url, { extraHeaders: { cookie: regCookie } });
+  await waitFor(tablet, 'connect');
+  const first = waitFor(tablet, EVENTS.REG_INIT);
+  const joined = await tablet.timeout(2000).emitWithAck(EVENTS.STREAM_JOIN, {
+    eventId: event.id,
+    stream: STREAMS.REG,
+  });
+  await first;
+  const snapshot = waitFor(tablet, EVENTS.REG_INIT);
+  const res = await reg.post(`/events/${event.id}/participants/import?mode=apply`, {
+    csv: 'First,Last,Number,Class\nAda,Tester,12,SS\nBo,Tester,13,STR\n',
+  });
+  assert.equal(res.status, 200);
+  const [message] = await snapshot;
+  assert.equal(message.seq, joined.seq + 1);
+  assert.equal(message.items.length, 2);
 });
 
 test('inherited property names are unknown streams, not a crash', async (t) => {
@@ -313,4 +342,79 @@ test('a refused rejoin also ends the earlier subscription', async (t) => {
   const pong = await tablet.timeout(2000).emitWithAck(EVENTS.SYSTEM_PING);
   assert.equal(typeof pong.serverTime, 'number');
   assert.deepEqual(got, []);
+});
+
+test('timing streams: queue, chrono, runs and results are public, changes arrive live', async (t) => {
+  const { url, running } = await start(t);
+  const { db, timing } = running;
+  const club = aClub(db);
+  const season = aSeason(db, club.id);
+  const event = anEvent(db, { clubId: club.id, seasonId: season.id });
+  const driver = aParticipant(db, event.id, { carNumber: '7' });
+
+  const phone = client(t, url);
+  await waitFor(phone, 'connect');
+  // The announcer and displays (P6.3, P6.4) show who is queued and on course to anyone.
+  const publicQueue = waitFor(phone, EVENTS.QUEUE_INIT);
+  const queueForAnyone = await phone.timeout(2000).emitWithAck(EVENTS.STREAM_JOIN, {
+    eventId: event.id,
+    stream: STREAMS.QUEUE,
+  });
+  assert.equal(queueForAnyone.ok, true);
+  assert.deepEqual((await publicQueue)[0].items, []);
+  const publicChrono = waitFor(phone, EVENTS.CHRONO_STATE);
+  const chronoForAnyone = await phone.timeout(2000).emitWithAck(EVENTS.STREAM_JOIN, {
+    eventId: event.id,
+    stream: STREAMS.CHRONO,
+  });
+  assert.equal(chronoForAnyone.ok, true);
+  assert.deepEqual((await publicChrono)[0].onCourse, []);
+  const runsInit = waitFor(phone, EVENTS.RUNS_INIT);
+  const runsJoined = await phone.timeout(2000).emitWithAck(EVENTS.STREAM_JOIN, {
+    eventId: event.id,
+    stream: STREAMS.RUNS,
+  });
+  assert.equal(runsJoined.ok, true);
+  assert.deepEqual((await runsInit)[0].items, []);
+  const resultsInit = waitFor(phone, EVENTS.RESULTS_INIT);
+  await phone.timeout(2000).emitWithAck(EVENTS.STREAM_JOIN, {
+    eventId: event.id,
+    stream: STREAMS.RESULTS,
+  });
+  assert.equal((await resultsInit)[0].items.length, 1);
+
+  const queuer = client(t, url, {
+    extraHeaders: { cookie: await cookieFor(url, db, { role: 'car_queuer', clubId: club.id }) },
+  });
+  await waitFor(queuer, 'connect');
+  const queueInit = waitFor(queuer, EVENTS.QUEUE_INIT);
+  const queueJoined = await queuer.timeout(2000).emitWithAck(EVENTS.STREAM_JOIN, {
+    eventId: event.id,
+    stream: STREAMS.QUEUE,
+  });
+  assert.equal(queueJoined.ok, true);
+  assert.deepEqual((await queueInit)[0].items, []);
+
+  const queued = waitFor(queuer, EVENTS.QUEUE_UPDATE);
+  timing.apply(event.id, 'queueAdd', { participantId: driver, session: 1 }, { actor: 'test' });
+  const [queueMessage] = await queued;
+  assert.equal(queueMessage.seq, queueJoined.seq + 1);
+  assert.equal(queueMessage.items[0].driver.carNumber, '7');
+
+  const upsert = waitFor(phone, EVENTS.RUNS_UPSERT);
+  // Queuing may already have sent a stats-only update; wait for the one with the new time.
+  const update = new Promise((resolve) => {
+    /** @param {any} message */
+    const listener = (message) => {
+      if (message.items.length === 0) return;
+      phone.off(EVENTS.RESULTS_UPDATE, listener);
+      resolve(message);
+    };
+    phone.on(EVENTS.RESULTS_UPDATE, listener);
+  });
+  timing.apply(event.id, 'finishNext', { rawMs: 45000 }, { actor: 'test' });
+  const [runMessage] = await upsert;
+  assert.equal(runMessage.seq, runsJoined.seq + 1);
+  assert.equal(runMessage.items[0].rawMs, 45000);
+  assert.equal(/** @type {any} */ (await update).items[0].bestMs, 45000);
 });

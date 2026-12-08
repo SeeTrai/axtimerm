@@ -45,6 +45,11 @@ Red, Blue, Green, Yellow, Orange, Purple, Cyan (each with a display color).
 | `engine.conesBasic` (~line 838) | Operator precedence bug: `Math.floor(rawTime + (penalty * cones) * 1000) / 1000` multiplies only the penalty part by 1000, so basic-mode cone changes produce wrong totals until a recalc. | One `scoreRun()` function used everywhere. |
 | `finishQueue`, `timerFinish`, `conesAdvanced`, `recalcEvent` | Mixed rounding: some paths use `Math.round`, some `Math.floor`, and `recalcEvent` doesn't round the total at all. Results could differ by 0.001 depending on which path last touched a run. | Integer milliseconds everywhere (see conventions §3). |
 | `finishRun` (lines 1634–1728) | Incremental best-time update and the full recalculation use different rules (the incremental path only bumps `totalCountedRuns` for clean runs and DNF/off, and the update path only compares with the previous run). | Always recompute the participant from their runs (cheap with SQLite: an event has a few hundred runs at most), then re-rank. |
+| `calcOverallRankings`, `calcPaxRankings`, `calcClassRankings` | Drivers with the same best time got consecutive places in whatever order the sort left them, which could change between recalculations. | SCCA rule (Chris, 2026-12-07): next-best counted times break the tie; drivers whose counted times are all equal share the place and its points (1, 2, 2, 4). |
+| `calcOverallRankings`, `calcPaxRankings` | A driver who loses their time (all DNF) gets rank 0 but keeps their old gaps and PAX points; FUN drivers keep stale PAX gaps and points too. Gaps are floored float seconds, often 1 ms low. | Unranked drivers get 0 for rank, gaps and points. Gaps are exact integer ms. |
+| `engine.deleteRunKeepTimes` | Does nothing at all when no run comes after the deleted one, so the last run can't be removed this way. | The run is always deleted; later times shift only if there are later runs (P4B.1). |
+| `lib/leaderboard2.js` (line 56) | A season maximum of 0 events (rm's default) made the drop loop sum nothing, so every season total was 0. | 0 means every event counts (P7.1). |
+| `lib/leaderboard2.js` | A member entered twice in one event in the same class group (two cars) had both results added, counting the event twice. `eventsToQualify` was passed in and never used. | The better result counts once. Drivers short of the events to qualify are marked and ranked after qualified drivers (P7.1). |
 | `setLiveEvent` (line 179) | The "live event" is found by matching today's date, and the comment admits it breaks with two clubs on one day. | An explicit "go live" switch on the event. One live timing event per install. |
 | Sockets | State-changing actions arrive over the socket (`addq`, `cones`, `finq`…) with role checks done per handler. | State changes go over HTTP, and the socket only pushes (conventions §6). |
 | `utils.js` | Passwords "encrypted" with `crypto.createCipher` and a hardcoded key, so they're reversible. `createCipher` no longer exists in Node 22+. | scrypt hashes. Imported users reset their password. |
@@ -52,6 +57,12 @@ Red, Blue, Green, Yellow, Orange, Purple, Cyan (each with a display color).
 | Event `workerRoles` | Per-event role passwords stored in plain text. | Per-event worker PINs, hashed, with expiry (Phase 3). |
 | Event `paxLeaderBoard` | Leaderboards stored on the event with 40 hard-coded `eventN` fields. | A `season_points` table (Phase 7). |
 | Hardware | `_hardwareRawLog.txt` grows forever in the working directory. | Rotating log in the data folder. |
+| `handleTlinkDirect` | An error frame from the finish sensor (`B` + `E` + code) is handled as a finish: the oldest car leaves the course with a time computed from letters (`NaN`). Errors from sensors C–G are dropped. | Every error frame is a `device_error` warning; only a sensor A error makes the timer ignore the next start (P5.3). |
+| `hardwareEvents.js`, Time Keeper | A car that leaves the course without crossing the finish keeps its start in the FIFO: every later finish pairs with the start before its own until someone clears the course, and the Time Keeper fixes each time by hand. | **Left course** on the Time Keeper: a DNF for the car, and a `remove_start` timer event takes its start off course in the timing service and the timer (Chris, 2026-12-07). |
+| `handleJaChrono` | A stamp that isn't six digits is parsed anyway (`parseInt`), giving nonsense times. | The frame is a `malformed_frame` warning. |
+| `calcTime2` | TLink wraps at 10^(digits of the start stamp after dropping leading zeros), not at the stamp's width. | Wrap at 10^9 (the 9-digit field). |
+| `hardwareEvents.js` | A finish with no car on course, duplicate starts and short frames are only written to the console. | They are warnings shown on the Hardware page (P5.5). |
+| `/api/event/:id/assignrungroups` | "Apply to existing" sets every entry's run group from the class list, clearing it for drivers in classes without one (and a class with no group selected crashes the save). | Only entries in assigned classes move; others keep their group (P3.5). |
 
 ## 3. Never finished in rm
 - **Season `timeCalcMethod`** has the options `default`, `multiheatsumbest` and `sumallruns` in `models/config.js`, but **no code implements them**. Only `default` (best single run) works. The new engine implements `best` first. The other two are a later chunk (P4A.6) if Chris wants them: "sum of best run per heat (session)" and "sum of all runs".
@@ -82,7 +93,7 @@ All three run over serial at **9600 baud, 8N1**. Digits are ASCII `48–57`.
 - TLink elapsed time: same, but the wrap is 10^(number of digits) (`calcTime2`).
 - TLink sends duplicate starts after an error. rm ignores a start whose stamp equals the previous one.
 - Starts form a FIFO queue (cars on course). A finish pairs with the oldest start. Splits pair by position.
-- **We need real byte captures from each device.** The parsers in rm were written against live hardware and the comments may not cover every case.
+- **We need real byte captures from each device.** The parsers in rm were written against live hardware and the comments may not cover every case. Until then, phase 5 works from derived fixtures built from this section ([`server/test/fixtures/hardware/`](../server/test/fixtures/hardware/README.md), with the assumptions listed there).
 
 ## 5. Size of the job
 | Area | rm files | Lines |

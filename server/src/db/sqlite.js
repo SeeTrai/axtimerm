@@ -3,12 +3,14 @@ import { DatabaseSync } from 'node:sqlite';
 
 export const DB_FILE_NAME = 'axtime.db';
 
-// conventions §4. WAL lets the many result screens read while timing writes; NORMAL is safe with
-// WAL (a power cut can lose the last commit, never corrupt the file); busy_timeout covers the
+// conventions §4. WAL lets the many result screens read while timing writes. synchronous = FULL
+// flushes every commit to disk before it returns, so a finish the Time Keeper saw is still there
+// after a power cut (with NORMAL a cut could lose the last few commits, though never corrupt the
+// file). It costs one flush per write, which the timing bench includes. busy_timeout covers the
 // rare moment a second connection (backup, CLI) holds the write lock.
 const PRAGMAS = [
   'PRAGMA journal_mode = WAL',
-  'PRAGMA synchronous = NORMAL',
+  'PRAGMA synchronous = FULL',
   'PRAGMA foreign_keys = ON',
   'PRAGMA busy_timeout = 5000',
 ];

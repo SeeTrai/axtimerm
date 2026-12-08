@@ -2,23 +2,25 @@
 <!-- The registration table (phase-03 P3.3): find a member or add a new driver, then fix numbers,
      classes, run groups and payment inline. Changes from other tablets arrive live. -->
 <script setup>
-import { Pencil, Search, Trash2, UserPlus } from '@lucide/vue';
+import { Layers, Pencil, Printer, Search, Trash2, Upload, UserPlus } from '@lucide/vue';
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { ApiError } from '../../api/client.js';
 import * as eventsApi from '../../api/events.js';
-import * as membersApi from '../../api/members.js';
 import * as participantsApi from '../../api/participants.js';
 import * as seasonsApi from '../../api/seasons.js';
 import AppDialog from '../../components/AppDialog.vue';
 import EmptyState from '../../components/EmptyState.vue';
 import PageHeader from '../../components/PageHeader.vue';
+import { labelTab } from '../../labelTab.js';
+import { labelUrl } from '../../printables.js';
 import { EVENTS } from '../../realtime/socket.js';
 import { joinStream } from '../../realtime/stream.js';
 import {
   entryCarText,
   filterEntries,
   fromEntryForm,
+  REG_MESSAGES,
   removeEntry,
   toEntryForm,
   upsertEntry,
@@ -78,17 +80,18 @@ async function load() {
     const { event: found } = await eventsApi.getEvent(Number(route.params.id));
     if (mine !== loadCount || found.clubId !== club.value?.id) return;
     event.value = found;
-    leave = joinStream(found.id, 'reg', EVENTS.REG_INIT, [EVENTS.REG_UPSERT, EVENTS.REG_REMOVE], {
+    leave = joinStream(found.id, 'reg', EVENTS.REG_INIT, REG_MESSAGES, {
       onInit(snapshot) {
         liveSeq = snapshot.seq;
         items.value = snapshot.items;
       },
       onMessage(name, message) {
         liveSeq = message.seq;
-        items.value =
-          name === EVENTS.REG_REMOVE
-            ? removeEntry(items.value, message.id)
-            : upsertEntry(items.value, message.participant);
+        // Worker check-in messages share the stream; this page doesn't show them.
+        if (name === EVENTS.REG_REMOVE) items.value = removeEntry(items.value, message.id);
+        else if (name === EVENTS.REG_UPSERT) {
+          items.value = upsertEntry(items.value, message.participant);
+        }
       },
       onError: (reason) => {
         liveSeq = null;
@@ -138,7 +141,8 @@ const groupFilterOptions = computed(() => [
 
 // Member search: type a name or number, then register from the results.
 const memberQuery = ref('');
-/** @type {import('vue').Ref<import('../../api/members.js').Member[]>} */
+/** @typedef {Awaited<ReturnType<typeof participantsApi.searchMembersToRegister>>['items'][number]} FoundMember */
+/** @type {import('vue').Ref<FoundMember[]>} */
 const memberResults = ref([]);
 const searching = ref(false);
 /** @type {ReturnType<typeof setTimeout> | undefined} */
@@ -155,16 +159,18 @@ watch(memberQuery, (text) => {
     return;
   }
   searching.value = true;
-  const clubId = club.value.id;
+  const eventId = event.value?.id;
+  if (eventId === undefined) {
+    searching.value = false;
+    return;
+  }
   typing = setTimeout(async () => {
     const controller = new AbortController();
     searchInFlight = controller;
     try {
-      const res = await membersApi.searchMembers(
-        clubId,
-        { q, limit: 8 },
-        { signal: controller.signal },
-      );
+      const res = await participantsApi.searchMembersToRegister(eventId, q, {
+        signal: controller.signal,
+      });
       memberResults.value = res.items;
     } catch (err) {
       if (!(err instanceof Error && err.name === 'AbortError')) toasts.error(err);
@@ -197,7 +203,7 @@ const dialogTitle = computed(() =>
       : 'New driver',
 );
 
-/** @param {import('../../api/members.js').Member | null} member */
+/** @param {FoundMember | null} member */
 function startRegister(member) {
   Object.assign(draft, toEntryForm({ member }));
   if (draft.className && !classOptions.value.some((c) => c.value === draft.className)) {
@@ -220,7 +226,8 @@ function startEdit(entry) {
   dialogOpen.value = true;
 }
 
-async function save() {
+/** @param {{ printLabel?: boolean }} [options] */
+async function save({ printLabel = false } = {}) {
   const current = event.value;
   if (!current) return;
   const isNew = editing.value === null;
@@ -230,6 +237,8 @@ async function save() {
     formError.value = 'Please check the highlighted fields';
     return;
   }
+  // RG-07 "Save and print label" (P3.8).
+  const tab = printLabel ? labelTab() : null;
   busy.value = true;
   formError.value = '';
   try {
@@ -240,11 +249,13 @@ async function save() {
       items.value = upsertEntry(items.value, participant);
     });
     dialogOpen.value = false;
+    tab?.show(labelUrl(String(route.params.clubShort), current.id, participant.id));
     toasts.success(
       `${isNew ? 'Registered' : 'Saved'} ${participant.firstName} ${participant.lastName}, car ${participant.carNumber}`,
     );
     if (isNew) memberQuery.value = '';
   } catch (err) {
+    tab?.cancel();
     if (err instanceof ApiError && err.fields) fields.value = err.fields;
     formError.value = err instanceof Error ? err.message : String(err);
   } finally {
@@ -323,6 +334,15 @@ const summary = computed(() => {
     <template v-else>
       <PageHeader title="Registration" :description="summary">
         <template #actions>
+          <RouterLink class="btn" :to="`/c/${route.params.clubShort}/events/${event.id}/print`">
+            <Printer :size="18" aria-hidden="true" /> Print
+          </RouterLink>
+          <RouterLink class="btn" :to="`/c/${route.params.clubShort}/events/${event.id}/registration/import`">
+            <Upload :size="18" aria-hidden="true" /> Import
+          </RouterLink>
+          <RouterLink class="btn" :to="`/c/${route.params.clubShort}/events/${event.id}/registration/run-groups`">
+            <Layers :size="18" aria-hidden="true" /> Run groups by class
+          </RouterLink>
           <button class="btn btn-primary" type="button" @click="startRegister(null)">
             <UserPlus :size="18" aria-hidden="true" /> New driver
           </button>
@@ -452,7 +472,7 @@ const summary = computed(() => {
       </div>
 
       <AppDialog v-model:open="dialogOpen" :title="dialogTitle">
-        <form class="form wide" novalidate @submit.prevent="save">
+        <form class="form wide" novalidate @submit.prevent="save()">
           <p v-if="formError" class="alert" role="alert">{{ formError }}</p>
           <EntryForm
             v-if="dialogOpen"
@@ -467,6 +487,9 @@ const summary = computed(() => {
           />
           <div class="form-actions">
             <button class="btn" type="button" @click="dialogOpen = false">Cancel</button>
+            <button class="btn" type="button" :disabled="busy" @click="save({ printLabel: true })">
+              <Printer :size="18" aria-hidden="true" /> {{ editing ? 'Save' : 'Register' }} &amp; print label
+            </button>
             <button class="btn btn-primary" type="submit" :disabled="busy">
               {{ editing ? 'Save' : 'Register' }}
             </button>
@@ -488,7 +511,7 @@ const summary = computed(() => {
   align-items: center;
   max-width: 30rem;
   padding: 0 var(--space-3);
-  border: 1px solid var(--color-border);
+  border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-1);
   background: var(--color-surface);
 }
@@ -515,7 +538,7 @@ const summary = computed(() => {
   align-items: center;
   justify-content: space-between;
   padding: var(--space-1) 0;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--border-width) solid var(--color-border);
 }
 .results li > span:first-child {
   display: grid;
@@ -535,7 +558,7 @@ const summary = computed(() => {
 .select {
   min-height: var(--tap-target);
   padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--color-border);
+  border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-1);
   background: var(--color-surface);
   color: var(--color-text);
@@ -553,7 +576,7 @@ const summary = computed(() => {
 .entries th,
 .entries td {
   padding: var(--space-1) var(--space-2);
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--border-width) solid var(--color-border);
   text-align: left;
   white-space: nowrap;
 }
@@ -568,7 +591,7 @@ const summary = computed(() => {
 .tag {
   margin-left: var(--space-1);
   padding: 0 var(--space-1);
-  border: 1px solid var(--color-border);
+  border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-1);
   font-size: var(--font-size-1);
   font-weight: 600;

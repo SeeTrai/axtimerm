@@ -32,6 +32,7 @@ test('create uses defaults, and list is newest first', (t) => {
     timeCalcMethod: 'best',
     minClassPoints: 0,
     minPaxPoints: 0,
+    standingsTieRule: 'rm',
   });
   assert.deepEqual(
     seasons.listByClub(club.id).map((s) => [s.year, s.conePenaltyMs, s.classPointsMethod]),

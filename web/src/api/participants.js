@@ -22,6 +22,7 @@ import { del, get, patch, post } from './client.js';
  * @property {number | null} runGroupId
  * @property {boolean} checkedIn
  * @property {boolean} teched
+ * @property {string} techNote
  * @property {boolean} paid
  * @property {boolean} isRookie
  * @property {string} workerRole
@@ -67,3 +68,73 @@ export function checkCarNumber(eventId, { number, className = '', excludeId, mem
   if (memberId !== undefined) params.set('memberId', String(memberId));
   return get(`/events/${eventId}/car-number-check?${params}`, options);
 }
+
+/**
+ * @typedef {object} RegImportPreview
+ * @property {string[]} headers
+ * @property {string[]} sample The first data row.
+ * @property {string} separator
+ * @property {(string | null)[]} mapping
+ * @property {{ id: string, label: string }[]} fields
+ * @property {{ register: number, skip: number, newMembers: number }} counts
+ * @property {{ line: number, action: 'register' | 'skip', name: string, carNumber: string, className: string, memberId: number | null, newMember: boolean, addCar: boolean, reason: string, warnings: string[] }[]} items
+ * @property {string} [mappingProblem] Set when required columns aren't chosen yet; nothing is
+ *   planned until they are.
+ */
+
+/**
+ * @typedef {object} RegImportBody
+ * @property {string} csv
+ * @property {(string | null)[]} [mapping]
+ * @property {boolean} [createMembers]
+ * @property {boolean} [updateMemberCars]
+ */
+
+/**
+ * What each row of a registration file would do. Changes nothing.
+ * @param {number} eventId
+ * @param {RegImportBody} body
+ * @returns {Promise<RegImportPreview>}
+ */
+export const previewImport = (eventId, body) =>
+  post(`/events/${eventId}/participants/import?mode=preview`, body);
+
+/**
+ * @param {number} eventId
+ * @param {RegImportBody} body
+ * @returns {Promise<{ counts: { registered: number, skipped: number, membersCreated: number, carsAdded: number } }>}
+ */
+export const applyImport = (eventId, body) =>
+  post(`/events/${eventId}/participants/import?mode=apply`, body);
+
+/** @param {number} id @param {boolean} value @returns {Promise<{ participant: Participant, seq: number }>} */
+export const setCheckedIn = (id, value) => post(`/participants/${id}/check-in`, { value });
+
+/** @param {number} id @param {boolean} value @returns {Promise<{ participant: Participant, seq: number }>} */
+export const setPaid = (id, value) => post(`/participants/${id}/paid`, { value });
+
+/**
+ * @param {number} id
+ * @param {boolean} value
+ * @param {string} [note] Left as it was when not given.
+ * @returns {Promise<{ participant: Participant, seq: number }>}
+ */
+export const setTeched = (id, value, note) =>
+  post(`/participants/${id}/tech`, note === undefined ? { value } : { value, note });
+
+/**
+ * The member's saved cars, for picking one at check-in.
+ * @param {number} id
+ * @returns {Promise<{ items: import('./members.js').MemberCar[] }>}
+ */
+export const memberCars = (id) => get(`/participants/${id}/cars`);
+
+/**
+ * Members to register, found through the event (works for event-scoped PIN logins too).
+ * @param {number} eventId
+ * @param {string} q
+ * @param {{ signal?: AbortSignal }} [options]
+ * @returns {Promise<{ items: Pick<import('./members.js').Member, 'id' | 'firstName' | 'lastName' | 'clubMemberNo' | 'dedicatedNumber' | 'dedicatedClass' | 'lastClass' | 'cars'>[] }>}
+ */
+export const searchMembersToRegister = (eventId, q, options) =>
+  get(`/events/${eventId}/member-search?${new URLSearchParams({ q, limit: '8' })}`, options);

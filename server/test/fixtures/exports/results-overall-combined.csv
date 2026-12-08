@@ -1,0 +1,5 @@
+FirstName,LastName,MemberNumber,CarNumber,Car,Class,Best,Best Indexed,ClassRank,IndexRank,OverallRank,Rookie,Run 1,Run 2
+Casey,Nguyen,,33,,STR,45.000,36.500,1,1,1,,45.000,RERUN
+Avery,"Stone, Jr.",M-1001,11,2019 Mazda MX-5 (Red),SS,46.000,37.950,1,2,2,yes,46.500 +1,46.000
+"'=Drew",Patel,,44,,FUN,48.000,,1,,3,,48.000,
+Blake,Rivera,,22,,SS,DNF,,,,,,DNF,

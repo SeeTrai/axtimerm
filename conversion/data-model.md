@@ -56,7 +56,7 @@ CREATE TABLE clubs (
   short_name         TEXT NOT NULL UNIQUE,        -- used in URLs, lowercase slug
   unique_number_per_class INTEGER NOT NULL DEFAULT 0,
   default_cone_penalty_ms INTEGER NOT NULL DEFAULT 2000,
-  settings_json      TEXT NOT NULL DEFAULT '{}',
+  settings_json      TEXT NOT NULL DEFAULT '{}',   -- { workerStations?: string[] } (P3.7)
   legacy_id          TEXT,
   created_at         INTEGER NOT NULL,
   updated_at         INTEGER NOT NULL
@@ -143,6 +143,7 @@ CREATE TABLE seasons (
   time_calc_method      TEXT NOT NULL DEFAULT 'best',    -- 'best' | 'sum_best_per_session' | 'sum_all'
   min_class_points      INTEGER NOT NULL DEFAULT 0,
   min_pax_points        INTEGER NOT NULL DEFAULT 0,
+  standings_tie_rule    TEXT NOT NULL DEFAULT 'rm',    -- 'rm' | 'finishes' (009): how tied season totals rank
   legacy_id             TEXT,
   UNIQUE (club_id, year)
 );
@@ -194,6 +195,7 @@ CREATE TABLE events (
   is_live             INTEGER NOT NULL DEFAULT 0,  -- at most one live event per install (partial unique index)
   course_map_path     TEXT,
   course_designer     TEXT NOT NULL DEFAULT '',
+  data_rev            INTEGER NOT NULL DEFAULT 0,  -- set by triggers from the install-wide data_rev_seq whenever the event's drivers or runs change (007), so values never repeat; the timing service's in-memory copy checks it
   settings_json       TEXT NOT NULL DEFAULT '{}',
   legacy_id           TEXT,
   created_at          INTEGER NOT NULL,
@@ -246,6 +248,7 @@ CREATE TABLE participants (
   run_group_id   INTEGER REFERENCES event_run_groups(id) ON DELETE SET NULL,
   checked_in     INTEGER NOT NULL DEFAULT 0,
   teched         INTEGER NOT NULL DEFAULT 0,
+  tech_note      TEXT NOT NULL DEFAULT '',   -- added in 005 (P3.6)
   paid           INTEGER NOT NULL DEFAULT 0,
   is_rookie      INTEGER NOT NULL DEFAULT 0,
   is_placeholder INTEGER NOT NULL DEFAULT 0,  -- "UNKNOWN DRIVER" entries
@@ -287,13 +290,15 @@ CREATE TABLE worker_checkins (
   station        TEXT NOT NULL,
   session        INTEGER NOT NULL,
   run_group_id   INTEGER REFERENCES event_run_groups(id) ON DELETE SET NULL,
-  kind           TEXT NOT NULL,      -- 'assigned' | 'checked_in'
+  kind           TEXT NOT NULL,      -- 'assigned' (from driver check-in) | 'checked_in' (reported)
   at             INTEGER NOT NULL
 );
 CREATE INDEX worker_checkins_event ON worker_checkins(event_id, session);
 ```
 
 ## Migration 005 — runs and timing (Phase 4B)
+As built this is `006_runs_timing.sql` (005 became the P3.6 tech note). `timer_events.source` also allows `keeper`, and `kind` also `clear` (P4B.2). Migration `008_timer_remove_start.sql` adds `timer_events.start_id` and the kind `remove_start` (the Time Keeper's **Left course**, which takes the start with that timer event id off course).
+
 ```sql
 CREATE TABLE runs (
   id                 INTEGER PRIMARY KEY,

@@ -64,17 +64,19 @@ web/test/e2e/  Playwright
 | One test file | `node --test server/test/domain/scoring/rankings.test.js` |
 | Tests matching a name | `node --test --test-name-pattern="reset finish" server/test` |
 | E2E tests | `npm run test:e2e` |
+| One E2E spec (builds first) | `npm run test:e2e -- event-day` (or `npx playwright test event-day` after `npm run build`, from the root or `web/`) |
 | Lint / format | `npm run lint` / `npm run format` |
 | Type check (JSDoc via tsc) | `npm run typecheck` |
 | Everything CI runs | `npm run check` |
 | Build web app | `npm run build` |
 | Offline check of the build | `node scripts/check-offline.js` |
+| Add a demo club with a finished event (after the setup wizard) | `npm run demo` |
 | Dependency licenses / SPDX headers (both part of `check`) | `npm run check:licenses` / `npm run check:spdx` |
 | Styles use design tokens only (part of `check`) | `npm run check:tokens` |
 
 Before saying a task is done, run `npm run check`. If the commands above don't exist yet, you're in Phase 0. Creating them is chunk P0.1.
 
-Gotchas: Biome 2 also formats Markdown, so `biome.json` excludes `*.md` to keep the docs as written. `npm run typecheck` uses TypeScript 7 (the native `tsc`) over JSDoc; `.vue` files are not type checked. `db.transaction(fn)` callbacks must be synchronous (`node:sqlite` is synchronous); do any `await` before or after, never inside. For `npm run test:e2e`, either run `npx playwright install chromium` once or set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to an installed Chromium.
+Gotchas: Biome 2 also formats Markdown, so `biome.json` excludes `*.md` to keep the docs as written. `npm run typecheck` uses TypeScript 7 (the native `tsc`) over JSDoc; `.vue` files are not type checked. `db.transaction(fn)` callbacks must be synchronous (`node:sqlite` is synchronous); do any `await` before or after, never inside. For `npm run test:e2e`, either run `npx playwright install chromium` once or set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to an installed Chromium. `serialport` (`server/src/hardware/ports.js`) is loaded lazily; never import it at the top of a module, so the app runs when its native binding can't load. The built app has a service worker (`web/sw.js`, built into `dist/sw.js` by the plugin in `web/vite.config.js`): it caches only the public API reads listed in its `CACHED_API`, so add a new public read there if a results screen must open offline. Realtime `seq` counts per event and stream (since P4B.2): a page that joins a stream must listen to every message of that stream (for example `REG_MESSAGES` in web `registration.js`), even ones it ignores, or it sees a gap and resyncs.
 
 ## 5. How to do a task
 1. **Find the chunk.** Read the phase plan section for your chunk, plus its "Depends on" and "rm reference". If the human gave you a task that isn't a chunk, find where it fits in the plan, or say it doesn't.
@@ -128,7 +130,7 @@ Get these right; they appear in names, UI text and tests.
 
 ## 7. Architecture in one page
 - **Server:** Express 5 JSON API under `/api/v1`, socket.io 4 for push, SQLite (`node:sqlite`, WAL) for storage. Boot order: config → log → db/migrate → app → http → realtime → hardware.
-- **Writes to runs** go through `services/timing.js`: one `BEGIN IMMEDIATE` transaction → load the event's participants and runs → apply a pure operation from `domain/queue/` → rescore the whole event with `domain/scoring/scoreEvent` → save changed rows + audit entry → commit → broadcast minimal socket messages with a per-event `seq`.
+- **Writes to runs** go through `services/timing.js`: one `BEGIN IMMEDIATE` transaction → load the event's participants and runs → apply a pure operation from `domain/queue/` → rescore the whole event with `domain/scoring/scoreEvent` → save changed rows + audit entry → commit → broadcast minimal socket messages, each stream with its own `seq`.
 - **Realtime:** clients join streams (`queue`, `runs`, `results`, `reg`, `chrono`, `manualtimer`, `admin`) for an event; they get `<stream>:init` then incremental messages. Clients send their last `seq` on reconnect and get a fresh snapshot if they missed anything. Event names come only from `server/src/realtime/events.js`.
 - **Auth:** scrypt password hashes, `axt_sid` HttpOnly session cookie stored in SQLite, permissions (not role names) checked via `server/src/auth/permissions.js`. Event-day volunteers log in with per-event role PINs that create event-scoped sessions.
 - **Hardware:** bytes → `framing` → device `parsers` → `timer` state machine (all pure) → `manager` (I/O) → timing service. Replay files (`.axtcap`) feed the same path for tests and demos.
@@ -155,6 +157,8 @@ Get these right; they appear in names, UI text and tests.
 - Don't weaken, skip or delete existing tests to make a change pass.
 
 ## 10. Security and privacy
+**How much security:** for the RM server on a club's own Wi-Fi, enough to stop snoopy people and cheaters, not public-app or finance grade (Chris, 2026-12-07). It serves a community that knows each other; what matters is that results stay accurate, only the right volunteers can change them, and members' contact details stay private. The internet-facing live results service (Phase 10) is not covered by this and needs its own threat model. See [SECURITY.md](SECURITY.md) for the full picture. Keep the rules below, which are cheap, but don't add friction for volunteers (extra logins, short timeouts, 2FA, password rules) for threats beyond that. Ask before adding security that costs volunteers time.
+
 - Every route that changes data checks permission; public GET routes must not return contact details or PIN hashes.
 - Validate and size-limit every upload. Never trust file names from clients; store uploads under generated names in the data dir. Uploads send the raw file with an `X-AXTime-Upload: 1` header (the CSRF guard in `api/validate.js` allows that instead of JSON); check the type from the file's bytes.
 - Passwords and PINs: `crypto.scrypt` via `server/src/auth/password.js` only. Never log them, never return them.
