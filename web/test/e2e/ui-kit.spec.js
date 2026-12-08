@@ -15,6 +15,19 @@ test('the UI kit shows the shared components and they work', async ({ page, outs
     .click();
   await expect(page.getByTestId('confirm-answer')).toHaveText('Cancelled');
 
+  // Result rows open to show runs (best run marked) and star a car.
+  const results = page.getByRole('list', { name: 'Sample results' });
+  await expect(results.getByRole('list', { name: 'Runs of #11 Avery Sample' })).toContainText(
+    '45.123 (best)',
+  );
+  await results.getByRole('button', { name: /^#22 Blake Sample/ }).click();
+  await expect(results.getByRole('list', { name: 'Runs of #22 Blake Sample' })).toContainText(
+    'No runs yet',
+  );
+  await results.getByRole('button', { name: 'Star #33 Casey Sample' }).click();
+  await expect(results.getByRole('button', { name: 'Unstar #33 Casey Sample' })).toBeVisible();
+  await expect(page.getByTestId('kit-ttod')).toContainText('Top time of the day');
+
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );

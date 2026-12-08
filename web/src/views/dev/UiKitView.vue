@@ -8,11 +8,17 @@
 import { Plus, Trash2 } from '@lucide/vue';
 import { ref } from 'vue';
 import AppDialog from '../../components/AppDialog.vue';
+import ClassPicker from '../../components/ClassPicker.vue';
 import EmptyState from '../../components/EmptyState.vue';
 import FormField from '../../components/FormField.vue';
 import PageHeader from '../../components/PageHeader.vue';
+import ResultsTable from '../../components/ResultsTable.vue';
+import RunGroupBadge from '../../components/RunGroupBadge.vue';
 import SelectField from '../../components/SelectField.vue';
 import ThemeMenu from '../../components/ThemeMenu.vue';
+import TimeCell from '../../components/TimeCell.vue';
+import TtodCard from '../../components/TtodCard.vue';
+import { overallOrder, statCards } from '../../results.js';
 import { useConfirmStore } from '../../stores/confirm.js';
 import { useToastsStore } from '../../stores/toasts.js';
 
@@ -42,6 +48,95 @@ const choice = ref('time_keeper');
 const checked = ref(true);
 const dialogOpen = ref(false);
 const lastAnswer = ref('');
+
+// Made-up results for the result components (P6.1).
+const SAMPLE_GROUP = { id: 1, name: 'Red', color: 'var(--run-group-red)', label: 'Novice' };
+/** @param {number} id @param {object} more */
+const sampleDriver = (id, more) => ({
+  id,
+  carNumber: String(id * 11),
+  firstName: ['Avery', 'Blake', 'Casey'][id - 1],
+  lastName: 'Sample',
+  className: 'SS',
+  paxClass: '',
+  isLadies: id === 2,
+  isFun: false,
+  runGroupId: 1,
+  bestMs: 0,
+  bestPaxMs: 0,
+  totalRuns: 0,
+  countedRuns: 0,
+  totalCones: 0,
+  rankOverall: 0,
+  diffOverallMs: 0,
+  diffPrevOverallMs: 0,
+  rankPax: 0,
+  diffPaxMs: 0,
+  diffPrevPaxMs: 0,
+  rankClass: 0,
+  diffClassMs: 0,
+  diffPrevClassMs: 0,
+  ...more,
+});
+const sampleDrivers = overallOrder([
+  sampleDriver(1, { bestMs: 45123, rankOverall: 1, rankClass: 1, totalCones: 1 }),
+  sampleDriver(2, { bestMs: 45635, rankOverall: 2, rankClass: 2, diffPrevOverallMs: 512 }),
+  sampleDriver(3, {}),
+]);
+/** @param {number} id @param {number} n @param {object} more */
+const sampleRun = (id, n, more) => ({
+  id: id * 10 + n,
+  participantId: id,
+  runNumber: id * 10 + n,
+  driverRunNumber: n,
+  status: 'F',
+  rawMs: 0,
+  cones: 0,
+  penalty: '',
+  totalMs: 0,
+  paxMs: 0,
+  ...more,
+});
+const sampleRuns = new Map([
+  [
+    1,
+    [
+      sampleRun(1, 1, { rawMs: 46000, cones: 1, totalMs: 48000 }),
+      sampleRun(1, 2, { rawMs: 45123, totalMs: 45123 }),
+      sampleRun(1, 3, { rawMs: 44900, penalty: 'dnf', totalMs: 44900 }),
+    ],
+  ],
+]);
+const sampleStats = statCards(
+  {
+    ttod: { participantId: 1, ms: 45123 },
+    pax: { participantId: 1, ms: 38670 },
+    mens: { participantId: 1, ms: 45123 },
+    womens: { participantId: 2, ms: 45635 },
+    fun: { participantId: null, ms: 0 },
+    coneKiller: { participantId: 1, count: 1 },
+    mostDnfs: { participantId: null, count: 0 },
+    mostReruns: { participantId: null, count: 0 },
+  },
+  sampleDrivers,
+);
+const pickedClass = ref('');
+const sampleOpen = ref(new Set([1]));
+const sampleStarred = ref(new Set(['22']));
+/** @param {number} id */
+function toggleSample(id) {
+  const next = new Set(sampleOpen.value);
+  if (next.has(id)) next.delete(id);
+  else next.add(id);
+  sampleOpen.value = next;
+}
+/** @param {string} car */
+function starSample(car) {
+  const next = new Set(sampleStarred.value);
+  if (next.has(car)) next.delete(car);
+  else next.add(car);
+  sampleStarred.value = next;
+}
 
 async function askConfirm() {
   const ok = await confirm.ask({
@@ -150,6 +245,30 @@ async function askConfirm() {
 
     <h2>Card</h2>
     <div class="card">A card groups related content on a surface.</div>
+
+    <h2>Results</h2>
+    <p class="muted">Shared by the public results screens (Phase 6). Made-up drivers.</p>
+    <div class="row">
+      <TimeCell :run="{ rawMs: 45123, cones: 0, penalty: '' }" best />
+      <TimeCell :run="{ rawMs: 46000, cones: 2, penalty: '' }" />
+      <TimeCell :run="{ rawMs: 44900, cones: 0, penalty: 'dnf' }" />
+      <TimeCell :run="{ rawMs: 0, cones: 0, penalty: 'rerun' }" />
+      <RunGroupBadge :group="SAMPLE_GROUP" />
+    </div>
+    <ClassPicker v-model="pickedClass" :classes="['SS', 'STR', 'CS']" />
+    <div class="ttod-grid" data-testid="kit-ttod">
+      <TtodCard v-for="card in sampleStats" :key="card.key" :card="card" />
+    </div>
+    <ResultsTable
+      :drivers="sampleDrivers"
+      :runs="sampleRuns"
+      :run-groups="new Map([[1, SAMPLE_GROUP]])"
+      :starred="sampleStarred"
+      :open="sampleOpen"
+      label="Sample results"
+      @toggle="toggleSample"
+      @star="starSample"
+    />
   </section>
 </template>
 
@@ -194,6 +313,11 @@ async function askConfirm() {
   flex-wrap: wrap;
   gap: var(--space-3);
   align-items: center;
+}
+.ttod-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: var(--space-3);
 }
 .check {
   display: flex;
