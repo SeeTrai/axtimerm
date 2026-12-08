@@ -14,6 +14,7 @@ import FormField from '../../components/FormField.vue';
 import PageHeader from '../../components/PageHeader.vue';
 import ResultsTable from '../../components/ResultsTable.vue';
 import RunGroupBadge from '../../components/RunGroupBadge.vue';
+import SearchField from '../../components/SearchField.vue';
 import SelectField from '../../components/SelectField.vue';
 import ThemeMenu from '../../components/ThemeMenu.vue';
 import TimeCell from '../../components/TimeCell.vue';
@@ -46,6 +47,10 @@ const text = ref('');
 const withError = ref('ab');
 const choice = ref('time_keeper');
 const checked = ref(true);
+const number = ref(3);
+const notes = ref('');
+const search = ref('');
+const radio = ref('a');
 const dialogOpen = ref(false);
 const lastAnswer = ref('');
 
@@ -200,9 +205,18 @@ async function askConfirm() {
     </div>
 
     <h2>Form fields</h2>
-    <div class="form">
+    <p class="muted">
+      Every text box, number box, select and text area shares one look from base.css: same height,
+      padding, border, corner and focus ring in every theme. Use the components; plain controls
+      inside a view get the same look.
+    </p>
+    <div class="form" data-testid="kit-form">
       <FormField v-model="text" label="Text field" hint="A hint under the field" />
       <FormField v-model="withError" label="Field with an error" error="Use at least 3 characters" />
+      <label class="kit-field">
+        Number box
+        <input v-model.number="number" type="number" min="0" />
+      </label>
       <SelectField
         v-model="choice"
         label="Select field"
@@ -211,7 +225,38 @@ async function askConfirm() {
           { value: 'registrar', label: 'Registrar' },
         ]"
       />
+      <SelectField
+        v-model="choice"
+        label="Disabled select"
+        disabled
+        :options="[{ value: 'time_keeper', label: 'Time Keeper' }]"
+      />
+      <label class="kit-field">
+        Text area
+        <textarea v-model="notes" rows="3" />
+      </label>
+      <SearchField v-model="search" label="Search field" placeholder="Car number or name" />
+      <div class="row" data-testid="kit-inline">
+        <input v-model="text" aria-label="Plain text box" placeholder="Plain input" />
+        <select v-model="choice" aria-label="Plain select">
+          <option value="time_keeper">Time Keeper</option>
+          <option value="registrar">Registrar</option>
+        </select>
+        <button class="btn" type="button">Button</button>
+      </div>
       <label class="check"><input v-model="checked" type="checkbox" /> Checkbox</label>
+      <fieldset class="kit-radios">
+        <legend>Radio buttons</legend>
+        <label class="check"><input v-model="radio" type="radio" value="a" /> First choice</label>
+        <label class="check"><input v-model="radio" type="radio" value="b" /> Second choice</label>
+      </fieldset>
+      <label class="check check-top">
+        <input type="checkbox" />
+        <span>
+          A checkbox whose label runs to two lines uses check-top
+          <span class="muted">(the box lines up with the first line)</span>
+        </span>
+      </label>
     </div>
 
     <h2>Messages</h2>
@@ -320,9 +365,17 @@ async function askConfirm() {
   grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
   gap: var(--space-3);
 }
-.check {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
+.kit-field {
+  display: grid;
+  gap: var(--space-1);
+  font-weight: 600;
+}
+.kit-radios {
+  display: grid;
+  padding: 0;
+  border: 0;
+}
+.kit-radios legend {
+  font-weight: 600;
 }
 </style>

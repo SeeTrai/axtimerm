@@ -285,14 +285,6 @@ function outcome(item) {
   text-align: left;
   vertical-align: top;
 }
-.grid select {
-  min-height: var(--tap-target);
-  padding: var(--space-1) var(--space-2);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-1);
-  background: var(--color-surface);
-  color: var(--color-text);
-}
 .sample {
   color: var(--color-text-muted);
 }
@@ -308,12 +300,5 @@ function outcome(item) {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-4);
-}
-.check {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-  font-weight: 600;
-  min-height: var(--tap-target);
 }
 </style>

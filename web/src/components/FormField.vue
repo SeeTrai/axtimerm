@@ -39,16 +39,6 @@ const id = useId();
 label {
   font-weight: 600;
 }
-input {
-  min-height: var(--tap-target);
-  padding: var(--space-2) var(--space-3);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-1);
-  background: var(--color-surface);
-}
-.field-invalid input {
-  border-color: var(--color-danger);
-}
 .field-error {
   color: var(--color-danger);
   font-size: var(--font-size-1);

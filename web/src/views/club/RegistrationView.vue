@@ -2,7 +2,7 @@
 <!-- The registration table (phase-03 P3.3): find a member or add a new driver, then fix numbers,
      classes, run groups and payment inline. Changes from other tablets arrive live. -->
 <script setup>
-import { Layers, Pencil, Printer, Search, Trash2, Upload, UserPlus } from '@lucide/vue';
+import { Layers, Pencil, Printer, Trash2, Upload, UserPlus } from '@lucide/vue';
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { ApiError } from '../../api/client.js';
@@ -12,6 +12,7 @@ import * as seasonsApi from '../../api/seasons.js';
 import AppDialog from '../../components/AppDialog.vue';
 import EmptyState from '../../components/EmptyState.vue';
 import PageHeader from '../../components/PageHeader.vue';
+import SearchField from '../../components/SearchField.vue';
 import { labelTab } from '../../labelTab.js';
 import { labelUrl } from '../../printables.js';
 import { EVENTS } from '../../realtime/socket.js';
@@ -350,11 +351,7 @@ const summary = computed(() => {
       </PageHeader>
 
       <div class="card find">
-        <label class="search">
-          <Search :size="18" aria-hidden="true" />
-          <span class="visually-hidden">Find a member to register</span>
-          <input v-model="memberQuery" type="search" placeholder="Find a member: name, car number or member number" autocomplete="off" />
-        </label>
+        <SearchField v-model="memberQuery" label="Find a member to register" placeholder="Find a member: name, car number or member number" />
         <p v-if="searching" class="muted">Searching…</p>
         <p v-else-if="memberQuery.trim() && memberResults.length === 0" class="muted">
           No members match. Use <strong>New driver</strong> to register someone new.
@@ -376,15 +373,11 @@ const summary = computed(() => {
       </div>
 
       <div class="filters">
-        <label class="search">
-          <Search :size="18" aria-hidden="true" />
-          <span class="visually-hidden">Filter entries</span>
-          <input v-model="filter.text" type="search" placeholder="Filter: name, number or class" autocomplete="off" />
-        </label>
+        <SearchField v-model="filter.text" label="Filter entries" placeholder="Filter: name, number or class" />
         <label class="check"><input v-model="filter.unpaid" type="checkbox" /> Unpaid</label>
         <label class="check"><input v-model="filter.notCheckedIn" type="checkbox" /> Not checked in</label>
         <label class="visually-hidden" for="group-filter">Run group</label>
-        <select id="group-filter" v-model="filter.runGroupId" class="select">
+        <select id="group-filter" v-model="filter.runGroupId">
           <option v-for="option in groupFilterOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
         </select>
       </div>
@@ -419,7 +412,6 @@ const summary = computed(() => {
               </th>
               <td>
                 <select
-                  class="select"
                   name="class"
                   :value="entry.className"
                   :aria-label="`Class for car ${entry.carNumber}`"
@@ -438,7 +430,6 @@ const summary = computed(() => {
                     aria-hidden="true"
                   />
                   <select
-                    class="select"
                     name="group"
                     :value="entry.runGroupId === null ? '' : String(entry.runGroupId)"
                     :aria-label="`Run group for car ${entry.carNumber}`"
@@ -505,24 +496,8 @@ const summary = computed(() => {
   display: grid;
   gap: var(--space-2);
 }
-.search {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
+.search-field {
   max-width: 30rem;
-  padding: 0 var(--space-3);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-1);
-  background: var(--color-surface);
-}
-.search input {
-  flex: 1;
-  min-width: 0;
-  min-height: var(--tap-target);
-  border: 0;
-  background: transparent;
-  color: var(--color-text);
-  font: inherit;
 }
 .results {
   display: grid;
@@ -549,20 +524,6 @@ const summary = computed(() => {
   gap: var(--space-3);
   align-items: center;
 }
-.check {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-  min-height: var(--tap-target);
-}
-.select {
-  min-height: var(--tap-target);
-  padding: var(--space-1) var(--space-2);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-1);
-  background: var(--color-surface);
-  color: var(--color-text);
-}
 .table-scroll {
   /* Positioned, so the visually hidden header text stays inside the scroller instead of widening
      the page on phones. */
@@ -585,8 +546,8 @@ const summary = computed(() => {
   font-size: var(--font-size-3);
 }
 .entries input[type='checkbox'] {
-  width: 1.4rem;
-  height: 1.4rem;
+  width: var(--check-size-lg);
+  height: var(--check-size-lg);
 }
 .tag {
   margin-left: var(--space-1);

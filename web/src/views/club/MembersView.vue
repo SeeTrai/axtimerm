@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <script setup>
-import { Download, Search, Upload, UserPlus } from '@lucide/vue';
+import { Download, Upload, UserPlus } from '@lucide/vue';
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ApiError } from '../../api/client.js';
@@ -8,6 +8,7 @@ import * as membersApi from '../../api/members.js';
 import AppDialog from '../../components/AppDialog.vue';
 import EmptyState from '../../components/EmptyState.vue';
 import PageHeader from '../../components/PageHeader.vue';
+import SearchField from '../../components/SearchField.vue';
 import { fromMemberForm, localDate, membershipText, toMemberForm } from '../../memberForm.js';
 import { useClubsStore } from '../../stores/clubs.js';
 import { useToastsStore } from '../../stores/toasts.js';
@@ -151,11 +152,7 @@ async function saveNew() {
 
     <EmptyState v-if="!loading && !club && !error" title="No club here" text="There is no club with this address." />
     <template v-else>
-      <label class="search">
-        <Search :size="18" aria-hidden="true" />
-        <span class="visually-hidden">Search members</span>
-        <input v-model="query" type="search" placeholder="Name, car number or member number" autocomplete="off" />
-      </label>
+      <SearchField v-model="query" label="Search members" placeholder="Name, car number or member number" />
 
       <p v-if="error" class="alert" role="alert">{{ error }}</p>
       <p class="muted" aria-live="polite">
@@ -219,24 +216,8 @@ async function saveNew() {
 </template>
 
 <style scoped>
-.search {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
+.search-field {
   max-width: 30rem;
-  padding: 0 var(--space-3);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-1);
-  background: var(--color-surface);
-}
-.search input {
-  flex: 1;
-  min-width: 0;
-  min-height: var(--tap-target);
-  border: 0;
-  background: transparent;
-  color: var(--color-text);
-  font: inherit;
 }
 .table-scroll {
   overflow-x: auto;

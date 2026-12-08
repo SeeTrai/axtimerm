@@ -271,11 +271,6 @@ async function startReplay() {
 .row.end {
   align-items: end;
 }
-.check {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-}
 .badge {
   display: inline-block;
   padding: var(--space-1) var(--space-2);

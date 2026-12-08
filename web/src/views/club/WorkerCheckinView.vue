@@ -3,12 +3,13 @@
      stations with who works each. Tap a station to add a driver; tap a worker to mark them here or
      remove them. Changes from other phones arrive live. -->
 <script setup>
-import { Plus, Search, Trash2 } from '@lucide/vue';
+import { Plus, Trash2 } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import * as workersApi from '../../api/workers.js';
 import AppDialog from '../../components/AppDialog.vue';
 import EmptyState from '../../components/EmptyState.vue';
 import PageHeader from '../../components/PageHeader.vue';
+import SearchField from '../../components/SearchField.vue';
 import SelectField from '../../components/SelectField.vue';
 import { useEventEntries } from '../../composables/useEventEntries.js';
 import { searchEntries } from '../../registration.js';
@@ -190,11 +191,7 @@ async function remove(worker) {
 
       <AppDialog v-model:open="pickOpen" :title="`Add to ${pickStation}`">
         <div class="stack">
-          <label class="search">
-            <Search :size="18" aria-hidden="true" />
-            <span class="visually-hidden">Find a driver</span>
-            <input v-model="pickText" type="search" placeholder="Car number or name" autocomplete="off" />
-          </label>
+          <SearchField v-model="pickText" label="Find a driver" placeholder="Car number or name" />
           <p v-if="items.length === 0" class="muted">No drivers registered yet.</p>
           <ul v-else class="candidates" data-testid="worker-candidates">
             <li v-for="entry in candidates" :key="entry.id">
@@ -275,24 +272,6 @@ async function remove(worker) {
 }
 .small {
   font-size: var(--font-size-1);
-}
-.search {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-  padding: 0 var(--space-3);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-1);
-  background: var(--color-surface);
-}
-.search input {
-  flex: 1;
-  min-width: 0;
-  min-height: var(--tap-target);
-  border: 0;
-  background: transparent;
-  color: var(--color-text);
-  font: inherit;
 }
 .candidates {
   display: grid;

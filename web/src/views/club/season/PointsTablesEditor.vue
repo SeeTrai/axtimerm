@@ -135,12 +135,6 @@ async function save() {
 }
 .positions input {
   width: 4rem;
-  min-height: var(--tap-target);
-  padding: var(--space-1) var(--space-2);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-1);
-  background: var(--color-surface);
-  color: var(--color-text);
 }
 .board-actions {
   display: flex;
