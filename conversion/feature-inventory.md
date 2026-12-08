@@ -41,7 +41,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/api/:clubname/members/numexists` | GET | P2.4 | ☑ |
 | `/api/:clubname/restore` | POST | P8.5 | ☐ |
 | `/api/:clubname/settings` | POST | P1.4 | ☑ |
-| `/api/announcer/:runid` | GET | P6 | ☐ |
+| `/api/announcer/:runid` | GET | P6 | ☑ P6.3 (the run's snapshot fields arrive on the public runs stream; no separate route) |
 | `/api/checkLatestVersion` | GET | Drop (auto-upgrade); notify-only in P8 | ☐ |
 | `/api/club/:clubname/events` | GET | P3.1 | ☑ |
 | `/api/club/:clubname/getliveevent` | GET | P10 (live.axti.me); interim HTML export P6.6 | ☐ |
@@ -133,7 +133,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/event/:id/postresults` | GET | P10 (live.axti.me); interim HTML export P6.6 | ☐ |
 | `/event/:id/registrationimport` | GET | P3 (registration) | ☑ P3.4 |
 | `/event/:id/rungroupbyclass` | GET | P3 (registration) | ☑ P3.5 |
-| `/event/announcer/:id` | GET | P6 | ☐ |
+| `/event/announcer/:id` | GET | P6 | ☑ P6.3 (`/c/:club/events/:id/announcer`) |
 | `/event/carqueuer/:id` | GET | P4B | ☑ P4B.4 (one screen at `/c/:club/events/:id/queue`) |
 | `/event/carqueuer1/:id` | GET | P4B | ☑ P4B.4 (one screen at `/c/:club/events/:id/queue`) |
 | `/event/carqueuer2/:id` | GET | P4B | ☑ P4B.4 (one screen at `/c/:club/events/:id/queue`) |

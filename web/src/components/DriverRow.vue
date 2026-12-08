@@ -25,6 +25,8 @@ const props = defineProps({
   /** @type {import('vue').PropType<{ name: string, color: string, label?: string } | null>} */
   runGroup: { type: Object, default: null },
   starred: { type: Boolean, default: false },
+  /** Show the star button (screens without "my car" leave it out). */
+  canStar: { type: Boolean, default: true },
   open: { type: Boolean, default: false },
   /** Where a run opens (its detail page with splits and cones by station), or null for no link. */
   /** @type {import('vue').PropType<((run: import('../results.js').ResultRun) => string) | null>} */
@@ -40,7 +42,9 @@ const who = computed(() => `#${props.driver.carNumber} ${props.driver.firstName}
   <li class="driver-row" :class="{ starred, open }" :data-car="driver.carNumber">
     <div class="line">
       <span class="place" :aria-label="place ? `Place ${place}` : 'No place yet'">{{ place || '–' }}</span>
+      <span v-if="!canStar" aria-hidden="true" />
       <button
+        v-else
         class="icon-btn star"
         type="button"
         :aria-pressed="starred"

@@ -137,13 +137,13 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 ## Announcer (`announcer.jade`, `announcer.js`, `/api/announcer/:runid`)
 | ID | Feature | RM 3 | Status |
 |---|---|---|---|
-| AN-01 | TTOD strip | P6.3 | Planned |
-| AN-02 | Up next (queue) | P6.3 | Planned |
-| AN-03 | Next to finish: current overall/class/PAX rank and gaps, previous runs, class standings | P6.3 | Partial: plan has "on course now"; confirm the pre-finish block |
-| AN-04 | Just finished: time, cones by station, penalty, raw and indexed totals, class standings with gaps | P6.3 | Planned |
-| AN-05 | Class list sidebar → class standings popup | P6.3 | Partial: not stated |
-| AN-06 | Tap driver → details and runs | P6.3 | Planned |
-| AN-07 | Rank change after each run | P4A.4, P6.3 | Partial: `runSnapshot` in the engine (P4A.4); screen in P6.3 |
+| AN-01 | TTOD strip | P6.3 | Done |
+| AN-02 | Up next (queue) | P6.3 | Done: on course now and the next 5 |
+| AN-03 | Next to finish: current overall/class/PAX rank and gaps, previous runs, class standings | P6.3 | Done: oldest car on course with best, places and runs so far |
+| AN-04 | Just finished: time, cones by station, penalty, raw and indexed totals, class standings with gaps | P6.3 | Changed: a feed of the last 30 finishes with time, cones, penalty, class place and move, time off best, gap to class leader, overall and PAX place; cones by station are on the run page |
+| AN-05 | Class list sidebar → class standings popup | P6.3 | Done |
+| AN-06 | Tap driver → details and runs | P6.3 | Done (season stats in Phase 7) |
+| AN-07 | Rank change after each run | P4A.4, P6.3 | Done |
 
 ## Public results screens
 | ID | Feature | rm source | RM 3 | Status |
