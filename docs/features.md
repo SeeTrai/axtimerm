@@ -324,6 +324,7 @@ For Club Admins.
 - Events grouped as **Future**, **Today** and **Past**, by season, with location, date, number of drivers and runs.
 - Shortcuts to everything below, plus **Create Event**.
 - A notice when a new RM version is available.
+- *RM 3 (race-day launchpad):* the page leads with one event: the live one, else today's, else the next, else the last one held. Its card shows the date, place and (while live) the session and run group on course, with **Live results**, **On course** and **Event setup**, and the number registered, checked in, teched and the runs so far. Below it, **Race-day screens** offers every screen your login may open (Time Keeper, Cone Counter, Car Queuer, Manual Timer, Check-in, Workers, Tech, Registration) plus the public ones (Results, Announcer, On course, Leaderboard); visitors see only the public ones, as **Follow the event**. Beside it on a laptop (first on a phone): **My drivers** (cars starred on the results page), **Top times**, **PAX leaders** and the season's **PAX standings** top five. The events list shows date, name and a results link for each, coming up and past. A code to open the results on a phone shows on laptops and tablets.
 
 ### Members
 
