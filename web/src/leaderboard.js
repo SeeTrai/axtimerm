@@ -82,8 +82,9 @@ export const paxBoard = (list) =>
 export const boardTimeText = (ms) => (ms > 0 ? formatMs(ms) : '—');
 
 /**
- * Whether the season's points tables give any points: false when drivers are placed but all got
- * zero, which means nobody has filled in the season's points yet.
+ * Whether anyone placed got points: false when drivers are placed but all got zero (most often
+ * because the season's points tables are empty, though a table of zeros does the same). The
+ * page only reports what it sees, not why.
  * @param {readonly ResultItem[]} list
  */
 export function pointsAreSet(list) {

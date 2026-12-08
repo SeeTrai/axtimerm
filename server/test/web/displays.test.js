@@ -118,15 +118,26 @@ test('withDrivers looks up each run’s driver', () => {
 });
 
 test('placeText is empty for penalties and unranked runs', () => {
-  assert.equal(placeText({ penalty: '', rankClass: 2 }, 'SS'), 'P2 in SS');
-  assert.equal(placeText({ penalty: '', rankClass: 1 }, undefined), 'P1 in class');
-  assert.equal(placeText({ penalty: 'dnf', rankClass: 2 }, 'SS'), '');
-  assert.equal(placeText({ penalty: '', rankClass: 0 }, 'SS'), '');
+  const ss = { className: 'SS', paxClass: '' };
+  assert.equal(placeText({ penalty: '', rankClass: 2 }, ss), 'P2 in SS');
+  // A class with a PAX class is placed within it.
+  assert.equal(
+    placeText({ penalty: '', rankClass: 2 }, { className: 'SS', paxClass: 'PRO' }),
+    'P2 in PRO',
+  );
+  assert.equal(
+    placeText({ penalty: '', rankClass: 1 }, { className: 'ST:L', paxClass: '' }),
+    'P1 in STL',
+  );
+  assert.equal(placeText({ penalty: '', rankClass: 1 }, null), 'P1 in class');
+  assert.equal(placeText({ penalty: 'dnf', rankClass: 2 }, ss), '');
+  assert.equal(placeText({ penalty: '', rankClass: 0 }, ss), '');
 });
 
-test('totalText adds cones only when there are some, never for penalties', () => {
-  assert.equal(totalText({ rawMs: 45_123, cones: 1, penalty: '' }, 2000, formatMs), '47.123');
-  assert.equal(totalText({ rawMs: 45_123, cones: 0, penalty: '' }, 2000, formatMs), '');
-  assert.equal(totalText({ rawMs: 45_123, cones: 2, penalty: 'off' }, 2000, formatMs), '');
-  assert.equal(totalText({ rawMs: 0, cones: 2, penalty: '' }, 2000, formatMs), '');
+test('totalText shows the server total for runs with cones, never for penalties', () => {
+  // The server's total, whatever the cone penalty is now (3 s here).
+  assert.equal(totalText({ totalMs: 48_123, cones: 1, penalty: '' }, formatMs), '48.123');
+  assert.equal(totalText({ totalMs: 45_123, cones: 0, penalty: '' }, formatMs), '');
+  assert.equal(totalText({ totalMs: 49_123, cones: 2, penalty: 'off' }, formatMs), '');
+  assert.equal(totalText({ totalMs: 0, cones: 2, penalty: '' }, formatMs), '');
 });
