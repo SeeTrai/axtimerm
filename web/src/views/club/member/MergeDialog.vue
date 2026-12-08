@@ -186,16 +186,6 @@ async function merge() {
   gap: var(--space-1);
   font-weight: 600;
 }
-.field input {
-  min-height: var(--tap-target);
-  padding: var(--space-2) var(--space-3);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-1);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font: inherit;
-  font-weight: normal;
-}
 .found {
   display: grid;
   gap: var(--space-1);

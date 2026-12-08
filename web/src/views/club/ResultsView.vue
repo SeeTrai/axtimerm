@@ -6,7 +6,7 @@
   from the results and runs streams; a dropped connection shows a banner and catches up by itself.
 -->
 <script setup>
-import { Download, Search } from '@lucide/vue';
+import { Download } from '@lucide/vue';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import * as eventsApi from '../../api/events.js';
@@ -14,6 +14,7 @@ import ClassPicker from '../../components/ClassPicker.vue';
 import EmptyState from '../../components/EmptyState.vue';
 import PageHeader from '../../components/PageHeader.vue';
 import ResultsTable from '../../components/ResultsTable.vue';
+import SearchField from '../../components/SearchField.vue';
 import TtodCard from '../../components/TtodCard.vue';
 import { useAllRuns } from '../../composables/useAllRuns.js';
 import { useEventResults } from '../../composables/useEventResults.js';
@@ -227,11 +228,7 @@ watch(() => route.params.id, load);
         >{{ t.label }}</button>
       </div>
 
-      <label class="search">
-        <Search :size="18" aria-hidden="true" />
-        <span class="visually-hidden">Find a driver: car number, name or class</span>
-        <input v-model="text" type="search" placeholder="Car number, name or class" autocomplete="off" data-testid="results-search" />
-      </label>
+      <SearchField v-model="text" label="Find a driver: car number, name or class" placeholder="Car number, name or class" data-testid="results-search" />
 
       <div id="results-panel" role="tabpanel" :aria-labelledby="`tab-${tab}`">
         <p v-if="!loaded" class="muted">Loading results…</p>
@@ -312,15 +309,6 @@ watch(() => route.params.id, load);
 .tab[aria-selected='true'] {
   border-bottom-color: var(--color-accent);
   font-weight: bold;
-}
-.search {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-.search input {
-  flex: 1;
-  min-height: var(--tap-target);
 }
 .group-title {
   margin: var(--space-4) 0 var(--space-1);

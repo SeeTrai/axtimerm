@@ -40,6 +40,11 @@
   --radius-2: 8px;
   --radius-pill: 999px;
   --tap-target: 44px;
+  /* Form controls (base.css): checkbox and radio size, the bigger tick on operator lists, and
+     the select arrow, drawn with tokens so it follows the theme. */
+  --check-size: 1.25rem;
+  --check-size-lg: 1.75rem;
+  --select-arrow-size: 0.375rem;
   --bottom-nav-height: 56px;
 
   /* Overlays. */

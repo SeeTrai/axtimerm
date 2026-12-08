@@ -245,17 +245,6 @@ async function save() {
   text-align: left;
   white-space: nowrap;
 }
-.classes input:not([type='checkbox']) {
-  min-height: var(--tap-target);
-  padding: var(--space-1) var(--space-2);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-1);
-  background: var(--color-surface);
-  color: var(--color-text);
-}
-.classes input[aria-invalid='true'] {
-  border-color: var(--color-danger);
-}
 .short {
   width: 6rem;
 }
@@ -265,10 +254,5 @@ async function save() {
 }
 .paste textarea {
   width: 100%;
-  padding: var(--space-2);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-1);
-  background: var(--color-surface);
-  color: var(--color-text);
 }
 </style>
