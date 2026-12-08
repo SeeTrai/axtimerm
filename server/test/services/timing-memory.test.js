@@ -174,3 +174,50 @@ test('a driver deleted at registration takes their queued run out of memory too'
     [[bea, 'F']],
   );
 });
+
+test("an event that reuses a deleted event's id never gets its drivers or runs from memory", (t) => {
+  const { db, event, timing } = setup(t);
+  const who = { actor: 'keeper' };
+  const ada = aParticipant(db, event.id, { carNumber: '1' });
+  timing.apply(event.id, 'queueAdd', { participantId: ada, session: 1 }, who);
+
+  // The event is deleted and a new one takes its id (SQLite reuses the highest id).
+  eventsRepo(db).remove(event.id);
+  const replacement = anEvent(db, { clubId: event.clubId, seasonId: event.seasonId });
+  assert.equal(replacement.id, event.id);
+  const bea = aParticipant(db, replacement.id, { carNumber: '2' });
+  const cy = aParticipant(db, replacement.id, { carNumber: '3' });
+
+  assert.equal(
+    timing.apply(replacement.id, 'queueAdd', { participantId: bea, session: 1 }, who).ok,
+    true,
+  );
+  timing.apply(replacement.id, 'queueAdd', { participantId: cy, session: 1 }, who);
+  assert.equal(timing.apply(replacement.id, 'finishNext', { rawMs: 45000 }, who).ok, true);
+  assert.deepEqual(
+    runsRepo(db)
+      .listByEvent(replacement.id)
+      .map((run) => [run.participantId, run.status]),
+    [
+      [bea, 'F'],
+      [cy, 'Q'],
+    ],
+  );
+});
+
+test('Recalculate rebuilds from the database even when the event is in memory', (t) => {
+  const { db, event, timing } = setup(t);
+  const who = { actor: 'keeper' };
+  const ada = aParticipant(db, event.id, { carNumber: '1' });
+  timing.apply(event.id, 'queueAdd', { participantId: ada, session: 1 }, who);
+  timing.apply(event.id, 'finishNext', { rawMs: 45000 }, who);
+  const good = participantsRepo(db).resultsByEvent(event.id).get(ada);
+
+  // Stored totals gone wrong behind the service's back (they don't raise the data counter).
+  participantsRepo(db).saveResults(
+    ada,
+    /** @type {any} */ ({ ...good, bestMs: 1, rankOverall: 9 }),
+  );
+  assert.equal(timing.apply(event.id, 'recalc', {}, who).ok, true);
+  assert.deepEqual(participantsRepo(db).resultsByEvent(event.id).get(ada), good);
+});

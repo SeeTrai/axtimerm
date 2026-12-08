@@ -220,13 +220,16 @@ export function createTimingService({ db, hub, clock = Date.now }) {
 
   /**
    * The event's drivers, results, runs and stats: from memory when nothing changed them since.
+   * `fresh` reads the database whatever is in memory, and leaves no totals to reuse, so the
+   * operation scores every driver (Recalculate).
    * @param {number} eventId
+   * @param {{ fresh?: boolean }} [options]
    * @returns {LoadedEvent}
    */
-  function load(eventId) {
+  function load(eventId, { fresh = false } = {}) {
     const rev = /** @type {number} */ (events.dataRev(eventId));
     const hit = loaded.get(eventId);
-    if (hit && hit.rev === rev) return hit;
+    if (hit && hit.rev === rev && !fresh) return hit;
     return loadedEvent({
       rev,
       participants: participants.listByEvent(eventId),
@@ -318,7 +321,8 @@ export function createTimingService({ db, hub, clock = Date.now }) {
     const event = events.getById(eventId);
     if (!event) return { refusal: refuse('not_found', 'No such event.') };
 
-    const current = load(eventId);
+    // Recalculate is the way to rebuild everything from what is stored, so it never trusts memory.
+    const current = load(eventId, { fresh: name === 'recalc' });
     const storedParticipants = current.participants;
     const resultsBefore = current.results;
     const storedById = current.runById;
