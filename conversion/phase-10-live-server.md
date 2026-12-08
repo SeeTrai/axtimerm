@@ -31,6 +31,7 @@ Open question 1. **Recommendation:** a separate repo (`SeeTrai/axtime-live`), be
 - Hosting: one small VM or container. Backups of its database daily. Chris decides the hosting provider (open question 2).
 
 ### Decided since (Chris, 2026-12-07)
+- **The live server is a separate repo** (open question 1), being rebuilt from the old rm-live code. It accepts uploads from RM 3 and from RM 2.3, so clubs still on the old app keep working.
 - **Cloud backup (data only), and restore inside RM.** A club can back its RM data up to the live server, and restore it from there inside RM (for example onto a new laptop or after a dead SD card). Only the data goes up (the same contents as a local backup from Phase 8), never program files. Planned as P10.6; not built before then.
 - **No licenses and no downloads** on the live server (rm's cloud had both). In place of licenses, a club registers with **email verification**, plus checks that stop someone taking over an existing club by accident or on purpose and stop duplicate clubs (for example one verified owner per club, a confirmation before a second sign-up with the same name, and the owner approving new admins). The exact checks are designed in P10.2.
 
@@ -66,7 +67,7 @@ Security review (key handling, rate limits, input validation), load test with se
 - [ ] The local app behaves identically with sync on, off, or offline.
 
 ## Open questions
-1. Separate repo for the live server (recommended) or a folder in this one?
+1. Separate repo for the live server (recommended) or a folder in this one? *Answered: a separate repo (Chris, 2026-12-07).*
 2. Hosting provider and budget, and who operates it.
 3. Should the live server also accept results from other timing software later?
 4. Data retention: keep results forever (permanent links), or let clubs delete?
