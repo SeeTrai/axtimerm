@@ -186,6 +186,7 @@ A laptop screen for the PA announcer. Public, no login needed.
 - **Just Finished:** the last finished run with driver, car number, car, class, time, cones (by station), penalty, raw and indexed totals, and the class standings after that run, including gap to first and to the driver ahead.
 - **Class list** down the side: tap a class to see its full standings.
 - Tap any driver for their details and runs.
+- *RM 3:* the "just finished" block is a feed of the last 30 finishes, each with the class place after the run and how it moved (▲1), time cut from the driver's best and the gap to the class leader. **Next to finish** is the oldest car on course.
 
 ---
 

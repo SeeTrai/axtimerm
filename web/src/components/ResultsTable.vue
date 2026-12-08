@@ -22,6 +22,7 @@ const props = defineProps({
   /** @type {import('vue').PropType<Set<number>>} */
   open: { type: Set, default: () => new Set() },
   label: { type: String, default: 'Results' },
+  canStar: { type: Boolean, default: true },
   /** @type {import('vue').PropType<((run: import('../results.js').ResultRun) => string) | null>} */
   runHref: { type: Function, default: null },
 });
@@ -56,6 +57,7 @@ const rows = computed(() => props.drivers.map((p) => ({ p, ...columns(p) })));
       :run-group="row.p.runGroupId === null ? null : (runGroups.get(row.p.runGroupId) ?? null)"
       :starred="starred.has(row.p.carNumber)"
       :open="open.has(row.p.id)"
+      :can-star="canStar"
       :run-href="runHref"
       @toggle="emit('toggle', $event)"
       @star="emit('star', $event)"

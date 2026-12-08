@@ -344,7 +344,7 @@ test('a refused rejoin also ends the earlier subscription', async (t) => {
   assert.deepEqual(got, []);
 });
 
-test('timing streams: queue needs a queue role, runs and results are public, changes arrive live', async (t) => {
+test('timing streams: queue, chrono, runs and results are public, changes arrive live', async (t) => {
   const { url, running } = await start(t);
   const { db, timing } = running;
   const club = aClub(db);
@@ -354,11 +354,21 @@ test('timing streams: queue needs a queue role, runs and results are public, cha
 
   const phone = client(t, url);
   await waitFor(phone, 'connect');
-  const refused = await phone.timeout(2000).emitWithAck(EVENTS.STREAM_JOIN, {
+  // The announcer and displays (P6.3, P6.4) show who is queued and on course to anyone.
+  const publicQueue = waitFor(phone, EVENTS.QUEUE_INIT);
+  const queueForAnyone = await phone.timeout(2000).emitWithAck(EVENTS.STREAM_JOIN, {
     eventId: event.id,
     stream: STREAMS.QUEUE,
   });
-  assert.deepEqual(refused, { ok: false, error: 'unauthorized' });
+  assert.equal(queueForAnyone.ok, true);
+  assert.deepEqual((await publicQueue)[0].items, []);
+  const publicChrono = waitFor(phone, EVENTS.CHRONO_STATE);
+  const chronoForAnyone = await phone.timeout(2000).emitWithAck(EVENTS.STREAM_JOIN, {
+    eventId: event.id,
+    stream: STREAMS.CHRONO,
+  });
+  assert.equal(chronoForAnyone.ok, true);
+  assert.deepEqual((await publicChrono)[0].onCourse, []);
   const runsInit = waitFor(phone, EVENTS.RUNS_INIT);
   const runsJoined = await phone.timeout(2000).emitWithAck(EVENTS.STREAM_JOIN, {
     eventId: event.id,

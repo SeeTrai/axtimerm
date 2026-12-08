@@ -10,6 +10,7 @@ import {
   KeyRound,
   ListOrdered,
   Map as MapIcon,
+  Megaphone,
   Printer,
   Radio,
   ScrollText,
@@ -277,6 +278,11 @@ async function toggleLive() {
           <Trophy :size="22" aria-hidden="true" />
           <h3><RouterLink :to="`${base}/results`">Live results</RouterLink></h3>
           <p class="muted">Class, PAX and overall results, live on any phone. No login needed.</p>
+        </li>
+        <li class="card section">
+          <Megaphone :size="22" aria-hidden="true" />
+          <h3><RouterLink :to="`${base}/announcer`">Announcer</RouterLink></h3>
+          <p class="muted">Every finish with places gained and gaps, plus who is on course and up next.</p>
         </li>
       </ul>
     </template>
