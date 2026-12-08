@@ -128,6 +128,7 @@ test('every write route checks login, role, club and body', async (t) => {
     ['recalc', 'post', `${e}/recalc`, {}, 'queuer', { full: true }],
     ['edit run', 'patch', `/runs/${finished}`, { rawMs: 45000 }, 'cones', {}],
     ['cones', 'put', `/runs/${finished}/cones`, { delta: 1 }, 'queuer', { delta: 2 }],
+    ['left course', 'post', `/runs/${queued}/left-course`, {}, 'queuer', { penalty: 'off' }],
     [
       'swap driver',
       'post',
@@ -196,6 +197,26 @@ test('manual timer: start, finish (with or without a queued car), resets', async
   assert.equal((await keeper.post(`/events/${event.id}/clear-course`, {})).status, 200);
   assert.equal((await queuer.post(`/events/${event.id}/reset-finish`, {})).status, 403);
   assert.equal((await keeper.post(`/events/999999/reset-finish`, {})).status, 404);
+});
+
+test('left course: a DNF for the car, and its start comes off course', async (t) => {
+  const { event, keeper, queue } = await setup(t);
+  const [first, second] = await queue('1', '2');
+  assert.equal((await keeper.post(`/runs/${second}/left-course`, {})).status, 409, 'not started');
+  assert.equal((await keeper.post(`/events/${event.id}/start`, {})).status, 200);
+  assert.equal((await keeper.post(`/events/${event.id}/start`, {})).status, 200);
+  const res = await keeper.post(`/runs/${first}/left-course`, {});
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  assert.equal(res.body.courseIndex, 0);
+  const run = await keeper.get(`/runs/${first}`);
+  assert.deepEqual([run.body.run.status, run.body.run.penalty], ['F', 'dnf']);
+  assert.equal((await keeper.post(`/runs/${first}/left-course`, {})).status, 409, 'finished');
+  assert.equal((await keeper.post('/runs/999999/left-course', {})).status, 404);
+  const raw = await keeper.get(`/events/${event.id}/timer-events`);
+  assert.deepEqual(
+    raw.body.items.map((/** @type {any} */ e) => e.kind),
+    ['start', 'start', 'remove_start'],
+  );
 });
 
 test('editing a run and cones', async (t) => {

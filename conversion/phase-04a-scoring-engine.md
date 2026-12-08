@@ -134,7 +134,7 @@ The full pipeline, used for every change:
 ## Done when
 - [x] `server/src/domain/scoring` has over 95% line and branch coverage (100% lines, 98% branches).
 - [x] Golden suite passes for all fixtures, with every known difference documented.
-- [ ] Benchmark meets the Pi target (3 ms on a laptop-class CPU; Pi 5 run pending, see the master plan's [to do on real hardware](00-master-plan.md#8-to-do-on-real-hardware)).
+- [ ] Benchmark meets the Pi target (3 ms on a laptop-class CPU; a Pi 4 now passes, 3.9 ms per-finish rescore and 15 ms full; Pi 5 run pending, see the master plan's [to do on real hardware](00-master-plan.md#8-to-do-on-real-hardware)).
 - [x] `tsc` strict mode is clean for this folder.
 
 ## Open questions

@@ -121,6 +121,19 @@ test('time keeper: queue cars, finish, edit, fix mistakes, all live', async ({
   await tk.getByRole('dialog').getByRole('button', { name: 'Delete run' }).click();
   await expect(runs.locator('tbody tr')).toHaveCount(0);
 
+  // Two cars start; the first drives off the course without finishing: Left course gives it a
+  // DNF and takes it off course, so the next finish goes to the car behind.
+  await api.post(`/api/v1/events/${event.id}/start`, { data: {} });
+  await api.post(`/api/v1/events/${event.id}/start`, { data: {} });
+  await expect(tk.getByTestId('on-course')).toContainText('2 on course');
+  await queue.getByRole('button', { name: '#22 left the course (DNF)' }).click();
+  await tk.getByRole('dialog').getByRole('button', { name: 'Left course (DNF)' }).click();
+  await expect(tk.getByTestId('on-course')).toContainText('1 on course');
+  await expect(queue.locator('li')).toHaveCount(1);
+  await expect(queue.locator('li').first()).toHaveAttribute('data-car', '33');
+  await expect(runs.locator('tbody tr').first()).toContainText('DNF');
+  await expect(queue.getByRole('button', { name: '#33 left the course (DNF)' })).toBeVisible();
+
   // Switch session.
   await tk.getByRole('button', { name: 'Change' }).click();
   await tk.getByRole('dialog').getByLabel('Session').selectOption('2');

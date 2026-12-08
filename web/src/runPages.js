@@ -50,6 +50,7 @@ export const TIMER_KINDS = Object.freeze({
   split: 'Split',
   reset_start: 'Reset start',
   reset_finish: 'Reset finish',
+  remove_start: 'Left course',
   clear: 'Clear course',
 });
 
@@ -71,6 +72,7 @@ const AUDIT_ACTIONS = {
   'timing.finishRun': 'Edited a run',
   'timing.setCones': 'Cone call',
   'timing.resetFinish': 'Reset finish',
+  'timing.leftCourse': 'A car left the course (DNF)',
   'timing.reset_start': 'Reset start',
   'timing.clear': 'Cleared the course',
   'timing.swapDriver': 'Swapped the driver',
