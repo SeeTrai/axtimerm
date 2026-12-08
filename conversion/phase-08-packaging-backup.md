@@ -86,6 +86,13 @@ Implement `scripts/build-sea.js` per ADR 001/002. Assets served from SEA (`sea.g
 ### P8.4 — LAN discovery
 Optional mDNS advertisement so phones can use `http://axtime.local:<port>`. Use a small pure-JS mDNS responder (for example `multicast-dns`), off by default if it causes trouble on Windows. Event home page shows a QR code of the best LAN URL for phones (local QR generation, as in P3.7).
 
+**As built:**
+- `server/src/mdns.js` answers A queries for `<mdnsName>.local` with `multicast-dns` 7.2.5 (MIT, pure JS, about 100 kB with `dns-packet` and `thunky`), loaded only at start so a failure just logs a warning. It answers with the address on the asking phone's network. On by default (`"mdnsName": "axtime"` in `axtime.config.json`; `""` turns it off, another name allows two servers on one network); only when listening on every address, and only from `axtime start` / `npm start`, never in tests. Windows trouble has not shown up yet, so it is on everywhere; the real-hardware list checks it.
+- `server/src/lan.js` orders the network addresses best first: `192.168.*`, `10.*`, `172.16–31.*`, others, link-local last, and adapters of Docker, VPNs and virtual machines after real ones. QR codes and PIN cards use the first.
+- `GET /api/v1/lan` (public, no-store): `{ urls, mdnsUrl }`. Only local-network addresses, which anyone on the network can see anyway.
+- `PhoneQrCard` on the event home page: a QR code of the event page. Opened on the laptop itself (`localhost`) it uses the best network address. Shows `axtime.local` as a second, typed option: some Android phones don't resolve `.local`, so the QR code always uses the IP address.
+- `axtime doctor` shows the network name line.
+
 ### P8.5 — Backup and restore
 - `services/backup.js`: create and restore `.axtbak` as designed above.
 - API: `POST /api/v1/backups` (`club.manage`, creates and returns a download), `GET /api/v1/backups` (list in data dir), `POST /api/v1/backups/restore` (multipart, owner only, puts the app into maintenance mode, then restarts its db connection).

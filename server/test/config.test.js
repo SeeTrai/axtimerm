@@ -18,20 +18,27 @@ test('the config file overrides defaults and env vars override the file', (t) =>
   const dataDir = tempDir(t);
   writeFileSync(
     path.join(dataDir, CONFIG_FILE_NAME),
-    JSON.stringify({ port: 8080, host: '127.0.0.1', logLevel: 'warn' }),
+    JSON.stringify({ port: 8080, host: '127.0.0.1', logLevel: 'warn', mdnsName: '' }),
   );
   const env = { AXTIME_DATA_DIR: dataDir };
   assert.deepEqual(loadConfig({ env }), {
     port: 8080,
     host: '127.0.0.1',
     logLevel: 'warn',
+    mdnsName: '',
     dataDir,
   });
 
   const overridden = loadConfig({
     env: { ...env, AXTIME_PORT: '80', AXTIME_HOST: '192.168.1.5', AXTIME_LOG_LEVEL: 'debug' },
   });
-  assert.deepEqual(overridden, { port: 80, host: '192.168.1.5', logLevel: 'debug', dataDir });
+  assert.deepEqual(overridden, {
+    port: 80,
+    host: '192.168.1.5',
+    logLevel: 'debug',
+    mdnsName: '',
+    dataDir,
+  });
 });
 
 test('a relative AXTIME_DATA_DIR resolves against the working folder', (t) => {
@@ -71,6 +78,22 @@ test('invalid settings fail with a readable message', async (t) => {
         (err) => err instanceof ConfigError && c.match.test(err.message),
       );
     });
+  }
+});
+
+test('mdnsName must be a host name label, or empty to turn it off', (t) => {
+  for (const [mdnsName, ok] of [
+    ['axtime-2', true],
+    ['', true],
+    ['axtime.local', false],
+    ['-axtime', false],
+    ['two words', false],
+  ]) {
+    const dataDir = tempDir(t);
+    writeFileSync(path.join(dataDir, CONFIG_FILE_NAME), JSON.stringify({ mdnsName }));
+    const load = () => loadConfig({ env: { AXTIME_DATA_DIR: dataDir } });
+    if (ok) assert.equal(load().mdnsName, mdnsName);
+    else assert.throws(load, /mdnsName must be letters, digits and dashes/, String(mdnsName));
   }
 });
 

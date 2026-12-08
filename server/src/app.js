@@ -13,6 +13,7 @@ import { eventsRouter } from './api/events.js';
 import { exportsRouter } from './api/exports.js';
 import { hardwareRouter } from './api/hardware.js';
 import { healthRouter } from './api/health.js';
+import { lanRouter } from './api/lan.js';
 import { membersRouter } from './api/members.js';
 import { participantsRouter } from './api/participants.js';
 import { seasonsRouter } from './api/seasons.js';
@@ -53,6 +54,7 @@ const CONTENT_SECURITY_POLICY = [
  * @param {import('./db/sqlite.js').Db} [deps.db] Without it, only health and static files are
  *   served (handy for tests of the HTTP plumbing).
  * @param {() => string[]} [deps.getLanUrls] Addresses shown at the end of setup.
+ * @param {() => string | null} [deps.getMdnsUrl] `http://axtime.local:<port>` when it is answered.
  * @param {string} [deps.webDist] Folder with the built web app.
  * @param {string} [deps.uploadsDir] Folder for uploaded files (course maps). `startServer`
  *   passes `<dataDir>/uploads`; the temp-folder default is only for tests of the HTTP plumbing.
@@ -73,6 +75,7 @@ export function createApp({
   getDbInfo = () => null,
   db,
   getLanUrls = () => [],
+  getMdnsUrl = () => null,
   webDist = DEFAULT_WEB_DIST,
   uploadsDir = path.join(tmpdir(), 'axtime-uploads'),
   hub = createHub({ clock }),
@@ -101,6 +104,7 @@ export function createApp({
   api.use(express.json({ limit: '1mb' }));
   api.use(requireJsonWrites);
   api.use(healthRouter({ version, clock, startedAt, getDbInfo }));
+  api.use(lanRouter({ getLanUrls, getMdnsUrl }));
   if (db) {
     api.use(loadSession(db));
     api.use(setupRouter({ db, getLanUrls }));

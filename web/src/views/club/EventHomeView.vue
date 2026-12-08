@@ -32,6 +32,7 @@ import { ApiError } from '../../api/client.js';
 import * as eventsApi from '../../api/events.js';
 import EmptyState from '../../components/EmptyState.vue';
 import PageHeader from '../../components/PageHeader.vue';
+import PhoneQrCard from '../../components/PhoneQrCard.vue';
 import SelectField from '../../components/SelectField.vue';
 import { formatEventDate } from '../../eventForm.js';
 import { useAuthStore } from '../../stores/auth.js';
@@ -312,6 +313,8 @@ async function toggleLive() {
           <p class="muted">The last finish in huge type for a TV, with who is on course and up next.</p>
         </li>
       </ul>
+
+      <PhoneQrCard :path="base" title="Open this event on a phone" />
     </template>
   </section>
 </template>
