@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-// `axtime reset-password <username> [--club <short name>]` (phase-08 P8.2): recovery for an
+// `axtime reset-password <username> [--club <short name> | --owner]` (phase-08 P8.2): recovery for an
 // admin who forgot their password. It needs a shell on the machine running AXti.me, which is the
 // proof of being allowed. The user gets a temporary password to replace at the next login, and
 // every session of theirs is signed out.
@@ -19,11 +19,16 @@ import { DB_FILE_NAME, openDatabase } from '../db/sqlite.js';
  * @param {string} input.dataDir
  * @param {string} input.username
  * @param {string} [input.clubShort] Needed when clubs have users with the same name.
+ * @param {boolean} [input.owner] Only the install owner (no club); needed when a club user has
+ *   the owner's username.
  * @param {object} [options]
  * @param {Parameters<typeof hashPassword>[1]} [options.hashParams] Tests use cheap ones.
  * @returns {Promise<{ ok: boolean, message: string }>}
  */
-export async function resetPassword({ dataDir, username, clubShort }, { hashParams } = {}) {
+export async function resetPassword(
+  { dataDir, username, clubShort, owner = false },
+  { hashParams } = {},
+) {
   const db = openDatabase(path.join(dataDir, DB_FILE_NAME));
   try {
     migrate(db);
@@ -35,11 +40,13 @@ export async function resetPassword({ dataDir, username, clubShort }, { hashPara
       if (!club)
         return { ok: false, message: `There is no club with the short name "${clubShort}".` };
       matches = matches.filter((u) => u.clubId === club.id);
+    } else if (owner) {
+      matches = matches.filter((u) => u.clubId === null);
     }
     if (matches.length === 0) {
       return {
         ok: false,
-        message: `There is no user "${username}"${clubShort ? ` in ${clubShort}` : ''}.`,
+        message: `There is no ${owner ? 'owner' : 'user'} "${username}"${clubShort ? ` in ${clubShort}` : ''}.`,
       };
     }
     if (matches.length > 1) {
@@ -48,7 +55,7 @@ export async function resetPassword({ dataDir, username, clubShort }, { hashPara
         .join(', ');
       return {
         ok: false,
-        message: `More than one club has a user "${username}" (${names}). Add --club <short name>.`,
+        message: `More than one account is called "${username}" (${names}). Add --club <short name>, or --owner for the owner.`,
       };
     }
     const user = matches[0];
