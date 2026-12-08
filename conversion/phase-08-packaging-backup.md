@@ -63,6 +63,13 @@ Implement `scripts/build-sea.js` per ADR 001/002. Assets served from SEA (`sea.g
 ### P8.2 — CLI, data dir and doctor
 `server/src/cli.js` with the subcommands above (except service install). Data dir resolution per OS. `doctor` output designed for support ("paste this when asking for help").
 
+**As built:**
+- `axtime [start] | doctor | reset-password <user> [--club <short> | --owner] | demo | --version | --help`, options `--data-dir <path>` and `--service`. Bad or extra arguments exit 2 with the help text. `doctor` only reads: it loads the config without creating it and opens the database read-only. The executable's entry (`scripts/sea-entry.js`) runs `runCli`; from source it is `node server/src/cli.js <command>`.
+- Data folder: `--data-dir` > `AXTIME_DATA_DIR` > per-OS default (`server/src/dataDir.js`). A source checkout keeps `./data` so developers see no change. The executable uses `%LOCALAPPDATA%\AXtime` (Windows), `~/Library/Application Support/AXtime` (macOS) or `$XDG_DATA_HOME/axtime` (Linux, default `~/.local/share/axtime`); with `--service` it uses `%ProgramData%\AXtime` or `/var/lib/axtime`, ready for P8.3.
+- `doctor` is read-only: it never migrates or creates the database. It reports version and build, Node and OS, config, data folder (writable?), schema (and "upgrades to N at the next start"), size, whether setup is done, whether the port is free or held by AXti.me or something else, the LAN addresses phones should use, serial ports, and on Linux whether the user is in `dialout`. It exits 1 when a check fails.
+- `reset-password` sets a temporary password that must be changed at next sign-in, signs the user out everywhere and writes an audit entry. `demo` moved from `scripts/demo.js` (which now calls it).
+- The P0.7 spike stays: `doctor` covers `ports`, but not the spike's `open` and `bench` hardware checks.
+
 ### P8.3 — Service installers
 - **Windows:** register a service. Options to settle in this chunk: the built-in `sc.exe create` with a small service wrapper, or bundle WinSW (a single small exe, MIT). `node-windows` (what rm used) is not suited to a SEA. Record the choice in ADR 004.
 - **Linux/Pi:** write `/etc/systemd/system/axtime.service` (User=`axtime`, created with `dialout` group for serial access, `Restart=on-failure`, data in `/var/lib/axtime`), enable and start.
