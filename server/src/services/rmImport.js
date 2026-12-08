@@ -3,7 +3,7 @@
 // Loads an RM 2.x backup from disk or from uploaded bytes and reads it (conversion/
 // phase-09-rm-import.md, P9.1). rm wrote a zip; clubs often kept the unzipped folder, so both work.
 
-import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { unzipSync } from 'fflate';
 import { auditRepo } from '../db/repos/audit.js';
@@ -669,15 +669,159 @@ export function buildDiffReport(db, model, result, { now = Date.now() } = {}) {
  * the club's own; the report names drivers, so it never goes anywhere else.
  * @param {string} dataDir
  * @param {import('../domain/importers/rm/diff.js').DiffReport} report
+ * @param {string} [folder] Folder inside the data folder.
  * @returns {{ html: string, csv: string }} The two files' paths.
  */
-export function saveDiffReport(dataDir, report) {
-  const dir = path.join(dataDir, 'imports');
+export function saveDiffReport(dataDir, report, folder = 'imports') {
+  const dir = path.join(dataDir, folder);
   mkdirSync(dir, { recursive: true });
   const stamp = report.createdAt.replace(/[-:]/g, '').replace(/\..*$/, '').replace('T', '-');
-  const html = path.join(dir, `rm-import-${stamp}.html`);
-  const csv = path.join(dir, `rm-import-${stamp}.csv`);
+  // Two imports in the same second get numbered names rather than overwrite each other.
+  let base = `rm-import-${stamp}`;
+  for (let n = 2; existsSync(path.join(dir, `${base}.html`)); n++) base = `rm-import-${stamp}-${n}`;
+  const html = path.join(dir, `${base}.html`);
+  const csv = path.join(dir, `${base}.csv`);
   writeFileSync(html, diffReportHtml(report));
   writeFileSync(csv, diffReportCsv(report));
   return { html, csv };
 }
+
+/**
+ * @typedef {object} PreviewClub
+ * @property {string} rmId
+ * @property {string} name
+ * @property {string} shortName
+ * @property {{ id: number, name: string, shortName: string } | null} importedAs The RM 3 club an
+ *   earlier import of this backup wrote to; importing again updates it.
+ * @property {number} members
+ * @property {number} events
+ * @property {number} runs
+ * @property {string | null} firstDate
+ * @property {string | null} lastDate
+ * @property {number} conePenaltyEvents Events scored with another cone penalty than their setting.
+ */
+
+/**
+ * What an import would do, without writing anything (P9.4 preview, `axtime import-rm --dry-run`).
+ * @param {import('../db/sqlite.js').Db} db
+ * @param {import('../domain/importers/rm/read.js').RmModel} model
+ * @param {import('../domain/importers/rm/read.js').RmReadReport} report
+ */
+export function previewRmImport(db, model, report) {
+  const known = legacyRepo(db).idMap('clubs');
+  const clubs = clubsRepo(db);
+  const runsByEvent = groupBy(model.runs, (r) => r.eventId);
+  /** @type {PreviewClub[]} */
+  const list = model.clubs.map((c) => {
+    const events = model.events.filter((e) => e.clubId === c.id);
+    const dates = events.map((e) => e.date).sort();
+    const id = known.get(c.id);
+    const existing = id === undefined ? null : clubs.getById(id);
+    return {
+      rmId: c.id,
+      name: c.name,
+      shortName: c.shortName,
+      importedAs: existing
+        ? { id: existing.id, name: existing.name, shortName: existing.shortName }
+        : null,
+      members: model.members.filter((m) => m.clubId === c.id).length,
+      events: events.length,
+      runs: events.reduce((n, e) => n + (runsByEvent.get(e.id)?.length ?? 0), 0),
+      firstDate: dates[0] ?? null,
+      lastDate: dates.at(-1) ?? null,
+      conePenaltyEvents: events.filter(
+        (e) => conePenaltyFor(e, runsByEvent.get(e.id) ?? [], 'scored').scoredMs !== null,
+      ).length,
+    };
+  });
+  return {
+    version: report.version,
+    dbVersion: report.dbVersion,
+    counts: report.counts,
+    warnings: report.warnings,
+    clubs: list,
+  };
+}
+
+/**
+ * A short account of a diff report, for the screen and the command line.
+ * @param {import('../domain/importers/rm/diff.js').DiffReport} report
+ */
+export function summarizeDiff(report) {
+  /** @type {Record<string, number>} */
+  const reasons = {};
+  for (const e of report.events) {
+    for (const c of e.changes) reasons[c.reason] = (reasons[c.reason] ?? 0) + 1;
+  }
+  return {
+    events: report.events.length,
+    eventsMatching: report.events.filter((e) => e.changes.length === 0).length,
+    changes: report.events.reduce((n, e) => n + e.changes.length, 0),
+    reasons,
+    differing: report.events
+      .filter((e) => e.changes.length > 0 || e.scoredConePenaltyMs !== null)
+      .map((e) => ({
+        eventId: e.eventId,
+        date: e.date,
+        name: e.name,
+        drivers: e.drivers,
+        changes: e.changes.length,
+        reasons: [...new Set(e.changes.map((c) => c.reason))],
+        conePenalty:
+          e.scoredConePenaltyMs === null
+            ? null
+            : {
+                settingMs: e.conePenaltySettingMs,
+                scoredMs: e.scoredConePenaltyMs,
+                usedMs: e.usedConePenaltyMs,
+              },
+      })),
+    standings: report.standings.map((s) => ({
+      seasonYear: s.seasonYear,
+      entries: new Set(s.changes.map((c) => `${c.board}\u0000${c.classKey}\u0000${c.driver}`)).size,
+      followEvents: new Set(
+        s.changes
+          .filter((c) => c.reason === 'follows_events')
+          .map((c) => `${c.board}\u0000${c.classKey}\u0000${c.driver}`),
+      ).size,
+    })),
+  };
+}
+
+/**
+ * The whole import (P9.4): write, rescore, compare, save the report. The caller makes a backup
+ * first. Returns what the screen and the command line show.
+ * @param {{ db: import('../db/sqlite.js').Db, timing: ReturnType<typeof import('./timing.js').createTimingService>, importsDir: string, clock?: () => number }} deps
+ * @param {import('../domain/importers/rm/read.js').RmModel} model
+ * @param {{ targets?: ClubTargets, only?: string[] | null, conePenalty?: 'scored' | 'setting', actor?: string | null }} options
+ */
+export function runRmImport({ db, timing, importsDir, clock = Date.now }, model, options) {
+  const result = importRmModel(db, model, options);
+  rescoreImport({ db, timing }, result, { actor: options.actor ?? null });
+  const report = buildDiffReport(db, model, result, { now: clock() });
+  const files = saveReportFiles(importsDir, report);
+  return {
+    clubs: result.clubs.map((c) => ({
+      rmId: c.rmId,
+      clubId: c.clubId,
+      name: c.name,
+      created: c.created,
+      shortName: clubsRepo(db).getById(c.clubId)?.shortName ?? '',
+      counts: c.counts,
+    })),
+    warnings: result.warnings,
+    diff: summarizeDiff(report),
+    report: { html: path.basename(files.html), csv: path.basename(files.csv) },
+  };
+}
+
+/**
+ * @param {string} importsDir
+ * @param {import('../domain/importers/rm/diff.js').DiffReport} report
+ */
+function saveReportFiles(importsDir, report) {
+  return saveDiffReport(path.dirname(importsDir), report, path.basename(importsDir));
+}
+
+/** Report files are named `rm-import-<YYYYMMDD>-<HHMMSS>.html|csv`; nothing else is served. */
+export const REPORT_FILE = /^rm-import-\d{8}-\d{6}(?:-\d+)?\.(?:html|csv)$/;

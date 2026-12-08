@@ -43,6 +43,12 @@ export const routes = [
     meta: { layout: 'admin', title: 'Backups', permission: 'backups.manage' },
   },
   {
+    path: '/import-rm',
+    name: 'rm-import',
+    component: () => import('./views/RmImportView.vue'),
+    meta: { layout: 'admin', title: 'Import from RM 2', permission: 'clubs.create' },
+  },
+  {
     path: '/demo',
     name: 'demo',
     component: () => import('./views/DemoView.vue'),

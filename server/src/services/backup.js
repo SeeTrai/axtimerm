@@ -36,9 +36,9 @@ import { clubsRepo } from '../db/repos/clubs.js';
 export const BACKUP_EXT = '.axtbak';
 export const KEEP_AUTOMATIC = 14;
 const DAY_MS = 24 * 60 * 60 * 1000;
-const AUTOMATIC = new Set(['daily', 'before-upgrade', 'before-restore']);
+const AUTOMATIC = new Set(['daily', 'before-upgrade', 'before-restore', 'before-import']);
 const NAME =
-  /^axtime-(\d{8})-(\d{6})(?:-(\d+))?-(manual|daily|before-upgrade|before-restore)\.axtbak$/;
+  /^axtime-(\d{8})-(\d{6})(?:-(\d+))?-(manual|daily|before-upgrade|before-restore|before-import)\.axtbak$/;
 // Upload paths inside a backup: our own generated names only, never `..` or absolute paths.
 const UPLOAD = /^uploads\/(?:[A-Za-z0-9_-][A-Za-z0-9._-]*\/)*[A-Za-z0-9_-][A-Za-z0-9._-]*$/;
 const FORMAT = 'axtime-backup';
@@ -56,7 +56,7 @@ const ManifestSchema = v.object({
   app: v.string(),
   schemaVersion: v.pipe(v.number(), v.integer(), v.minValue(0)),
   createdAt: v.string(),
-  kind: v.picklist(['manual', 'daily', 'before-upgrade', 'before-restore']),
+  kind: v.picklist(['manual', 'daily', 'before-upgrade', 'before-restore', 'before-import']),
   clubs: v.array(v.object({ shortName: v.string(), name: v.string() })),
   files: v.record(
     v.string(),
@@ -67,7 +67,7 @@ const ManifestSchema = v.object({
   ),
 });
 
-/** @typedef {'manual' | 'daily' | 'before-upgrade' | 'before-restore'} BackupKind */
+/** @typedef {'manual' | 'daily' | 'before-upgrade' | 'before-restore' | 'before-import'} BackupKind */
 
 /**
  * @typedef {object} BackupInfo

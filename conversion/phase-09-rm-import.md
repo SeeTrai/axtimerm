@@ -89,15 +89,21 @@ Report per event: drivers whose results changed, the field, old vs new, and the 
 - `axtime import-rm <backup.zip> [--club <name>] [--dry-run]`.
 - After import: a checklist (tell users to set new passwords, review the diff report, re-enter MSR credentials).
 
+**Built (P9.4):** `axtime import-rm <backup> [--club <short name>] [--dry-run] [--cone-penalty scored|setting]` (`server/src/cli/importRm.js`; refuses while the server runs, makes a `before-import` backup first) and the **Import from RM 2** page (`/import-rm`, `web/src/views/RmImportView.vue`) on `POST /api/v1/rm-import/preview` (raw zip upload, kept as `imports/pending-<uuid>.zip`, only the latest), `POST /rm-import/apply` and `GET /rm-import/reports/:name` (download only: the report's inline styles would break the app's CSP). Install owner only (`clubs.create`): it adds clubs and users and reads every member's contact details. Choices made:
+- **Clubs:** each club in the backup goes to a new club, an existing club or nowhere ("import all or some clubs"); a club imported before defaults to where it went. The CLI takes `--club` only for one-club backups.
+- **No progress bar:** the whole import of the 18,000-run real backup takes under a second, so the page shows "Importing…"; it runs in the request with backups held (`holdRequest`), like a restore.
+- **Checklist:** reset passwords, read the report, delete the old backups (they hold readable passwords and PINs). MSR credentials are left out until Phase 11 brings MotorsportReg back.
+- Docs: [Moving from RM 2.x](../docs/moving-from-rm2.md).
+
 ### P9.5 — Import past events from AXware or CSV (only if needed)
 rm could import whole past events (with results) from an AXware export (`/club/:clubname/import`, `importaxwareevent`, `lib/importer.js` `eventFromCsv`). Useful for clubs with history in AXware and not in rm. Build only if a club asks for it: parse the file, create the event, participants and runs, then rescore.
 
 ---
 
 ## Done when
-- [ ] A real club's full rm history imports cleanly, and differences are explained.
-- [ ] Re-importing is safe.
-- [ ] Docs page "Moving from RM 2.x".
+- [x] A real club's full rm history imports cleanly, and differences are explained (2015 backup, 2026-12-08: 32 events, none unexplained).
+- [x] Re-importing is safe (tests import twice and compare).
+- [x] Docs page "Moving from RM 2.x".
 
 ## Open questions
 1. Which clubs (and how many years of data) need importing first?

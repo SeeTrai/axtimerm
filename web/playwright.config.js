@@ -38,13 +38,13 @@ export default defineConfig({
     },
     {
       name: 'desktop',
-      testIgnore: /(setup|clubs|demo)\.spec\.js$/,
+      testIgnore: /(setup|clubs|demo|rm-import)\.spec\.js$/,
       dependencies: ['setup'],
       use: { ...devices['Desktop Chrome'], launchOptions: { executablePath } },
     },
     {
       name: 'phone',
-      testIgnore: /(setup|clubs|demo)\.spec\.js$/,
+      testIgnore: /(setup|clubs|demo|rm-import)\.spec\.js$/,
       dependencies: ['setup'],
       use: { ...devices['Pixel 7'], launchOptions: { executablePath } },
     },
@@ -56,12 +56,19 @@ export default defineConfig({
       dependencies: ['desktop', 'phone'],
       use: { ...devices['Desktop Chrome'], launchOptions: { executablePath } },
     },
+    // Adds a club by importing an RM 2 backup, after the clubs spec, which expects one club.
+    {
+      name: 'rm-import',
+      testMatch: /rm-import\.spec\.js$/,
+      dependencies: ['clubs'],
+      use: { ...devices['Desktop Chrome'], launchOptions: { executablePath } },
+    },
     // Adds and removes the demo club (another club, and a few seconds of work), so it runs on
     // its own at the end.
     {
       name: 'demo',
       testMatch: /demo\.spec\.js$/,
-      dependencies: ['clubs'],
+      dependencies: ['rm-import'],
       use: { ...devices['Desktop Chrome'], launchOptions: { executablePath } },
     },
   ],

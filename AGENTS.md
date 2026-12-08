@@ -73,6 +73,7 @@ web/test/e2e/  Playwright
 | Single executable for this machine (needs Node 26 and `npm run build` first) | `node scripts/build-sea.js`, then `node scripts/smoke-sea.js dist/release/axtime-*` |
 | Add the demo club: members, a season of results, today's event (after the setup wizard) | `npm run demo` (remove: `npm run demo -- remove`) |
 | Health report / reset a password from source | `node server/src/cli.js doctor` / `node server/src/cli.js reset-password <user>` |
+| Import an RM 2.x backup (zip or folder; server stopped) | `node server/src/cli.js import-rm <backup> --dry-run` (then without `--dry-run`); in the app: `/import-rm` |
 | Release notes for a tag / pack a built executable | `node scripts/release-notes.js v3.0.0` / `node scripts/package-release.js dist/release/axtime-<ver>-<target> <target>` (a release is a `v*` tag; the CHANGELOG needs a `## [<version>]` section first) |
 | Benchmarks and real-hardware checks (Pi speed, load test, executable memory) | see [docs/benchmarks.md](docs/benchmarks.md) |
 | Dependency licenses / SPDX headers (both part of `check`) | `npm run check:licenses` / `npm run check:spdx` |

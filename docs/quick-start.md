@@ -64,5 +64,6 @@ It copies the program to a fixed place and starts it now, at every start and aft
 | Settings file | `axtime.config.json` in the data folder: `port`, `host`, `logLevel`, `mdnsName` |
 | Health check | `axtime doctor` ([Troubleshooting](troubleshooting.md)) |
 | Backups | [Backup and restore](backup-restore.md) |
+| Coming from RM 2.x | [Moving from RM 2.x](moving-from-rm2.md) |
 | Timers | [Timing hardware](timing-hardware.md) |
 | Raspberry Pi | [Raspberry Pi guide](raspberry-pi.md) |

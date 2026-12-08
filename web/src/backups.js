@@ -8,6 +8,7 @@ export const KIND_LABELS = Object.freeze({
   daily: 'Daily',
   'before-upgrade': 'Before an upgrade',
   'before-restore': 'Before a restore',
+  'before-import': 'Before an RM 2 import',
 });
 
 /** The word to type before a restore replaces everything. */

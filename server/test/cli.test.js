@@ -14,6 +14,7 @@ import { usersRepo } from '../src/db/repos/users.js';
 import { DB_FILE_NAME, openDatabase } from '../src/db/sqlite.js';
 import { VERSION } from '../src/version.js';
 import { aClub, aUser, TEST_HASH_PARAMS } from './builders.js';
+import { aSmallRmBackup, rmBackupZip } from './helpers/rmBackup.js';
 
 /** @param {import('node:test').TestContext} t */
 function tempDir(t) {
@@ -225,4 +226,53 @@ test('backup and restore from the command line', async (t) => {
   });
   assert.equal((await run(['restore'], dir)).code, 2);
   assert.match((await run(['restore', 'nope.axtbak'], dir)).err, /No such file/);
+});
+
+test('import-rm: a dry run shows the backup; then it imports, into a chosen club if asked', async (t) => {
+  const dir = tempDir(t);
+  writeFileSync(path.join(dir, 'axtime.config.json'), JSON.stringify({ port: 0 }));
+  const zip = path.join(tempDir(t), 'axtime-backup_Round_1.zip');
+  writeFileSync(zip, rmBackupZip(aSmallRmBackup().docs));
+
+  const dry = await run(['import-rm', zip, '--dry-run'], dir);
+  assert.equal(dry.code, 0, dry.err);
+  assert.match(dry.out, /RM 2\.3\.6 backup \(database 1\.0\.2\)/);
+  assert.match(
+    dry.out,
+    /Sample Valley Autocross: 3 members, 1 events \(2015-07-01 to 2015-07-01\), 4 runs\./,
+  );
+  assert.match(dry.out, /Dry run: nothing was imported/);
+  withDb(dir, (db) => assert.equal(clubsRepo(db).count(), 0));
+
+  withDb(dir, (db) => {
+    aClub(db, { shortName: 'mine' });
+  });
+  assert.match(
+    (await run(['import-rm', zip, '--club', 'nope'], dir)).err,
+    /No club with the short name "nope"/,
+  );
+  assert.match(
+    (await run(['import-rm', zip, '--cone-penalty', 'x'], dir)).err,
+    /--cone-penalty must be/,
+  );
+
+  const done = await run(['import-rm', zip, '--club', 'mine'], dir);
+  assert.equal(done.code, 0, done.err);
+  assert.match(done.out, /Backup made first: .*before-import\.axtbak/);
+  assert.match(
+    done.out,
+    /Imported Sample Valley Autocross into \/c\/mine: 3 members, 1 seasons, 1 events, 3 entries, 4 runs\./,
+  );
+  assert.match(done.out, /Results compared with RM 2: 0 of 1 events match exactly/);
+  assert.match(done.out, /Report: .*imports.rm-import-\d{8}-\d{6}\.html/);
+  withDb(dir, (db) => assert.equal(clubsRepo(db).count(), 1));
+
+  // Again: the same club is found by its rm id and updated.
+  const again = await run(['import-rm', zip], dir);
+  assert.equal(again.code, 0, again.err);
+  assert.match(again.out, /Imported before as \/c\/mine; importing again updates it\./);
+  withDb(dir, (db) => assert.equal(clubsRepo(db).count(), 1));
+
+  assert.equal((await run(['import-rm'], dir)).code, 2);
+  assert.match((await run(['import-rm', 'nope.zip'], dir)).err, /No such file or folder/);
 });
