@@ -50,6 +50,7 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 | TK-17 | New registrations appear in the add-driver list live | P3.3 `reg` stream, P4B.5 | Done |
 | TK-18 | Every change audited with role | P4B.2 | Partial: every timing operation writes an audit entry with its actor (P4B.2); the API passes the user or worker role in P4B.3 |
 | TK-19 | Keyboard shortcuts | P4B.5 | Changed: in the edit dialog, c / C cone ±1, d DNF, o off, r rerun, n none, Enter saves; rm had none on this screen |
+| TK-20 | A car on course drives off without finishing | P5 (after P5.5) | New: **Left course** on each car on course gives it a DNF and takes its start off course in the timing service and the timer (rm had none; Chris chose this 2026-12-07) |
 
 ## Car Queuer (`carqueuer3.jade`, `carqueuer3.js`; older `carqueuer`, `carqueuer2`)
 | ID | Feature | RM 3 | Status |
@@ -137,25 +138,25 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 ## Announcer (`announcer.jade`, `announcer.js`, `/api/announcer/:runid`)
 | ID | Feature | RM 3 | Status |
 |---|---|---|---|
-| AN-01 | TTOD strip | P6.3 | Planned |
-| AN-02 | Up next (queue) | P6.3 | Planned |
-| AN-03 | Next to finish: current overall/class/PAX rank and gaps, previous runs, class standings | P6.3 | Partial: plan has "on course now"; confirm the pre-finish block |
-| AN-04 | Just finished: time, cones by station, penalty, raw and indexed totals, class standings with gaps | P6.3 | Planned |
-| AN-05 | Class list sidebar → class standings popup | P6.3 | Partial: not stated |
-| AN-06 | Tap driver → details and runs | P6.3 | Planned |
-| AN-07 | Rank change after each run | P4A.4, P6.3 | Partial: `runSnapshot` in the engine (P4A.4); screen in P6.3 |
+| AN-01 | TTOD strip | P6.3 | Done |
+| AN-02 | Up next (queue) | P6.3 | Done: on course now and the next 5 |
+| AN-03 | Next to finish: current overall/class/PAX rank and gaps, previous runs, class standings | P6.3 | Done: oldest car on course with best, places and runs so far |
+| AN-04 | Just finished: time, cones by station, penalty, raw and indexed totals, class standings with gaps | P6.3 | Changed: a feed of the last 30 finishes with time, cones, penalty, class place and move, time off best, gap to class leader, overall and PAX place; cones by station are on the run page |
+| AN-05 | Class list sidebar → class standings popup | P6.3 | Done |
+| AN-06 | Tap driver → details and runs | P6.3 | Done (season stats in Phase 7) |
+| AN-07 | Rank change after each run | P4A.4, P6.3 | Done |
 
 ## Public results screens
 | ID | Feature | rm source | RM 3 | Status |
 |---|---|---|---|---|
 | PR-01 | Event home: details, current session/run group, course map, role links | `event_home.jade` | P3.2 | Planned |
-| PR-02 | Live results: Raw / Class / PAX views, class picker | `liveresults.jade` | P6.2 | Planned (adds run group tab) |
-| PR-03 | Result row: ranks, number, class, name, best with cones/penalty, gaps; details toggle (DNFs, reruns, cones) | `liveresults.js` | P6.1, P6.2 | Planned |
-| PR-04 | Filter box and car search | `liveresults.jade` | P6.2 | Planned |
-| PR-05 | TTOD: overall, PAX, men's, women's, FUN, cone killer, most DNFs, most reruns | `liveresults.js`, `engine.js` | P4A.4, P6.2 | Partial: `eventStats` in the engine (P4A.4); screen in P6.2 |
+| PR-02 | Live results: Raw / Class / PAX views, class picker | `liveresults.jade` | P6.2 | Done: Class, PAX, Overall and Run group tabs, class picker |
+| PR-03 | Result row: ranks, number, class, name, best with cones/penalty, gaps; details toggle (DNFs, reruns, cones) | `liveresults.js` | P6.1, P6.2 | Done: the row opens to every run with cones and penalty marks, best marked |
+| PR-04 | Filter box and car search | `liveresults.jade` | P6.2 | Done: one search box (car, name or class) |
+| PR-05 | TTOD: overall, PAX, men's, women's, FUN, cone killer, most DNFs, most reruns | `liveresults.js`, `engine.js` | P4A.4, P6.2 | Done |
 | PR-06 | TTOD "Stock" | `liveresults.js` | — | Dropped: rm shows the slot but never computes it |
-| PR-07 | Run count and last-updated time | `liveresults.jade` | P6.2 | Planned |
-| PR-08 | Driver detail: runs by session, splits, cones by station, best/DNF/rerun marked | `participant.jade`, `liveresults.js` | P6.2 | Planned |
+| PR-07 | Run count and last-updated time | `liveresults.jade` | P6.2 | Done |
+| PR-08 | Driver detail: runs by session, splits, cones by station, best/DNF/rerun marked | `participant.jade`, `liveresults.js` | P6.2 | Partial: runs in the opened row, each linking to its run page (splits, cones by station); a driver page is P6.3 |
 | PR-09 | All runs list (public) | `runs.jade` | P4B.8 | Done |
 | PR-10 | On course: running clock, splits, cones; recent finishes; at the start line | `event_oncourse.jade` | P6.4 | Planned |
 | PR-11 | Chrono display: 4 timer boxes + recent runs | `event_chrono.jade` | P6.4 | Planned |
@@ -238,7 +239,7 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 | HW-03 | TLink Direct (start, finish, battery, integrity, error codes, duplicate-start skip) | `lib/hardwareEvents.js` | P5.2, P5.3 | Done against derived data (P5.1); real capture pending |
 | HW-04 | Hardware page: enable, interface, COM port list, splits, restart | `system/hardware.jade`, `settings.jade` | P5.5 | Done (adds live log, replay, recordings; splits come from the live event) |
 | HW-05 | Reset start, reset finish, full reset | `/api/hardware/reset*` | P5.5 | Done (Hardware page) |
-| HW-06 | RA6X80 scoreboard output | `lib/hardwareEvents.js` | P5.6 | Planned (optional) |
+| HW-06 | RA6X80 scoreboard output | `lib/hardwareEvents.js` | P5.6 | Skipped (Chris, 2026-12-07); can come back if a club needs it |
 | HW-07 | Debug interface type | `settings.jade` | P5.4 | Done, changed: replay `.axtcap` files |
 | HW-08 | Raw hardware log | `_hardwareRawLog.txt` | P5.4 | Done, changed: rotating captures in the data folder |
 

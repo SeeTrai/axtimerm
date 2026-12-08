@@ -62,6 +62,7 @@ The master screen, normally on the timing laptop. A **Help** popup explains the 
 **Queue and runs, side by side**
 - **In Queue:** cars waiting to run, in order, each with run group color, car number, class, driver, car and the driver's run number.
 - **Recent Runs:** finished runs, newest first, with time, cones and penalty (DNF, OFF, RERUN). **Show All Runs** loads the full list.
+- *RM 3:* cars that have started are marked **on course**, each with a **Left course** button for a car that drives off without crossing the finish: its run gets a DNF and it comes off course (on the timer too), so the next finish goes to the car behind it. rm had no way to do this: every later finish took the wrong start until the course was cleared.
 - **Add Driver to Queue:** a number pad (0–9, Del, Clr) and a searchable list of registered drivers (filter by car number, name or class). Each entry shows run group, name, car number, class, car and how many counted runs the driver has so far.
 
 **Finishing and editing a run** (tap a run)
@@ -185,6 +186,7 @@ A laptop screen for the PA announcer. Public, no login needed.
 - **Just Finished:** the last finished run with driver, car number, car, class, time, cones (by station), penalty, raw and indexed totals, and the class standings after that run, including gap to first and to the driver ahead.
 - **Class list** down the side: tap a class to see its full standings.
 - Tap any driver for their details and runs.
+- *RM 3:* the "just finished" block is a feed of the last 30 finishes, each with the class place after the run and how it moved (▲1), time cut from the driver's best and the gap to the class leader. **Next to finish** is the oldest car on course.
 
 ---
 
@@ -210,6 +212,7 @@ All of these are open to anyone on the Wi-Fi, no login needed. They update live.
 - Shows run count and last update time. Updates automatically.
 - Tap a driver to see all their runs, grouped by session.
 - After the event, the same page shows final results.
+- *RM 3:* tabs **Class** (default), **PAX**, **Overall** and **Run group**; one search box; tap a driver to open their runs (each links to its run page). Star your car to keep it at the top and highlighted on this phone. No login needed.
 
 ### All Runs
 

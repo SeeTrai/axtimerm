@@ -107,9 +107,9 @@ export function createApp({
     api.use(usersRouter({ db }));
     api.use(seasonsRouter({ db }));
     api.use(membersRouter({ db }));
-    api.use(eventsRouter({ db, uploadsDir }));
-    api.use(participantsRouter({ db, hub }));
-    api.use(classRunGroupsRouter({ db, hub }));
+    api.use(eventsRouter({ db, uploadsDir, timing }));
+    api.use(participantsRouter({ db, hub, timing }));
+    api.use(classRunGroupsRouter({ db, hub, timing }));
     api.use(workersRouter({ db, hub, throttle: createLoginThrottle({ clock }), log, getLanUrls }));
     if (timing) api.use(timingRouter({ db, timing }));
     if (hardware) api.use(hardwareRouter({ db, hardware, capturesDir }));

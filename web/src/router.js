@@ -115,6 +115,18 @@ export const routes = [
     meta: { layout: 'public', title: 'Runs' },
   },
   {
+    path: '/c/:clubShort/events/:id(\\d+)/results',
+    name: 'event-results',
+    component: () => import('./views/club/ResultsView.vue'),
+    meta: { layout: 'public', title: 'Results' },
+  },
+  {
+    path: '/c/:clubShort/events/:id(\\d+)/announcer',
+    name: 'event-announcer',
+    component: () => import('./views/club/AnnouncerView.vue'),
+    meta: { layout: 'public', title: 'Announcer' },
+  },
+  {
     path: '/c/:clubShort/events/:id(\\d+)/runs/:runId(\\d+)',
     name: 'event-run',
     component: () => import('./views/club/RunView.vue'),

@@ -26,6 +26,19 @@ import { createChrono } from './chrono.js';
 /** @typedef {import('../domain/scoring/types.js').ParticipantResults} ParticipantResults */
 /** @typedef {import('../db/repos/timerEvents.js').TimerSource} TimerSource */
 /** @typedef {import('../domain/scoring/stats.js').EventStats} EventStats */
+/**
+ * A change to the cars on course made by someone other than the timer itself, so the hardware
+ * manager can make the timer's own list match: a car that left the course (`remove_start`, with
+ * its place `index`, oldest first), a reset start (the newest car) or a cleared course.
+ * `countBefore` is how many cars were on course before it.
+ * @typedef {{
+ *   eventId: number,
+ *   kind: 'remove_start' | 'reset_start' | 'clear',
+ *   index?: number,
+ *   countBefore: number,
+ *   source: TimerSource,
+ * }} CourseChange
+ */
 
 /**
  * An event as the service keeps it in memory between operations (see `load`).
@@ -63,9 +76,10 @@ const OPERATIONS = {
   queueRemove: (s, a) => queue.queueRemove(s, a),
   finishNext: queue.finishNext,
   finishRun: queue.finishRun,
+  leftCourse: queue.leftCourse,
   quickChange: queue.quickChange,
   setCones: (s, a) => queue.setCones(s, a),
-  resetFinish: (s) => queue.resetFinish(s),
+  resetFinish: (s, a) => queue.resetFinish(s, a),
   deleteRunKeepTimes: (s, a) => queue.deleteRunKeepTimes(s, a),
   changeTimeMoveUp: queue.changeTimeMoveUp,
   swapDriver: (s, a) => queue.swapDriver(s, a),
@@ -330,6 +344,8 @@ export function createTimingService({ db, hub, clock = Date.now }) {
 
     // A finish with no time from the timer takes it from the oldest car on course.
     let opArgs = args;
+    // Reset finish undoes a real finish, never a car that left the course.
+    if (name === 'resetFinish') opArgs = { ...args, exclude: chrono.leftCourseRunIds(eventId) };
     if (name === 'finishNext' && args.rawMs === undefined) {
       const start = chrono.get(eventId).onCourse[0];
       if (!start) return { refusal: refuse('validation', 'No time given and no car on course.') };
@@ -339,6 +355,25 @@ export function createTimingService({ db, hub, clock = Date.now }) {
     const result = OPERATIONS[name](before, opArgs, { now });
     if (result.ok === false) return { refusal: result };
     const after = result.state;
+
+    // A car that left the course takes its start with it: the queued run's place is its place
+    // among the cars on course.
+    /** @type {{ id: number, index: number, countBefore: number } | null} */
+    let removedStart = null;
+    if (name === 'leftCourse') {
+      const course = chrono.get(eventId).onCourse;
+      const index = /** @type {number} */ (result.courseIndex);
+      const start = course[index];
+      if (!start || start.id === null) {
+        return {
+          refusal: refuse(
+            'conflict',
+            'That car has not started. Finish it or take it out of the queue instead.',
+          ),
+        };
+      }
+      removedStart = { id: start.id, index, countBefore: course.length };
+    }
 
     // New placeholder drivers first, so their runs can point at real ids.
     /** @type {Map<number, number>} */
@@ -491,6 +526,15 @@ export function createTimingService({ db, hub, clock = Date.now }) {
         runId: /** @type {number} */ (extras.resetRunId),
         at: now,
       });
+    } else if (removedStart) {
+      chrono.record({
+        eventId,
+        source,
+        kind: 'remove_start',
+        runId: /** @type {number} */ (extras.runId),
+        startId: removedStart.id,
+        at: now,
+      });
     }
 
     audit.record({
@@ -564,7 +608,15 @@ export function createTimingService({ db, hub, clock = Date.now }) {
         })),
         stats: statsChanged ? scored.stats : null,
         newParticipants: [...participantIds.values()].map((id) => byId.get(id)),
-        chronoChanged: name === 'finishNext' || name === 'resetFinish',
+        chronoChanged: name === 'finishNext' || name === 'resetFinish' || removedStart !== null,
+        courseChange: removedStart
+          ? /** @type {Omit<CourseChange, 'eventId'>} */ ({
+              kind: 'remove_start',
+              index: removedStart.index,
+              countBefore: removedStart.countBefore,
+              source,
+            })
+          : null,
       },
     };
   }
@@ -593,6 +645,24 @@ export function createTimingService({ db, hub, clock = Date.now }) {
     }
     if (b.chronoChanged) {
       hub.publish(eventId, STREAMS.CHRONO, EVENTS.CHRONO_STATE, chronoMessage(eventId));
+    }
+  }
+
+  /**
+   * Who wants to hear about changes to the cars on course (the hardware manager, whose timer
+   * keeps its own list of start stamps).
+   * @type {Set<(change: CourseChange) => void>}
+   */
+  const courseListeners = new Set();
+
+  /** Called after the commit. @param {CourseChange} change */
+  function tellCourseListeners(change) {
+    for (const listener of courseListeners) {
+      try {
+        listener(change);
+      } catch {
+        // The change is committed; a listener's trouble must not turn it into an error.
+      }
     }
   }
 
@@ -625,6 +695,8 @@ export function createTimingService({ db, hub, clock = Date.now }) {
       }
       if (outcome.next) remember(eventId, outcome.next);
       if (outcome.broadcast) publish(outcome.broadcast);
+      const change = outcome.broadcast?.courseChange;
+      if (change) tellCourseListeners({ eventId, ...change });
       return /** @type {{ ok: true } & Record<string, unknown>} */ (outcome.result);
     },
 
@@ -647,7 +719,8 @@ export function createTimingService({ db, hub, clock = Date.now }) {
     timerEvent(eventId, kind, { source, stamp = null, actor }) {
       const event = events.getById(eventId);
       if (!event) return refuse('not_found', 'No such event.');
-      if (kind === 'reset_start' && chrono.get(eventId).onCourse.length === 0) {
+      const countBefore = chrono.get(eventId).onCourse.length;
+      if (kind === 'reset_start' && countBefore === 0) {
         return refuse('conflict', 'No car is on course.');
       }
       try {
@@ -662,7 +735,32 @@ export function createTimingService({ db, hub, clock = Date.now }) {
         throw err;
       }
       hub?.publish(eventId, STREAMS.CHRONO, EVENTS.CHRONO_STATE, chronoMessage(eventId));
+      if (kind !== 'start') tellCourseListeners({ eventId, kind, countBefore, source });
       return { ok: true };
+    },
+
+    /**
+     * Calls `listener` after each committed change to the cars on course other than a start
+     * (left course, reset start, clear), whoever made it. Returns an unsubscribe.
+     * @param {(change: CourseChange) => void} listener
+     */
+    onCourseChange(listener) {
+      courseListeners.add(listener);
+      return () => courseListeners.delete(listener);
+    },
+
+    /**
+     * Sends the results stream a fresh snapshot, after a change made outside the timing
+     * service (registration) that results viewers must see: a new, edited or removed driver.
+     * The snapshot replaces the viewer's list, and its `seq` moves the stream on, so a viewer
+     * who reconnects later gets it too.
+     * @param {number} eventId
+     */
+    publishResults(eventId) {
+      hub?.publish(eventId, STREAMS.RESULTS, EVENTS.RESULTS_INIT, {
+        items: resultItems(eventId),
+        stats: stats.get(eventId),
+      });
     },
 
     /** Snapshots for the streams' init messages. */
