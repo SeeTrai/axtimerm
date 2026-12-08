@@ -9,8 +9,7 @@ Conventions (see [conventions.md](conventions.md) §3–4): integer ids, integer
 clubs ─┬─< users ──< sessions
        ├─< members ──< member_cars
        ├─< seasons ──< season_classes      (class + PAX table per season)
-       │            ├─< season_points_table (position → points, class and PAX)
-       │            └─< season_points       (computed standings, Phase 7)
+       │            └─< season_points_table (position → points, class and PAX)
        └─< events ─┬─< event_run_groups
                    ├─< event_worker_pins
                    ├─< participants ──< runs ──< run_cone_hits
@@ -359,20 +358,8 @@ CREATE TABLE event_stats (            -- TTOD and fun stats, recomputed with ran
 );
 ```
 
-## Migration 006 — season standings (Phase 7)
-```sql
-CREATE TABLE season_points (
-  season_id      INTEGER NOT NULL REFERENCES seasons(id) ON DELETE CASCADE,
-  board          TEXT NOT NULL,       -- 'pax' | 'class'
-  class_name     TEXT NOT NULL DEFAULT '',  -- '' for pax board
-  member_id      INTEGER NOT NULL REFERENCES members(id) ON DELETE CASCADE,
-  event_id       INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
-  points_e3      INTEGER NOT NULL,
-  PRIMARY KEY (season_id, board, class_name, member_id, event_id)
-);
--- Standings (totals, drops, rank, prior rank) are computed from this table on demand,
--- replacing rm's 40 hard-coded eventN fields.
-```
+## Season standings (Phase 7): no table
+Planned as a `season_points` table (one row per season, board, class, member and event). As built in P7.2 there is no such table: each participant row already holds its event's `class_points_e3`, `pax_points_e3`, `rank_class` and `rank_pax`, kept current by the timing service, so standings (totals, drops, rank, prior rank) are computed on request from the season's counting events. This replaces rm's 40 hard-coded `eventN` fields and its stored boards, which went stale after corrections.
 
 ## Sizing
 A busy club season is about 15 events × 150 drivers × 8 runs, which is 18,000 runs a year. Ten years is under 200,000 rows in `runs`, a database of tens of MB. SQLite handles this trivially, and re-ranking one event (≤ 300 participants, ≤ 3,000 runs) takes single-digit milliseconds.

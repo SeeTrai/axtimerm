@@ -1,0 +1,112 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { eventsRepo } from '../../src/db/repos/events.js';
+import { membersRepo } from '../../src/db/repos/members.js';
+import { pointsTablesRepo } from '../../src/db/repos/pointsTables.js';
+import { createHub } from '../../src/realtime/hub.js';
+import { createPointsService } from '../../src/services/points.js';
+import { createTimingService } from '../../src/services/timing.js';
+import { aClub, aMember, anEvent, aParticipant, aSeason } from '../builders.js';
+import { testDb } from '../helpers/db.js';
+
+/** @param {import('node:test').TestContext} t */
+function setup(t) {
+  const db = testDb(t);
+  const club = aClub(db);
+  const season = aSeason(db, club.id);
+  pointsTablesRepo(db).replace(season.id, { class: [10, 9, 8], pax: [10, 9, 8] });
+  const ada = aMember(db, club.id, { firstName: 'Ada', lastName: 'Lane' });
+  const bea = aMember(db, club.id, { firstName: 'Bea', lastName: 'Moss' });
+  const timing = createTimingService({ db, hub: createHub({ clock: () => 0 }), clock: () => 0 });
+  const points = createPointsService({ db });
+  const who = { actor: 'keeper' };
+  /** One event where Ada and Bea each run once with the given raw times. */
+  const anEventWith = (/** @type {string} */ date, /** @type {number[]} */ [adaMs, beaMs]) => {
+    const event = anEvent(db, { clubId: club.id, seasonId: season.id }, { date });
+    aParticipant(db, event.id, {
+      carNumber: '1',
+      memberId: ada.id,
+      firstName: 'Ada',
+      lastName: 'Lane',
+    });
+    aParticipant(db, event.id, {
+      carNumber: '2',
+      memberId: bea.id,
+      firstName: 'Bea',
+      lastName: 'Moss',
+    });
+    for (const [car, rawMs] of [
+      ['1', adaMs],
+      ['2', beaMs],
+    ]) {
+      assert.equal(
+        timing.apply(event.id, 'queueAdd', { carNumber: car, session: 1 }, who).ok,
+        true,
+      );
+      assert.equal(timing.apply(event.id, 'finishNext', { rawMs }, who).ok, true);
+    }
+    return event;
+  };
+  return { db, club, season, ada, bea, timing, points, anEventWith, who };
+}
+
+/** @param {import('../../src/domain/points/standings.js').StandingsEntry[]} board */
+const brief = (board) => board.map((e) => [e.name, e.totalE3 / 1000, e.rank]);
+
+test('finishing a run in a counting event updates the season standings', (t) => {
+  const { season, points, anEventWith } = setup(t);
+  assert.deepEqual(points.standings(season.id), { eventIds: [], class: [], pax: [] });
+  anEventWith('2026-04-01', [45_000, 46_000]);
+  const second = anEventWith('2026-05-01', [47_000, 44_000]);
+  const s = points.standings(season.id);
+  assert.deepEqual(s?.eventIds.length, 2);
+  // Ada: 10 + 9, Bea: 9 + 10. Tied on 19, so they share first; same events, so name order.
+  assert.deepEqual(brief(s?.class ?? []), [
+    ['Ada Lane', 19, 1],
+    ['Bea Moss', 19, 1],
+  ]);
+  assert.deepEqual(
+    s?.class.map((e) => e.priorRank),
+    [1, 2],
+  );
+  assert.ok(second);
+  assert.equal(points.standings(999), null);
+});
+
+test('toggling counts-for-points takes the event out of the standings and back', (t) => {
+  const { db, season, points, anEventWith } = setup(t);
+  anEventWith('2026-04-01', [45_000, 46_000]);
+  const practice = anEventWith('2026-05-01', [47_000, 44_000]);
+  const events = eventsRepo(db);
+  events.update(practice.id, { countsForPoints: false });
+  assert.deepEqual(brief(points.standings(season.id)?.class ?? []), [
+    ['Ada Lane', 10, 1],
+    ['Bea Moss', 9, 2],
+  ]);
+  events.update(practice.id, { countsForPoints: true });
+  assert.equal(points.standings(season.id)?.eventIds.length, 2);
+});
+
+test('season recalculation applies new points tables, recounts members, and is idempotent', (t) => {
+  const { db, season, ada, points, timing, anEventWith } = setup(t);
+  anEventWith('2026-04-01', [45_000, 46_000]);
+  anEventWith('2026-05-01', [45_000, 46_000]);
+  pointsTablesRepo(db).replace(season.id, { class: [20, 15], pax: [20, 15] });
+  // Points are on the entries, so nothing changes until the events are rescored.
+  assert.equal(points.standings(season.id)?.class[0].totalE3, 20_000);
+  const first = points.recalcSeason(season.id, { timing, actor: 'admin' });
+  assert.deepEqual(first, { events: 2, members: 2 });
+  const after = points.standings(season.id);
+  assert.equal(after?.class[0].totalE3, 40_000);
+  assert.deepEqual(
+    {
+      events: membersRepo(db).getById(ada.id)?.totalEvents,
+      runs: membersRepo(db).getById(ada.id)?.totalRuns,
+    },
+    { events: 2, runs: 2 },
+  );
+  points.recalcSeason(season.id, { timing, actor: 'admin' });
+  assert.deepEqual(points.standings(season.id), after);
+  assert.equal(points.recalcSeason(999, { timing, actor: 'admin' }), null);
+});

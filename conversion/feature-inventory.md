@@ -102,7 +102,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/club/:clubname/importevent/csv` | GET/POST | P9.5 (import past events: AXware/CSV), confirm need | ☐ |
 | `/club/:clubname/importhome` | GET | P9.5 (import past events: AXware/CSV), confirm need | ☐ |
 | `/club/:clubname/leaderboard` | GET | P7 | ☐ |
-| `/club/:clubname/leaderboard/recalc/:year?` | GET | P7 | ☐ |
+| `/club/:clubname/leaderboard/recalc/:year?` | GET | P7 | ☑ `POST /seasons/:id/recalc` (P7.2) |
 | `/club/:clubname/login` | GET/POST | P1.2 | ☑ |
 | `/club/:clubname/manageseasons` | GET | P2.2 | ☑ |
 | `/club/:clubname/member/:mid` | GET/POST | P2.5 | ☑ |

@@ -9,6 +9,7 @@ import { seasonClassesRepo } from '../db/repos/seasonClasses.js';
 import { seasonsRepo } from '../db/repos/seasons.js';
 import { classPreset, listClassPresets } from '../domain/classes/presets.js';
 import { normalizeClassList, validateClasses } from '../domain/classes/validate.js';
+import { createPointsService } from '../services/points.js';
 import { HttpError } from './errors.js';
 import {
   CreateSeasonSchema,
@@ -16,6 +17,7 @@ import {
   ReplaceClassesSchema,
   UpdateSeasonSchema,
 } from './schemas/seasons.js';
+import { NoBodySchema } from './schemas/timing.js';
 import { parseBody } from './validate.js';
 
 /** @param {number} year */
@@ -27,9 +29,11 @@ const yearTaken = (year) => `The club already has a ${year} season`;
  *
  * @param {object} deps
  * @param {import('../db/sqlite.js').Db} deps.db
+ * @param {ReturnType<typeof import('../services/timing.js').createTimingService>} [deps.timing]
+ *   Needed for the season recalculation, which rescores each event through it.
  * @returns {import('express').Router}
  */
-export function seasonsRouter({ db }) {
+export function seasonsRouter({ db, timing }) {
   const router = Router();
   const clubs = clubsRepo(db);
   const seasons = seasonsRepo(db);
@@ -130,6 +134,24 @@ export function seasonsRouter({ db }) {
       return updated;
     });
     res.json({ season });
+  });
+
+  // Rescores every event of the season and recounts member totals (phase-07 P7.2), for after
+  // a change to the season's points tables or settings.
+  router.post('/seasons/:id/recalc', manageSeason, (req, res) => {
+    parseBody(NoBodySchema, req.body);
+    const season = seasonOf(req);
+    if (!timing) throw new HttpError('internal', 'Timing is not running');
+    const done = /** @type {{ events: number, members: number }} */ (
+      createPointsService({ db }).recalcSeason(season.id, { timing, actor: actorOf(req) })
+    );
+    audit.record({
+      actor: actorOf(req),
+      clubId: season.clubId,
+      action: 'season.recalc',
+      detail: { seasonId: season.id, ...done },
+    });
+    res.json(done);
   });
 
   // A season with events can't be deleted: the events' results depend on its classes.
