@@ -29,3 +29,9 @@ setUnauthorizedHandler(() => {
 
 app.mount('#app');
 connectSocket();
+
+// The service worker (P6.7) keeps the app and the last results opening when the event Wi-Fi
+// drops. Only in a build: in dev it would cache files Vite is still changing.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch(() => {});
+}

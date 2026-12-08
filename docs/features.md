@@ -419,6 +419,7 @@ RM 3 is a rebuild of RM on current technology. It aims to keep every feature abo
 - **Passwords are stored as one-way hashes.** After moving from RM 2.3, users set a new password.
 - **No automatic upgrades.** RM 3 tells you when a new version is out; you install it yourself.
 - **Cloud backup is gone.** Backups are local files (with automatic daily backups), which you can copy anywhere.
+- **Results work as an app and offline.** Phones can install RM from the results page (where the browser offers it). The app and the last results a phone saw still open when the event Wi-Fi drops, and catch up when it's back.
 - **Online results come later.** Posting results online returns with a new live results service. Until then, RM 3 can export a single self-contained HTML results page to email or put on your website.
 - **Themes for outdoor use.** Every screen can switch between themes, including a high-contrast one for phones, tablets and laptops in direct sun. The switch is one tap away on every screen and each device remembers its choice. (RM 2.3 only had a dark/light switch on the timer display.)
 - **Run groups by class.** Each class has its own run group picker, with a shortcut to set a whole PAX class at once and live counts per group (with the counts after moving), instead of click and shift-click. Classes can be left without a group. "Save and move drivers" only moves drivers in classes that have a group; others keep the group they were given by hand (RM 2.3 cleared it).
