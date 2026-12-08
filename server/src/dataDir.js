@@ -22,9 +22,10 @@ import path from 'node:path';
  * @returns {string}
  */
 export function defaultDataDir({ platform, env, home, cwd, packaged, service }) {
-  if (!packaged && !service) return path.resolve(cwd, 'data');
-  // The service installers (P8.3) put the data where the OS keeps a service's state.
+  // Paths follow the target platform, not the machine running the code (the tests cover all three).
   const p = platform === 'win32' ? path.win32 : path.posix;
+  if (!packaged && !service) return p.resolve(cwd, 'data');
+  // The service installers (P8.3) put the data where the OS keeps a service's state.
   if (platform === 'win32') {
     const base = service
       ? env.ProgramData || 'C:\\ProgramData'
