@@ -29,6 +29,8 @@ import { createLoginThrottle } from './auth/throttle.js';
 import { createHub } from './realtime/hub.js';
 import { createTimingService } from './services/timing.js';
 
+// The restore requests themselves: the restore waits for every other request.
+const RESTORE_ROUTE = /^\/backups\/(?:[^/]+\/)?restore$/;
 /** Where `npm run build` puts the web app. */
 export const DEFAULT_WEB_DIST = fileURLToPath(new URL('../../web/dist', import.meta.url));
 
@@ -109,13 +111,20 @@ export function createApp({
   api.use(requireJsonWrites);
   api.use(healthRouter({ version, clock, startedAt, getDbInfo }));
   api.use(lanRouter({ getLanUrls, getMdnsUrl }));
-  // While a restore swaps the database, everything else waits (health still answers).
-  api.use((_req, _res, next) => {
-    if (backups?.restoring) {
+  // While a restore swaps the database, everything else waits (health still answers). Requests
+  // that change data are counted, so a restore waits for those already running instead of
+  // letting them write into the restored database.
+  api.use((req, res, next) => {
+    if (!backups) return next();
+    if (backups.restoring) {
       throw new HttpError('conflict', 'A backup is being restored. Try again in a moment.', {
         status: 503,
       });
     }
+    if (req.method === 'GET' || req.method === 'HEAD' || RESTORE_ROUTE.test(req.path)) {
+      return next();
+    }
+    res.once('close', backups.holdRequest());
     next();
   });
   if (db) {

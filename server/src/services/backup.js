@@ -6,13 +6,17 @@
 // `<dataDir>/backups`: one a day automatically, one before every database upgrade and one before
 // every restore; the automatic ones are kept 14 deep, the ones people make are never removed.
 //
-// Restore checks the file, refuses a database from a newer version, keeps a backup of what is
-// there now, swaps the database in place (every part of the server keeps its connection),
-// upgrades it if it is older, and swaps the uploads. Requests wait out the swap with a 503.
+// Restore checks the file (a strict manifest, every checksum, safe paths, bounded unpacked size),
+// refuses a database from a newer version, keeps a backup of what is there now, unpacks the
+// uploads to the side, waits for changes already under way to finish, swaps the database in
+// place (every part of the server keeps its connection), upgrades it if it is older, and swaps
+// the uploads. If anything fails after the swap, the old database and uploads are put back.
+// New requests get a 503 until it is done.
 
 import { createHash, randomUUID } from 'node:crypto';
 import {
   existsSync,
+  linkSync,
   mkdirSync,
   readdirSync,
   readFileSync,
@@ -23,6 +27,7 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 import { strToU8, unzipSync, zipSync } from 'fflate';
+import * as v from 'valibot';
 import { inspectDatabase, replaceDatabase, snapshotDatabase } from '../db/backup.js';
 import { listMigrations, migrate, schemaVersion } from '../db/migrate.js';
 import { auditRepo } from '../db/repos/audit.js';
@@ -37,6 +42,30 @@ const NAME =
 // Upload paths inside a backup: our own generated names only, never `..` or absolute paths.
 const UPLOAD = /^uploads\/(?:[A-Za-z0-9_-][A-Za-z0-9._-]*\/)*[A-Za-z0-9_-][A-Za-z0-9._-]*$/;
 const FORMAT = 'axtime-backup';
+// Backups are stored zips, so unpacked they are hardly bigger than the file; this bounds what a
+// small, highly compressed file could make the server allocate.
+const EXPANSION_ALLOWED = 2;
+const EXPANSION_SLACK = 16 * 2 ** 20;
+// How long a restore waits for changes already under way before giving up.
+const DRAIN_MS = 30_000;
+const NOT_A_BACKUP = 'This is not an AXti.me backup (.axtbak) file.';
+
+const ManifestSchema = v.object({
+  format: v.literal(FORMAT),
+  formatVersion: v.literal(1),
+  app: v.string(),
+  schemaVersion: v.pipe(v.number(), v.integer(), v.minValue(0)),
+  createdAt: v.string(),
+  kind: v.picklist(['manual', 'daily', 'before-upgrade', 'before-restore']),
+  clubs: v.array(v.object({ shortName: v.string(), name: v.string() })),
+  files: v.record(
+    v.string(),
+    v.object({
+      bytes: v.pipe(v.number(), v.integer(), v.minValue(0)),
+      sha256: v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/)),
+    }),
+  ),
+});
 
 /** @typedef {'manual' | 'daily' | 'before-upgrade' | 'before-restore'} BackupKind */
 
@@ -71,35 +100,75 @@ function sha256(data) {
  * @returns {{ ok: true, manifest: Manifest, files: Record<string, Uint8Array> } | { ok: false, problem: string }}
  */
 export function readBackup(bytes) {
+  /** @type {string | null} */
+  let refused = null;
+  let expanded = 0;
+  const allowed = bytes.length * EXPANSION_ALLOWED + EXPANSION_SLACK;
   /** @type {Record<string, Uint8Array>} */
   let files;
   try {
-    files = unzipSync(bytes);
+    files = unzipSync(bytes, {
+      // Checked from the zip's directory before anything is unpacked.
+      filter: (entry) => {
+        if (refused) return false;
+        if (
+          entry.name !== 'manifest.json' &&
+          entry.name !== 'axtime.db' &&
+          !UPLOAD.test(entry.name)
+        ) {
+          refused = `The backup holds an unexpected file: ${entry.name}`;
+          return false;
+        }
+        expanded += entry.originalSize;
+        if (expanded > allowed) {
+          refused = 'The backup unpacks to far more than its size: it is damaged or not a backup.';
+          return false;
+        }
+        return true;
+      },
+    });
   } catch {
-    return { ok: false, problem: 'This is not an AXti.me backup (.axtbak) file.' };
+    return { ok: false, problem: NOT_A_BACKUP };
   }
-  const manifestBytes = files['manifest.json'];
-  /** @type {Manifest} */
-  let manifest;
+  if (refused) return { ok: false, problem: refused };
+  let raw;
   try {
-    manifest = JSON.parse(Buffer.from(manifestBytes ?? []).toString('utf8'));
+    raw = JSON.parse(Buffer.from(files['manifest.json'] ?? []).toString('utf8'));
   } catch {
-    return { ok: false, problem: 'This is not an AXti.me backup (.axtbak) file.' };
+    return { ok: false, problem: NOT_A_BACKUP };
   }
-  if (manifest?.format !== FORMAT || typeof manifest.files !== 'object' || !manifest.files) {
-    return { ok: false, problem: 'This is not an AXti.me backup (.axtbak) file.' };
-  }
-  if (manifest.formatVersion !== 1) {
+  if (raw?.format !== FORMAT) return { ok: false, problem: NOT_A_BACKUP };
+  if (raw.formatVersion !== 1) {
     return { ok: false, problem: 'This backup was made by a newer version of AXti.me RM.' };
   }
+  const parsed = v.safeParse(ManifestSchema, raw);
+  if (!parsed.success) {
+    return { ok: false, problem: 'The backup is damaged: its manifest is not valid.' };
+  }
+  const manifest = /** @type {Manifest} */ (parsed.output);
   if (!manifest.files['axtime.db']) return { ok: false, problem: 'The backup has no database.' };
-  for (const [name, { sha256: expected }] of Object.entries(manifest.files)) {
+  const names = Object.keys(manifest.files);
+  for (const name of names) {
     if (name !== 'axtime.db' && !UPLOAD.test(name)) {
       return { ok: false, problem: `The backup holds an unexpected file: ${name}` };
     }
+    // `uploads/a` and `uploads/a/b` can't both be files.
+    if (names.some((other) => other.startsWith(`${name}/`))) {
+      return { ok: false, problem: `The backup holds an unexpected file: ${name}` };
+    }
     const data = files[name];
-    if (!data || sha256(data) !== expected) {
+    if (
+      !data ||
+      data.length !== manifest.files[name].bytes ||
+      sha256(data) !== manifest.files[name].sha256
+    ) {
       return { ok: false, problem: `The backup is damaged: ${name} doesn't match its checksum.` };
+    }
+  }
+  // Every file must be listed: nothing unchecked gets installed.
+  for (const name of Object.keys(files)) {
+    if (name !== 'manifest.json' && !manifest.files[name]) {
+      return { ok: false, problem: `The backup holds an unexpected file: ${name}` };
     }
   }
   return { ok: true, manifest, files };
@@ -157,7 +226,10 @@ function filesUnder(dir, prefix = '') {
  * @param {import('../log.js').Logger} deps.log
  * @param {() => number} [deps.clock]
  * @param {string} [deps.migrationsDir] For tests.
- * @param {() => void} [deps.onRestored] Drops what other parts of the server keep in memory.
+ * @param {() => Promise<void> | void} [deps.beforeSwap] Pauses what writes on its own (the timer
+ *   hardware) before the database changes.
+ * @param {(swapped: boolean) => Promise<void> | void} [deps.afterSwap] Resumes it; when
+ *   `swapped`, first drops what other parts of the server keep in memory.
  */
 export function createBackupService({
   db,
@@ -166,11 +238,39 @@ export function createBackupService({
   log,
   clock = Date.now,
   migrationsDir,
-  onRestored = () => {},
+  beforeSwap = () => {},
+  afterSwap = () => {},
 }) {
   const dir = path.join(dataDir, 'backups');
   const uploadsDir = path.join(dataDir, 'uploads');
   let restoring = false;
+  // Requests that change data and are still running: a restore waits for them, so none can
+  // write into the restored database with what it checked in the old one.
+  let busy = 0;
+
+  /**
+   * Counts a request that changes data until the returned function is called.
+   * @returns {() => void}
+   */
+  function holdRequest() {
+    busy++;
+    let done = false;
+    return () => {
+      if (done) return;
+      done = true;
+      busy--;
+    };
+  }
+
+  /** Resolves true once no counted request is running, false after `DRAIN_MS`. */
+  async function drained() {
+    const until = Date.now() + DRAIN_MS;
+    while (busy > 0) {
+      if (Date.now() > until) return false;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    return true;
+  }
 
   /** @returns {BackupInfo[]} Newest first. */
   function list() {
@@ -211,10 +311,7 @@ export function createBackupService({
   function create(kind) {
     mkdirSync(dir, { recursive: true });
     const now = clock();
-    let name = `axtime-${stampOf(now)}-${kind}${BACKUP_EXT}`;
-    for (let n = 2; existsSync(path.join(dir, name)); n++) {
-      name = `axtime-${stampOf(now)}-${n}-${kind}${BACKUP_EXT}`;
-    }
+    let name = '';
     const work = path.join(dir, `.work-${randomUUID()}`);
     mkdirSync(work);
     try {
@@ -246,9 +343,19 @@ export function createBackupService({
       /** @type {import('fflate').Zippable} */
       const zippable = { 'manifest.json': strToU8(JSON.stringify(manifest, null, 2)) };
       for (const [n, data] of Object.entries(files)) zippable[n] = [data, { level: 0 }];
-      const partial = path.join(work, name);
+      const partial = path.join(work, 'backup.partial');
       writeFileSync(partial, zipSync(zippable, { level: 6 }));
-      renameSync(partial, path.join(dir, name));
+      // A hard link fails if the name is taken, unlike a rename: two backups made in the same
+      // second (the CLI and the web page) each get their own name.
+      for (let n = 1; ; n++) {
+        name = `axtime-${stampOf(now)}${n > 1 ? `-${n}` : ''}-${kind}${BACKUP_EXT}`;
+        try {
+          linkSync(partial, path.join(dir, name));
+          break;
+        } catch (err) {
+          if (/** @type {NodeJS.ErrnoException} */ (err).code !== 'EEXIST') throw err;
+        }
+      }
     } finally {
       rmSync(work, { recursive: true, force: true });
     }
@@ -278,7 +385,10 @@ export function createBackupService({
     mkdirSync(dir, { recursive: true });
     const work = path.join(dir, `.work-${randomUUID()}`);
     mkdirSync(work);
+    const staged = `${uploadsDir}.restore-${randomUUID()}`;
     restoring = true;
+    let paused = false;
+    let swapped = false;
     try {
       const incoming = path.join(work, 'incoming.db');
       writeFileSync(incoming, read.files['axtime.db']);
@@ -293,20 +403,52 @@ export function createBackupService({
       if (inspected.schemaVersion > known) {
         return { ok: false, code: 'validation', problem: 'This backup is from a newer version.' };
       }
+      // Unpacked to the side first, so a problem here changes nothing.
+      try {
+        stageUploads(read.files, staged);
+      } catch (err) {
+        return {
+          ok: false,
+          code: 'validation',
+          problem: `The backup's files can't be unpacked: ${/** @type {Error} */ (err).message}`,
+        };
+      }
+      if (!(await drained())) {
+        return {
+          ok: false,
+          code: 'conflict',
+          problem: 'Other changes are still being saved. Try the restore again in a moment.',
+        };
+      }
+      await beforeSwap();
+      paused = true;
       // What is here now, as a backup people can restore, and as a file to undo a failed swap.
       const before = create('before-restore');
       const previous = path.join(work, 'previous.db');
       snapshotDatabase(db, previous);
 
+      const aside = `${uploadsDir}.before-restore-${randomUUID()}`;
+      let movedAside = false;
       await replaceDatabase(db, incoming);
+      swapped = true;
       try {
         migrate(db, { dir: migrationsDir, log });
+        if (existsSync(uploadsDir)) {
+          renameSync(uploadsDir, aside);
+          movedAside = true;
+        }
+        renameSync(staged, uploadsDir);
       } catch (err) {
+        // Put everything back as it was.
         await replaceDatabase(db, previous);
+        swapped = false;
+        if (movedAside) {
+          rmSync(uploadsDir, { recursive: true, force: true });
+          renameSync(aside, uploadsDir);
+        }
         throw err;
       }
-      replaceUploads(read.files);
-      onRestored();
+      if (movedAside) rmSync(aside, { recursive: true, force: true });
       auditRepo(db).record({
         actor,
         action: 'backup.restore',
@@ -320,23 +462,25 @@ export function createBackupService({
       log.info(`Restored ${source} (made ${read.manifest.createdAt} by ${read.manifest.app})`);
       return { ok: true, manifest: read.manifest, before: before.name };
     } finally {
-      restoring = false;
-      rmSync(work, { recursive: true, force: true });
+      try {
+        if (paused) await afterSwap(swapped);
+      } finally {
+        restoring = false;
+        rmSync(work, { recursive: true, force: true });
+        rmSync(staged, { recursive: true, force: true });
+      }
     }
   }
 
-  /** @param {Record<string, Uint8Array>} files */
-  function replaceUploads(files) {
-    const old = `${uploadsDir}.before-restore-${randomUUID()}`;
-    if (existsSync(uploadsDir)) renameSync(uploadsDir, old);
-    mkdirSync(uploadsDir, { recursive: true });
+  /** @param {Record<string, Uint8Array>} files @param {string} into */
+  function stageUploads(files, into) {
+    mkdirSync(into, { recursive: true });
     for (const [name, data] of Object.entries(files)) {
       if (!UPLOAD.test(name)) continue;
-      const file = path.join(uploadsDir, ...name.slice('uploads/'.length).split('/'));
+      const file = path.join(into, ...name.slice('uploads/'.length).split('/'));
       mkdirSync(path.dirname(file), { recursive: true });
       writeFileSync(file, data);
     }
-    rmSync(old, { recursive: true, force: true });
   }
 
   /** Makes the daily backup when the newest one is a day old (or there is none). */
@@ -358,6 +502,7 @@ export function createBackupService({
     create,
     restore,
     dailyIfDue,
+    holdRequest,
     /** True while a restore swaps the data: other requests wait. */
     get restoring() {
       return restoring;

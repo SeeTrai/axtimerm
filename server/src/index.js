@@ -37,6 +37,7 @@ import { BUILD, VERSION } from './version.js';
  * @property {import('socket.io').Server} io
  * @property {number} port The port actually bound (useful when the config asks for 0).
  * @property {string | null} mdnsUrl `http://<mdnsName>.local:<port>` when it is answered (P8.4).
+ * @property {ReturnType<typeof createBackupService>} backups
  * @property {() => Promise<void>} stop Graceful shutdown.
  */
 
@@ -116,11 +117,21 @@ export async function startServer({
     dataDir: config.dataDir,
     version: VERSION,
     log,
-    onRestored: () => {
-      // The restored data replaces what the timing service and every open screen hold: drop
-      // the one and make the others reconnect, which sends them fresh snapshots.
-      timing.forgetAll();
-      realtime?.disconnectSockets(true);
+    // The timer must not feed the database while it is swapped.
+    beforeSwap: () => hardware.stop(),
+    afterSwap: async (swapped) => {
+      if (swapped) {
+        // The restored data replaces what the timing service, the timer and every open screen
+        // hold. Drop the first two; for screens, move every stream's seq on and close the
+        // connections (not a server disconnect, which clients don't recover from): they
+        // reconnect by themselves and get fresh snapshots.
+        timing.forgetAll();
+        hardware.forgetTimer();
+        hub.invalidate();
+        for (const socket of realtime?.sockets.sockets.values() ?? []) socket.conn.close();
+      }
+      // Reads the (restored) hardware settings again.
+      await hardware.start();
     },
   });
   // The daily backup: checked a minute after start and then every hour (P8.5).
@@ -221,6 +232,7 @@ export async function startServer({
     io,
     port: address.port,
     mdnsUrl: currentMdnsUrl(),
+    backups,
     stop,
   };
 }
