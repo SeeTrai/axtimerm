@@ -56,7 +56,8 @@ const sampleDriver = (id, more) => ({
   id,
   carNumber: String(id * 11),
   firstName: ['Avery', 'Blake', 'Casey'][id - 1],
-  lastName: 'Sample',
+  // One long unbroken surname shows the row wrapping it on a phone instead of overflowing.
+  lastName: id === 2 ? 'Samplesonfortheverylongsurnamecheck' : 'Sample',
   className: 'SS',
   paxClass: '',
   isLadies: id === 2,
