@@ -80,6 +80,22 @@ test('live results: class, PAX and overall tabs, live updates, runs, search and 
   await expect(ss.locator('li[data-car]').first()).toHaveAttribute('data-car', '11');
   await expect(lr.getByRole('list', { name: 'STR results' })).toContainText('46.000');
 
+  // Results first on a phone: the top times are one swipeable strip, so the first result shows on
+  // the first screen. On a laptop the top times sit in a column beside the results, and each row
+  // shows every run.
+  const firstRow = ss.locator('li[data-car]').first();
+  if (phone) {
+    const box = await firstRow.boundingBox();
+    const height = lr.viewportSize()?.height ?? 0;
+    expect(box && box.y + box.height <= height).toBe(true);
+  } else {
+    await lr.setViewportSize({ width: 1280, height: 800 });
+    const side = await lr.getByTestId('ttod').boundingBox();
+    const list = await ss.boundingBox();
+    expect(side && list && list.x + list.width <= side.x).toBe(true);
+    await expect(firstRow.locator('.runs-inline')).toBeVisible();
+  }
+
   // PAX and overall order differ.
   await lr.getByRole('tab', { name: 'PAX' }).click();
   await expect(lr).toHaveURL(/tab=pax/);

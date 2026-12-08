@@ -31,6 +31,8 @@ const props = defineProps({
   /** Where a run opens (its detail page with splits and cones by station), or null for no link. */
   /** @type {import('vue').PropType<((run: import('../results.js').ResultRun) => string) | null>} */
   runHref: { type: Function, default: null },
+  /** Show every run's time in the row when the list is wide enough (UI redesign step 8). */
+  inlineRuns: { type: Boolean, default: false },
   /** The driver's season place (P7.3), shown with the runs; '' for none. */
   seasonText: { type: String, default: '' },
 });
@@ -41,7 +43,7 @@ const who = computed(() => `#${props.driver.carNumber} ${props.driver.firstName}
 </script>
 
 <template>
-  <li class="driver-row" :class="{ starred, open }" :data-car="driver.carNumber">
+  <li class="driver-row" :class="{ starred, open, 'with-runs': inlineRuns }" :data-car="driver.carNumber">
     <div class="line">
       <span class="place" :aria-label="place ? `Place ${place}` : 'No place yet'">{{ place || '–' }}</span>
       <span v-if="!canStar" aria-hidden="true" />
@@ -65,6 +67,11 @@ const who = computed(() => `#${props.driver.carNumber} ${props.driver.firstName}
         </span>
         <component :is="open ? ChevronDown : ChevronRight" class="chevron" :size="16" aria-hidden="true" />
       </button>
+      <!-- A glance at every run for sighted readers on a wide list; the opened list below is the
+           accessible one, with links. -->
+      <span v-if="inlineRuns" class="runs-inline" aria-hidden="true">
+        <TimeCell v-for="r in runs" :key="r.id" :run="r" :best="r.id === best" />
+      </span>
       <span class="best">
         <span class="time">{{ bestText(bestMs) }}</span>
         <span class="muted small gap">{{ gapText(gapMs) }}</span>
@@ -97,6 +104,25 @@ const who = computed(() => `#${props.driver.carNumber} ${props.driver.firstName}
   align-items: center;
   gap: var(--space-2);
   min-height: var(--tap-target);
+}
+.runs-inline {
+  display: none;
+}
+/* A wide list (laptop, TV): name, then every run, then the best time. */
+@container (min-width: 44rem) {
+  .with-runs .line {
+    grid-template-columns: var(--space-6) var(--tap-target) minmax(10rem, 16rem) minmax(0, 1fr) auto;
+  }
+  .runs-inline {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-3);
+    font-size: var(--font-size-1);
+    color: var(--color-text-muted);
+  }
+  .runs-inline .best {
+    color: var(--color-text);
+  }
 }
 .place {
   font-weight: bold;
