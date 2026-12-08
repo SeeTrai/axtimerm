@@ -4,6 +4,8 @@
 // event_chrono and event_timerdisplay). Pure functions; the views keep the streams and the
 // ticking clock.
 
+import { classGroupOf } from '../../server/src/domain/scoring/rankings.js';
+
 /**
  * A start on the on-course list, as the `chrono` stream sends it. `at` is the server's clock.
  * @typedef {{ id?: number | null, at: number, stamp: string | null }} CourseStart
@@ -94,21 +96,22 @@ export const withDrivers = (runs, drivers) =>
  * Where a run left its driver in class, for the timer display: "P2 in SS", or empty for a run
  * that doesn't count (a penalty, or no class place yet).
  * @param {{ penalty: string, rankClass?: number }} run
- * @param {string | undefined} className
+ * @param {{ className: string, paxClass: string } | null | undefined} driver
  */
-export function placeText(run, className) {
+export function placeText(run, driver) {
   if (run.penalty || !run.rankClass) return '';
-  return `P${run.rankClass} in ${className ?? 'class'}`;
+  // rankClass is the place within the class group: the PAX class when the class has one.
+  return `P${run.rankClass} in ${driver ? classGroupOf(driver) : 'class'}`;
 }
 
 /**
  * The total time with cones counted in ("47.123"), for a run with cones; empty otherwise (or for
- * a penalty run, which has no total).
- * @param {{ rawMs: number, cones: number, penalty: string }} run
- * @param {number} conePenaltyMs
+ * a penalty run, which has no total). Uses the run's own `totalMs` from the server, which knows
+ * the event's cone penalty even if it changed while the screen was open.
+ * @param {{ totalMs: number, cones: number, penalty: string }} run
  * @param {(ms: number) => string} format
  */
-export function totalText(run, conePenaltyMs, format) {
-  if (run.penalty || run.cones === 0 || run.rawMs <= 0) return '';
-  return format(run.rawMs + run.cones * conePenaltyMs);
+export function totalText(run, format) {
+  if (run.penalty || run.cones === 0 || run.totalMs <= 0) return '';
+  return format(run.totalMs);
 }

@@ -57,7 +57,7 @@ const finishes = computed(() => withDrivers(recentFinishes(runs.value, 10), driv
       <h2>On course now</h2>
       <ol class="cars" data-testid="on-course">
         <li v-for="(car, i) in cars" :key="car.start.id ?? `s${i}`" class="card car">
-          <span class="clock" aria-hidden="true">{{ clockText(runningMs(car.start, now, offset)) }}</span>
+          <span class="clock" role="timer" aria-live="off">{{ clockText(runningMs(car.start, now, offset)) }}</span>
           <span v-if="car.item" class="who">
             <strong>#{{ car.item.driver.carNumber }}</strong> {{ car.item.driver.firstName }} {{ car.item.driver.lastName }}
             <span class="muted small">{{ car.item.driver.className }} · run {{ car.item.driverRunNumber || '–' }}</span>
@@ -78,7 +78,7 @@ const finishes = computed(() => withDrivers(recentFinishes(runs.value, 10), driv
             <li v-for="f in finishes" :key="f.run.id">
               <strong>#{{ f.driver?.carNumber ?? '?' }}</strong> {{ f.driver?.firstName }} {{ f.driver?.lastName }}
               <TimeCell :run="f.run" />
-              <span v-if="placeText(f.run, f.driver?.className)" class="muted small"> · {{ placeText(f.run, f.driver?.className) }}</span>
+              <span v-if="placeText(f.run, f.driver)" class="muted small"> · {{ placeText(f.run, f.driver) }}</span>
               <span v-if="splitsText(f.run.splits, formatMs)" class="muted small"> · splits {{ splitsText(f.run.splits, formatMs) }}</span>
             </li>
           </ol>

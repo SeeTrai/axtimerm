@@ -42,10 +42,9 @@ const drivers = computed(() => new Map(results.value.map((p) => [p.id, p])));
 const cars = computed(() => courseCars(queue.value, starts.value));
 const boxes = computed(() => cars.value.slice(0, BOXES));
 const finishes = computed(() => withDrivers(recentFinishes(runs.value, 20), drivers.value));
-const conePenaltyMs = computed(() => event.value?.conePenaltyMs ?? 2000);
-/** Total time for every clean run; a penalty run has none. @param {{ rawMs: number, cones: number, penalty: string }} run */
+/** Total time for every clean run; a penalty run has none. @param {{ rawMs: number, totalMs: number, cones: number, penalty: string }} run */
 const total = (run) =>
-  totalText(run, conePenaltyMs.value, formatMs) ||
+  totalText(run, formatMs) ||
   (run.penalty || run.rawMs <= 0 ? '' : formatMs(run.rawMs));
 </script>
 
@@ -65,7 +64,7 @@ const total = (run) =>
           <template v-if="boxes[n - 1]">
             <span class="muted small">Car {{ n }} on course</span>
             <strong class="car">#{{ boxes[n - 1].item?.driver.carNumber ?? '?' }}</strong>
-            <span class="clock" aria-hidden="true">{{ clockText(runningMs(boxes[n - 1].start, now, offset)) }}</span>
+            <span class="clock" role="timer" aria-live="off">{{ clockText(runningMs(boxes[n - 1].start, now, offset)) }}</span>
             <span v-if="boxes[n - 1].item" class="small">{{ boxes[n - 1].item?.driver.firstName }} {{ boxes[n - 1].item?.driver.lastName }} · {{ boxes[n - 1].item?.driver.className }}</span>
             <span class="calls">
               {{ boxes[n - 1].item?.cones ?? 0 }} cone{{ boxes[n - 1].item?.cones === 1 ? '' : 's' }}<template v-if="boxes[n - 1].item?.penalty"> · {{ PENALTY_MARKS[boxes[n - 1].item?.penalty ?? ''] }}</template>

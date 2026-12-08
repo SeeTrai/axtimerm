@@ -49,7 +49,7 @@ const who = (d) => `#${d.carNumber} ${d.firstName} ${d.lastName}`;
       <PageHeader title="Event leaderboard" :description="event.name" />
       <p v-if="!event.countsForPoints" class="alert" role="status" data-testid="no-points">This event doesn’t count for season points. The points below show what each place would earn.</p>
 
-      <p v-if="loaded && !tablesSet" class="alert" role="status" data-testid="no-tables">Everyone has 0 points: this season’s points tables are empty. An organizer can fill them in on the season page.</p>
+      <p v-if="loaded && !tablesSet" class="alert" role="status" data-testid="no-tables">Every placed driver has 0 points so far. If that’s not expected, an organizer can check the season’s points tables on the season page.</p>
 
       <div class="tabs" role="tablist" aria-label="Points by">
         <button
