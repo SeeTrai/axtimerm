@@ -40,40 +40,76 @@ function fakeMdns() {
   return mdns;
 }
 
-test('startMdns multicasts answers to mDNS queries and replies directly to plain DNS clients', async () => {
-  const mdns = fakeMdns();
+const wlan = { family: 'IPv4', internal: false, address: '192.168.4.20', netmask: '255.255.255.0' };
+const eth = { family: 'IPv4', internal: false, address: '10.0.0.5', netmask: '255.255.255.0' };
+
+test('startMdns answers from the responder on the asking phone’s network, multicast or direct', async () => {
+  /** @type {Record<string, ReturnType<typeof fakeMdns>>} */
+  const opened = {};
   const log = memoryLogger();
   /** @type {any} */
-  const interfaces = { wlan0: [{ family: 'IPv4', internal: false, ...addresses[0] }] };
-  const stop = await startMdns({
+  const interfaces = { eth0: [eth], wlan0: [wlan] };
+  const responder = await startMdns({
+    name: 'axtime',
+    log,
+    interfaces: () => interfaces,
+    create: async (ip) => {
+      opened[ip] = fakeMdns();
+      return /** @type {any} */ (opened[ip]);
+    },
+  });
+  assert.deepEqual(Object.keys(opened).sort(), ['10.0.0.5', '192.168.4.20']);
+  assert.equal(responder.active(), true);
+  const questions = [{ name: 'axtime.local', type: 'A' }];
+  // Linux hands a multicast query to every socket on the port: both responders hear it, only
+  // the Wi-Fi one (same network as the phone) answers.
+  for (const mdns of Object.values(opened)) {
+    mdns.emit('query', { id: 0, questions }, { address: '192.168.4.101', port: 5353 });
+    mdns.emit('query', { id: 7, questions }, { address: '10.0.0.9', port: 50000 });
+    mdns.emit('query', { id: 8, questions: [{ name: 'other.local', type: 'A' }] }, { port: 5353 });
+  }
+  const wifi = opened['192.168.4.20'];
+  const wired = opened['10.0.0.5'];
+  assert.equal(wifi.sent.length, 1);
+  assert.equal(wifi.sent[0].length, 1);
+  assert.equal(/** @type {any} */ (wifi.sent[0][0]).answers[0].data, '192.168.4.20');
+  assert.equal(wired.sent.length, 1);
+  const [direct, to] = /** @type {[any, any]} */ (wired.sent[0]);
+  assert.equal(direct.id, 7);
+  assert.equal(direct.answers[0].data, '10.0.0.5');
+  assert.deepEqual(direct.questions, questions);
+  assert.deepEqual(to, { address: '10.0.0.9', port: 50000 });
+  responder.stop();
+  assert.ok(wifi.destroyed && wired.destroyed);
+  assert.equal(responder.active(), false);
+});
+
+test('startMdns is inactive when nothing can answer, and drops a responder that fails', async () => {
+  const log = memoryLogger();
+  /** @type {any} */
+  const interfaces = { wlan0: [wlan] };
+  const failing = await startMdns({
+    name: 'axtime',
+    log,
+    interfaces: () => interfaces,
+    create: async () => {
+      throw new Error('EADDRINUSE');
+    },
+  });
+  assert.equal(failing.active(), false);
+  failing.stop();
+  assert.match(log.lines.join('\n'), /use the IP address instead/);
+
+  const mdns = fakeMdns();
+  const working = await startMdns({
     name: 'axtime',
     log,
     interfaces: () => interfaces,
     create: async () => /** @type {any} */ (mdns),
   });
-  const questions = [{ name: 'axtime.local', type: 'A' }];
-  mdns.emit('query', { id: 0, questions }, { address: '192.168.4.101', port: 5353 });
-  mdns.emit('query', { id: 7, questions }, { address: '192.168.4.102', port: 50000 });
-  mdns.emit('query', { id: 8, questions: [{ name: 'other.local', type: 'A' }] }, { port: 5353 });
-  assert.equal(mdns.sent.length, 2);
-  assert.equal(mdns.sent[0].length, 1);
-  const [direct, to] = /** @type {[any, any]} */ (mdns.sent[1]);
-  assert.equal(direct.id, 7);
-  assert.deepEqual(direct.questions, questions);
-  assert.deepEqual(to, { address: '192.168.4.102', port: 50000 });
-  stop();
+  assert.equal(working.active(), true);
+  mdns.emit('error', new Error('network gone'));
+  assert.equal(working.active(), false);
   assert.ok(mdns.destroyed);
-});
-
-test('startMdns logs and carries on when multicast DNS can’t start', async () => {
-  const log = memoryLogger();
-  const stop = await startMdns({
-    name: 'axtime',
-    log,
-    create: async () => {
-      throw new Error('EADDRINUSE');
-    },
-  });
-  stop();
-  assert.match(log.lines.join('\n'), /use the IP address instead/);
+  working.stop();
 });
