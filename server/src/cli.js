@@ -1,0 +1,147 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+// The `axtime` command (phase-08 P8.2). The single executable runs it; from a source checkout
+// it is `node server/src/cli.js <command>`. A small hand-written parser (node:util parseArgs):
+// the commands are few and fixed.
+//
+//   axtime [start]                         run the server (the default)
+//   axtime doctor                          check this machine; paste the output when asking for help
+//   axtime reset-password <user> [--club <short name>]
+//   axtime demo                            add a demo club with a finished event
+//   axtime --version | --help
+//
+// Options for every command: --data-dir <folder> (or AXTIME_DATA_DIR), and --service, which the
+// service installers (P8.3) pass so a service uses the machine-wide data folder.
+
+import os from 'node:os';
+import path from 'node:path';
+import { parseArgs } from 'node:util';
+import { defaultDataDir } from './dataDir.js';
+import { BUILD, VERSION } from './version.js';
+
+export const HELP = `AXti.me RM ${VERSION}: autocross registration, timing and live results.
+
+Usage: axtime [command] [options]
+
+Commands:
+  start                    Run AXti.me (what happens with no command).
+  doctor                   Check this computer and print a report to paste when asking for help.
+  reset-password <user>    Give a user a temporary password (add --club <short name> when
+                           two clubs have a user with that name).
+  demo                     Add a demo club with a finished event, to try things out.
+
+Options:
+  --data-dir <folder>      Where the database, settings, logs and uploads live
+                           (or set AXTIME_DATA_DIR).
+  --version                Print the version.
+  --help                   Print this help.
+
+The port and the network address are set in axtime.config.json in the data folder.`;
+
+/**
+ * @typedef {object} CliIo
+ * @property {Record<string, string | undefined>} env
+ * @property {string} cwd
+ * @property {(text: string) => void} out
+ * @property {(text: string) => void} err
+ */
+
+/**
+ * Runs one command. Resolves to the exit code; `start` resolves once the server is up and leaves
+ * it running.
+ * @param {string[]} argv Arguments after the program name.
+ * @param {CliIo} io
+ * @returns {Promise<number>}
+ */
+export async function runCli(argv, io) {
+  let parsed;
+  try {
+    parsed = parseArgs({
+      args: argv,
+      allowPositionals: true,
+      options: {
+        'data-dir': { type: 'string' },
+        service: { type: 'boolean', default: false },
+        club: { type: 'string' },
+        version: { type: 'boolean', short: 'v', default: false },
+        help: { type: 'boolean', short: 'h', default: false },
+      },
+    });
+  } catch (err) {
+    io.err(`${err instanceof Error ? err.message : String(err)}\n\n${HELP}`);
+    return 2;
+  }
+  const { values, positionals } = parsed;
+  const [command = 'start', ...rest] = positionals;
+
+  if (values.version) {
+    io.out(`${VERSION}${BUILD ? ` (${BUILD.commit})` : ''}`);
+    return 0;
+  }
+  if (values.help || command === 'help') {
+    io.out(HELP);
+    return 0;
+  }
+
+  // One place decides the data folder; everything below reads AXTIME_DATA_DIR from `env`.
+  const dataDir = path.resolve(
+    io.cwd,
+    values['data-dir'] ||
+      io.env.AXTIME_DATA_DIR ||
+      defaultDataDir({
+        platform: process.platform,
+        env: io.env,
+        home: os.homedir(),
+        cwd: io.cwd,
+        packaged: BUILD !== null,
+        service: values.service,
+      }),
+  );
+  const env = { ...io.env, AXTIME_DATA_DIR: dataDir };
+
+  switch (command) {
+    case 'start': {
+      if (rest.length > 0) return usage(io, `start takes no arguments`);
+      const { main } = await import('./index.js');
+      await main({ env, cwd: io.cwd });
+      return Number(process.exitCode ?? 0);
+    }
+    case 'doctor': {
+      const { formatReport, runDoctor } = await import('./cli/doctor.js');
+      const { checks, failed } = await runDoctor({ env, cwd: io.cwd });
+      io.out(formatReport(checks));
+      return failed ? 1 : 0;
+    }
+    case 'reset-password': {
+      if (rest.length !== 1) return usage(io, 'reset-password needs one username');
+      const { resetPassword } = await import('./cli/resetPassword.js');
+      const done = await resetPassword({ dataDir, username: rest[0], clubShort: values.club });
+      (done.ok ? io.out : io.err)(done.message);
+      return done.ok ? 0 : 1;
+    }
+    case 'demo': {
+      const { addDemo } = await import('./cli/demo.js');
+      const done = addDemo(dataDir);
+      (done.ok ? io.out : io.err)(done.message);
+      return done.ok ? 0 : 1;
+    }
+    default:
+      return usage(io, `Unknown command "${command}".`);
+  }
+}
+
+/** @param {CliIo} io @param {string} message */
+function usage(io, message) {
+  io.err(`${message}\n\n${HELP}`);
+  return 2;
+}
+
+if (import.meta.main) {
+  const code = await runCli(process.argv.slice(2), {
+    env: process.env,
+    cwd: process.cwd(),
+    out: (text) => console.log(text),
+    err: (text) => console.error(text),
+  });
+  if (code !== 0) process.exitCode = code;
+}

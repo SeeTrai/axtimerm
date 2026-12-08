@@ -168,11 +168,14 @@ export function lanUrls(host, port, interfaces = networkInterfaces()) {
   return urls;
 }
 
-/** Starts the server for `npm start` and the single executable, reporting startup problems. */
-export async function main() {
+/**
+ * Starts the server for `npm start` and `axtime start`, reporting startup problems.
+ * @param {{ env?: Record<string, string | undefined>, cwd?: string }} [options]
+ */
+export async function main({ env = process.env, cwd = process.cwd() } = {}) {
   let running;
   try {
-    running = await startServer();
+    running = await startServer({ env, cwd });
   } catch (err) {
     if (err instanceof ConfigError) {
       console.error(`Configuration problem: ${err.message}`);
