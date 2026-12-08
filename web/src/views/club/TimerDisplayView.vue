@@ -39,7 +39,6 @@ const drivers = computed(() => new Map(results.value.map((p) => [p.id, p])));
 const last = computed(() => withDrivers(recentFinishes(runs.value, 1), drivers.value)[0] ?? null);
 const cars = computed(() => courseCars(queue.value, starts.value));
 const next = computed(() => atStartLine(queue.value, starts.value.length, 3));
-const conePenaltyMs = computed(() => event.value?.conePenaltyMs ?? 2000);
 
 /** @type {import('vue').Ref<HTMLElement | null>} */
 const screen = ref(null);
@@ -69,8 +68,8 @@ function fullScreen() {
           </p>
           <p class="time">{{ runTimeText(last.run) }}</p>
           <p class="facts">
-            <span v-if="totalText(last.run, conePenaltyMs, formatMs)">Total {{ totalText(last.run, conePenaltyMs, formatMs) }}</span>
-            <span v-if="placeText(last.run, last.driver?.className)">{{ placeText(last.run, last.driver?.className) }}</span>
+            <span v-if="totalText(last.run, formatMs)">Total {{ totalText(last.run, formatMs) }}</span>
+            <span v-if="placeText(last.run, last.driver)">{{ placeText(last.run, last.driver) }}</span>
           </p>
         </template>
         <p v-else class="time muted">—</p>
@@ -82,7 +81,7 @@ function fullScreen() {
           <ol class="rows" data-testid="timer-on-course">
             <li v-for="(car, i) in cars.slice(0, 3)" :key="car.start.id ?? `s${i}`">
               <strong>#{{ car.item?.driver.carNumber ?? '?' }}</strong>
-              <span class="clock" aria-hidden="true">{{ clockText(runningMs(car.start, now, offset)) }}</span>
+              <span class="clock" role="timer" aria-live="off">{{ clockText(runningMs(car.start, now, offset)) }}</span>
             </li>
           </ol>
           <p v-if="cars.length === 0" class="muted">Nobody</p>
