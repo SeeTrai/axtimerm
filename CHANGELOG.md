@@ -3,6 +3,9 @@
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+### Security
+- `ws` pinned to 8.23.1 or later through an npm override (GHSA-37g9-w4hg-h9qr, memory exhaustion from unbounded pong replies). `engine.io-client` 6.6.8, the latest, still asks for `ws` ~8.21; only the server's tests use it (the browser uses its own WebSocket), and the server already had 8.23.1. Remove the override once `engine.io-client` moves on.
+
 ### Changed
 - Faster finishes and cone calls: the timing service keeps the live event in memory (checked against a new per-event data counter, migration 007) and rescores only the drivers a change touched before placing everyone again, checked against a full rescore by randomized tests. One finish with 300 drivers and 3,000 runs went from 31.7 ms to about 3 ms on a 2.1 GHz Xeon (a Pi 4 measured 95 ms before). `scripts/bench-scoring.js` now also times the per-finish rescore.
 - The database now flushes every commit to disk (`synchronous = FULL` instead of `NORMAL`), so a power cut can't lose the last finishes or cone calls. A new test kills the server mid-event and checks nothing acknowledged was lost.
@@ -11,6 +14,9 @@ All notable changes to this project are documented here. The format follows [Kee
 - End-to-end tests also run from the repository root (`npx playwright test event-day`), as editor test runners such as Cursor's do: a root `playwright.config.js` re-exports `web/playwright.config.js`, whose paths are now absolute.
 
 ### Added
+- Timing hardware connection (P5.4): the server opens the configured serial port, feeds timer data into the live event, reconnects after an unplug, records raw bytes (rotating, in the data folder) and can replay a capture file; `scripts/capture-serial.js` records a timer for test fixtures. New dependency: `serialport` 13.
+- Timer state machine (P5.3): `server/src/hardware/timer.js` pairs starts, splits and finishes (several cars on course, clock wraparound, reset start and reset finish, TLink duplicate and after-error starts, battery levels) and reports warnings with rm's wording where crews know it.
+- Timer framing and parsers (P5.2): `server/src/hardware/framing.js` and `parsers/` turn serial bytes from JaCircuits Chrono, JaCircuits Normal and TLink Direct into device messages, whatever the read sizes; `capture.js` reads `.axtcap` capture files.
 - Derived timer fixtures (P5.1): `scripts/derive-hardware-fixtures.js` turns the scenarios in `server/test/fixtures/hardware/scenarios.js` into `.axtcap` byte streams and expected results for JaCircuits Chrono, JaCircuits Normal and TLink Direct, built from rm's device formats and marked as derived, not captured. The master plan has a new "to do on real hardware" list (Pi 5 benchmarks, real timer captures).
 - `docs/features.md`: user-facing list of every RM feature, organized by event-day role and screen, with what changes in RM 3; `conversion/feature-parity.md`: the same features mapped to RM 3 chunks with status and open gaps.
 - Rebuild plan for RM 3 in `/conversion`: master plan, conventions, data model, findings from rm 2.3.7, feature inventory, and detailed plans for Phases 0–11.
