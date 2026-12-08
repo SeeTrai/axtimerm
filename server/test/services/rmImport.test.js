@@ -4,7 +4,27 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { strToU8, zipSync } from 'fflate';
-import { readRmBackupFrom, rmBackupFilesFromZip } from '../../src/services/rmImport.js';
+import { clubsRepo } from '../../src/db/repos/clubs.js';
+import { eventsRepo } from '../../src/db/repos/events.js';
+import { memberCarsRepo } from '../../src/db/repos/memberCars.js';
+import { membersRepo } from '../../src/db/repos/members.js';
+import { participantsRepo } from '../../src/db/repos/participants.js';
+import { pointsTablesRepo } from '../../src/db/repos/pointsTables.js';
+import { runGroupsRepo } from '../../src/db/repos/runGroups.js';
+import { runsRepo } from '../../src/db/repos/runs.js';
+import { seasonClassesRepo } from '../../src/db/repos/seasonClasses.js';
+import { seasonsRepo } from '../../src/db/repos/seasons.js';
+import { usersRepo } from '../../src/db/repos/users.js';
+import { readRmBackup } from '../../src/domain/importers/rm/read.js';
+import { createHub } from '../../src/realtime/hub.js';
+import {
+  importRmModel,
+  readRmBackupFrom,
+  rescoreImport,
+  rmBackupFilesFromZip,
+} from '../../src/services/rmImport.js';
+import { createTimingService } from '../../src/services/timing.js';
+import { testDb } from '../helpers/db.js';
 import { aSmallRmBackup, rmBackupFiles, rmBackupZip } from '../helpers/rmBackup.js';
 import { tempDir } from '../helpers/tmp.js';
 
@@ -64,4 +84,256 @@ test('refuses a zip that is not a backup, holds two backups, or unpacks too far'
   const refused = rmBackupFilesFromZip(bomb);
   assert.equal(refused.ok, false);
   assert.match('problem' in refused ? refused.problem : '', /far more than its size/);
+});
+
+// --- P9.2: writing the backup into the database ---
+
+/** @param {ReturnType<typeof aSmallRmBackup>} b */
+function modelOf(b) {
+  const read = readRmBackup(rmBackupFiles(b.docs));
+  assert.ok(read.ok);
+  return read.model;
+}
+
+/** @param {import('node:test').TestContext} t */
+function setup(t) {
+  const db = testDb(t);
+  const timing = createTimingService({ db, hub: createHub({ clock: () => 0 }), clock: () => 0 });
+  return { db, timing };
+}
+
+/** @param {import('../../src/db/sqlite.js').Db} db @param {string} sql @param {...any} args */
+const rows = (db, sql, ...args) =>
+  db
+    .prepare(sql)
+    .all(...args)
+    .map((r) => ({ ...r }));
+/** @param {import('../../src/db/sqlite.js').Db} db @param {string} table */
+const countOf = (db, table) => Number(db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get()?.n);
+
+test('imports a club with its users, members, season, event, entries, runs and times', (t) => {
+  const { db, timing } = setup(t);
+  const b = aSmallRmBackup();
+  const result = importRmModel(db, modelOf(b), { actor: 'owner' });
+  rescoreImport({ db, timing }, result);
+
+  assert.equal(result.clubs.length, 1);
+  const [club] = result.clubs;
+  assert.equal(club.created, true);
+  assert.deepEqual(club.counts, {
+    clubs: { created: 1, updated: 0 },
+    users: { created: 1, updated: 0 },
+    members: { created: 3, updated: 0 },
+    seasons: { created: 1, updated: 0 },
+    events: { created: 1, updated: 0 },
+    participants: { created: 3, updated: 0 },
+    runs: { created: 4, updated: 0 },
+    times: { created: 1, updated: 0 },
+  });
+
+  const clubRow = clubsRepo(db).getById(club.clubId);
+  assert.deepEqual([clubRow?.name, clubRow?.shortName], ['Sample Valley Autocross', 'sva']);
+
+  const [user] = usersRepo(db).listForClub(club.clubId);
+  assert.equal(user.role, 'club_admin');
+  assert.equal(usersRepo(db).getPasswordHash(user.id), null);
+  assert.equal(user.mustChangePassword, true);
+
+  const [season] = seasonsRepo(db).listByClub(club.clubId);
+  assert.equal(season.year, 2015);
+  assert.equal(season.conePenaltyMs, 2000);
+  const classes = seasonClassesRepo(db).list(season.id);
+  assert.deepEqual(
+    classes.map((c) => [c.name, c.paxIndexE4, c.isLadies, c.isFun, c.includeInPoints]),
+    [
+      ['SS', 8570, false, false, true],
+      ['SSL', 8570, true, false, true],
+      ['STR', 8380, false, false, true],
+      ['FUN', 10000, false, true, false],
+    ],
+  );
+  assert.deepEqual(pointsTablesRepo(db).get(season.id).class, [10, 9, 8, 7, 6]);
+
+  const member = membersRepo(db).listAll(club.clubId)[0];
+  assert.equal(member.email, 'driver1@example.test');
+  assert.equal(memberCarsRepo(db).list(member.id)[0].make, 'Mazda');
+
+  const [event] = eventsRepo(db).listByClub(club.clubId);
+  assert.equal(event.date, '2015-07-01');
+  assert.equal(event.conePenaltyMs, 2000);
+  assert.equal(event.isLive, false);
+  assert.deepEqual(
+    runGroupsRepo(db)
+      .list(event.id)
+      .map((g) => [g.name, g.color]),
+    [
+      ['Red', '#d32f2f'],
+      ['Blue', '#1976d2'],
+    ],
+  );
+
+  // Rescored: best times, totals and the driver's own run numbers come from RM 3's engine.
+  const results = participantsRepo(db).resultsByEvent(event.id);
+  const byName = new Map(
+    participantsRepo(db)
+      .listByEvent(event.id)
+      .map((p) => [`${p.firstName} ${p.lastName}`, results.get(p.id)]),
+  );
+  assert.equal(byName.get('Driver Number1')?.bestMs, 48900);
+  assert.equal(byName.get('Driver Number2')?.bestMs, 51250); // 49.25 s + 1 cone at 2 s
+  assert.equal(byName.get('Driver Number2')?.bestPaxMs, Math.floor((51250 * 8380) / 10000));
+  assert.equal(byName.get('Second Number3')?.bestMs, 0); // only a DNF
+  const runs = runsRepo(db).listByEvent(event.id);
+  assert.deepEqual(
+    runs.map((r) => [r.runNumber, r.driverRunNumber, r.rawMs, r.cones, r.penalty]),
+    [
+      [1, 1, 50500, 0, ''],
+      [2, 1, 49250, 1, ''],
+      [3, 1, 52000, 0, 'dnf'],
+      [4, 2, 48900, 0, ''],
+    ],
+  );
+  const times = rows(db, 'SELECT source, kind, raw_ms, run_id FROM timer_events');
+  assert.deepEqual(times, [
+    { source: 'import', kind: 'finish', raw_ms: 50500, run_id: runs[0].id },
+  ]);
+  assert.equal(rows(db, "SELECT action FROM audit_log WHERE action = 'rm.import'").length, 1);
+});
+
+test('importing the same backup again updates rows instead of adding copies', (t) => {
+  const { db, timing } = setup(t);
+  const b = aSmallRmBackup();
+  rescoreImport({ db, timing }, importRmModel(db, modelOf(b)));
+  const before = [
+    'clubs',
+    'users',
+    'members',
+    'seasons',
+    'events',
+    'participants',
+    'runs',
+    'timer_events',
+  ].map((table) => countOf(db, table));
+
+  // The newer backup: a renamed driver, one more run, one entry gone.
+  b.docs.participants[0].driver.lastName = 'Renamed';
+  b.run(b.docs.participants[1], { rawTime: 47.5 });
+  const gone = b.docs.participants.pop();
+  b.docs.runs = b.docs.runs.filter((r) => r.participantId !== gone?._id);
+  const again = importRmModel(db, modelOf(b));
+  rescoreImport({ db, timing }, again);
+
+  const [club] = again.clubs;
+  assert.equal(club.created, false);
+  assert.equal(club.counts.members.updated, 3);
+  assert.equal(club.counts.participants.updated, 2);
+  const after = [
+    'clubs',
+    'users',
+    'members',
+    'seasons',
+    'events',
+    'participants',
+    'runs',
+    'timer_events',
+  ].map((table) => countOf(db, table));
+  assert.deepEqual(after, [before[0], before[1], before[2], before[3], before[4], 2, 4, 1]);
+  const [event] = eventsRepo(db).listByClub(club.clubId);
+  assert.ok(
+    participantsRepo(db)
+      .listByEvent(event.id)
+      .some((p) => p.lastName === 'Renamed'),
+  );
+});
+
+test('imports into a club made by the setup wizard and keeps its name and URL', (t) => {
+  const { db } = setup(t);
+  const own = clubsRepo(db).create({ name: 'My Club', shortName: 'mine' });
+  const b = aSmallRmBackup();
+  const result = importRmModel(db, modelOf(b), { targets: { [b.docs.clubs[0]._id]: own.id } });
+  assert.equal(result.clubs[0].clubId, own.id);
+  assert.equal(result.clubs[0].created, false);
+  assert.equal(clubsRepo(db).getById(own.id)?.shortName, 'mine');
+  assert.equal(countOf(db, 'clubs'), 1);
+  // A second import finds the club by its rm id, whatever the targets say.
+  assert.equal(importRmModel(db, modelOf(b)).clubs[0].clubId, own.id);
+});
+
+test('a new club whose short name is taken gets a numbered one', (t) => {
+  const { db } = setup(t);
+  clubsRepo(db).create({ name: 'Someone Else', shortName: 'sva' });
+  const result = importRmModel(db, modelOf(aSmallRmBackup()));
+  assert.equal(clubsRepo(db).getById(result.clubs[0].clubId)?.shortName, 'sva-2');
+});
+
+test('a season already used in RM 3 keeps its settings; only missing classes are added', (t) => {
+  const { db } = setup(t);
+  const own = clubsRepo(db).create({ name: 'My Club', shortName: 'mine' });
+  const season = seasonsRepo(db).create({ clubId: own.id, year: 2015, conePenaltyMs: 1000 });
+  seasonClassesRepo(db).replaceAll(season.id, [
+    {
+      name: 'SS',
+      paxClass: '',
+      paxIndexE4: 8200,
+      category: '',
+      description: '',
+      isLadies: false,
+      isStock: false,
+      isFun: false,
+      includeInPoints: true,
+    },
+  ]);
+  eventsRepo(db).create({
+    clubId: own.id,
+    seasonId: season.id,
+    name: 'Own',
+    date: '2015-12-01',
+    conePenaltyMs: 1000,
+  });
+  const b = aSmallRmBackup();
+  const result = importRmModel(db, modelOf(b), { targets: { [b.docs.clubs[0]._id]: own.id } });
+  assert.equal(seasonsRepo(db).getById(season.id)?.conePenaltyMs, 1000);
+  const classes = seasonClassesRepo(db).list(season.id);
+  assert.deepEqual(
+    classes.map((c) => [c.name, c.paxIndexE4]),
+    [
+      ['SS', 8200],
+      ['SSL', 8570],
+      ['STR', 8380],
+      ['FUN', 10000],
+    ],
+  );
+  assert.equal(result.warnings.find((w) => w.code === 'season_kept')?.count, 1);
+});
+
+test('a year with events but no season settings gets a season with the classes driven', (t) => {
+  const { db } = setup(t);
+  const b = aSmallRmBackup();
+  b.docs.seasons = [];
+  const result = importRmModel(db, modelOf(b));
+  const [season] = seasonsRepo(db).listByClub(result.clubs[0].clubId);
+  assert.equal(season.year, 2015);
+  assert.deepEqual(
+    seasonClassesRepo(db)
+      .list(season.id)
+      .map((c) => c.name),
+    ['SS', 'SSL', 'STR'],
+  );
+});
+
+test('a failure rolls back the whole club', (t) => {
+  const { db } = setup(t);
+  const model = modelOf(aSmallRmBackup());
+  // A run pointing at a driver the import doesn't know: the insert fails late, after the club,
+  // members, season, event and entries were written.
+  model.runs.push({
+    ...model.runs[0],
+    id: 'f'.repeat(24),
+    participantId: 'missing',
+    runNumber: 99,
+  });
+  assert.throws(() => importRmModel(db, model));
+  for (const table of ['clubs', 'users', 'members', 'seasons', 'events', 'participants', 'runs']) {
+    assert.equal(countOf(db, table), 0, table);
+  }
 });

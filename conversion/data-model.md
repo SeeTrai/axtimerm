@@ -342,7 +342,7 @@ CREATE TABLE run_cone_hits (
 CREATE TABLE timer_events (           -- every time received, matched or not (rm: 'times')
   id          INTEGER PRIMARY KEY,
   event_id    INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
-  source      TEXT NOT NULL,          -- 'hardware' | 'manual' | 'replay'
+  source      TEXT NOT NULL,          -- 'hardware' | 'manual' | 'replay' (also 'keeper', and 'import' for times from an RM 2.x backup, P9.2)
   kind        TEXT NOT NULL,          -- 'start' | 'finish' | 'split' | 'time' | 'reset_start' | 'reset_finish'
   raw_ms      INTEGER,
   stamp       TEXT,                   -- device clock stamp

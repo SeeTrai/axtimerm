@@ -60,6 +60,15 @@ Findings from one club's backup (rm 2.3.6, dbVersion 1.0.2, 2014–2015, 681 mem
 `map.js` (pure functions per entity, following the table above) and `apply.js` (one transaction per club; idempotent via `legacy_id`).
 **Tests:** each mapper; unit conversions; re-import updates rather than duplicates; a failure rolls back the whole club.
 
+**Built (P9.2):** `server/src/domain/importers/rm/map.js` (pure mappers) and `importRmModel` / `rescoreImport` in `server/src/services/rmImport.js`; the only new SQL is `server/src/db/repos/legacy.js` (`legacy_id` lookups, clearing an event's imported runs and times). No migration: `timer_events` has no `legacy_id`, so an event's imported times (source `import`) are deleted and written again on each import. Choices made:
+- **Target club:** each rm club goes into a new club (short name made a URL slug, numbered if taken) or into a club chosen by the caller, such as the one the setup wizard made; that club keeps its name and URL. Once imported, a club is always found again by its rm id.
+- **Seasons:** a year that has events but no season settings gets a season with default settings and the classes its drivers ran in. A season the club already uses in RM 3 (it has events that weren't imported) keeps its settings; only missing classes are added. rm's `multiheatsumbest`/`sumallruns` time calculations don't exist in RM 3's engine yet, so those seasons score on best time, with a warning. Tie rule `rm`.
+- **Classes:** FUN is decided by name (`/fun/i`, as the golden fixtures do); rm's `include: false` means not in points.
+- **Users** get no password and must set one (an owner resets it with `axtime reset-password`); unknown roles and usernames already taken in the club are skipped with a warning.
+- **Runs:** the import owns an imported event's runs and writes them again each time, unless runs were added in RM 3 since (then that event's runs are left alone, with a warning). Rerun wins over DNF over off course. Cones come from the station hits unless rm's count disagrees, then one hit at station 0 with the count rm scored. Derived fields start at 0 and `rescoreImport` recalculates every event of the seasons touched (`points.recalcSeason`), then standings and member totals.
+- **Open question 3:** raw timer times are imported (source `import`, kind `finish`, linked to their run); audit history is not (rm backups have no audit file).
+- Speed: a synthetic backup the size of the real one (680 members, 32 events, 17,920 runs) reads in 0.25 s, imports in 0.3 s and rescores in 0.5 s on a 2.1 GHz Xeon.
+
 ### P9.3 — Rescore and diff report
 After import, rescore every event with Phase 4A and recompute season standings with Phase 7, then compare with the values stored in the backup (participant `bestTime`, `rankClass`, `rankPax`, points, and event leaderboards).
 Report per event: drivers whose results changed, the field, old vs new, and the reason when known (rounding fix, tie rule, cone-basic bug). Saved as HTML and CSV in the data dir and shown in the UI.

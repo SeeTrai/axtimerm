@@ -6,7 +6,33 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { unzipSync } from 'fflate';
+import { auditRepo } from '../db/repos/audit.js';
+import { clubsRepo } from '../db/repos/clubs.js';
+import { eventsRepo } from '../db/repos/events.js';
+import { legacyRepo } from '../db/repos/legacy.js';
+import { membersRepo } from '../db/repos/members.js';
+import { participantsRepo } from '../db/repos/participants.js';
+import { pointsTablesRepo } from '../db/repos/pointsTables.js';
+import { DEFAULT_RUN_GROUPS, runGroupsRepo } from '../db/repos/runGroups.js';
+import { runsRepo } from '../db/repos/runs.js';
+import { seasonClassesRepo } from '../db/repos/seasonClasses.js';
+import { seasonsRepo } from '../db/repos/seasons.js';
+import { timerEventsRepo } from '../db/repos/timerEvents.js';
+import { usersRepo } from '../db/repos/users.js';
+import {
+  mapClub,
+  mapEvent,
+  mapMember,
+  mapParticipant,
+  mapRun,
+  mapRunGroups,
+  mapSeason,
+  mapUser,
+  seasonFromEvents,
+  toMs,
+} from '../domain/importers/rm/map.js';
 import { RM_BACKUP_FILES, readRmBackup } from '../domain/importers/rm/read.js';
+import { createPointsService } from './points.js';
 
 /** A zip may unpack to this many times its size (JSON compresses about 10:1) plus slack. */
 const EXPANSION_ALLOWED = 40;
@@ -104,4 +130,381 @@ export function readRmBackupFrom(source) {
     : rmBackupFilesFromZip(readFileSync(source));
   if ('problem' in loaded) return { ok: false, problem: loaded.problem };
   return readRmBackup(loaded.files);
+}
+
+/**
+ * Where each rm club goes: `'new'` (or left out) creates a club, or links one already created
+ * in RM 3 at the first import; a number imports into that existing club (for example the club
+ * made by the setup wizard). A club imported before is always found again by its rm id.
+ * @typedef {Record<string, number | 'new'>} ClubTargets
+ */
+
+/**
+ * @typedef {object} ImportedClub
+ * @property {string} rmId
+ * @property {number} clubId
+ * @property {string} name
+ * @property {boolean} created
+ * @property {number[]} seasonIds Seasons the import wrote, to rescore afterwards.
+ * @property {number[]} eventIds
+ * @property {Record<string, { created: number, updated: number }>} counts
+ */
+
+/**
+ * @typedef {object} ImportResult
+ * @property {ImportedClub[]} clubs
+ * @property {import('../domain/importers/rm/read.js').RmWarning[]} warnings
+ */
+
+/**
+ * Writes an rm backup's model into the database (P9.2): one transaction per club, so a failure
+ * rolls back that whole club. Importing the same backup again finds every row by its rm id
+ * (`legacy_id`) and updates it. Cached results are left at zero: call `rescoreImport` after.
+ * @param {import('../db/sqlite.js').Db} db
+ * @param {import('../domain/importers/rm/read.js').RmModel} model
+ * @param {{ targets?: ClubTargets, only?: string[] | null, actor?: string | null }} [options]
+ *   `only` limits the import to these rm club ids.
+ * @returns {ImportResult}
+ */
+export function importRmModel(db, model, { targets = {}, only = null, actor = null } = {}) {
+  /** @type {Map<string, import('../domain/importers/rm/read.js').RmWarning>} */
+  const warnings = new Map();
+  /** @param {string} code @param {string} message @param {string} [example] */
+  const warn = (code, message, example) => {
+    let w = warnings.get(code);
+    if (!w) {
+      w = { code, message, count: 0, examples: [] };
+      warnings.set(code, w);
+    }
+    w.count += 1;
+    if (example !== undefined && w.examples.length < 5) w.examples.push(example);
+  };
+
+  /** @type {ImportedClub[]} */
+  const clubs = [];
+  for (const rmClub of model.clubs) {
+    if (only && !only.includes(rmClub.id)) continue;
+    clubs.push(
+      db.transaction(() => importClub(db, model, rmClub, targets[rmClub.id], warn, actor)),
+    );
+  }
+  return { clubs, warnings: [...warnings.values()] };
+}
+
+/**
+ * @param {import('../db/sqlite.js').Db} db
+ * @param {import('../domain/importers/rm/read.js').RmModel} model
+ * @param {import('../domain/importers/rm/read.js').RmClub} rmClub
+ * @param {number | 'new' | undefined} target
+ * @param {(code: string, message: string, example?: string) => void} warn
+ * @param {string | null} actor
+ * @returns {ImportedClub}
+ */
+function importClub(db, model, rmClub, target, warn, actor) {
+  const legacy = legacyRepo(db);
+  const clubs = clubsRepo(db);
+  /** @type {Record<string, { created: number, updated: number }>} */
+  const counts = {};
+  /** @param {string} kind @param {boolean} created */
+  const count = (kind, created) => {
+    counts[kind] ??= { created: 0, updated: 0 };
+    counts[kind][created ? 'created' : 'updated'] += 1;
+  };
+
+  // The club: found by rm id, else the chosen club, else a new one.
+  const mapped = mapClub(rmClub);
+  let clubId = legacy.idMap('clubs').get(rmClub.id);
+  let created = false;
+  if (clubId === undefined && typeof target === 'number') {
+    if (!clubs.getById(target)) throw new TypeError(`No club ${target} to import into`);
+    clubId = target;
+  }
+  if (clubId === undefined) {
+    let shortName = mapped.shortName;
+    for (let n = 2; clubs.getByShortName(shortName); n++) {
+      shortName = `${mapped.shortName.slice(0, 17)}-${n}`;
+    }
+    clubId = clubs.create({ ...mapped, shortName }).id;
+    created = true;
+  } else {
+    // An existing club keeps its name and URL; only the rule rm stored is brought over.
+    clubs.update(clubId, { uniqueNumberPerClass: mapped.uniqueNumberPerClass });
+  }
+  legacy.setLegacyId('clubs', clubId, rmClub.id);
+  count('clubs', created);
+
+  // Users: no password (rm's were reversibly encrypted); each sets one at first login.
+  const users = usersRepo(db);
+  const userIds = legacy.idMap('users', clubId);
+  for (const u of model.users.filter((x) => x.clubId === rmClub.id)) {
+    const row = mapUser(u);
+    if (!row) {
+      warn('user_role', 'Users with a role RM 3 does not have were not imported.', u.username);
+      continue;
+    }
+    const known = userIds.get(u.id);
+    if (known !== undefined) {
+      users.update(known, { role: row.role, displayName: row.displayName, email: row.email });
+      count('users', false);
+      continue;
+    }
+    if (users.findByUsername(clubId, row.username)) {
+      warn(
+        'user_exists',
+        'Users whose username is already taken in this club were not imported.',
+        u.username,
+      );
+      continue;
+    }
+    const user = users.create({ clubId, ...row, passwordHash: null, mustChangePassword: true });
+    legacy.setLegacyId('users', user.id, u.id);
+    count('users', true);
+  }
+
+  // Members.
+  const members = membersRepo(db);
+  const memberIds = legacy.idMap('members', clubId);
+  for (const m of model.members.filter((x) => x.clubId === rmClub.id)) {
+    const fields = mapMember(m);
+    const known = memberIds.get(m.id);
+    if (known !== undefined && members.update(known, fields)) {
+      count('members', false);
+      continue;
+    }
+    const id = members.create({ clubId, ...fields }).id;
+    legacy.setLegacyId('members', id, m.id);
+    memberIds.set(m.id, id);
+    count('members', true);
+  }
+
+  // Seasons: rm's own, plus one for each year that has events but no settings.
+  const seasons = seasonsRepo(db);
+  const seasonClasses = seasonClassesRepo(db);
+  const pointsTables = pointsTablesRepo(db);
+  const events = eventsRepo(db);
+  const clubEvents = model.events.filter((e) => e.clubId === rmClub.id);
+  /** @type {Map<number, number>} year → season id */
+  const seasonByYear = new Map();
+  const years = new Set([
+    ...model.seasons.filter((s) => s.clubId === rmClub.id).map((s) => s.year),
+    ...clubEvents.map((e) => e.season),
+  ]);
+  const seasonIds = legacy.idMap('seasons', clubId);
+  for (const year of [...years].sort()) {
+    const rmSeason = model.seasons.find((s) => s.clubId === rmClub.id && s.year === year);
+    const eventsOfYear = clubEvents.filter((e) => e.season === year);
+    const plan = rmSeason
+      ? mapSeason(rmSeason)
+      : seasonFromEvents(
+          year,
+          model.participants
+            .filter((p) => eventsOfYear.some((e) => e.id === p.eventId))
+            .map((p) => p.axClass),
+          eventsOfYear[0]?.conePenalty ?? 1,
+        );
+    if (plan.unsupportedTimeCalc) {
+      warn(
+        'time_calc',
+        "Seasons that added up several runs per driver (rm's sum methods) are scored on best time; RM 3 doesn't have those methods yet.",
+        String(year),
+      );
+    }
+    let seasonId = rmSeason ? seasonIds.get(rmSeason.id) : undefined;
+    let seasonCreated = false;
+    if (seasonId === undefined) {
+      const existing = seasons.getByYear(clubId, year);
+      if (existing) {
+        seasonId = existing.id;
+        const imported = new Set(legacy.idMap('events', clubId).values());
+        const ownEvents = events
+          .listByClub(clubId, { seasonId })
+          .filter((e) => !imported.has(e.id));
+        if (ownEvents.length > 0) {
+          // A season the club already runs in RM 3: keep its settings, add rm's missing classes.
+          warn(
+            'season_kept',
+            'Seasons that already had events in RM 3 kept their settings; only missing classes were added.',
+            String(year),
+          );
+          const current = seasonClasses.list(seasonId);
+          const names = new Set(current.map((c) => c.name.toUpperCase()));
+          const added = plan.classes.filter((c) => !names.has(c.name.toUpperCase()));
+          if (added.length > 0) seasonClasses.replaceAll(seasonId, [...current, ...added]);
+          seasonByYear.set(year, seasonId);
+          if (rmSeason) legacy.setLegacyId('seasons', seasonId, rmSeason.id);
+          count('seasons', false);
+          continue;
+        }
+      } else {
+        seasonId = seasons.create({ clubId, year, ...plan.settings }).id;
+        seasonCreated = true;
+      }
+    }
+    seasons.update(seasonId, plan.settings);
+    seasonClasses.replaceAll(seasonId, plan.classes);
+    if (plan.points.class.length > 0 || plan.points.pax.length > 0) {
+      pointsTables.replace(seasonId, plan.points);
+    }
+    if (rmSeason) legacy.setLegacyId('seasons', seasonId, rmSeason.id);
+    seasonByYear.set(year, seasonId);
+    count('seasons', seasonCreated);
+  }
+
+  // Events, their run groups, entries, runs and timer times.
+  const participants = participantsRepo(db);
+  const runGroups = runGroupsRepo(db);
+  const runs = runsRepo(db);
+  const timerEvents = timerEventsRepo(db);
+  const eventIds = legacy.idMap('events', clubId);
+  const partsByEvent = groupBy(model.participants, (p) => p.eventId);
+  const runsByEvent = groupBy(model.runs, (r) => r.eventId);
+  const timesByEvent = groupBy(model.times, (t) => t.eventId);
+  /** @type {number[]} */
+  const importedEvents = [];
+  for (const e of clubEvents) {
+    const seasonId = /** @type {number} */ (seasonByYear.get(e.season));
+    const eventParts = partsByEvent.get(e.id) ?? [];
+    const eventRuns = runsByEvent.get(e.id) ?? [];
+    const groupsWanted = mapRunGroups(
+      e.runGroups,
+      [...eventParts.map((p) => p.runGroup), ...eventRuns.map((r) => r.runGroup)],
+      DEFAULT_RUN_GROUPS,
+    );
+    let eventId = eventIds.get(e.id);
+    const eventCreated = eventId === undefined;
+    if (eventId === undefined) {
+      eventId = events.create({ clubId, seasonId, ...mapEvent(e) }, groupsWanted).id;
+      legacy.setLegacyId('events', eventId, e.id);
+    } else {
+      events.update(eventId, { seasonId, ...mapEvent(e) });
+      const byName = new Map(runGroups.list(eventId).map((g) => [g.name.toLowerCase(), g.id]));
+      runGroups.replaceAll(
+        eventId,
+        groupsWanted.map((g) => ({ ...g, id: byName.get(g.name.toLowerCase()) })),
+      );
+    }
+    count('events', eventCreated);
+    importedEvents.push(eventId);
+    const groupId = new Map(runGroups.list(eventId).map((g) => [g.name.toLowerCase(), g.id]));
+    const groupOf = (/** @type {string} */ name) => groupId.get(name.toLowerCase()) ?? null;
+    runGroups.replaceClassGroups(
+      eventId,
+      e.classRunGroups.flatMap((c) => {
+        const id = groupOf(c.runGroup);
+        return id === null ? [] : [{ className: c.className, runGroupId: id }];
+      }),
+    );
+
+    const partIds = legacy.idMap('participants', eventId);
+    /** @type {Set<number>} */
+    const kept = new Set();
+    for (const p of eventParts) {
+      const fields = mapParticipant(p, {
+        memberId: p.memberId ? (memberIds.get(p.memberId) ?? null) : null,
+        runGroupId: groupOf(p.runGroup),
+      });
+      let id = partIds.get(p.id);
+      const isNew = id === undefined;
+      if (id !== undefined) {
+        participants.update(id, fields);
+      } else {
+        id = participants.create({ eventId, ...fields });
+        legacy.setLegacyId('participants', id, p.id);
+        partIds.set(p.id, id);
+      }
+      kept.add(id);
+      count('participants', isNew);
+    }
+    legacy.removeImportedParticipantsExcept(eventId, kept);
+
+    // Runs are written again whole: the import owns an event's runs unless runs were added in
+    // RM 3 since, which would clash with rm's run numbers.
+    if (legacy.countOwnRuns(eventId) > 0) {
+      warn(
+        'runs_added_since',
+        "Events with runs added in RM 3 after the last import kept their runs; the backup's runs were not imported again.",
+        e.name,
+      );
+    } else {
+      legacy.removeImportedRuns(eventId);
+      const mappedRuns = eventRuns.map((r, i) => ({
+        ...mapRun(r, {
+          participantId: /** @type {number} */ (partIds.get(r.participantId)),
+          runGroupId: groupOf(r.runGroup),
+        }),
+        id: -(i + 1),
+        eventId: /** @type {number} */ (eventId),
+      }));
+      const ids = runs.saveChanges(eventId, { inserted: mappedRuns, updated: [], deleted: [] });
+      eventRuns.forEach((r, i) => {
+        legacy.setLegacyId('runs', /** @type {number} */ (ids.get(-(i + 1))), r.id);
+      });
+      counts.runs ??= { created: 0, updated: 0 };
+      counts.runs.created += eventRuns.length;
+
+      // Times the timer sent, kept as history (open question 3: raw times yes, audit no).
+      legacy.removeImportedTimes(eventId);
+      const runIdOf = new Map(eventRuns.map((r, i) => [r.id, ids.get(-(i + 1)) ?? null]));
+      for (const t of timesByEvent.get(e.id) ?? []) {
+        timerEvents.record({
+          eventId,
+          source: 'import',
+          kind: 'finish',
+          rawMs: toMs(t.time),
+          runId: t.runId ? (runIdOf.get(t.runId) ?? null) : null,
+          at: t.at,
+        });
+      }
+      counts.times ??= { created: 0, updated: 0 };
+      counts.times.created += (timesByEvent.get(e.id) ?? []).length;
+    }
+  }
+
+  auditRepo(db).record({
+    actor,
+    clubId,
+    action: 'rm.import',
+    detail: { rmVersion: model.version, dbVersion: model.dbVersion, counts },
+  });
+  return {
+    rmId: rmClub.id,
+    clubId,
+    name: rmClub.name,
+    created,
+    seasonIds: [...new Set(seasonByYear.values())],
+    eventIds: importedEvents,
+    counts,
+  };
+}
+
+/**
+ * @template T
+ * @param {readonly T[]} list
+ * @param {(item: T) => string} key
+ * @returns {Map<string, T[]>}
+ */
+function groupBy(list, key) {
+  /** @type {Map<string, T[]>} */
+  const out = new Map();
+  for (const item of list) {
+    const k = key(item);
+    const bucket = out.get(k);
+    if (bucket) bucket.push(item);
+    else out.set(k, [item]);
+  }
+  return out;
+}
+
+/**
+ * Rescores what an import wrote: every event of every season it touched, then the season
+ * standings and member totals (P9.2; the diff against rm's stored results is P9.3).
+ * @param {{ db: import('../db/sqlite.js').Db, timing: ReturnType<typeof import('./timing.js').createTimingService> }} deps
+ * @param {ImportResult} result
+ * @param {{ actor?: string | null }} [options]
+ */
+export function rescoreImport({ db, timing }, result, { actor = null } = {}) {
+  const points = createPointsService({ db });
+  for (const club of result.clubs) {
+    for (const seasonId of club.seasonIds) points.recalcSeason(seasonId, { timing, actor });
+  }
 }

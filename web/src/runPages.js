@@ -60,6 +60,7 @@ export const TIMER_SOURCES = Object.freeze({
   manual: 'Manual timer',
   replay: 'Replay',
   keeper: 'Time Keeper',
+  import: 'RM 2 import',
 });
 
 /** @type {Readonly<Record<string, string>>} */
