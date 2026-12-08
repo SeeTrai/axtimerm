@@ -3,6 +3,7 @@
 // service already keeps on every entry, and a season recalculation that rescores each event
 // and recounts the members' totals.
 import { eventsRepo } from '../db/repos/events.js';
+import { pointsTablesRepo } from '../db/repos/pointsTables.js';
 import { seasonPointsRepo } from '../db/repos/seasonPoints.js';
 import { seasonsRepo } from '../db/repos/seasons.js';
 import { computeStandings } from '../domain/points/standings.js';
@@ -31,6 +32,8 @@ function eventsUpTo(events, asOf) {
  * @property {number} classTotalE3 Total with drops.
  * @property {number | null} paxRank
  * @property {number} paxTotalE3
+ * @property {number | null} ladiesRank
+ * @property {number | null} rookieRank
  * @property {boolean} qualified
  */
 
@@ -42,6 +45,7 @@ export function createPointsService({ db }) {
   const seasons = seasonsRepo(db);
   const events = eventsRepo(db);
   const points = seasonPointsRepo(db);
+  const tables = pointsTablesRepo(db);
 
   return {
     /**
@@ -70,7 +74,8 @@ export function createPointsService({ db }) {
       return computeStandings({
         events,
         rows: points.pointsRows(seasonId).filter((r) => ids.has(r.eventId)),
-        season,
+        // The ladies and rookie boards place drivers among themselves with the PAX table.
+        season: { ...season, paxPoints: tables.get(seasonId).pax },
       });
     },
 
@@ -85,6 +90,8 @@ export function createPointsService({ db }) {
       if (!standings) return [];
       const classBy = new Map(standings.class.map((e) => [`${e.memberId}\u0000${e.classKey}`, e]));
       const paxBy = new Map(standings.pax.map((e) => [e.memberId, e]));
+      const ladiesBy = new Map(standings.ladies.map((e) => [e.memberId, e.rank]));
+      const rookieBy = new Map(standings.rookie.map((e) => [e.memberId, e.rank]));
       return points.eventMembers(event.id).flatMap((p) => {
         const classKey = classGroupOf(p);
         const inClass = p.isFun ? undefined : classBy.get(`${p.memberId}\u0000${classKey}`);
@@ -98,6 +105,8 @@ export function createPointsService({ db }) {
             classTotalE3: inClass?.totalWithDropsE3 ?? 0,
             paxRank: inPax?.rank ?? null,
             paxTotalE3: inPax?.totalWithDropsE3 ?? 0,
+            ladiesRank: p.isFun ? null : (ladiesBy.get(p.memberId) ?? null),
+            rookieRank: p.isFun ? null : (rookieBy.get(p.memberId) ?? null),
             qualified: (inClass ?? inPax)?.qualified ?? false,
           },
         ];

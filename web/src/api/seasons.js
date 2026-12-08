@@ -90,19 +90,21 @@ export const listClassPresets = () => get('/class-presets');
  */
 
 /** @typedef {{ id: number, date: string, name: string }} StandingsEvent */
+/** @typedef {'class' | 'pax' | 'ladies' | 'rookie'} StandingsBoardName */
 
 /**
  * @typedef {object} StandingsBoard
  * @property {Pick<Season, 'id' | 'clubId' | 'year' | 'classMaxEvents' | 'paxMaxEvents' | 'eventsToQualify' | 'standingsTieRule'>} season
- * @property {'class' | 'pax'} board
+ * @property {StandingsBoardName} board
  * @property {number | null} asOf
  * @property {StandingsEvent[]} events Counting events up to `asOf`, in season order.
  * @property {StandingsEntry[]} entries In board order.
+ * @property {Record<StandingsBoardName, number>} counts Entries on each board.
  */
 
 /**
  * @param {number} id
- * @param {{ board?: 'class' | 'pax', asOf?: number | null }} [options]
+ * @param {{ board?: StandingsBoardName, asOf?: number | null }} [options]
  * @returns {Promise<StandingsBoard>}
  */
 export function getStandings(id, { board = 'class', asOf = null } = {}) {
@@ -114,7 +116,7 @@ export function getStandings(id, { board = 'class', asOf = null } = {}) {
 /**
  * Where the standings CSV downloads from (a plain link: the browser saves the file).
  * @param {number} id
- * @param {'class' | 'pax'} board
+ * @param {StandingsBoardName} board
  * @param {number | null} [asOf]
  */
 export const standingsCsvUrl = (id, board, asOf = null) =>
@@ -123,7 +125,7 @@ export const standingsCsvUrl = (id, board, asOf = null) =>
 /**
  * @param {number} memberId
  * @param {number} seasonId
- * @returns {Promise<{ member: { id: number, name: string }, events: StandingsEvent[], class: StandingsEntry[], pax: StandingsEntry | null }>}
+ * @returns {Promise<{ member: { id: number, name: string }, events: StandingsEvent[], class: StandingsEntry[], pax: StandingsEntry | null, ladies: StandingsEntry | null, rookie: StandingsEntry | null }>}
  */
 export const getMemberSeasonSummary = (memberId, seasonId) =>
   get(`/members/${memberId}/season-summary?seasonId=${seasonId}`);

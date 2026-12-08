@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!--
   Season standings (phase-07 P7.3; replaces rm's leaderboard pages and its print/export). Public.
-  The class board (grouped by class) or the PAX board, as of the latest event or any event the
+  The class board (grouped by class), the PAX board, or the ladies or rookie board (P7.4), as of the latest event or any event the
   visitor picks: rank and how it moved since the event before, total with drops, events, and
   every event's points, dropped ones struck through. Event columns scroll sideways on phones;
   the driver column stays put. Prints as it shows, and downloads as CSV.
@@ -18,12 +18,13 @@ import SelectField from '../../components/SelectField.vue';
 import { pointsText } from '../../leaderboard.js';
 import {
   asOfOf,
+  boardOf,
   classGroupsOf,
   eventCell,
   eventHeading,
   rankChangeOf,
   rulesText,
-  STANDINGS_BOARDS,
+  visibleBoards,
 } from '../../standings.js';
 import { useClubsStore } from '../../stores/clubs.js';
 
@@ -34,7 +35,7 @@ const club = computed(() => clubs.byShort(String(route.params.clubShort)));
 const year = computed(() => Number(route.params.year));
 
 const board = computed({
-  get: () => (route.query.board === 'pax' ? 'pax' : 'class'),
+  get: () => boardOf(route.query.board),
   set: (value) =>
     router.replace({ query: { ...route.query, board: value === 'class' ? undefined : value } }),
 });
@@ -104,8 +105,11 @@ const groups = computed(() => {
   if (!s) return [];
   return s.board === 'class'
     ? classGroupsOf(s.entries).map((g) => ({ key: g.key, label: g.key, entries: g.entries }))
-    : [{ key: 'pax', label: 'PAX', entries: s.entries }];
+    : [{ key: s.board, label: boardLabel(s.board), entries: s.entries }];
 });
+const tabs = computed(() => visibleBoards(standings.value?.counts, board.value));
+/** @param {string} key */
+const boardLabel = (key) => tabs.value.find((b) => b.key === key)?.label ?? key;
 const headings = computed(() => (standings.value?.events ?? []).map((e, i) => ({ ...eventHeading(e, i), id: e.id })));
 const pickerOptions = computed(() => [
   { value: '', label: 'Latest event' },
@@ -133,7 +137,7 @@ const print = () => window.print();
       <div class="controls no-print">
         <div class="tabs" role="tablist" aria-label="Standings">
           <button
-            v-for="b in STANDINGS_BOARDS"
+            v-for="b in tabs"
             :id="`standings-${b.key}`"
             :key="b.key"
             type="button"

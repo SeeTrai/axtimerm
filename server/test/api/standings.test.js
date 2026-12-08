@@ -66,6 +66,10 @@ test('season standings are public, by board, and as of any event of the season',
   );
   // No contact details on a public read.
   assert.equal(JSON.stringify(all.body).includes('email'), false);
+  assert.deepEqual(all.body.counts, { class: 2, pax: 2, ladies: 0, rookie: 0 });
+  const rookie = await api.get(`/seasons/${season.id}/standings?board=rookie`);
+  assert.equal(rookie.status, 200);
+  assert.deepEqual(rookie.body.entries, []);
 
   const pax = await api.get(`/seasons/${season.id}/standings?board=pax&asOf=${first.id}`);
   assert.equal(pax.status, 200);
@@ -126,6 +130,7 @@ test('a member’s season summary is public and shows only the name from the mem
     [['SS', 19_000, 1]],
   );
   assert.equal(res.body.pax.totalE3, 19_000);
+  assert.deepEqual([res.body.ladies, res.body.rookie], [null, null]);
   assert.equal((await api.get(`/members/${ada.id}/season-summary`)).status, 400);
   assert.equal((await api.get(`/members/999/season-summary?seasonId=${season.id}`)).status, 404);
   // A season of another club is not this member's.

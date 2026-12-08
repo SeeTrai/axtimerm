@@ -57,6 +57,13 @@
 - The admin season page gets a Standings card with **Recalculate standings** (the P7.2 route) and a link to the page.
 - No cache: one standings read is a few ms; a Pi measurement during a live event is still to do (Done when, second box).
 
+### P7.4 — Ladies and rookie boards
+Added after open question 3 (Chris, 2026-12-08: "Add ladies and rookie boards"). rm had neither.
+- Two more boards from the same standings code: **Ladies** (entries in a ladies class at that event, `participants.is_ladies`) and **Rookies** (entries registered as rookies, `is_rookie`). One entry per member, like PAX.
+- Each event is re-placed among those entries only, in their PAX order, so PAX ties stay ties (1, 2, 2, 4), and the place earns points from the season's PAX points table (minimum PAX points past its end). Drops, events to qualify, tie rule and prior rank work as on the PAX board (PAX maximum). Non-member ladies and rookies take places but don't score, as on every board. A rookie flag counts only the events it was set for.
+- `board=ladies|rookie` on both standings reads and the CSV; the JSON gains `counts` per board so the page shows the Ladies and Rookies tabs only when someone is on them. Season ranks and the member summary include both boards; the driver row line adds "P1 Ladies" / "P2 Rookies".
+- No migration and no setting: the flags already exist, and a board with nobody on it isn't shown.
+
 ---
 
 ## Done when
@@ -67,4 +74,4 @@
 ## Open questions
 1. Should "events to qualify" exclude drivers from ranking, or just mark them?
 2. ~~Tie rules~~ Answered (Chris, 2026-12-07): both, as a season setting (rm's rule by default, or countback by finishes).
-3. Do any clubs run additional boards (ladies, novice/rookie, overall raw time)? rm tracked `is_rookie` but had no rookie board.
+3. ~~Additional boards~~ Answered (Chris, 2026-12-08): ladies and rookie boards (P7.4). No overall raw-time board.

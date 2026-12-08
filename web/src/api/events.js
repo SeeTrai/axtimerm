@@ -134,6 +134,8 @@ export const exportUrls = (id) => ({
  * @property {number} classTotalE3
  * @property {number | null} paxRank
  * @property {number} paxTotalE3
+ * @property {number | null} ladiesRank
+ * @property {number | null} rookieRank
  * @property {boolean} qualified
  */
 

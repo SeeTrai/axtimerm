@@ -5,9 +5,9 @@
 // and a Dropped column naming the events left out of the total. Columns are in docs/exports.md.
 
 /** @typedef {import('../points/standings.js').StandingsEntry} StandingsEntry */
-/** @typedef {'class' | 'pax'} StandingsBoard */
+/** @typedef {'class' | 'pax' | 'ladies' | 'rookie'} StandingsBoard */
 
-export const STANDINGS_BOARDS = /** @type {const} */ (['class', 'pax']);
+export const STANDINGS_BOARDS = /** @type {const} */ (['class', 'pax', 'ladies', 'rookie']);
 
 /**
  * Points × 1000 as a plain number without trailing zeros: 10000 → "10", 9500 → "9.5",

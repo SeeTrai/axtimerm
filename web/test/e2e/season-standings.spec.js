@@ -59,7 +59,13 @@ test('season standings: drops, rank moves, as of an event, CSV, and the season l
       [1, '22'],
     ]) {
       await api.post(`/api/v1/events/${event.id}/participants`, {
-        data: { memberId: memberIds[Number(i)], carNumber: number, className: 'SS' },
+        // Blake is a rookie this season.
+        data: {
+          memberId: memberIds[Number(i)],
+          carNumber: number,
+          className: 'SS',
+          isRookie: i === 1,
+        },
       });
     }
     for (const [carNumber, rawMs] of [
@@ -105,6 +111,15 @@ test('season standings: drops, rank moves, as of an event, CSV, and the season l
   await expect(rows.nth(1)).toContainText(`Blake ${last}`);
   await expect(rows.nth(1).locator('td').first()).toContainText('2');
 
+  // Nobody runs in a ladies class, so there is no Ladies tab; Blake makes a Rookies one.
+  await expect(visitor.getByRole('tab', { name: 'Ladies' })).toHaveCount(0);
+  await visitor.getByRole('tab', { name: 'Rookies' }).click();
+  await expect(visitor).toHaveURL(/board=rookie/);
+  await expect(visitor.locator('table[data-board="rookie"] tbody tr')).toHaveCount(1);
+  await expect(visitor.locator('table[data-board="rookie"] tbody tr').first()).toContainText(
+    `Blake ${last}`,
+  );
+
   await visitor.getByRole('tab', { name: 'PAX' }).click();
   await expect(visitor).toHaveURL(/board=pax/);
   await expect(visitor.locator('table[data-board="pax"] tbody tr').first()).toContainText(
@@ -116,6 +131,10 @@ test('season standings: drops, rank moves, as of an event, CSV, and the season l
   await visitor.locator('li[data-car="11"] button.who').first().click();
   await expect(visitor.getByTestId('season-rank').first()).toHaveText(
     'Season: P1 in SS (10 pts) · P1 PAX (10 pts)',
+  );
+  await visitor.locator('li[data-car="22"] button.who').first().click();
+  await expect(visitor.locator('li[data-car="22"] [data-testid="season-rank"]').first()).toHaveText(
+    'Season: P1 in SS (10 pts) · P1 PAX (10 pts) · P1 Rookies',
   );
 
   // The event leaderboard links to the standings as of that event.

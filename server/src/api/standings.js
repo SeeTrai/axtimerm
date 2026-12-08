@@ -81,6 +81,13 @@ export function standingsRouter({ db }) {
       asOf: asOf ?? null,
       events: points.events(season.id, { asOf: cut }),
       entries: standings[board],
+      // How many entries each board has, so a page can leave out empty boards.
+      counts: {
+        class: standings.class.length,
+        pax: standings.pax.length,
+        ladies: standings.ladies.length,
+        rookie: standings.rookie.length,
+      },
     };
   }
 
@@ -122,6 +129,8 @@ export function standingsRouter({ db }) {
       events: points.events(season.id),
       class: standings.class.filter((e) => e.memberId === member.id),
       pax: standings.pax.find((e) => e.memberId === member.id) ?? null,
+      ladies: standings.ladies.find((e) => e.memberId === member.id) ?? null,
+      rookie: standings.rookie.find((e) => e.memberId === member.id) ?? null,
     });
   });
 

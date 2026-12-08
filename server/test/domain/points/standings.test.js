@@ -7,6 +7,7 @@ import {
   countedEvents,
   finishCounts,
   seasonOrder,
+  subBoardRows,
 } from '../../../src/domain/points/standings.js';
 
 /** @param {number} id @param {string} date */
@@ -212,6 +213,8 @@ test('rows of events that do not count are ignored; no events means empty boards
     eventIds: [],
     class: [],
     pax: [],
+    ladies: [],
+    rookie: [],
   });
 });
 
@@ -294,4 +297,70 @@ test('two entries with equal points in one event keep the better place for count
       ],
     );
   }
+});
+
+test('ladies board: each event re-placed among the ladies on PAX order, points from the PAX table', () => {
+  const season = { ...NO_LIMITS, paxPoints: [10, 8, 6], minPaxPoints: 1 };
+  const rows = [
+    // Event 1: PAX places 1 (a man), 2 and 3 (ladies), 4 (lady with no member), 5 (lady, FUN).
+    row(1, 1, 0, { paxPlace: 1 }),
+    row(1, 2, 0, { paxPlace: 2, isLadies: true }),
+    row(1, 3, 0, { paxPlace: 3, isLadies: true }),
+    row(1, null, 0, { paxPlace: 4, isLadies: true }),
+    row(1, 5, 0, { paxPlace: 0, isLadies: true, isFun: true }),
+    // Event 2: two ladies tie on PAX (place 2), one more lady after them, one with no time.
+    row(2, 3, 0, { paxPlace: 2, isLadies: true }),
+    row(2, 2, 0, { paxPlace: 2, isLadies: true }),
+    row(2, null, 0, { paxPlace: 4, isLadies: true }),
+    row(2, 6, 0, { paxPlace: 0, isLadies: true }),
+    row(2, 7, 0, { paxPlace: 5, isLadies: true }),
+  ];
+  assert.deepEqual(
+    subBoardRows(rows, 'isLadies', season).map((r) => [
+      r.eventId,
+      r.memberId,
+      r.paxPlace,
+      r.paxPointsE3,
+    ]),
+    [
+      [1, 2, 1, 10_000],
+      [1, 3, 2, 8_000],
+      [1, null, 3, 6_000],
+      [2, 3, 1, 10_000],
+      [2, 2, 1, 10_000],
+      [2, null, 3, 6_000],
+      [2, 6, 0, 0],
+      [2, 7, 4, 1_000],
+    ],
+  );
+  const s = computeStandings({ events: [ev(1, '2026-04-01'), ev(2, '2026-05-01')], rows, season });
+  assert.deepEqual(
+    s.ladies.map((e) => [e.memberId, e.totalE3 / 1000, e.rank, e.classKey]),
+    [
+      [2, 20, 1, ''],
+      [3, 18, 2, ''],
+      [7, 1, 3, ''],
+      [6, 0, 4, ''],
+    ],
+  );
+  assert.deepEqual(s.rookie, []);
+});
+
+test('rookie board counts only the events a member ran as a rookie', () => {
+  const season = { ...NO_LIMITS, paxPoints: [10, 8], minPaxPoints: 0 };
+  const rows = [
+    row(1, 1, 0, { paxPlace: 3, isRookie: true }),
+    row(1, 2, 0, { paxPlace: 5, isRookie: true }),
+    // Member 1 is no longer a rookie at event 2.
+    row(2, 1, 0, { paxPlace: 1 }),
+    row(2, 2, 0, { paxPlace: 4, isRookie: true }),
+  ];
+  const s = computeStandings({ events: [ev(1, '2026-04-01'), ev(2, '2026-05-01')], rows, season });
+  assert.deepEqual(
+    s.rookie.map((e) => [e.memberId, e.eventCount, e.totalE3 / 1000, e.rank, e.priorRank]),
+    [
+      [2, 2, 18, 1, 2],
+      [1, 1, 10, 2, 1],
+    ],
+  );
 });
