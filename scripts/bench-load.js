@@ -271,6 +271,7 @@ async function main() {
    * @property {number} participantId
    * @property {number} t0
    * @property {(item: any) => boolean} matches A runs:upsert item that shows this op.
+   * @property {(item: any) => boolean} [matchesResult] A results:update item that shows it.
    * @property {Set<Client>} expectRuns Clients holding the runs stream at t0.
    * @property {Set<Client>} expectResults Clients holding the results stream at t0 (finishes).
    * @property {Set<Client>} seenRuns
@@ -283,6 +284,12 @@ async function main() {
   const openByParticipant = new Map();
   /** @type {Op[]} */
   const allOps = [];
+  /**
+   * Each driver's run count, from the first results snapshot and counted up with every finish,
+   * so a finish is matched to the standings update that includes it and not to any other update
+   * for the same driver. @type {Map<number, number>}
+   */
+  const totalRuns = new Map();
   /** Ops still waiting for updates. @type {Set<Op>} */
   const openOps = new Set();
   /** Latencies in ms by measure and client group. @type {Record<string, number[]>} */
@@ -344,7 +351,14 @@ async function main() {
     results: 'results:init',
     chrono: 'chrono:state',
   };
-  const counters = { gaps: 0, resyncs: 0, snapshots: 0, reconnects: 0, joinErrors: 0 };
+  const counters = {
+    gaps: 0,
+    resyncs: 0,
+    snapshots: 0,
+    reconnects: 0,
+    joinErrors: 0,
+    connectErrors: 0,
+  };
   /** @type {number[]} */
   const joinTimes = [];
 
@@ -397,6 +411,9 @@ async function main() {
       });
       socket.once(INIT[/** @type {keyof typeof INIT} */ (stream)], (/** @type {any} */ m) => {
         if (!initWaiting) return;
+        if (stream === 'results' && totalRuns.size === 0) {
+          for (const item of m.items) totalRuns.set(item.id, item.totalRuns ?? 0);
+        }
         client.seq.set(stream, m.seq);
         client.holds.add(stream);
         if (measuring) {
@@ -427,7 +444,12 @@ async function main() {
           if (name === 'runs:upsert') {
             for (const item of m.items) {
               for (const op of openByRun.get(item.id) ?? []) {
-                if (op.expectRuns.has(client) && !op.seenRuns.has(client) && op.matches(item)) {
+                if (
+                  op.expectRuns.has(client) &&
+                  !op.excused.has(client) &&
+                  !op.seenRuns.has(client) &&
+                  op.matches(item)
+                ) {
                   op.seenRuns.add(client);
                   record(`${op.kind}:runs:${group}`, at - op.t0);
                 }
@@ -436,7 +458,12 @@ async function main() {
           } else if (name === 'results:update') {
             for (const item of m.items) {
               for (const op of openByParticipant.get(item.id) ?? []) {
-                if (op.expectResults.has(client) && !op.seenResults.has(client)) {
+                if (
+                  op.expectResults.has(client) &&
+                  !op.excused.has(client) &&
+                  !op.seenResults.has(client) &&
+                  op.matchesResult?.(item)
+                ) {
                   op.seenResults.add(client);
                   record(`${op.kind}:results:${group}`, at - op.t0);
                 }
@@ -456,10 +483,20 @@ async function main() {
       if (stopping) return;
       for (const op of openOps) op.excused.add(client);
     });
-    return new Promise((resolve) => {
+    socket.on('connect_error', () => {
+      if (measuring) counters.connectErrors++;
+    });
+    // Ready once every stream is joined; give up rather than hang if the server never answers.
+    return new Promise((resolve, reject) => {
+      const giveUp = setTimeout(() => {
+        clearInterval(check);
+        socket.disconnect();
+        reject(new Error(`${name} could not connect and join ${streams.join(', ')} within 15 s`));
+      }, 15_000);
       const check = setInterval(() => {
         if (streams.every((s) => client.holds.has(s))) {
           clearInterval(check);
+          clearTimeout(giveUp);
           resolve(client);
         }
       }, 20);
@@ -468,30 +505,41 @@ async function main() {
 
   // --- Bring everyone in ----------------------------------------------------------------------
   process.stdout.write('Logging in the worker screens and connecting phones…');
+  /** @type {Client[]} */
   const timeKeepers = [];
-  for (let i = 0; i < opts.timeKeepers; i++) {
-    const cookie = await login(ROLES.timeKeeper);
-    timeKeepers.push(
-      await connect(`tk${i}`, 'staff', ['queue', 'runs', 'chrono', 'results'], cookie),
-    );
-  }
+  /** @type {Client[]} */
   const coneCounters = [];
-  for (let i = 0; i < opts.coneCounters; i++) {
-    const cookie = await login(ROLES.coneCounter);
-    coneCounters.push(await connect(`cc${i}`, 'staff', ['queue', 'runs'], cookie));
-  }
+  /** @type {Client[]} */
   const carQueuers = [];
-  for (let i = 0; i < opts.carQueuers; i++) {
-    const cookie = await login(ROLES.carQueuer);
-    carQueuers.push(await connect(`cq${i}`, 'staff', ['queue'], cookie));
-  }
+  /** @type {Client[]} */
   const phones = [];
-  for (let i = 0; i < opts.spectators; i += 25) {
-    const batch = [];
-    for (let j = i; j < Math.min(i + 25, opts.spectators); j++) {
-      batch.push(connect(`phone${j}`, 'phone', ['runs', 'results'], null));
+  try {
+    for (let i = 0; i < opts.timeKeepers; i++) {
+      const cookie = await login(ROLES.timeKeeper);
+      timeKeepers.push(
+        await connect(`tk${i}`, 'staff', ['queue', 'runs', 'chrono', 'results'], cookie),
+      );
     }
-    phones.push(...(await Promise.all(batch)));
+    for (let i = 0; i < opts.coneCounters; i++) {
+      const cookie = await login(ROLES.coneCounter);
+      coneCounters.push(await connect(`cc${i}`, 'staff', ['queue', 'runs'], cookie));
+    }
+    for (let i = 0; i < opts.carQueuers; i++) {
+      const cookie = await login(ROLES.carQueuer);
+      carQueuers.push(await connect(`cq${i}`, 'staff', ['queue'], cookie));
+    }
+    for (let i = 0; i < opts.spectators; i += 25) {
+      const batch = [];
+      for (let j = i; j < Math.min(i + 25, opts.spectators); j++) {
+        batch.push(connect(`phone${j}`, 'phone', ['runs', 'results'], null));
+      }
+      phones.push(...(await Promise.all(batch)));
+    }
+  } catch (err) {
+    console.error(`\nCould not bring the screens in: ${/** @type {Error} */ (err).message}`);
+    for (const c of clients) c.socket.disconnect();
+    await stopLocal();
+    process.exit(1);
   }
   process.stdout.write(' done\n');
   // Page views fetch the app's HTML too when the server has a web build.
@@ -509,15 +557,17 @@ async function main() {
   );
   /** @type {Set<NodeJS.Timeout>} */
   const timers = new Set();
+  let draining = false;
   /** @param {() => unknown} fn @param {number} ms */
   const later = (fn, ms) => {
     const t = setTimeout(() => {
       timers.delete(t);
-      if (!stopping) fn();
+      if (!stopping && !draining) fn();
     }, ms);
     timers.add(t);
   };
-  const failures = { finish: 0, cones: 0, queue: 0, pageView: 0 };
+  // finishSkipped: a beat found no car queued, so the server got less load than asked for.
+  const failures = { finish: 0, finishSkipped: 0, cones: 0, queue: 0, pageView: 0 };
   let carIndex = ready.nextRun;
   let queuerTurn = 0;
   let coneTurn = 0;
@@ -552,17 +602,33 @@ async function main() {
   const startedAt = performance.now();
   const endAt = startedAt + opts.durationS * 1000;
 
+  // One request at a time each for the Car Queuer and the Time Keeper, as at a real event: the
+  // local queue stays in the server's order, and a finish never overtakes the one before it.
+  // A slow server shows up as a backlog in the HTTP times rather than as fewer finishes.
+  let queueChain = Promise.resolve();
+  const topUp = () => {
+    queueChain = queueChain.then(() => queueOne().catch(() => failures.queue++));
+  };
+  let finishChain = Promise.resolve();
   let finishIndex = 0;
   async function finishOne() {
+    // A refill may still be on its way; wait for it rather than skip the beat.
+    if (!queued.length) await queueChain;
     const head = queued.shift();
-    if (!head) return;
+    if (!head) {
+      failures.finishSkipped++;
+      return;
+    }
     const rawMs = rawMsFor(ready.nextRun + finishIndex++);
+    const runsAfter = (totalRuns.get(head.participantId) ?? 0) + 1;
+    totalRuns.set(head.participantId, runsAfter);
     openOp({
       kind: 'finish',
       runId: head.runId,
       participantId: head.participantId,
       t0: performance.now(),
       matches: (item) => item.status === 'F' && item.rawMs === rawMs,
+      matchesResult: (item) => item.totalRuns >= runsAfter,
     });
     try {
       const { body } = await http('POST /finish', 'POST', `/events/${eventId}/finish`, {
@@ -575,7 +641,7 @@ async function main() {
       return;
     }
     // Keep the queue topped up, and call cones on some runs a moment later.
-    queueOne().catch(() => failures.queue++);
+    topUp();
     if (Math.random() < opts.coneRate) {
       later(() => callCones(head), 300 + Math.random() * opts.finishEveryS * 500);
     }
@@ -604,7 +670,7 @@ async function main() {
 
   // Finishes on a steady beat.
   const beat = setInterval(() => {
-    if (performance.now() < endAt) finishOne();
+    if (performance.now() < endAt) finishChain = finishChain.then(finishOne);
   }, opts.finishEveryS * 1000);
 
   /** A phone opening a results page: the page, the event, the latest runs, one run's details. */
@@ -658,16 +724,20 @@ async function main() {
   await new Promise((resolve) => setTimeout(resolve, opts.durationS * 1000));
   clearInterval(beat);
   clearInterval(progress);
-  // Let the last updates arrive (or count as missed).
-  await new Promise((resolve) => setTimeout(resolve, Math.min(MISS_AFTER_MS, 3000)));
-  measuring = false;
-  genLoop.disable();
+  // The play is over: no new page views, cone calls or drop-outs. Server resources cover the
+  // play only, not the quiet wait that follows.
+  draining = true;
+  for (const t of timers) clearTimeout(t);
+  await finishChain;
   /** @type {any[]} */
   const serverStats = (
     await controlGet('/stats', { since: statsSince }).catch(() => ({ samples: [] }))
   ).samples;
+  // Give the last updates the full time before they count as missed.
+  await new Promise((resolve) => setTimeout(resolve, MISS_AFTER_MS + 200));
+  measuring = false;
+  genLoop.disable();
   stopping = true;
-  for (const t of timers) clearTimeout(t);
   for (const c of clients) c.socket.disconnect();
   await stopLocal();
 
@@ -771,7 +841,12 @@ function buildReport({
       TARGETS.lateShare,
       'share',
     ],
-    ['Failed requests', Object.values(failures).reduce((a, b) => a + b, 0), 0, ''],
+    [
+      'Failed requests and skipped finishes',
+      Object.values(failures).reduce((a, b) => a + b, 0),
+      0,
+      '',
+    ],
   ].map(([name, value, target, unit]) => ({
     name,
     value: value ?? null,
@@ -836,7 +911,8 @@ function printReport(r) {
   );
   console.log(
     `Phones: ${r.counters.reconnects} Wi-Fi drop-outs, ${r.counters.snapshots} snapshots sent, ` +
-      `${r.counters.resyncs} resyncs, ${r.counters.joinErrors} join errors`,
+      `${r.counters.resyncs} resyncs, ${r.counters.joinErrors} join errors, ` +
+      `${r.counters.connectErrors} connection errors`,
   );
   if (r.loadGeneratorLoopP99Ms > 50) {
     console.log(
@@ -857,7 +933,7 @@ function printReport(r) {
         ? `${(c.target * 100).toFixed(1)}%`
         : `${c.target}${c.unit ? ` ${c.unit}` : ''}`;
     console.log(
-      `  ${c.ok ? 'PASS' : 'FAIL'}  ${c.name.padEnd(34)} ${value.padStart(10)}  (target ≤ ${target})`,
+      `  ${c.ok ? 'PASS' : 'FAIL'}  ${c.name.padEnd(38)} ${value.padStart(10)}  (target ≤ ${target})`,
     );
   }
 }
