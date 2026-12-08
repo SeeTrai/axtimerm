@@ -121,16 +121,6 @@ const groupOf = (id) => (id == null ? undefined : groupById.value.get(id));
  */
 const outOfGroupOf = (id) =>
   isOutOfGroup(id, event.value?.currentRunGroupId) ? groupOf(id) : undefined;
-const entryById = computed(() => new Map(entries.value.map((e) => [e.id, e])));
-/**
- * A queued car's driver's run group as last read: registration may have moved the driver since
- * the car was queued.
- * @param {QueueItem} item
- */
-const queuedGroupId = (item) => {
-  const e = entryById.value.get(item.participantId);
-  return e ? e.runGroupId : item.driver.runGroupId;
-};
 /** @param {QueuerEntry} e */
 const carOf = (e) => [e.carColor, e.carMake, e.carModel].filter(Boolean).join(' ');
 
@@ -544,10 +534,10 @@ const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
                   :aria-label="`Drag #${item.driver.carNumber} to reorder`"
                   @pointerdown="dragStart($event, item, index)"
                 ><GripVertical :size="18" aria-hidden="true" /></span>
-                <span class="stripe" :style="{ background: groupOf(queuedGroupId(item))?.color ?? 'transparent' }" aria-hidden="true" />
+                <span class="stripe" :style="{ background: groupOf(item.driver.runGroupId)?.color ?? 'transparent' }" aria-hidden="true" />
                 <strong class="num">{{ item.driver.carNumber }}</strong>
                 <span class="who">
-                  <span>{{ item.driver.firstName }} {{ item.driver.lastName }} <OutOfGroupTag v-if="outOfGroupOf(queuedGroupId(item))" :group="outOfGroupOf(queuedGroupId(item))" :running="runningGroup" /></span>
+                  <span>{{ item.driver.firstName }} {{ item.driver.lastName }} <OutOfGroupTag v-if="outOfGroupOf(item.driver.runGroupId)" :group="outOfGroupOf(item.driver.runGroupId)" :running="runningGroup" /></span>
                   <span class="muted small">
                     <template v-if="index < onCourse.length">On course <RunningClock :start="onCourse[index]" :offset="clockOffset" /> · </template>
                     <template v-else-if="index === onCourse.length"><strong class="next-tag">Next</strong> · </template>{{ item.driver.className }}<template v-if="item.driverRunNumber"> · run {{ item.driverRunNumber }}</template>

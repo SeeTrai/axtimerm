@@ -9,6 +9,11 @@
 /** Out-of-group cars in a row at the back of the queue that suggest a switch (Chris, 2026-12-08). */
 export const SWITCH_AFTER = 2;
 
+/**
+ * A "Not yet" answer: the run group suggested and the queued runs of that group it was about.
+ * @typedef {{ groupId: number, runIds: number[] }} NotYet
+ */
+
 /** Where a Time Keeper's "Ignore" and "Not yet" choices are kept on this computer, per event. */
 export const ignoreStorageKey = (/** @type {number} */ eventId) =>
   `axtime.timeKeeper.groupCheck.${eventId}`;
@@ -27,14 +32,15 @@ export function isOutOfGroup(groupId, currentGroupId) {
  * The run group to suggest switching to: when the last `inARow` cars in line all belong to the same
  * other group. `groupOf` gives a queued car's driver's run group as it is now (a driver moved to
  * another group since queueing counts in the new one), and cars the Time Keeper chose to ignore
- * don't count either way. `notYet` is the "Not yet" answer: the same suggestion stays hidden until
- * another car joins the back of the line.
+ * don't count either way. `notYet` is the "Not yet" answer: the cars of that group in line then.
+ * The suggestion stays hidden until a car of that group not among them joins the back of the line;
+ * taking one of them out or reordering them doesn't bring it back.
  * @template {{ id: number, participantId: number }} T
  * @param {T[]} queue In line order, front first.
  * @param {number | null | undefined} currentGroupId
  * @param {(item: T) => number | null | undefined} groupOf
- * @param {{ ignored?: ReadonlySet<number>, notYet?: { groupId: number, lastRunId: number } | null, inARow?: number }} [options]
- * @returns {{ groupId: number, count: number, lastRunId: number } | null}
+ * @param {{ ignored?: ReadonlySet<number>, notYet?: NotYet | null, inARow?: number }} [options]
+ * @returns {{ groupId: number, count: number, runIds: number[] } | null}
  */
 export function switchSuggestion(queue, currentGroupId, groupOf, options = {}) {
   const { ignored = new Set(), notYet = null, inARow = SWITCH_AFTER } = options;
@@ -45,12 +51,18 @@ export function switchSuggestion(queue, currentGroupId, groupOf, options = {}) {
   const groupId = groupOf(tail[0]);
   if (groupId == null || !isOutOfGroup(groupId, currentGroupId)) return null;
   if (tail.some((q) => groupOf(q) !== groupId)) return null;
-  // How many of that group are in line together at the back, for the banner.
-  let count = 0;
-  for (let i = counted.length - 1; i >= 0 && groupOf(counted[i]) === groupId; i--) count++;
-  const lastRunId = tail[tail.length - 1].id;
-  if (notYet && notYet.groupId === groupId && notYet.lastRunId === lastRunId) return null;
-  return { groupId, count, lastRunId };
+  // The cars of that group in line together at the back: their number goes on the banner, and
+  // "Not yet" remembers them.
+  /** @type {number[]} */
+  const runIds = [];
+  for (let i = counted.length - 1; i >= 0 && groupOf(counted[i]) === groupId; i--) {
+    runIds.unshift(counted[i].id);
+  }
+  if (notYet && notYet.groupId === groupId) {
+    const seen = new Set(notYet.runIds);
+    if (runIds.every((id) => seen.has(id))) return null;
+  }
+  return { groupId, count: runIds.length, runIds };
 }
 
 /**
@@ -66,7 +78,7 @@ export function suggestedSession(event) {
  * What a Time Keeper chose for this event: drivers whose group no longer gets flagged, and the
  * last "Not yet". Anything unreadable starts afresh.
  * @param {string | null | undefined} raw
- * @returns {{ ignored: number[], notYet: { groupId: number, lastRunId: number } | null }}
+ * @returns {{ ignored: number[], notYet: NotYet | null }}
  */
 export function parseGroupCheck(raw) {
   const empty = { ignored: [], notYet: null };
@@ -78,8 +90,11 @@ export function parseGroupCheck(raw) {
       : [];
     const n = data?.notYet;
     const notYet =
-      n && Number.isInteger(n.groupId) && Number.isInteger(n.lastRunId)
-        ? { groupId: n.groupId, lastRunId: n.lastRunId }
+      n && Number.isInteger(n.groupId) && Array.isArray(n.runIds)
+        ? {
+            groupId: n.groupId,
+            runIds: n.runIds.filter((/** @type {unknown} */ id) => Number.isInteger(id)),
+          }
         : null;
     return { ignored, notYet };
   } catch {

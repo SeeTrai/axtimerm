@@ -396,7 +396,7 @@ function switchToSuggested() {
 }
 function notYet() {
   const s = groupSuggestion.value;
-  if (s) saveGroupCheck({ ...groupCheck.value, notYet: { groupId: s.groupId, lastRunId: s.lastRunId } });
+  if (s) saveGroupCheck({ ...groupCheck.value, notYet: { groupId: s.groupId, runIds: s.runIds } });
 }
 /** @param {QueueItem} item */
 async function moveToRunningGroup(item) {

@@ -45,12 +45,12 @@ test('switch is suggested after two cars in a row from the same other group (Chr
     {
       name: 'two in a row',
       groups: [RED, BLUE, BLUE],
-      expected: { groupId: BLUE, count: 2, lastRunId: 102 },
+      expected: { groupId: BLUE, count: 2, runIds: [101, 102] },
     },
     {
       name: 'counts the whole run',
       groups: [BLUE, BLUE, BLUE],
-      expected: { groupId: BLUE, count: 3, lastRunId: 102 },
+      expected: { groupId: BLUE, count: 3, runIds: [100, 101, 102] },
     },
     { name: 'two different groups', groups: [RED, GREEN, BLUE], expected: null },
     { name: 'broken by a red car at the back', groups: [BLUE, BLUE, RED], expected: null },
@@ -74,7 +74,7 @@ test('ignored drivers are left out of the run', () => {
   assert.deepEqual(switchSuggestion(queue, RED, groupOf, { ignored: new Set([2]) }), {
     groupId: BLUE,
     count: 2,
-    lastRunId: 102,
+    runIds: [100, 102],
   });
   // An ignored blue driver doesn't count toward a switch.
   assert.equal(
@@ -83,19 +83,54 @@ test('ignored drivers are left out of the run', () => {
   );
 });
 
-test('"Not yet" hides the suggestion until another car joins the back', () => {
-  const notYet = { groupId: BLUE, lastRunId: 102 };
-  assert.equal(switchSuggestion(line([RED, BLUE, BLUE]), RED, groupOf, { notYet }), null);
-  assert.deepEqual(switchSuggestion(line([RED, BLUE, BLUE, BLUE]), RED, groupOf, { notYet }), {
-    groupId: BLUE,
-    count: 3,
-    lastRunId: 103,
-  });
+test('"Not yet" hides the suggestion until a new car of that group joins the back', () => {
+  const notYet = { groupId: BLUE, runIds: [101, 102, 103] };
+  /**
+   * A line built from [run id, group] pairs, with drivers numbered from the run id.
+   * @param {[number, number][]} cars
+   */
+  const cars = (cars) => cars.map(([id, group]) => ({ id, participantId: id - 99, group }));
+  assert.equal(switchSuggestion(line([RED, BLUE, BLUE, BLUE]), RED, groupOf, { notYet }), null);
+  // Taking one of them out, or reordering them, doesn't bring it back (Copilot review).
+  assert.equal(
+    switchSuggestion(
+      cars([
+        [100, RED],
+        [101, BLUE],
+        [102, BLUE],
+      ]),
+      RED,
+      groupOf,
+      { notYet },
+    ),
+    null,
+  );
+  assert.equal(
+    switchSuggestion(
+      cars([
+        [100, RED],
+        [103, BLUE],
+        [101, BLUE],
+        [102, BLUE],
+      ]),
+      RED,
+      groupOf,
+      {
+        notYet,
+      },
+    ),
+    null,
+  );
+  // A Blue car queued since does.
+  assert.deepEqual(
+    switchSuggestion(line([RED, BLUE, BLUE, BLUE, BLUE]), RED, groupOf, { notYet }),
+    { groupId: BLUE, count: 4, runIds: [101, 102, 103, 104] },
+  );
   // Another group lining up is a new suggestion.
   assert.deepEqual(switchSuggestion(line([BLUE, BLUE, GREEN, GREEN]), RED, groupOf, { notYet }), {
     groupId: GREEN,
     count: 2,
-    lastRunId: 103,
+    runIds: [102, 103],
   });
 });
 
@@ -117,10 +152,14 @@ test('parseGroupCheck reads what was saved and starts afresh on anything else', 
   assert.deepEqual(parseGroupCheck('[]'), empty);
   assert.deepEqual(
     parseGroupCheck(
-      JSON.stringify({ ignored: [4, 'x', 1.5, 7], notYet: { groupId: 2, lastRunId: 9 } }),
+      JSON.stringify({ ignored: [4, 'x', 1.5, 7], notYet: { groupId: 2, runIds: [9, 'y', 10] } }),
     ),
-    { ignored: [4, 7], notYet: { groupId: 2, lastRunId: 9 } },
+    { ignored: [4, 7], notYet: { groupId: 2, runIds: [9, 10] } },
   );
   assert.deepEqual(parseGroupCheck(JSON.stringify({ notYet: { groupId: 'a' } })), empty);
+  assert.deepEqual(
+    parseGroupCheck(JSON.stringify({ notYet: { groupId: 2, lastRunId: 9 } })),
+    empty,
+  );
   assert.equal(ignoreStorageKey(8), 'axtime.timeKeeper.groupCheck.8');
 });
