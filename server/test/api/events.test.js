@@ -310,14 +310,18 @@ test('course map: upload checks the file’s bytes, serves it back, and is remov
 
   const saved = await upload(PNG, { 'content-type': 'image/png' });
   assert.equal(saved.status, 201);
-  assert.equal(/** @type {any} */ (await saved.json()).event.hasCourseMap, true);
+  const savedEvent = /** @type {any} */ (await saved.json()).event;
+  assert.equal(savedEvent.hasCourseMap, true);
+  assert.equal(savedEvent.courseMapIsPdf, false);
   const served = await fetch(`${url}/api/v1/events/${event.id}/course-map`);
   assert.equal(served.status, 200);
   assert.equal(served.headers.get('content-type'), 'image/png');
   assert.deepEqual(Buffer.from(await served.arrayBuffer()), PNG);
 
   // A new map replaces the old file.
-  assert.equal((await upload(PDF)).status, 201);
+  const pdf = await upload(PDF);
+  assert.equal(pdf.status, 201);
+  assert.equal(/** @type {any} */ (await pdf.json()).event.courseMapIsPdf, true);
   const folder = path.join(dataDir, 'uploads', 'events', String(event.id));
   // The new file gets a new name; the old one is removed only after the new one is saved.
   assert.deepEqual(

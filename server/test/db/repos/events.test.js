@@ -19,6 +19,7 @@ test('create uses the column defaults and rm’s seven run groups', (t) => {
   assert.equal(event.countsForPoints, true);
   assert.equal(event.isLive, false);
   assert.equal(event.hasCourseMap, false);
+  assert.equal(event.courseMapIsPdf, false);
   assert.deepEqual(
     runGroupsRepo(db)
       .list(event.id)

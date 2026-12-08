@@ -12,6 +12,7 @@ import {
   KeyRound,
   ListOrdered,
   Map as MapIcon,
+  Medal,
   Megaphone,
   Monitor,
   Printer,
@@ -194,9 +195,7 @@ async function toggleLive() {
         <RouterLink :to="`${base}/runs`"><ListOrdered :size="16" aria-hidden="true" /> All runs</RouterLink>
       </p>
       <p v-if="event.hasCourseMap">
-        <a :href="eventsApi.courseMapUrl(event.id)" target="_blank" rel="noopener">
-          <MapIcon :size="16" aria-hidden="true" /> Course map
-        </a>
+        <RouterLink :to="`${base}/course-map`"><MapIcon :size="16" aria-hidden="true" /> Course map</RouterLink>
       </p>
 
       <form v-if="may('timing.manage')" class="session card" @submit.prevent="saveSession">
@@ -286,6 +285,11 @@ async function toggleLive() {
           <Megaphone :size="22" aria-hidden="true" />
           <h3><RouterLink :to="`${base}/announcer`">Announcer</RouterLink></h3>
           <p class="muted">Every finish with places gained and gaps, plus who is on course and up next.</p>
+        </li>
+        <li class="card section">
+          <Medal :size="22" aria-hidden="true" />
+          <h3><RouterLink :to="`${base}/leaderboard`">Event leaderboard</RouterLink></h3>
+          <p class="muted">Class and PAX points this event earns, live as times come in.</p>
         </li>
         <li class="card section">
           <Car :size="22" aria-hidden="true" />

@@ -145,6 +145,18 @@ export const routes = [
     meta: { layout: 'public', title: 'Timer display' },
   },
   {
+    path: '/c/:clubShort/events/:id(\\d+)/leaderboard',
+    name: 'event-leaderboard',
+    component: () => import('./views/club/LeaderboardView.vue'),
+    meta: { layout: 'public', title: 'Event leaderboard' },
+  },
+  {
+    path: '/c/:clubShort/events/:id(\\d+)/course-map',
+    name: 'event-course-map',
+    component: () => import('./views/club/CourseMapView.vue'),
+    meta: { layout: 'public', title: 'Course map' },
+  },
+  {
     path: '/c/:clubShort/events/:id(\\d+)/runs/:runId(\\d+)',
     name: 'event-run',
     component: () => import('./views/club/RunView.vue'),

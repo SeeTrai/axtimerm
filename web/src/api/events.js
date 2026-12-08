@@ -30,6 +30,7 @@ import { del, get, patch, post, put, upload } from './client.js';
  * @property {boolean} uniqueNumberPerClass
  * @property {boolean} isLive
  * @property {boolean} hasCourseMap
+ * @property {boolean} courseMapIsPdf
  * @property {string} courseDesigner
  * @property {RunGroup[]} [runGroups] On single-event answers.
  */

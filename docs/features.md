@@ -198,7 +198,7 @@ All of these are open to anyone on the Wi-Fi, no login needed. They update live.
 
 - Club, location, date, whether the event counts for points, number of sessions, run groups, number of drivers and runs.
 - Current session and run group while the event is live.
-- **Course map** (image, or a PDF download).
+- **Course map** (image, or a PDF download). *RM 3:* opens in a viewer page; an image zooms in steps (and pinches on phones), a PDF shows inline with a link to open it on its own.
 - Links to every screen the visitor is allowed to use: roles (after login), administration (for admins) and all results screens.
 - **Role Login** for event-day volunteers.
 
@@ -242,6 +242,7 @@ All of these are open to anyone on the Wi-Fi, no login needed. They update live.
 - Class standings and PAX standings for the season, as of this event: rank, previous rank, total points and total with drops.
 - Switch between the season's events to see standings as of any event.
 - **Print or Export** each board as printer-friendly HTML, CSV or tab-separated text.
+- *RM 3 so far:* `/c/:club/events/:id/leaderboard` shows the class and PAX points this event earns, live as times come in, with a note when the event doesn't count for points. The season standings as of the event (previous rank, totals with drops, switching events, exports) come with the championship screens.
 
 ---
 

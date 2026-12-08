@@ -37,6 +37,8 @@ import { formatMs } from './timeKeeper.js';
  * @property {number} rankClass
  * @property {number} diffClassMs
  * @property {number} diffPrevClassMs
+ * @property {number} [classPointsE3] Event class points × 1000 (P6.5).
+ * @property {number} [paxPointsE3] Event PAX points × 1000 (P6.5).
  */
 
 /**

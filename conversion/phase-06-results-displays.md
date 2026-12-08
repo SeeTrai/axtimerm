@@ -46,6 +46,8 @@ Replaces `announcer`. A feed of finishes, newest first: driver, car, class, time
 - Event leaderboard page (replaces `event_leaderboard`): class and PAX points for this event (from `class_points_e3` and `pax_points_e3`).
 - Course map viewer: image or PDF from Phase 3, zoomable on phones.
 
+*As built:* **Event leaderboard** at `/c/:club/events/:id/leaderboard` (`LeaderboardView.vue`, public, linked from the event page; helpers in `web/src/leaderboard.js`). Tabs Class points and PAX points (`?board=pax`). Class boards follow the results page's class groups (PAX time for a PAX class), drivers with no place last with no points; the PAX board lists drivers with a PAX place. Points come live from the results stream (`classPointsE3`, `paxPointsE3`) and show without trailing decimals (`100`, `987.654`). An event that doesn't count for points says so. Season standings as of the event wait for P7.3. **Course map viewer** at `/course-map` (`CourseMapView.vue`), which the event page's Course map link now opens: an image fits the width and zooms in steps to 400% inside a scrolling frame; a PDF shows in an iframe (the CSP already allows same-origin frames) with an "Open the PDF" link for phones that can't show one inline. The event payload gains `courseMapIsPdf` so the page knows which.
+
 ### P6.6 — Exports and printable results
 - **CSV exports** (`GET /api/v1/events/:id/export.csv?board=overall|pax|class&penaltyColumn=separate|combined`), replacing `data-export.js` and `/api/event/export/:id` (rm offered "CSV" and "CSV with separate penalty column"). Columns documented in `docs/exports.md`, and include member number, rookie flag and one column per run as rm did (parity EA-14).
 - **All runs CSV** for scoring audits.

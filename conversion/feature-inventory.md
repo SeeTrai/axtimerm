@@ -144,7 +144,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/event/drivercheckin/:id` | GET | P3 (registration) | ☑ P3.6 |
 | `/event/edit/:id` | GET | P3.2 | ☑ |
 | `/event/exports/:id` | GET | P6 | ☐ |
-| `/event/leaderboard/:id` | GET | P6.5 event / P7 season | ☐ |
+| `/event/leaderboard/:id` | GET | P6.5 event / P7 season | ◐ P6.5 event points at `/c/:club/events/:id/leaderboard`; season standings in P7 |
 | `/event/leaderboard/:id/export/:board/:type` | GET | P6.5 event / P7 season | ☐ |
 | `/event/liveresults/:id` | GET | P6 | ☑ P6.2 (`/c/:club/events/:id/results`) |
 | `/event/login/:id` | GET/POST | P3.7 (worker PINs) | ☑ P3.7 (`/c/:club/events/:id/login`, `POST /events/:id/worker-login`) |

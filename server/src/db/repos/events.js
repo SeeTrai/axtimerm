@@ -25,6 +25,7 @@ import { DEFAULT_RUN_GROUPS, runGroupsRepo } from './runGroups.js';
  * @property {boolean} uniqueNumberPerClass
  * @property {boolean} isLive
  * @property {boolean} hasCourseMap
+ * @property {boolean} courseMapIsPdf The course map is a PDF (else an image), for the viewer.
  * @property {string} courseDesigner
  * @property {number} createdAt
  * @property {number} updatedAt
@@ -239,6 +240,7 @@ function toEvent(row) {
     uniqueNumberPerClass: Boolean(row.unique_number_per_class),
     isLive: Boolean(row.is_live),
     hasCourseMap: row.course_map_path != null,
+    courseMapIsPdf: String(row.course_map_path ?? '').endsWith('.pdf'),
     courseDesigner: row.course_designer,
     createdAt: Number(row.created_at),
     updatedAt: Number(row.updated_at),
