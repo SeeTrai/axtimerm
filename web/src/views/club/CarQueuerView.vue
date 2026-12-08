@@ -601,7 +601,8 @@ const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
   }
   .cq-grid {
     flex: 1;
-    grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr);
+    /* The pad gives way before the queue does (larger theme type at 640 px). */
+    grid-template-columns: minmax(0, min(22rem, 42%)) minmax(0, 1fr);
     align-items: stretch;
     min-height: 0;
   }

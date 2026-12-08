@@ -153,6 +153,23 @@ test('car queuer: a volunteer queues cars by number, name and keyboard, and fixe
       }));
       expect(overflow, `${size.width}×${size.height}`).toEqual({ down: 0, across: 0 });
     }
+    // The larger type of the Sunlight and High contrast themes still fits at 640 px, with no
+    // queue row wider than its panel.
+    for (const theme of ['sun', 'contrast']) {
+      await q.evaluate((t) => localStorage.setItem('axt-theme', t), theme);
+      await q.setViewportSize({ width: 640, height: 900 });
+      await q.reload();
+      await expect(q.locator('html')).toHaveAttribute('data-theme', theme);
+      await expect(queue.locator('li.row').first()).toBeVisible();
+      const wide = await q.evaluate(() => ({
+        page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        rows: [...document.querySelectorAll('[data-testid="queue"] li.row')].filter(
+          (row) => row.scrollWidth > row.clientWidth + 1,
+        ).length,
+      }));
+      expect(wide, theme).toEqual({ page: 0, rows: 0 });
+    }
+    await q.evaluate(() => localStorage.removeItem('axt-theme'));
   }
 
   // The PIN opens only what its role may do.
