@@ -130,6 +130,15 @@ test('time keeper console: one-key fixes, shortcuts, drag to reorder, fits the w
   await page.reload();
   await page.locator('body').press('b');
   await expect(runs.locator('[data-run="1"]')).toContainText('50.000');
+  // Shortcuts can be turned off altogether (WCAG 2.1.4): keys then change nothing.
+  await page.getByTestId('tk-keys').click();
+  await keys.getByLabel('Use keyboard shortcuts').uncheck();
+  await keys.getByRole('button', { name: 'Save' }).click();
+  await expect(page.locator('footer.tk-keys')).toHaveCount(0);
+  await page.locator('body').press('m');
+  await page.locator('body').press('d');
+  await expect(runs.locator('[data-run="1"]')).toContainText('50.000');
+  await expect(runs.locator('[data-run="1"]')).not.toContainText('DNF');
 
   // Drag #44 by its grip to the front of the queue.
   await expect(queue.locator('li').first()).toHaveAttribute('data-car', '42');

@@ -180,19 +180,19 @@ export function editBody(run, form) {
 }
 
 /**
- * The edit for a one-key fix on a finished run (UI redesign, step 2): a cone more or less, or a
- * DNF or rerun that a second press takes back off. `null` when nothing would change (no cones
- * to take off).
+ * The change for a one-key fix on a finished run (UI redesign, step 2): a cone more or less as a
+ * cone call delta (keeps each station's count), or a DNF or rerun edit that a second press takes
+ * back off. `null` when nothing would change (no cones to take off).
  * @param {{ cones: number, penalty: Penalty }} run
  * @param {'coneUp' | 'coneDown' | 'dnf' | 'rerun'} fix
- * @returns {{ cones: number } | { penalty: Penalty } | null}
+ * @returns {{ delta: 1 | -1 } | { penalty: Penalty } | null}
  */
 export function quickFix(run, fix) {
   switch (fix) {
     case 'coneUp':
-      return run.cones >= 99 ? null : { cones: run.cones + 1 };
+      return run.cones >= 99 ? null : { delta: 1 };
     case 'coneDown':
-      return run.cones <= 0 ? null : { cones: run.cones - 1 };
+      return run.cones <= 0 ? null : { delta: -1 };
     case 'dnf':
       return { penalty: run.penalty === 'dnf' ? '' : 'dnf' };
     case 'rerun':

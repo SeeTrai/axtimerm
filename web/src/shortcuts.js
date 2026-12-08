@@ -7,7 +7,11 @@
 /** @typedef {'finish' | 'coneUp' | 'coneDown' | 'dnf' | 'rerun' | 'edit' | 'add'} ShortcutAction */
 /** @typedef {Record<ShortcutAction, string>} ShortcutKeys */
 /** @typedef {'left' | 'right' | 'custom'} ShortcutPreset */
-/** @typedef {{ preset: ShortcutPreset, keys: ShortcutKeys }} ShortcutSettings */
+/**
+ * `enabled: false` turns every key off, for anyone who presses keys by accident or uses speech
+ * input (WCAG 2.1.4).
+ * @typedef {{ enabled: boolean, preset: ShortcutPreset, keys: ShortcutKeys }} ShortcutSettings
+ */
 
 export const SHORTCUTS_STORAGE_KEY = 'axtime.timeKeeper.shortcuts';
 
@@ -48,7 +52,11 @@ export const SHORTCUT_PRESETS = Object.freeze({
 });
 
 /** @returns {ShortcutSettings} */
-export const defaultShortcuts = () => ({ preset: 'left', keys: { ...SHORTCUT_PRESETS.left } });
+export const defaultShortcuts = () => ({
+  enabled: true,
+  preset: /** @type {ShortcutPreset} */ ('left'),
+  keys: { ...SHORTCUT_PRESETS.left },
+});
 
 /**
  * A key that can be a shortcut: one printable character, not a space. Letters count without case,
@@ -71,23 +79,25 @@ export function parseShortcuts(text) {
   if (!text) return defaultShortcuts();
   try {
     const value = JSON.parse(text);
+    const enabled = value?.enabled !== false;
     if (value?.preset === 'left' || value?.preset === 'right') {
       return {
+        enabled,
         preset: value.preset,
         keys: { ...SHORTCUT_PRESETS[/** @type {'left' | 'right'} */ (value.preset)] },
       };
     }
     if (value?.preset !== 'custom' || typeof value.keys !== 'object' || value.keys === null) {
-      return defaultShortcuts();
+      return { ...defaultShortcuts(), enabled };
     }
     /** @type {Partial<ShortcutKeys>} */
     const keys = {};
     for (const { id } of SHORTCUT_ACTIONS) {
       const key = shortcutKey(value.keys[id]);
-      if (!key) return defaultShortcuts();
+      if (!key) return { ...defaultShortcuts(), enabled };
       keys[id] = key;
     }
-    return { preset: 'custom', keys: /** @type {ShortcutKeys} */ (keys) };
+    return { enabled, preset: 'custom', keys: /** @type {ShortcutKeys} */ (keys) };
   } catch {
     return defaultShortcuts();
   }
@@ -103,7 +113,7 @@ export function parseShortcuts(text) {
 export function withKey(settings, action, key) {
   const k = shortcutKey(key);
   if (!k) return null;
-  return { preset: 'custom', keys: { ...settings.keys, [action]: k } };
+  return { ...settings, preset: 'custom', keys: { ...settings.keys, [action]: k } };
 }
 
 /**

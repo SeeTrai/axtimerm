@@ -62,11 +62,15 @@ test('changing a key makes a custom set, and clashes are reported', () => {
 
 test('stored settings read back, and anything broken falls back to the left-hand preset', () => {
   assert.deepEqual(parseShortcuts(JSON.stringify({ preset: 'right' })), {
+    enabled: true,
     preset: 'right',
     keys: { ...SHORTCUT_PRESETS.right },
   });
   const custom = withKey(defaultShortcuts(), 'add', '/');
   assert.deepEqual(parseShortcuts(JSON.stringify(custom)), custom);
+  const off = { ...custom, enabled: false };
+  assert.deepEqual(parseShortcuts(JSON.stringify(off)), off);
+  assert.equal(parseShortcuts(JSON.stringify({ enabled: false, preset: 'left' })).enabled, false);
   for (const bad of [
     null,
     '',

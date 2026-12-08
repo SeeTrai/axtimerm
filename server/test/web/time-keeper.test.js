@@ -174,8 +174,8 @@ test('countedRunsOf keeps the count of a driver whose update did not carry it', 
 
 test('quickFix: a cone more or less, and DNF or rerun that a second press takes back off', () => {
   const run = { cones: 1, penalty: /** @type {const} */ ('') };
-  assert.deepEqual(quickFix(run, 'coneUp'), { cones: 2 });
-  assert.deepEqual(quickFix(run, 'coneDown'), { cones: 0 });
+  assert.deepEqual(quickFix(run, 'coneUp'), { delta: 1 });
+  assert.deepEqual(quickFix(run, 'coneDown'), { delta: -1 });
   assert.equal(quickFix({ cones: 0, penalty: '' }, 'coneDown'), null);
   assert.equal(quickFix({ cones: 99, penalty: '' }, 'coneUp'), null);
   assert.deepEqual(quickFix(run, 'dnf'), { penalty: 'dnf' });

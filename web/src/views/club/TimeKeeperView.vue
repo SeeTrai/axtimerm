@@ -612,7 +612,10 @@ async function courseAction(action) {
 async function applyFix(r, fix) {
   const body = quickFix(r, fix);
   if (!body) return;
-  await run(() => timingApi.editRun(r.id, body));
+  // Cones go through the cone call as a delta, like the Cone Counter's +/-: an edit would replace
+  // every station's count with one total, and a station's later correction would then add up wrong.
+  if ('delta' in body) await run(() => timingApi.setCones(r.id, body));
+  else await run(() => timingApi.editRun(r.id, body));
 }
 
 // --- Drag and drop in the queue -------------------------------------------------------------
@@ -623,11 +626,22 @@ async function applyFix(r, fix) {
  * @type {import('vue').Ref<{ id: number, from: number, over: number } | null>}
  */
 const drag = ref(null);
+/** The queue order when the drag started: sent as the order seen, so the server refuses a stale move. */
+let dragSeen = /** @type {number[]} */ ([]);
+// A finish or another screen changing the queue mid-drag would make the drop index point at a
+// different car: drop the drag instead.
+watch(
+  () => queue.value.map((q) => q.id).join(','),
+  () => {
+    drag.value = null;
+  },
+);
 /** @param {PointerEvent} e @param {QueueItem} item @param {number} index */
 function dragStart(e, item, index) {
   if (busy.value || offline.value || e.button > 0) return;
   e.preventDefault();
   /** @type {HTMLElement} */ (e.currentTarget).setPointerCapture?.(e.pointerId);
+  dragSeen = queue.value.map((q) => q.id);
   drag.value = { id: item.id, from: index, over: index };
 }
 /** @param {PointerEvent} e */
@@ -641,9 +655,8 @@ async function dragEnd() {
   drag.value = null;
   const current = event.value;
   if (!d || !current) return;
-  const seen = queue.value.map((q) => q.id);
   const order = moveToIndex(queue.value, d.id, d.over);
-  if (order) await run(() => timingApi.queueOrder(current.id, order, seen));
+  if (order) await run(() => timingApi.queueOrder(current.id, order, dragSeen));
 }
 function dragCancel() {
   drag.value = null;
@@ -680,6 +693,7 @@ function onShortcut(e) {
   if (document.querySelector('dialog[open]')) return;
   const target = /** @type {HTMLElement | null} */ (e.target);
   if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+  if (!shortcuts.value.enabled) return;
   const action = shortcutAction(e, shortcuts.value.keys);
   if (!action) return;
   e.preventDefault();
@@ -710,13 +724,13 @@ const keysDraft = ref(defaultShortcuts());
 const capturing = ref(/** @type {import('../../shortcuts.js').ShortcutAction | null} */ (null));
 const draftClashes = computed(() => clashingKeys(keysDraft.value.keys));
 function openKeys() {
-  keysDraft.value = { preset: shortcuts.value.preset, keys: { ...shortcuts.value.keys } };
+  keysDraft.value = { ...shortcuts.value, keys: { ...shortcuts.value.keys } };
   capturing.value = null;
   keysOpen.value = true;
 }
 /** @param {'left' | 'right'} preset */
 function usePreset(preset) {
-  keysDraft.value = { preset, keys: { ...SHORTCUT_PRESETS[preset] } };
+  keysDraft.value = { ...keysDraft.value, preset, keys: { ...SHORTCUT_PRESETS[preset] } };
   capturing.value = null;
 }
 /**
@@ -957,7 +971,7 @@ function saveKeys() {
         </section>
       </div>
 
-      <footer class="tk-keys">
+      <footer v-if="shortcuts.enabled" class="tk-keys">
         <span class="visually-hidden">Keyboard shortcuts:</span>
         <span v-for="h in keyHints" :key="h.id"><kbd>{{ h.key }}</kbd> {{ h.short }}</span>
       </footer>
@@ -1054,7 +1068,8 @@ function saveKeys() {
             Keep the shortcuts on the side of the keyboard away from the mouse. Saved on this
             computer only.
           </p>
-          <fieldset class="presets">
+          <label class="check"><input v-model="keysDraft.enabled" type="checkbox" data-testid="tk-keys-on" /> Use keyboard shortcuts</label>
+          <fieldset class="presets" :disabled="!keysDraft.enabled">
             <legend>Keys</legend>
             <label class="check"><input type="radio" name="tk-preset" :checked="keysDraft.preset === 'left'" @change="usePreset('left')" /> Left hand (mouse on the right)</label>
             <label class="check"><input type="radio" name="tk-preset" :checked="keysDraft.preset === 'right'" @change="usePreset('right')" /> Right hand (mouse on the left)</label>
