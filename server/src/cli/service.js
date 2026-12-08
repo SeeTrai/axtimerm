@@ -10,7 +10,7 @@
 // run one by one, so the tests check the plan without touching the machine. Uninstall reverses
 // the steps and never touches the data folder.
 
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import {
   chmodSync,
   copyFileSync,
@@ -34,7 +34,8 @@ export const WIN_TASK = 'AXti.me RM';
  *   | { kind: 'mkdir', path: string, title: string }
  *   | { kind: 'copy', from: string, to: string, title: string }
  *   | { kind: 'write', path: string, content: string, encoding?: 'utf8' | 'utf16le', title: string }
- *   | { kind: 'remove', path: string, title: string, ignoreFailure?: boolean }} Step
+ *   | { kind: 'remove', path: string, title: string, ignoreFailure?: boolean }
+ *   | { kind: 'removeLater', path: string, title: string }} Step
  */
 
 /**
@@ -93,9 +94,25 @@ function xml(text) {
     .replaceAll('"', '&quot;');
 }
 
-/** @param {string} arg systemd splits ExecStart on spaces unless an argument is quoted. */
-function systemdArg(arg) {
-  return /[\s"\\]/.test(arg) ? `"${arg.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"` : arg;
+/**
+ * One ExecStart argument. systemd expands `%` specifiers and `$` variables there, so literal
+ * ones are doubled, and it splits on spaces unless the argument is quoted.
+ * @param {string} arg
+ */
+export function systemdArg(arg) {
+  const literal = arg.replaceAll('%', '%%').replaceAll('$', '$$$$');
+  return /[\s"\\]/.test(literal)
+    ? `"${literal.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"`
+    : literal;
+}
+
+/**
+ * A path setting such as WorkingDirectory: taken as is (quotes would be part of the path), but
+ * `%` specifiers are still expanded.
+ * @param {string} value
+ */
+export function systemdPath(value) {
+  return value.replaceAll('%', '%%');
 }
 
 /** @param {string} arg Windows command line quoting for one argument. */
@@ -117,7 +134,7 @@ Wants=network-online.target
 Type=simple
 User=${LINUX_USER}
 Group=${LINUX_USER}
-WorkingDirectory=${systemdArg(dataDir)}
+WorkingDirectory=${systemdPath(dataDir)}
 ExecStart=${command.map(systemdArg).join(' ')}
 Restart=on-failure
 RestartSec=5
@@ -305,6 +322,8 @@ export function planInstall(machine, program, dataDir) {
     steps.push(
       run('chown', ['-R', `${LINUX_USER}:${LINUX_USER}`, dataDir], `Gave it to ${LINUX_USER}`),
     );
+    // Members' contact details and password hashes live here: no other local user may read it.
+    steps.push(run('chmod', ['0700', dataDir], `Only ${LINUX_USER} can open it`));
     steps.push(...copy);
     steps.push({
       kind: 'write',
@@ -342,6 +361,8 @@ export function planInstall(machine, program, dataDir) {
   // Windows (ADR 004).
   const taskFile = path.win32.join(dataDir, 'axtime-task.xml');
   if (machine.installed) {
+    // Disable first: the every-minute trigger would otherwise start it again mid-copy.
+    steps.push(run('schtasks', ['/Change', '/TN', WIN_TASK, '/DISABLE'], '', true));
     steps.push(run('schtasks', ['/End', '/TN', WIN_TASK], 'Stopped the running one', true));
   }
   steps.push({ kind: 'mkdir', path: dataDir, title: `Data folder: ${dataDir}` });
@@ -402,11 +423,21 @@ export function planUninstall(machine, program) {
     steps.push(run('launchctl', ['bootout', `gui/${machine.uid}/${MAC_LABEL}`], 'Stopped', true));
     steps.push({ kind: 'remove', path: plist, title: `Removed ${plist}` });
   } else {
+    // Disable first so the every-minute trigger can't start it between End and Delete.
+    steps.push(run('schtasks', ['/Change', '/TN', WIN_TASK, '/DISABLE'], '', true));
     steps.push(run('schtasks', ['/End', '/TN', WIN_TASK], 'Stopped', true));
     steps.push(run('schtasks', ['/Delete', '/TN', WIN_TASK, '/F'], 'Removed the task', true));
     steps.push(run('netsh', firewallArgs('delete'), 'Removed the firewall rule', true));
   }
-  if (copied) {
+  if (copied && machine.platform === 'win32' && samePath(copied, program.path)) {
+    // Windows can't delete the program that is running this uninstall: a helper deletes it
+    // a few seconds after we exit.
+    steps.push({
+      kind: 'removeLater',
+      path: copied,
+      title: `${copied} will be removed in a few seconds`,
+    });
+  } else if (copied) {
     steps.push({ kind: 'remove', path: copied, title: `Removed ${copied}`, ignoreFailure: true });
   }
   return steps;
@@ -438,9 +469,10 @@ export function runSteps(steps, { out, exec = defaultExec }) {
       else if (step.kind === 'write') {
         const content = step.encoding === 'utf16le' ? `\ufeff${step.content}` : step.content;
         writeFileSync(step.path, content, step.encoding ?? 'utf8');
+      } else if (step.kind === 'removeLater') {
+        removeAfterExit(step.path);
       } else {
-        // The task may still be letting go of the program on Windows; retry for a few seconds.
-        rmSync(step.path, { force: true, maxRetries: 10, retryDelay: 500 });
+        removeFile(step.path);
       }
     } catch (err) {
       if ('ignoreFailure' in step && step.ignoreFailure) continue;
@@ -450,6 +482,44 @@ export function runSteps(steps, { out, exec = defaultExec }) {
     if (step.title) out(`OK  ${step.title}`);
   }
   return { ok: true };
+}
+
+/**
+ * Deletes a file, retrying for a few seconds while Windows is still letting go of it (a task
+ * that just stopped). `rmSync`'s own retries only apply to recursive removal.
+ * @param {string} file
+ */
+function removeFile(file) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      rmSync(file, { force: true });
+      return;
+    } catch (err) {
+      const code = /** @type {NodeJS.ErrnoException} */ (err).code;
+      if (attempt >= 10 || !['EBUSY', 'EPERM', 'EACCES'].includes(code ?? '')) throw err;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 500);
+    }
+  }
+}
+
+/**
+ * Windows only: a detached cmd waits a few seconds (until this process has exited) and then
+ * deletes the file.
+ * @param {string} file
+ */
+function removeAfterExit(file) {
+  const child = spawn('cmd.exe', ['/d', '/c', `ping -n 5 127.0.0.1 >nul & del /f /q "${file}"`], {
+    detached: true,
+    stdio: 'ignore',
+    windowsHide: true,
+    windowsVerbatimArguments: true,
+  });
+  child.unref();
+}
+
+/** @param {string} a @param {string} b Windows paths, compared without case. */
+function samePath(a, b) {
+  return path.win32.resolve(a).toLowerCase() === path.win32.resolve(b).toLowerCase();
 }
 
 /** @param {Step} step */
@@ -517,8 +587,15 @@ export function probeMachine({ env, home }) {
       path.posix.join(home, 'Library', 'LaunchAgents', `${MAC_LABEL}.plist`),
     );
   } else if (platform === 'win32') {
-    // `net session` works only for an administrator: the usual check from a script.
-    machine.admin = succeeds('net', ['session']);
+    // Whether this process runs elevated. A non-elevated token of an administrator doesn't
+    // count (UAC), which is what Task Scheduler and the firewall need. (`net session` would
+    // also fail when the Server service is off.)
+    machine.admin = succeeds('powershell.exe', [
+      '-NoProfile',
+      '-NonInteractive',
+      '-Command',
+      'if (([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { exit 0 } else { exit 1 }',
+    ]);
     machine.installed = succeeds('schtasks', ['/Query', '/TN', WIN_TASK]);
   }
   return machine;

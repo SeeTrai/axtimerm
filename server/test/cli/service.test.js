@@ -12,6 +12,7 @@ import {
   planUninstall,
   refusal,
   runSteps,
+  systemdArg,
   systemdUnit,
   windowsTask,
 } from '../../src/cli/service.js';
@@ -43,6 +44,7 @@ test('linux install creates the axtime user in dialout, copies the program and s
   assert.deepEqual(commands(steps), [
     'useradd --system --user-group --home-dir /var/lib/axtime --no-create-home --shell /usr/sbin/nologin --groups dialout axtime',
     'chown -R axtime:axtime /var/lib/axtime',
+    'chmod 0700 /var/lib/axtime',
     'systemctl daemon-reload',
     'systemctl enable axtime',
     'systemctl restart axtime',
@@ -67,6 +69,8 @@ test('linux reinstall stops the old service first and keeps the existing user', 
   assert.equal(runs[0], 'systemctl stop axtime');
   assert.equal(runs[1], 'usermod -aG dialout axtime');
   assert.ok(!runs.some((r) => r.startsWith('useradd')));
+  // A reinstall tightens a folder an older install left open.
+  assert.ok(runs.includes('chmod 0700 /var/lib/axtime'));
 });
 
 test('linux without a dialout group still installs, without the group', () => {
@@ -97,10 +101,18 @@ test('the installed copy reinstalling itself is not copied over itself', () => {
   assert.ok(!steps.some((s) => s.kind === 'copy'));
 });
 
-test('systemd quotes arguments with spaces', () => {
+test('systemd quotes arguments with spaces and escapes % and $', () => {
   const unit = systemdUnit({ command: ['/opt/ax time/axtime', 'start'], dataDir: '/data dir' });
   assert.match(unit, /ExecStart="\/opt\/ax time\/axtime" start/);
-  assert.match(unit, /WorkingDirectory="\/data dir"/);
+  // WorkingDirectory takes the path as is: quotes there would be part of the name.
+  assert.match(unit, /WorkingDirectory=\/data dir\n/);
+  const odd = systemdUnit({
+    command: ['/opt/axtime', '--data-dir', '/srv/100%/$HOME'],
+    dataDir: '/srv/100%/$HOME',
+  });
+  assert.match(odd, /WorkingDirectory=\/srv\/100%%\/\$HOME\n/);
+  assert.match(odd, /ExecStart=\/opt\/axtime --data-dir \/srv\/100%%\/\$\$HOME\n/);
+  assert.equal(systemdArg('/a b/$x%'), '"/a b/$$x%%"');
 });
 
 test('macOS installs a launchd agent for the signed-in user', () => {
@@ -142,8 +154,14 @@ test('windows registers a boot task as SYSTEM with no time limit, on battery too
   assert.match(task, /<Repetition>\s*<Interval>PT1M<\/Interval>/);
   assert.match(task, /<MultipleInstancesPolicy>IgnoreNew<\/MultipleInstancesPolicy>/);
   assert.match(task, /<Arguments>start --data-dir &quot;C:\\Data Dir&quot;<\/Arguments>/);
+  // Disabled before End, so the minute trigger can't start it again in between.
+  assert.deepEqual(
+    commands(planInstall({ ...win, installed: true }, exe, 'C:\\Data')).slice(0, 2),
+    ['schtasks /Change /TN AXti.me RM /DISABLE', 'schtasks /End /TN AXti.me RM'],
+  );
   const uninstall = commands(planUninstall(win, exe));
   assert.deepEqual(uninstall, [
+    'schtasks /Change /TN AXti.me RM /DISABLE',
     'schtasks /End /TN AXti.me RM',
     'schtasks /Delete /TN AXti.me RM /F',
     'netsh advfirewall firewall delete rule name=AXti.me RM',
@@ -162,10 +180,28 @@ test('uninstall removes only the files install wrote, never the data folder', ()
   };
   for (const platform of /** @type {const} */ (['linux', 'darwin', 'win32'])) {
     const removed = planUninstall(aMachine({ platform }), exe).flatMap((s) =>
-      s.kind === 'remove' ? [s.path] : s.kind === 'run' ? [] : ['unexpected ' + s.kind],
+      s.kind === 'remove' ? [s.path] : s.kind === 'run' ? [] : [`unexpected ${s.kind}`],
     );
     assert.deepEqual(removed, allowed[platform], platform);
   }
+});
+
+test('uninstall run by the installed Windows program deletes it after exiting', () => {
+  const win = aMachine({ platform: 'win32', env: { ProgramFiles: 'C:\\Program Files' } });
+  const steps = planUninstall(win, {
+    ...exe,
+    path: 'c:\\program files\\AXtime\\axtime.exe',
+  });
+  assert.deepEqual(
+    steps.filter((s) => s.kind === 'remove' || s.kind === 'removeLater'),
+    [
+      {
+        kind: 'removeLater',
+        path: 'C:\\Program Files\\AXtime\\axtime.exe',
+        title: 'C:\\Program Files\\AXtime\\axtime.exe will be removed in a few seconds',
+      },
+    ],
+  );
 });
 
 test('refusals name what to do', () => {
