@@ -33,8 +33,8 @@ const pointsMethods = [
   { value: 'besttimediffpct', label: 'Best time % (class winner gets 1000)' },
 ];
 const tieRules = [
-  { value: 'rm', label: 'Share the place, fewer events first (RM 2)' },
-  { value: 'finishes', label: 'Most wins, then most 2nds, and so on' },
+  { value: 'rm', label: 'Shared place (RM 2)' },
+  { value: 'finishes', label: 'Most wins, then 2nds…' },
 ];
 const timeMethods = [
   { value: 'best', label: 'Best single run' },
@@ -106,6 +106,7 @@ async function save() {
       <SelectField
         v-model="form.standingsTieRule"
         label="Season ties"
+        hint="RM 2 lists fewer events first in class"
         :options="tieRules"
         :error="fields.standingsTieRule"
       />

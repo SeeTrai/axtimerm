@@ -37,11 +37,14 @@ const id = useId();
 .field {
   display: grid;
   gap: var(--space-1);
+  /* A long option must not widen a grid column past the screen on phones. */
+  min-width: 0;
 }
 label {
   font-weight: 600;
 }
 select {
+  min-width: 0;
   min-height: var(--tap-target);
   padding: var(--space-2) var(--space-3);
   border: var(--border-width) solid var(--color-border);
