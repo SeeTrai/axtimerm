@@ -204,6 +204,14 @@ export function timingRouter({ db, timing }) {
     res.json(apply(req, run.eventId, 'finishRun', { runId: run.id, ...body }));
   });
 
+  // A car on course drove off without finishing: DNF it and take its start off course, so the
+  // next finish pairs with the car behind it.
+  router.post('/runs/:id/left-course', onRun('timing.manage'), (req, res) => {
+    parseBody(NoBodySchema, req.body);
+    const run = runOf(req);
+    res.json(apply(req, run.eventId, 'leftCourse', { runId: run.id }));
+  });
+
   router.put('/runs/:id/cones', onRun('cones.enter'), (req, res) => {
     const body = parseBody(ConesSchema, req.body);
     const run = runOf(req);

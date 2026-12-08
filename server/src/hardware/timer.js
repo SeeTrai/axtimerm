@@ -101,9 +101,10 @@ function warning(code, extra = {}) {
 }
 
 /**
- * Feed one device message (or an operator action: `resetStart`, `resetFinish`, `clear`).
+ * Feed one device message (or an operator action: `resetStart`, `resetFinish`, `clear`, or
+ * `removeStart` when the Time Keeper takes a car that left the course off the list).
  * @param {TimerState} state
- * @param {DeviceMessage | { kind: 'clear' }} message
+ * @param {DeviceMessage | { kind: 'clear' } | { kind: 'removeStart', index: number }} message
  * @returns {{ state: TimerState, events: TimingEvent[] }}
  */
 export function applyMessage(state, message) {
@@ -203,6 +204,18 @@ export function applyMessage(state, message) {
           finished: state.finished.slice(0, -1),
         },
         events: [{ type: 'resetFinish' }],
+      };
+    }
+
+    case 'removeStart': {
+      // The timing service already took the car off course, so there is nothing to send on. The
+      // splits it reached go with it; a split it never reached was never recorded for it.
+      if (state.starts[message.index] === undefined) return { state, events: [] };
+      const drop = (/** @type {readonly any[]} */ list) =>
+        list.filter((_, i) => i !== message.index);
+      return {
+        state: { ...state, starts: drop(state.starts), splits: state.splits.map(drop) },
+        events: [],
       };
     }
 
