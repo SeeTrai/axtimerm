@@ -494,6 +494,13 @@ const CONE_CHOICES = Array.from({ length: MAX_STATION_CONES + 1 }, (_, i) => i);
   background: var(--color-accent);
   color: var(--color-accent-text);
 }
+@media (min-width: 40rem) {
+  /* Stay inside the window so the tile grid scrolls, not the page. */
+  .counter {
+    flex: 1;
+    min-height: 0;
+  }
+}
 @media (max-width: 40rem) {
   .stations {
     display: grid;

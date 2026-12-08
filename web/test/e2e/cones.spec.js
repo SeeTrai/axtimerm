@@ -140,8 +140,16 @@ test('cone counter: station calls in advanced mode, +1 in basic mode, live', asy
   await boxes.getByRole('button', { name: 'One cone more for #22' }).click();
   await expect(boxes.locator('[data-car="22"]').getByLabel('1 cones')).toBeVisible();
 
-  // From half a laptop up the console fits the window; only the tile grid would scroll.
+  // From half a laptop up the console fits the window, even with a long queue: the tile grid
+  // scrolls, not the page.
   if (!phone) {
+    for (let n = 30; n < 60; n++) {
+      await api.post(`/api/v1/events/${event.id}/participants`, {
+        data: { firstName: 'Extra', lastName: last, carNumber: String(n), className: 'SS' },
+      });
+      await api.post(`/api/v1/events/${event.id}/queue`, { data: { carNumber: String(n) } });
+    }
+    await expect(boxes.locator('li')).toHaveCount(32);
     for (const size of [
       { width: 720, height: 900 },
       { width: 1024, height: 768 },
