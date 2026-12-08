@@ -16,21 +16,22 @@ test('backups page: make one, download it, and a restore asks for RESTORE and ch
 
   await page.goto('/backups');
   await expect(page.getByRole('heading', { name: 'Backups', level: 1 })).toBeVisible();
-  await page.getByRole('button', { name: 'Make a backup now' }).click();
-  const table = page.getByTestId('backups');
-  await expect(table.getByRole('row').filter({ hasText: 'Made by hand' }).first()).toBeVisible();
-
-  const name = await table
-    .getByRole('link', { name: /Download/ })
-    .first()
-    .getAttribute('download');
-  const [download] = await Promise.all([
-    page.waitForEvent('download'),
-    table
-      .getByRole('link', { name: /Download/ })
-      .first()
-      .click(),
+  // The phone and desktop runs share one server, so find this run's backup by the name the server
+  // gave it rather than taking the first row.
+  const [made] = await Promise.all([
+    page.waitForResponse(
+      (r) => r.url().endsWith('/api/v1/backups') && r.request().method() === 'POST',
+    ),
+    page.getByRole('button', { name: 'Make a backup now' }).click(),
   ]);
+  const { item } = await made.json();
+  const name = item.name;
+  const link = page
+    .getByTestId('backups')
+    .getByRole('link', { name: new RegExp(`Download ${name.replaceAll('.', '\\.')}`) });
+  await expect(link).toBeVisible();
+  await expect(link).toHaveAttribute('download', name);
+  const [download] = await Promise.all([page.waitForEvent('download'), link.click()]);
   expect(download.suggestedFilename()).toBe(name);
 
   await page.getByLabel('Restore from a file…').setInputFiles({
