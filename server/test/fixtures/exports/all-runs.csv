@@ -1,0 +1,7 @@
+Run,DriverRun,Session,CarNumber,FirstName,LastName,Class,Raw,Cones,Penalty,Total,PAX,Split 1,Split 2,ConesByStation
+1,1,1,11,Avery,"Stone, Jr.",SS,46.500,1,,48.500,40.012,21.000,33.512,3:1
+2,1,1,33,Casey,Nguyen,STR,45.000,0,,45.000,36.500,,,
+3,1,1,22,Blake,Rivera,SS,47.000,0,DNF,,,,,
+4,2,1,11,Avery,"Stone, Jr.",SS,46.000,0,,46.000,37.950,,,
+5,,1,33,Casey,Nguyen,STR,,1,RERUN,,,,,?:1
+6,1,1,44,"'=Drew",Patel,FUN,48.000,0,,48.000,48.000,,,

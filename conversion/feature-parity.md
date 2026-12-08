@@ -186,8 +186,8 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 | EA-10 | Run detail: change driver, change time/cones, delete | `run.jade`, `runs.jade` | P4B.8 | Changed: run detail is read-only and links to the Time Keeper console, which has every fix (P4B.5) |
 | EA-11 | Recalculate event | `/api/event/:eid/recalcEvent` | P4B.3 | Planned |
 | EA-12 | Audit log and printable audit report | `audit.jade`, `audit_report.jade` | P4B.8 | Done |
-| EA-13 | Print results: Class (with all raw times, diff, diff prev), Overall, PAX | `/api/event/:eid/reports/full` | P6.6 | Planned (adds TTOD) |
-| EA-14 | CSV export: name, member #, car #, car, class, best, best indexed, class/PAX/overall rank, rookie, one column per run; optional separate penalty column | `/api/event/export/:id` | P6.6 | Planned |
+| EA-13 | Print results: Class (with all raw times, diff, diff prev), Overall, PAX | `/api/event/:eid/reports/full` | P6.6 | Done (P6.6, with TTOD) |
+| EA-14 | CSV export: name, member #, car #, car, class, best, best indexed, class/PAX/overall rank, rookie, one column per run; optional separate penalty column | `/api/event/export/:id` | P6.6 | Done (P6.6; empty cells instead of `-`) |
 | EA-15 | Post results to AXti.me cloud | `event_postresults.jade` | P6.6 HTML export, then P10 | Changed |
 | EA-16 | Sync with RM Live | `/api/event/:eid/rmlive/sync` | P10 | Planned |
 | EA-17 | Print car label | `print_participant_label.jade` | P3.8 | Done (one label per page, or a 30-up sheet) |

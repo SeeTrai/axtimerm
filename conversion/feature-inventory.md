@@ -53,7 +53,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/api/drivers/:clubname` | GET | P2.4 | ☑ |
 | `/api/event/:eid/participants` | GET | P3 (registration) | ☑ P3.3 |
 | `/api/event/:eid/recalcEvent` | GET | P4B | ☑ `POST /events/:id/recalc` (P4B.3) |
-| `/api/event/:eid/reports/full` | GET | P6 | ☐ |
+| `/api/event/:eid/reports/full` | GET | P6 | ☑ P6.6 (`/c/:club/events/:id/results/print`) |
 | `/api/event/:eid/reports/uploadtocloud` | GET | P10 (live.axti.me); interim HTML export P6.6 | ☐ |
 | `/api/event/:eid/reports/uploadtocloud/:cloudKey` | GET | P10 (live.axti.me); interim HTML export P6.6 | ☐ |
 | `/api/event/:eid/rmlive/sync` | POST | P10 (live.axti.me); interim HTML export P6.6 | ☐ |
@@ -64,7 +64,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/api/event/:id/importmsr2` | POST | P11 | ☐ |
 | `/api/event/:id/msrevents` | POST | P11 | ☐ |
 | `/api/event/changesession/:id` | POST | P3.1 | ☑ |
-| `/api/event/export/:id` | GET | P6 | ☐ |
+| `/api/event/export/:id` | GET | P6 | ☑ P6.6 (`GET /events/:id/export.csv`) |
 | `/api/events` | POST | P3.1 | ☑ |
 | `/api/events/:clubname` | GET | P3.1 | ☑ |
 | `/api/events/:id` | DELETE/GET | P3.1 | ☑ |
@@ -143,14 +143,14 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/event/coursemap/:id` | GET/POST | P3.2 | ☑ |
 | `/event/drivercheckin/:id` | GET | P3 (registration) | ☑ P3.6 |
 | `/event/edit/:id` | GET | P3.2 | ☑ |
-| `/event/exports/:id` | GET | P6 | ☐ |
+| `/event/exports/:id` | GET | P6 | ☑ P6.6 (Print and export page) |
 | `/event/leaderboard/:id` | GET | P6.5 event / P7 season | ◐ P6.5 event points at `/c/:club/events/:id/leaderboard`; season standings in P7 |
 | `/event/leaderboard/:id/export/:board/:type` | GET | P6.5 event / P7 season | ☐ |
 | `/event/liveresults/:id` | GET | P6 | ☑ P6.2 (`/c/:club/events/:id/results`) |
 | `/event/login/:id` | GET/POST | P3.7 (worker PINs) | ☑ P3.7 (`/c/:club/events/:id/login`, `POST /events/:id/worker-login`) |
 | `/event/manualtimer/:id` | GET | P4B | ☑ P4B.7 (`/c/:club/events/:id/manual-timer`) |
 | `/event/oncourse/:id` | GET | P6 | ☑ P6.4 (`/c/:club/events/:id/on-course`) |
-| `/event/printables/:id` | GET | P6 (exports) | ☐ (rm's "printables" is a CSV export of results, so it moves to P6) |
+| `/event/printables/:id` | GET | P6 (exports) | ☑ P6.6 (rm's "printables" is a CSV export of results: `GET /events/:id/export.csv`) |
 | `/event/queue/:id` | GET | P4B | ☑ P4B.5 (Time Keeper console at `/c/:club/events/:id/time-keeper`) |
 | `/event/registration/:id` | GET | P3 (registration) | ☑ P3.3 |
 | `/event/registration2/:id` | GET | P3 (registration) | ☑ P3.3 |

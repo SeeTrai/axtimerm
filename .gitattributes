@@ -5,3 +5,5 @@
 *.ico binary
 *.axtcap text
 *.db binary
+# Export goldens hold the CRLF line ends the CSV writer produces.
+server/test/fixtures/exports/*.csv -text

@@ -56,6 +56,8 @@ Replaces `announcer`. A feed of finishes, newest first: driver, car, class, time
 
 **Tests:** CSV golden files for a fixture event; the HTML export contains no external URLs.
 
+*As built:* pure builders in `server/src/domain/exports/` (`results.js`: `resultsCsvRows`, `allRunsCsvRows`, `boardOrder`; `html.js`: `resultsHtml`), routes in `server/src/api/exports.js` (`export.csv`, `runs.csv`, `export.html`), columns in `docs/exports.md`. Golden CSVs in `server/test/fixtures/exports/` from a hand-scored fixture (`UPDATE_GOLDEN=1` rewrites them). **Printable results** at `/c/:club/events/:id/results/print` (`PrintResultsView.vue`, public; `/print` was taken by the P3.8 printables), linked from the event page as "Print and export": TTOD, class results with every run and best underlined, diff and diff prev, then PAX and overall each on a new printed page; organizers see the export links there. **Changed from the plan:** the exports need `results.publish` (the results CSV has member numbers; one permission for all three keeps it simple); missing values are empty cells instead of rm's `-`, which the CSV formula guard would turn into `'-`.
+
 ### P6.7 — PWA and offline behaviour
 Web manifest (icons ported from rm's `public/*-icon-*.png` set, or regenerated), service worker (precache the shell, network-first for API), install prompt on the results page. Test: Playwright with network throttled and then offline shows the last results and recovers.
 
