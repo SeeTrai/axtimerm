@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import {
   finishNext,
   finishRun,
+  leftCourse,
   quickChange,
   resetFinish,
 } from '../../../src/domain/queue/finish.js';
@@ -167,4 +168,27 @@ test('finish operations do not change their input', () => {
   quickChange(state, { runId: 11, rawMs: 1 }, clock);
   resetFinish(state);
   assert.deepEqual(state, copy);
+});
+
+test('leftCourse gives the queued run a DNF with no time and says where it was on course', () => {
+  const r = ok(leftCourse(event(), { runId: 13 }, clock));
+  assert.equal(r.courseIndex, 1);
+  const run = runOf(r.state, 13);
+  assert.deepEqual(
+    [run?.status, run?.penalty, run?.rawMs, run?.finishedAt],
+    ['F', 'dnf', 0, 99000],
+  );
+  assert.equal(runOf(r.state, 12)?.status, 'Q', 'the car in front is untouched');
+});
+
+test('leftCourse refuses a finished run and an unknown one', () => {
+  assert.equal(/** @type {any} */ (leftCourse(event(), { runId: 11 }, clock)).code, 'conflict');
+  assert.equal(/** @type {any} */ (leftCourse(event(), { runId: 99 }, clock)).code, 'not_found');
+});
+
+test('resetFinish skips runs that left the course', () => {
+  const state = ok(leftCourse(event(), { runId: 12 }, { now: 100_000 })).state;
+  const r = ok(resetFinish(state, { exclude: [12] }));
+  assert.equal(r.resetRunId, 11);
+  assert.equal(/** @type {any} */ (resetFinish(state, { exclude: [11, 12] })).code, 'conflict');
 });

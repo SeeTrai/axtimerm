@@ -37,14 +37,18 @@ function streamDefs(db, timing) {
       snapshot: (eventId) => regSnapshot(eventId),
     },
     ...(timing && {
-      // The event-day screens that work the queue.
+      // Who is queued and on course: the event-day screens, and since P6.3 the public announcer,
+      // on course and timer displays (rm showed these to anyone). Names, cars and classes only,
+      // as on the results sheet; changing them still needs a role (API permission checks).
       [STREAMS.QUEUE]: {
-        permissions: ['queue.manage', 'timing.manage', 'cones.enter'],
+        permissions: [],
+        isPublic: true,
         initEvent: EVENTS.QUEUE_INIT,
         snapshot: timing.snapshots.queue,
       },
       [STREAMS.CHRONO]: {
-        permissions: ['queue.manage', 'timing.manage', 'cones.enter'],
+        permissions: [],
+        isPublic: true,
         initEvent: EVENTS.CHRONO_STATE,
         snapshot: timing.snapshots.chrono,
       },

@@ -36,14 +36,23 @@ export function createChrono({ db }) {
     /**
      * Stores a timer event and applies it. Call inside the caller's transaction, so the stored
      * event and the state can't disagree; `forget` undoes the in-memory part if it rolls back.
-     * @param {Omit<TimerEvent, 'id' | 'rawMs' | 'stamp' | 'runId'> & Partial<Pick<TimerEvent, 'rawMs' | 'stamp' | 'runId'>>} event
+     * @param {Omit<TimerEvent, 'id' | 'rawMs' | 'stamp' | 'runId' | 'startId'> & Partial<Pick<TimerEvent, 'rawMs' | 'stamp' | 'runId' | 'startId'>>} event
      * @returns {number} The timer event's id.
      */
     record(event) {
       const before = this.get(event.eventId);
       const id = timerEvents.record(event);
-      states.set(event.eventId, applyTimerEvent(before, event));
+      states.set(event.eventId, applyTimerEvent(before, { ...event, id }));
       return id;
+    },
+
+    /**
+     * The runs that left the course (Time Keeper "Left course"), so reset finish skips them.
+     * @param {number} eventId
+     * @returns {number[]}
+     */
+    leftCourseRunIds(eventId) {
+      return timerEvents.leftCourseRunIds(eventId);
     },
 
     /** Drops the cached state so the next `get` rebuilds it (after a rolled-back transaction). */
