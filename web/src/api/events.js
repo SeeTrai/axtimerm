@@ -134,7 +134,8 @@ export const exportUrls = (id) => ({
  * @property {number} classTotalE3
  * @property {number | null} paxRank
  * @property {number} paxTotalE3
- * @property {boolean} qualified
+ * @property {boolean} classQualified
+ * @property {boolean} paxQualified
  */
 
 /** @param {number} id @returns {Promise<{ seasonId: number, items: SeasonRank[] }>} */

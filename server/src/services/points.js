@@ -31,7 +31,9 @@ function eventsUpTo(events, asOf) {
  * @property {number} classTotalE3 Total with drops.
  * @property {number | null} paxRank
  * @property {number} paxTotalE3
- * @property {boolean} qualified
+ * @property {boolean} classQualified Qualification can differ by board (a class change
+ *   mid-season splits the class entries but not the PAX one).
+ * @property {boolean} paxQualified
  */
 
 /**
@@ -98,7 +100,8 @@ export function createPointsService({ db }) {
             classTotalE3: inClass?.totalWithDropsE3 ?? 0,
             paxRank: inPax?.rank ?? null,
             paxTotalE3: inPax?.totalWithDropsE3 ?? 0,
-            qualified: (inClass ?? inPax)?.qualified ?? false,
+            classQualified: inClass?.qualified ?? false,
+            paxQualified: inPax?.qualified ?? false,
           },
         ];
       });

@@ -8,7 +8,7 @@
 -->
 <script setup>
 import { Download, Printer } from '@lucide/vue';
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import * as eventsApi from '../../api/events.js';
 import * as seasonsApi from '../../api/seasons.js';
@@ -81,22 +81,50 @@ async function loadSeason() {
 }
 
 let boardCount = 0;
-async function loadBoard() {
+/**
+ * Loads the board the address asks for. A failed load clears the table, so a board never shows
+ * under a selection it doesn't belong to (or prints).
+ * @param {{ quiet?: boolean }} [options] quiet: a background refresh keeps what's shown on failure.
+ */
+async function loadBoard({ quiet = false } = {}) {
   const s = season.value;
   if (!s) return;
   const mine = ++boardCount;
   try {
     const got = await seasonsApi.getStandings(s.id, { board: board.value, asOf: asOf.value });
-    if (mine === boardCount) standings.value = got;
+    if (mine === boardCount) {
+      standings.value = got;
+      error.value = '';
+    }
   } catch (err) {
-    if (mine === boardCount) error.value = err instanceof Error ? err.message : String(err);
+    if (mine !== boardCount || quiet) return;
+    standings.value = null;
+    error.value = err instanceof Error ? err.message : String(err);
   }
 }
 
 watch([() => route.params.clubShort, year], loadSeason, { immediate: true });
 watch([board, asOf], () => {
   error.value = '';
+  standings.value = null;
   loadBoard();
+});
+
+// Standings change as events are scored or corrected: check again every minute while the page
+// is in view, and when it comes back into view. One read is a few ms on the server.
+const REFRESH_MS = 60_000;
+/** @type {ReturnType<typeof setInterval> | undefined} */
+let timer;
+const refreshIfVisible = () => {
+  if (document.visibilityState === 'visible' && standings.value) loadBoard({ quiet: true });
+};
+onMounted(() => {
+  timer = setInterval(refreshIfVisible, REFRESH_MS);
+  document.addEventListener('visibilitychange', refreshIfVisible);
+});
+onBeforeUnmount(() => {
+  clearInterval(timer);
+  document.removeEventListener('visibilitychange', refreshIfVisible);
 });
 
 const groups = computed(() => {
@@ -154,7 +182,8 @@ const print = () => window.print();
       <p v-if="asOf !== null && standings" class="print-only">As of {{ seasonEvents.find((e) => e.id === asOf)?.name }}</p>
 
       <div id="standings-panel" role="tabpanel" :aria-labelledby="`standings-${board}`">
-        <p v-if="!standings" class="muted">Loading standings…</p>
+        <p v-if="!standings && !error" class="muted">Loading standings…</p>
+        <template v-else-if="!standings" />
         <EmptyState
           v-else-if="standings.entries.length === 0"
           title="No points yet"

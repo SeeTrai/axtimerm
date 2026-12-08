@@ -99,12 +99,18 @@ test('a driver row’s season line names both boards and says when not yet quali
     classTotalE3: 19_000,
     paxRank: 5,
     paxTotalE3: 40_500,
-    qualified: true,
+    classQualified: true,
+    paxQualified: true,
   };
   assert.equal(seasonRankText(rank), 'Season: P2 in SS (19 pts) · P5 PAX (40.5 pts)');
   assert.equal(
-    seasonRankText({ ...rank, paxRank: null, qualified: false }),
-    'Season: P2 in SS (19 pts) · not yet qualified',
+    seasonRankText({ ...rank, paxRank: null, classQualified: false }),
+    'Season: P2 in SS (19 pts, not yet qualified)',
+  );
+  // A class change splits the class entries, so the PAX board can be qualified when a class isn't.
+  assert.equal(
+    seasonRankText({ ...rank, classQualified: false }),
+    'Season: P2 in SS (19 pts, not yet qualified) · P5 PAX (40.5 pts)',
   );
   assert.equal(seasonRankText({ ...rank, classRank: null, paxRank: null }), '');
   assert.equal(seasonRankText(undefined), '');
