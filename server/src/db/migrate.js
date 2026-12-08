@@ -54,6 +54,24 @@ export function schemaVersion(db) {
 }
 
 /**
+ * The newest migration applied, without creating anything: 0 when the database has no
+ * migrations table yet. For read-only connections (`axtime doctor`).
+ *
+ * @param {import('./sqlite.js').Db} db
+ * @returns {number}
+ */
+export function storedSchemaVersion(db) {
+  const table = db
+    .prepare(
+      "SELECT 1 AS found FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'",
+    )
+    .get();
+  if (!table) return 0;
+  const row = db.prepare('SELECT MAX(version) AS version FROM schema_migrations').get();
+  return Number(row?.version ?? 0);
+}
+
+/**
  * Apply every migration not yet recorded in `schema_migrations`, each in its own transaction.
  * A failing migration is rolled back and stops the run. A database that has migrations this code
  * doesn't know (made by a newer build) is refused rather than risk damaging it.

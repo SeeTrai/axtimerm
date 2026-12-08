@@ -26,8 +26,8 @@ Usage: axtime [command] [options]
 Commands:
   start                    Run AXti.me (what happens with no command).
   doctor                   Check this computer and print a report to paste when asking for help.
-  reset-password <user>    Give a user a temporary password (add --club <short name> when
-                           two clubs have a user with that name).
+  reset-password <user>    Give a user a temporary password (add --club <short name> or
+                           --owner when more than one account has that name).
   demo                     Add a demo club with a finished event, to try things out.
 
 Options:
@@ -63,6 +63,7 @@ export async function runCli(argv, io) {
         'data-dir': { type: 'string' },
         service: { type: 'boolean', default: false },
         club: { type: 'string' },
+        owner: { type: 'boolean', default: false },
         version: { type: 'boolean', short: 'v', default: false },
         help: { type: 'boolean', short: 'h', default: false },
       },
@@ -107,6 +108,7 @@ export async function runCli(argv, io) {
       return Number(process.exitCode ?? 0);
     }
     case 'doctor': {
+      if (rest.length > 0) return usage(io, 'doctor takes no arguments');
       const { formatReport, runDoctor } = await import('./cli/doctor.js');
       const { checks, failed } = await runDoctor({ env, cwd: io.cwd });
       io.out(formatReport(checks));
@@ -114,12 +116,21 @@ export async function runCli(argv, io) {
     }
     case 'reset-password': {
       if (rest.length !== 1) return usage(io, 'reset-password needs one username');
+      if (values.owner && values.club !== undefined) {
+        return usage(io, 'Use either --owner or --club, not both');
+      }
       const { resetPassword } = await import('./cli/resetPassword.js');
-      const done = await resetPassword({ dataDir, username: rest[0], clubShort: values.club });
+      const done = await resetPassword({
+        dataDir,
+        username: rest[0],
+        clubShort: values.club,
+        owner: values.owner,
+      });
       (done.ok ? io.out : io.err)(done.message);
       return done.ok ? 0 : 1;
     }
     case 'demo': {
+      if (rest.length > 0) return usage(io, 'demo takes no arguments');
       const { addDemo } = await import('./cli/demo.js');
       const done = addDemo(dataDir);
       (done.ok ? io.out : io.err)(done.message);

@@ -49,24 +49,27 @@ export class ConfigError extends Error {
  * @param {object} [options]
  * @param {Record<string, string | undefined>} [options.env] Environment, default `process.env`.
  * @param {string} [options.cwd] Folder that a relative data dir is resolved against.
+ * @param {boolean} [options.write] False reads only (`axtime doctor`): no data folder or config
+ *   file is created, and a missing file means the defaults.
  * @returns {Config}
  */
-export function loadConfig({ env = process.env, cwd = process.cwd() } = {}) {
+export function loadConfig({ env = process.env, cwd = process.cwd(), write = true } = {}) {
   const dataDir = path.resolve(cwd, env.AXTIME_DATA_DIR || 'data');
-  try {
-    mkdirSync(dataDir, { recursive: true });
-  } catch (err) {
-    throw new ConfigError(`Cannot create the data folder ${dataDir}: ${errorMessage(err)}`);
-  }
-
   const file = path.join(dataDir, CONFIG_FILE_NAME);
-  if (!existsSync(file)) {
-    writeFileSync(file, `${JSON.stringify(DEFAULTS, null, 2)}\n`);
+  if (write) {
+    try {
+      mkdirSync(dataDir, { recursive: true });
+    } catch (err) {
+      throw new ConfigError(`Cannot create the data folder ${dataDir}: ${errorMessage(err)}`);
+    }
+    if (!existsSync(file)) {
+      writeFileSync(file, `${JSON.stringify(DEFAULTS, null, 2)}\n`);
+    }
   }
 
-  let fromFile;
+  let fromFile = {};
   try {
-    fromFile = JSON.parse(readFileSync(file, 'utf8'));
+    if (write || existsSync(file)) fromFile = JSON.parse(readFileSync(file, 'utf8'));
   } catch (err) {
     throw new ConfigError(`${file} is not valid JSON: ${errorMessage(err)}`);
   }

@@ -10,7 +10,7 @@ import { createServer } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { loadConfig } from '../config.js';
-import { listMigrations, schemaVersion } from '../db/migrate.js';
+import { listMigrations, storedSchemaVersion } from '../db/migrate.js';
 import { usersRepo } from '../db/repos/users.js';
 import { DB_FILE_NAME, openDatabase } from '../db/sqlite.js';
 import { listPorts } from '../hardware/ports.js';
@@ -81,17 +81,22 @@ export async function runDoctor({ env, cwd }, deps = {}) {
 
   let config;
   try {
-    config = loadConfig({ env, cwd });
+    // Read only: the doctor reports on the machine as it is and never creates files.
+    config = loadConfig({ env, cwd, write: false });
   } catch (err) {
     add('fail', 'Configuration', errorText(err));
     return { checks, failed: true };
   }
   add('info', 'Data folder', config.dataDir);
-  try {
-    accessSync(config.dataDir, constants.W_OK);
-    add('ok', 'Data folder writable', 'yes');
-  } catch {
-    add('fail', 'Data folder writable', 'no: run AXti.me as a user who owns the data folder');
+  if (!existsSync(config.dataDir)) {
+    add('warn', 'Data folder writable', 'not created yet: start AXti.me once');
+  } else {
+    try {
+      accessSync(config.dataDir, constants.W_OK);
+      add('ok', 'Data folder writable', 'yes');
+    } catch {
+      add('fail', 'Data folder writable', 'no: run AXti.me as a user who owns the data folder');
+    }
   }
 
   const dbFile = path.join(config.dataDir, DB_FILE_NAME);
@@ -99,10 +104,11 @@ export async function runDoctor({ env, cwd }, deps = {}) {
     add('warn', 'Database', 'not created yet: start AXti.me once');
   } else {
     try {
-      const db = openDatabase(dbFile);
+      // Read only: no WAL switch, no migrations table created, no migrations run.
+      const db = openDatabase(dbFile, { readOnly: true });
       try {
         const known = listMigrations().at(-1)?.version ?? 0;
-        const before = schemaVersion(db);
+        const before = storedSchemaVersion(db);
         if (before > known) {
           add(
             'fail',
@@ -110,7 +116,6 @@ export async function runDoctor({ env, cwd }, deps = {}) {
             `schema ${before} is newer than this version knows (${known}): use a newer AXti.me`,
           );
         } else {
-          // Read only: the doctor never changes the database, so no migrations here.
           const size = (statSync(dbFile).size / 2 ** 20).toFixed(1);
           const upgrade = before < known ? ` (upgrades to ${known} at the next start)` : '';
           add('ok', 'Database', `schema ${before}${upgrade}, ${size} MB`);
@@ -139,9 +144,15 @@ export async function runDoctor({ env, cwd }, deps = {}) {
       `${config.port} is in use by another program: set "port" in ${path.join(config.dataDir, 'axtime.config.json')}`,
     );
 
-  // Phones need a network address; localhost only works on this computer.
-  const urls = lanUrls(config.host, config.port).filter((u) => !u.includes('//localhost:'));
+  // Phones need a network address; a loopback address only works on this computer.
+  const urls = lanUrls(config.host, config.port).filter((u) => !isLoopbackUrl(u));
   if (urls.length > 0) add('ok', 'Phones connect to', urls.join('  '));
+  else if (isLoopbackHost(config.host))
+    add(
+      'warn',
+      'Phones connect to',
+      `none: AXti.me only listens on ${config.host}; set "host" to "0.0.0.0" in ${path.join(config.dataDir, 'axtime.config.json')}`,
+    );
   else
     add(
       'warn',
@@ -189,13 +200,39 @@ async function portState(host, port) {
   });
   if (free) return 'free';
   try {
-    const res = await fetch(`http://127.0.0.1:${port}/api/v1/health`, {
+    const res = await fetch(`http://${probeHost(host)}:${port}/api/v1/health`, {
       signal: AbortSignal.timeout(2000),
     });
     const body = /** @type {{ status?: unknown, version?: unknown } | null} */ (await res.json());
     return body?.status === 'ok' && typeof body.version === 'string' ? 'axtime' : 'other';
   } catch {
     return 'other';
+  }
+}
+
+/**
+ * Where to reach a server bound to `host`: itself, or this computer's loopback for a wildcard
+ * bind. IPv6 literals get brackets.
+ * @param {string} host
+ */
+export function probeHost(host) {
+  if (host === '0.0.0.0' || host === '') return '127.0.0.1';
+  if (host === '::') return '[::1]';
+  return host.includes(':') ? `[${host}]` : host;
+}
+
+/** @param {string} host */
+export function isLoopbackHost(host) {
+  const bare = host.replace(/^\[|\]$/g, '').toLowerCase();
+  return bare === 'localhost' || bare === '::1' || /^127\./.test(bare);
+}
+
+/** @param {string} url */
+export function isLoopbackUrl(url) {
+  try {
+    return isLoopbackHost(new URL(url).hostname);
+  } catch {
+    return false;
   }
 }
 
