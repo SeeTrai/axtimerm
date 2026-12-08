@@ -202,6 +202,25 @@ export function moveInQueue(queue, runId, delta) {
 }
 
 /**
+ * The queue order after dragging one car to a new place (UI redesign, step 2), or `null` if it
+ * stays where it was.
+ * @param {readonly { id: number }[]} queue
+ * @param {number} runId
+ * @param {number} toIndex Where the car ends up: 0 is the front.
+ * @returns {number[] | null}
+ */
+export function moveToIndex(queue, runId, toIndex) {
+  const ids = queue.map((q) => q.id);
+  const from = ids.indexOf(runId);
+  if (from < 0) return null;
+  const to = Math.max(0, Math.min(ids.length - 1, toIndex));
+  if (to === from) return null;
+  ids.splice(from, 1);
+  ids.splice(to, 0, runId);
+  return ids;
+}
+
+/**
  * What a key press on a hardware keyboard means on this screen. Typing keys go to the search;
  * the rest are commands. `null` for keys the screen leaves alone (with Ctrl, Alt or Meta held, or
  * anything else), so shortcuts and Tab keep working.

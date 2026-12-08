@@ -89,6 +89,21 @@ a {
   outline: none;
 }
 
+/* Race-day consoles that must fit the window without scrolling (Time Keeper, Cone Counter): from
+   the compact size up, the page is exactly the window and only lists inside the console scroll.
+   Phones keep a normal scrolling page. */
+@media (min-width: 40rem) {
+  .layout:has(.console-fill) {
+    height: 100dvh;
+  }
+  .layout-main:has(.console-fill) {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding: var(--space-3);
+  }
+}
+
 /* A label sheet (Printables, P3.8) lines up with the label stock only if nothing but the page
    margins sits around the grid. */
 @media print {

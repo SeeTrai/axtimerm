@@ -1,25 +1,19 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-<!-- Time Keeper console (phase-04b P4B.5; rm's timekeeper): the queue, the finished runs and the
-     cars on course side by side, with editing and every fix for timing mistakes. Laptop-first,
-     but it stacks on a phone. Writes are blocked while the connection is down (open question 2). -->
+<!-- Time Keeper console (phase-04b P4B.5; rm's timekeeper), redesigned in UI redesign step 2:
+     the queue with the cars on course, the finished runs with cones fixed in the row, and the last
+     finish with one-key fixes, all on one screen without scrolling. Three columns on a laptop, a
+     compact arrangement for half a laptop or a tablet, stacked on a phone. Shortcuts are
+     configurable (left- or right-hand presets), and the queue reorders by drag and drop. Writes are
+     blocked while the connection is down (open question 2). -->
 <script setup>
-import {
-  ChevronDown,
-  ChevronUp,
-  CircleHelp,
-  Ellipsis,
-  Flag,
-  Trash2,
-  UserRoundPlus,
-} from '@lucide/vue';
-import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue';
+import { CircleHelp, Ellipsis, Flag, GripVertical, Keyboard, UserRoundPlus } from '@lucide/vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import * as eventsApi from '../../api/events.js';
 import { getHardware } from '../../api/hardware.js';
 import * as timingApi from '../../api/timing.js';
-import { matchesFor, moveInQueue, QUEUE_MESSAGES } from '../../carQueuer.js';
+import { matchesFor, moveInQueue, moveToIndex, QUEUE_MESSAGES } from '../../carQueuer.js';
 import AppDialog from '../../components/AppDialog.vue';
 import EmptyState from '../../components/EmptyState.vue';
-import PageHeader from '../../components/PageHeader.vue';
 import SearchField from '../../components/SearchField.vue';
 import SelectField from '../../components/SelectField.vue';
 import { useEventEntries } from '../../composables/useEventEntries.js';
@@ -27,6 +21,17 @@ import { stateLabel } from '../../hardware.js';
 import { EVENTS, useConnectionStatus } from '../../realtime/socket.js';
 import { joinStream } from '../../realtime/stream.js';
 import { entryCarText, searchEntries } from '../../registration.js';
+import {
+  clashingKeys,
+  defaultShortcuts,
+  keyLabel,
+  parseShortcuts,
+  SHORTCUT_ACTIONS,
+  SHORTCUT_PRESETS,
+  SHORTCUTS_STORAGE_KEY,
+  shortcutAction,
+  withKey,
+} from '../../shortcuts.js';
 import { useConfirmStore } from '../../stores/confirm.js';
 import { useToastsStore } from '../../stores/toasts.js';
 import {
@@ -37,6 +42,7 @@ import {
   formatMs,
   PENALTY_LABELS,
   parseTime,
+  quickFix,
   RECENT_RUNS,
   RESULTS_MESSAGES,
   RUNS_MESSAGES,
@@ -44,6 +50,7 @@ import {
   sortRuns,
   upsertRuns,
 } from '../../timeKeeper.js';
+import RunningClock from './time-keeper/RunningClock.vue';
 
 /** @typedef {import('../../carQueuer.js').QueueItem} QueueItem */
 /** @typedef {import('../../timeKeeper.js').RunItem} RunItem */
@@ -63,6 +70,8 @@ const runs = ref([]);
 const showAll = ref(false);
 /** Cars on course, oldest start first. */
 const onCourse = ref(/** @type {{ at: number }[]} */ ([]));
+/** The server's clock minus this device's, for the running clocks. */
+const clockOffset = ref(0);
 /** Counted runs so far, by driver (from the results stream). */
 const counted = ref(/** @type {Map<number, number>} */ (new Map()));
 const busy = ref(false);
@@ -129,9 +138,11 @@ watch(
       joinStream(eventId, 'chrono', EVENTS.CHRONO_STATE, CHRONO_MESSAGES, {
         onInit: (s) => {
           onCourse.value = s.onCourse;
+          if (typeof s.serverTime === 'number') clockOffset.value = s.serverTime - Date.now();
         },
         onMessage: (_n, m) => {
           onCourse.value = m.onCourse;
+          if (typeof m.serverTime === 'number') clockOffset.value = m.serverTime - Date.now();
         },
         onError: streamError,
       }),
@@ -216,6 +227,10 @@ const nameOf = (participantId) => {
   return p ? `${p.firstName} ${p.lastName}` : 'Unknown driver';
 };
 const shownRuns = computed(() => (showAll.value ? runs.value : runs.value.slice(0, RECENT_RUNS)));
+/** The newest finish: the run the one-key fixes change. */
+const lastRun = computed(() => runs.value[0] ?? null);
+/** @param {RunItem} r */
+const totalText = (r) => (r.totalMs > 0 ? formatMs(r.totalMs) : r.rawMs > 0 ? formatMs(r.rawMs) : '—');
 
 /**
  * Runs one write. While the connection is down nothing is sent: the screen would not show what
@@ -585,138 +600,367 @@ async function courseAction(action) {
   const ok = await confirm.ask({ title: action.title, message: action.message, confirmLabel: action.label });
   if (ok) await run(() => action.write(current.id), `${action.label}: done`);
 }
+
+// --- One-key fixes on a finished run (UI redesign, step 2) ------------------------------------
+
+/**
+ * A cone more or less, or a DNF or rerun toggled, straight from the run's row or the last-finish
+ * card: the most common corrections at the timing table, without opening the edit dialog.
+ * @param {RunItem} r
+ * @param {'coneUp' | 'coneDown' | 'dnf' | 'rerun'} fix
+ */
+async function applyFix(r, fix) {
+  const body = quickFix(r, fix);
+  if (!body) return;
+  await run(() => timingApi.editRun(r.id, body));
+}
+
+// --- Drag and drop in the queue -------------------------------------------------------------
+
+/**
+ * The car being dragged by its grip, and where it would land. Pointer events, so a mouse, a pen
+ * and a finger on a tablet all work; the up and down buttons in the row's menu stay for keyboards.
+ * @type {import('vue').Ref<{ id: number, from: number, over: number } | null>}
+ */
+const drag = ref(null);
+/** @param {PointerEvent} e @param {QueueItem} item @param {number} index */
+function dragStart(e, item, index) {
+  if (busy.value || offline.value || e.button > 0) return;
+  e.preventDefault();
+  /** @type {HTMLElement} */ (e.currentTarget).setPointerCapture?.(e.pointerId);
+  drag.value = { id: item.id, from: index, over: index };
+}
+/** @param {PointerEvent} e */
+function dragMove(e) {
+  if (!drag.value) return;
+  const row = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-queue-index]');
+  if (row instanceof HTMLElement) drag.value.over = Number(row.dataset.queueIndex);
+}
+async function dragEnd() {
+  const d = drag.value;
+  drag.value = null;
+  const current = event.value;
+  if (!d || !current) return;
+  const seen = queue.value.map((q) => q.id);
+  const order = moveToIndex(queue.value, d.id, d.over);
+  if (order) await run(() => timingApi.queueOrder(current.id, order, seen));
+}
+function dragCancel() {
+  drag.value = null;
+}
+
+// --- Keyboard shortcuts (configurable, kept on this computer) -------------------------------
+
+/** @returns {Storage | null} */
+function storage() {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+const shortcuts = ref(parseShortcuts(storage()?.getItem(SHORTCUTS_STORAGE_KEY)));
+const keyHints = computed(() =>
+  SHORTCUT_ACTIONS.map((a) => ({ ...a, key: keyLabel(shortcuts.value.keys[a.id]) })),
+);
+/** @param {import('../../shortcuts.js').ShortcutAction} id */
+const keyOf = (id) => keyLabel(shortcuts.value.keys[id]);
+
+/** @type {import('vue').Ref<HTMLElement | null>} */
+const root = ref(null);
+function focusAdd() {
+  const input = root.value?.querySelector('[data-testid="tk-add"]');
+  if (input instanceof HTMLInputElement) input.focus();
+}
+
+/** @param {KeyboardEvent} e */
+function onShortcut(e) {
+  if (e.defaultPrevented || e.repeat) return;
+  // Typing in a box, or any open dialog (they have their own keys), wins.
+  if (document.querySelector('dialog[open]')) return;
+  const target = /** @type {HTMLElement | null} */ (e.target);
+  if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+  const action = shortcutAction(e, shortcuts.value.keys);
+  if (!action) return;
+  e.preventDefault();
+  const last = lastRun.value;
+  if (action === 'finish') {
+    if (queue.value[0]) openFinish(queue.value[0]);
+  } else if (action === 'edit') {
+    if (last) openEdit(last);
+  } else if (action === 'add') {
+    focusAdd();
+  } else if (last) {
+    applyFix(last, action);
+  }
+}
+onMounted(() => {
+  window.addEventListener('keydown', onShortcut);
+  window.addEventListener('keydown', onCaptureKey, true);
+});
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onShortcut);
+  window.removeEventListener('keydown', onCaptureKey, true);
+});
+
+const keysOpen = ref(false);
+/** @type {import('vue').Ref<import('../../shortcuts.js').ShortcutSettings>} */
+const keysDraft = ref(defaultShortcuts());
+/** The action waiting for its new key, if any. */
+const capturing = ref(/** @type {import('../../shortcuts.js').ShortcutAction | null} */ (null));
+const draftClashes = computed(() => clashingKeys(keysDraft.value.keys));
+function openKeys() {
+  keysDraft.value = { preset: shortcuts.value.preset, keys: { ...shortcuts.value.keys } };
+  capturing.value = null;
+  keysOpen.value = true;
+}
+/** @param {'left' | 'right'} preset */
+function usePreset(preset) {
+  keysDraft.value = { preset, keys: { ...SHORTCUT_PRESETS[preset] } };
+  capturing.value = null;
+}
+/**
+ * The next key press while a shortcut waits for its new key. Listens on the window before
+ * anything else (capture phase), so the key never reaches the dialog's buttons.
+ * @param {KeyboardEvent} e
+ */
+function onCaptureKey(e) {
+  const action = capturing.value;
+  if (!action || !keysOpen.value) return;
+  if (e.key === 'Tab') return;
+  e.preventDefault();
+  e.stopPropagation();
+  if (e.key === 'Escape') {
+    capturing.value = null;
+    return;
+  }
+  const next = withKey(keysDraft.value, action, e.key);
+  if (next) {
+    keysDraft.value = next;
+    capturing.value = null;
+  }
+}
+function saveKeys() {
+  if (draftClashes.value.length > 0) return;
+  shortcuts.value = keysDraft.value;
+  storage()?.setItem(SHORTCUTS_STORAGE_KEY, JSON.stringify(keysDraft.value));
+  keysOpen.value = false;
+  toasts.success('Keyboard shortcuts saved on this computer');
+}
 </script>
 
 <template>
-  <section class="stack keeper wide-console">
-    <p v-if="club && event"><RouterLink :to="`/c/${club.shortName}/events/${event.id}`">← {{ event.name }}</RouterLink></p>
+  <section ref="root" class="keeper console-fill">
     <p v-if="error" class="alert" role="alert">{{ error }}</p>
     <p v-if="loading" class="muted">Loading…</p>
     <EmptyState v-else-if="!event" title="No event here" text="This event doesn’t exist or was deleted." />
-
     <template v-else>
-      <PageHeader title="Time Keeper" :description="event.name">
-        <template #actions>
-          <RouterLink
-            v-if="hardwareBadge && club && event"
-            class="hardware-badge"
-            :class="`tone-${hardwareBadge.tone}`"
-            :to="`/c/${club.shortName}/events/${event.id}/hardware`"
-            data-testid="hardware-badge"
-          >Timer: {{ hardwareBadge.label }}</RouterLink>
-          <details class="help">
-            <summary class="icon-btn" aria-label="What the Time Keeper does"><CircleHelp :size="20" aria-hidden="true" /></summary>
-            <p>
-              Make sure the car crossing the finish is the one shown next in the queue, watch that
-              times arrive, keep the queue in order, and fix mistakes from a run’s options. In the
-              edit box: type the time, <kbd>c</kbd> adds a cone (<kbd>C</kbd> takes one off),
-              <kbd>d</kbd> DNF, <kbd>o</kbd> off course, <kbd>r</kbd> rerun, <kbd>n</kbd> none,
-              <kbd>Enter</kbd> saves. A car on course that drives off without finishing: press
-              <strong>Left course</strong> on it, so the next finish goes to the car behind it.
-            </p>
-          </details>
-        </template>
-      </PageHeader>
+      <div class="tk-toolbar">
+        <h1>Time Keeper</h1>
+        <div class="now" data-testid="now-running">
+          <span class="dot" :style="{ background: runningGroup?.color ?? 'transparent' }" aria-hidden="true" />
+          <span>Session {{ event.currentSession }} of {{ event.sessions }}<template v-if="runningGroup"> · {{ runningGroup.name }}<template v-if="runningGroup.label"> ({{ runningGroup.label }})</template></template></span>
+          <button class="btn btn-quiet btn-small" type="button" @click="openSession">Change</button>
+        </div>
+        <span class="on-course" data-testid="on-course">
+          <Flag :size="16" aria-hidden="true" /> {{ onCourse.length }} on course
+        </span>
+        <RouterLink
+          v-if="hardwareBadge && club && event"
+          class="hardware-badge"
+          :class="`tone-${hardwareBadge.tone}`"
+          :to="`/c/${club.shortName}/events/${event.id}/hardware`"
+          data-testid="hardware-badge"
+        >Timer: {{ hardwareBadge.label }}</RouterLink>
+        <span class="spacer" />
+        <button class="btn btn-quiet tk-keys-btn" type="button" aria-label="Keyboard shortcuts" data-testid="tk-keys" @click="openKeys">
+          <Keyboard :size="18" aria-hidden="true" /> <span class="keys-label">Shortcuts</span>
+        </button>
+        <details class="help">
+          <summary class="icon-btn" aria-label="What the Time Keeper does"><CircleHelp :size="20" aria-hidden="true" /></summary>
+          <p>
+            Make sure the car crossing the finish is the one shown next in the queue, watch that
+            times arrive, keep the queue in order (drag a car by its grip), and fix mistakes on the
+            last finish or from a run’s options. A car on course that drives off without finishing:
+            press <strong>Left course</strong> on it, so the next finish goes to the car behind it.
+            In the edit box: type the time, <kbd>c</kbd> adds a cone (<kbd>C</kbd> takes one off),
+            <kbd>d</kbd> DNF, <kbd>o</kbd> off course, <kbd>r</kbd> rerun, <kbd>n</kbd> none,
+            <kbd>Enter</kbd> saves.
+          </p>
+        </details>
+      </div>
 
       <p v-if="offline" class="alert" role="alert" data-testid="offline">
         Not connected. Changes are blocked until the connection is back, so nothing is typed blind.
       </p>
 
-      <div class="now card" data-testid="now-running">
-        <span>
-          Session {{ event.currentSession }} of {{ event.sessions }}<template v-if="runningGroup">
-            · <span class="dot" :style="{ background: runningGroup.color }" aria-hidden="true" />{{ runningGroup.name }}<template v-if="runningGroup.label"> ({{ runningGroup.label }})</template>
-          </template>
-        </span>
-        <button class="btn" type="button" @click="openSession">Change</button>
-        <span class="on-course" data-testid="on-course">
-          <Flag :size="16" aria-hidden="true" /> {{ onCourse.length }} on course
-        </span>
-        <span class="course-actions">
-          <button v-for="a in COURSE_ACTIONS" :key="a.key" class="btn" type="button" :disabled="busy || offline" @click="courseAction(a)">
-            {{ a.label }}
-          </button>
-        </span>
-      </div>
-
-      <div class="columns">
-        <section class="column" aria-labelledby="queue-title">
-          <h2 id="queue-title">In queue <span class="muted small">({{ queue.length }})</span></h2>
-          <ol class="list" data-testid="tk-queue">
-            <li v-for="(item, index) in queue" :key="item.id" class="row" :class="{ next: index === 0 }" :data-car="item.driver.carNumber">
+      <div class="tk-grid">
+        <section class="panel tk-queue-panel" aria-labelledby="queue-title">
+          <header class="panel-head">
+            <h2 id="queue-title">Queue <span class="count">{{ queue.length }}</span></h2>
+            <span v-if="queue.length > 1" class="hint">Drag a car by its grip to reorder</span>
+          </header>
+          <ol class="queue-list" data-testid="tk-queue">
+            <li
+              v-for="(item, index) in queue"
+              :key="item.id"
+              class="q-row"
+              :class="{ next: index === 0, 'on-course-row': index < onCourse.length, dragging: drag?.id === item.id, 'drop-here': drag && drag.over === index && drag.id !== item.id }"
+              :data-car="item.driver.carNumber"
+              :data-queue-index="index"
+            >
+              <span
+                class="grip"
+                :class="{ disabled: busy || offline || queue.length < 2 }"
+                :aria-label="`Drag #${item.driver.carNumber} to reorder`"
+                role="img"
+                @pointerdown="dragStart($event, item, index)"
+                @pointermove="dragMove"
+                @pointerup="dragEnd"
+                @pointercancel="dragCancel"
+              ><GripVertical :size="16" aria-hidden="true" /></span>
               <span class="stripe" :style="{ background: groupOf(item.driver.runGroupId)?.color ?? 'transparent' }" aria-hidden="true" />
               <strong class="num">{{ item.driver.carNumber }}</strong>
               <span class="who">
-                {{ item.driver.firstName }} {{ item.driver.lastName }}
-                <span class="muted small">
-                  {{ item.driver.className }}<template v-if="carText(item.participantId)"> · {{ carText(item.participantId) }}</template> · run {{ item.driverRunNumber }}<template v-if="index < onCourse.length"> · <strong>on course</strong></template>
+                <span class="name">{{ item.driver.firstName }} {{ item.driver.lastName }}</span>
+                <span class="meta">
+                  <template v-if="index < onCourse.length">On course <RunningClock :start="onCourse[index]" :offset="clockOffset" /> · </template>{{ item.driver.className }}<template v-if="carText(item.participantId)"> · {{ carText(item.participantId) }}</template> · run {{ item.driverRunNumber }}
                 </span>
               </span>
-              <button class="icon-btn" type="button" :disabled="index === 0 || busy || offline" :aria-label="`Move #${item.driver.carNumber} up`" @click="move(item, -1)">
-                <ChevronUp :size="18" aria-hidden="true" />
-              </button>
-              <button class="icon-btn" type="button" :disabled="index === queue.length - 1 || busy || offline" :aria-label="`Move #${item.driver.carNumber} down`" @click="move(item, 1)">
-                <ChevronDown :size="18" aria-hidden="true" />
-              </button>
-              <button v-if="index < onCourse.length" class="btn small-btn" type="button" :disabled="busy || offline" :aria-label="`#${item.driver.carNumber} left the course (DNF)`" @click="leftCourse(item)">Left course</button>
-              <button class="btn small-btn" type="button" :disabled="busy || offline" :aria-label="`Finish #${item.driver.carNumber} now`" @click="openFinish(item)">Finish</button>
-              <button class="icon-btn" type="button" :disabled="busy || offline" :aria-label="`Take #${item.driver.carNumber} out of the queue`" @click="unqueue(item)">
-                <Trash2 :size="16" aria-hidden="true" />
-              </button>
+              <span class="q-actions">
+                <button v-if="index < onCourse.length" class="btn btn-small" type="button" :disabled="busy || offline" :aria-label="`#${item.driver.carNumber} left the course (DNF)`" @click="leftCourse(item)">Left course</button>
+                <!-- The next car to finish gets the button; finishing another car out of turn is
+                     rare, so it waits in the row's menu. -->
+                <button v-if="index === 0" class="btn btn-small btn-primary" type="button" :disabled="busy || offline" :aria-label="`Finish #${item.driver.carNumber} now`" @click="openFinish(item)">Finish <kbd class="on-primary">{{ keyOf('finish') }}</kbd></button>
+                <details class="row-menu">
+                <summary class="icon-btn" :aria-label="`More for #${item.driver.carNumber}`"><Ellipsis :size="18" aria-hidden="true" /></summary>
+                <div class="row-menu-list">
+                  <button v-if="index > 0" class="btn" type="button" :disabled="busy || offline" :aria-label="`Finish #${item.driver.carNumber} now`" @click="openFinish(item)">Finish now (out of turn)</button>
+                  <button class="btn" type="button" :disabled="index === 0 || busy || offline" :aria-label="`Move #${item.driver.carNumber} up`" @click="move(item, -1)">Move up</button>
+                  <button class="btn" type="button" :disabled="index === queue.length - 1 || busy || offline" :aria-label="`Move #${item.driver.carNumber} down`" @click="move(item, 1)">Move down</button>
+                  <button class="btn btn-danger" type="button" :disabled="busy || offline" :aria-label="`Take #${item.driver.carNumber} out of the queue`" @click="unqueue(item)">Take out of queue</button>
+                </div>
+                </details>
+              </span>
             </li>
           </ol>
-          <p v-if="queue.length === 0" class="muted">No cars queued.</p>
-
-          <h3>Add driver to queue</h3>
-          <SearchField v-model="addText" label="Car number, name or class" placeholder="Car number, name or class" data-testid="tk-add" />
-          <ul class="list" data-testid="tk-add-matches">
-            <li v-for="p in addMatches" :key="p.id">
-              <button class="row pick" type="button" :disabled="busy || offline" @click="addToQueue(p)">
-                <span class="stripe" :style="{ background: groupOf(p.runGroupId)?.color ?? 'transparent' }" aria-hidden="true" />
-                <strong class="num">{{ p.carNumber }}</strong>
-                <span class="who">
-                  {{ p.firstName }} {{ p.lastName }}
-                  <span class="muted small">{{ p.className }}<template v-if="entryCarText(p)"> · {{ entryCarText(p) }}</template> · {{ counted.get(p.id) ?? 0 }} counted</span>
-                </span>
+          <p v-if="queue.length === 0" class="muted empty">No cars queued.</p>
+          <div class="add">
+            <h3 class="visually-hidden">Add driver to queue</h3>
+            <div class="add-row">
+              <SearchField v-model="addText" label="Add driver to queue" :placeholder="`Add car: number, name or class (${keyOf('add')})`" data-testid="tk-add" />
+              <button class="btn" type="button" :disabled="busy || offline" @click="addToQueue(null)">
+                <UserRoundPlus :size="18" aria-hidden="true" /> Unknown car
               </button>
-            </li>
-          </ul>
-          <button class="btn" type="button" :disabled="busy || offline" @click="addToQueue(null)">
-            <UserRoundPlus :size="18" aria-hidden="true" /> Unknown car
-          </button>
+            </div>
+            <ul v-if="addMatches.length" class="matches" data-testid="tk-add-matches">
+              <li v-for="p in addMatches" :key="p.id">
+                <button class="match" type="button" :disabled="busy || offline" @click="addToQueue(p)">
+                  <span class="stripe" :style="{ background: groupOf(p.runGroupId)?.color ?? 'transparent' }" aria-hidden="true" />
+                  <strong class="num">{{ p.carNumber }}</strong>
+                  <span class="who">
+                    <span class="name">{{ p.firstName }} {{ p.lastName }}</span>
+                    <span class="meta">{{ p.className }}<template v-if="entryCarText(p)"> · {{ entryCarText(p) }}</template> · {{ counted.get(p.id) ?? 0 }} counted</span>
+                  </span>
+                </button>
+              </li>
+            </ul>
+            <ul v-else class="matches" data-testid="tk-add-matches" />
+          </div>
         </section>
 
-        <section class="column wide" aria-labelledby="runs-title">
-          <h2 id="runs-title">{{ showAll ? 'All runs' : 'Recent runs' }}</h2>
+        <section class="panel tk-runs-panel" aria-labelledby="runs-title">
+          <header class="panel-head">
+            <h2 id="runs-title">{{ showAll ? 'All runs' : 'Recent runs' }} <span class="count">{{ runs.length }}</span></h2>
+            <button v-if="!showAll && runs.length > 0" class="btn btn-small" type="button" :disabled="loadingAll" @click="loadAllRuns">{{ loadingAll ? 'Loading…' : 'Show all runs' }}</button>
+          </header>
           <div class="table-wrap">
-          <table class="runs" data-testid="tk-runs">
-            <thead>
-              <tr><th scope="col">Run</th><th scope="col">Driver</th><th scope="col">Time</th><th scope="col">Cones</th><th scope="col">Result</th><th scope="col"><span class="visually-hidden">Options</span></th></tr>
-            </thead>
-            <tbody>
-              <tr v-for="r in shownRuns" :key="r.id" :data-run="r.runNumber">
-                <td>{{ r.runNumber }}</td>
-                <td><strong>#{{ driverOf(r.participantId)?.carNumber ?? '?' }}</strong> {{ nameOf(r.participantId) }} <span class="muted small">{{ driverOf(r.participantId)?.className }}</span></td>
-                <td>
-                  <button class="link-btn time" type="button" :disabled="offline" :aria-label="`Edit run ${r.runNumber}`" @click="openEdit(r)">
-                    {{ r.rawMs > 0 ? formatMs(r.rawMs) : '—' }}
-                  </button>
-                </td>
-                <td>{{ r.cones || '' }}</td>
-                <td>{{ r.penalty ? PENALTY_LABELS[r.penalty] : '' }}</td>
-                <td>
-                  <button class="icon-btn" type="button" :disabled="offline" :aria-label="`Options for run ${r.runNumber}`" @click="openOptions(r)">
-                    <Ellipsis :size="18" aria-hidden="true" />
-                  </button>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+            <table class="runs" data-testid="tk-runs">
+              <thead>
+                <tr>
+                  <th scope="col" class="col-run">Run</th>
+                  <th scope="col">Driver</th>
+                  <th scope="col" class="right col-raw">Raw</th>
+                  <th scope="col" class="center">Cones</th>
+                  <th scope="col" class="right">Total</th>
+                  <th scope="col"><span class="visually-hidden">Options</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="(r, index) in shownRuns" :key="r.id" :data-run="r.runNumber" :class="{ latest: index === 0 }">
+                  <td class="col-run muted">{{ r.runNumber }}</td>
+                  <td class="driver">
+                    <strong class="car">#{{ driverOf(r.participantId)?.carNumber ?? '?' }}</strong>
+                    <span class="driver-name">{{ nameOf(r.participantId) }}</span>
+                    <span class="meta">{{ driverOf(r.participantId)?.className }}</span>
+                  </td>
+                  <td class="right col-raw time">{{ r.rawMs > 0 ? formatMs(r.rawMs) : '—' }}</td>
+                  <td class="center">
+                    <span class="stepper">
+                      <button class="step" type="button" :disabled="busy || offline || r.cones === 0" :aria-label="`One cone less on run ${r.runNumber}`" @click="applyFix(r, 'coneDown')">−</button>
+                      <strong class="cones-n" :class="{ zero: r.cones === 0 }">{{ r.cones }}</strong>
+                      <button class="step" type="button" :disabled="busy || offline" :aria-label="`One cone more on run ${r.runNumber}`" @click="applyFix(r, 'coneUp')">+</button>
+                    </span>
+                  </td>
+                  <td class="right total">
+                    <!-- The total opens the edit: it is the one time every width shows. -->
+                    <button class="time-btn" type="button" :disabled="offline" :aria-label="`Edit run ${r.runNumber}`" @click="openEdit(r)">
+                      <span v-if="r.penalty" class="pill" :class="`pill-${r.penalty}`">{{ PENALTY_LABELS[r.penalty] }}</span>
+                      <template v-else>{{ totalText(r) }}</template>
+                    </button>
+                  </td>
+                  <td>
+                    <button class="icon-btn" type="button" :disabled="offline" :aria-label="`Options for run ${r.runNumber}`" @click="openOptions(r)">
+                      <Ellipsis :size="18" aria-hidden="true" />
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+            <p v-if="runs.length === 0" class="muted empty">No finished runs yet.</p>
           </div>
-          <p v-if="runs.length === 0" class="muted">No finished runs yet.</p>
-          <button v-if="!showAll && runs.length > 0" class="btn" type="button" :disabled="loadingAll" @click="loadAllRuns">{{ loadingAll ? 'Loading…' : 'Show all runs' }}</button>
+        </section>
+
+        <section class="last-card" aria-labelledby="last-title" data-testid="tk-last">
+          <h2 id="last-title" class="label">Last finish<template v-if="lastRun"> · run {{ lastRun.runNumber }}</template></h2>
+          <template v-if="lastRun">
+            <p class="last-who">
+              <strong class="num">#{{ driverOf(lastRun.participantId)?.carNumber ?? '?' }}</strong>
+              <span class="name">{{ nameOf(lastRun.participantId) }}</span>
+              <span class="meta">{{ driverOf(lastRun.participantId)?.className }}</span>
+            </p>
+            <p class="last-time">
+              <span v-if="lastRun.penalty" class="pill pill-big" :class="`pill-${lastRun.penalty}`">{{ PENALTY_LABELS[lastRun.penalty] }}</span>
+              <template v-else>{{ totalText(lastRun) }}</template>
+            </p>
+            <p class="last-detail">
+              Raw {{ lastRun.rawMs > 0 ? formatMs(lastRun.rawMs) : '—' }} · {{ lastRun.cones === 1 ? '1 cone' : `${lastRun.cones} cones` }}
+            </p>
+            <div class="last-actions">
+              <button class="btn" type="button" :disabled="busy || offline" @click="applyFix(lastRun, 'coneUp')">+1 cone <kbd>{{ keyOf('coneUp') }}</kbd></button>
+              <button class="btn" type="button" :disabled="busy || offline || lastRun.cones === 0" @click="applyFix(lastRun, 'coneDown')">−1 cone <kbd>{{ keyOf('coneDown') }}</kbd></button>
+              <button class="btn" :class="{ active: lastRun.penalty === 'dnf' }" type="button" :aria-pressed="lastRun.penalty === 'dnf'" :disabled="busy || offline" @click="applyFix(lastRun, 'dnf')">DNF <kbd>{{ keyOf('dnf') }}</kbd></button>
+              <button class="btn" :class="{ active: lastRun.penalty === 'rerun' }" type="button" :aria-pressed="lastRun.penalty === 'rerun'" :disabled="busy || offline" @click="applyFix(lastRun, 'rerun')">Rerun <kbd>{{ keyOf('rerun') }}</kbd></button>
+              <button class="btn last-edit" type="button" :disabled="offline" @click="openEdit(lastRun)">Edit <kbd>{{ keyOf('edit') }}</kbd></button>
+            </div>
+          </template>
+          <p v-else class="muted">No finishes yet.</p>
+        </section>
+
+        <section class="panel tk-fix-panel" aria-labelledby="fix-title">
+          <h2 id="fix-title" class="label">Fix the course</h2>
+          <div class="fix-actions">
+            <button v-for="a in COURSE_ACTIONS" :key="a.key" class="btn" type="button" :disabled="busy || offline" @click="courseAction(a)">
+              {{ a.label }}
+            </button>
+          </div>
         </section>
       </div>
+
+      <footer class="tk-keys">
+        <span class="visually-hidden">Keyboard shortcuts:</span>
+        <span v-for="h in keyHints" :key="h.id"><kbd>{{ h.key }}</kbd> {{ h.short }}</span>
+      </footer>
 
       <AppDialog v-model:open="sessionOpen" title="Now running">
         <form class="stack" @submit.prevent="saveSession">
@@ -803,16 +1047,118 @@ async function courseAction(action) {
           </div>
         </form>
       </AppDialog>
+
+      <AppDialog v-model:open="keysOpen" title="Keyboard shortcuts">
+        <div class="stack" data-testid="tk-keys-dialog">
+          <p class="muted small">
+            Keep the shortcuts on the side of the keyboard away from the mouse. Saved on this
+            computer only.
+          </p>
+          <fieldset class="presets">
+            <legend>Keys</legend>
+            <label class="check"><input type="radio" name="tk-preset" :checked="keysDraft.preset === 'left'" @change="usePreset('left')" /> Left hand (mouse on the right)</label>
+            <label class="check"><input type="radio" name="tk-preset" :checked="keysDraft.preset === 'right'" @change="usePreset('right')" /> Right hand (mouse on the left)</label>
+            <label class="check"><input type="radio" name="tk-preset" :checked="keysDraft.preset === 'custom'" disabled /> Custom (change any key below)</label>
+          </fieldset>
+          <table class="key-table">
+            <tbody>
+              <tr v-for="a in SHORTCUT_ACTIONS" :key="a.id">
+                <td>{{ a.label }}</td>
+                <td class="right">
+                  <button
+                    class="btn key-btn"
+                    :class="{ capturing: capturing === a.id, clash: draftClashes.includes(keysDraft.keys[a.id]) }"
+                    type="button"
+                    :aria-label="`Key for ${a.label}: ${keyLabel(keysDraft.keys[a.id])}. Press to change`"
+                    @click="capturing = a.id"
+                  >{{ capturing === a.id ? 'Press a key…' : keyLabel(keysDraft.keys[a.id]) }}</button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p v-if="draftClashes.length" class="alert" role="alert">
+            {{ draftClashes.map(keyLabel).join(', ') }} is used for more than one action. Pick another key.
+          </p>
+          <div class="form-actions">
+            <button class="btn" type="button" @click="keysOpen = false">Cancel</button>
+            <button class="btn btn-primary" type="button" :disabled="draftClashes.length > 0" @click="saveKeys">Save</button>
+          </div>
+        </div>
+      </AppDialog>
     </template>
   </section>
 </template>
 
 <style scoped>
+/* Layout: three columns on a laptop, a compact arrangement for half a laptop or a tablet, one
+   column on a phone (UI redesign: phone < 40rem, compact < 75rem, wide from 75rem). From
+   compact up the console fills the window and only the lists inside scroll. */
+.keeper {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.tk-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+.tk-toolbar h1 {
+  font-size: var(--font-size-4);
+}
+.tk-keys-btn {
+  display: none;
+}
+.spacer {
+  flex: 1;
+}
+.now {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-inline-start: var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  font-weight: 700;
+}
+.now .btn-quiet {
+  border-radius: var(--radius-pill);
+}
+.dot {
+  display: inline-block;
+  flex: none;
+  width: 0.75em;
+  height: 0.75em;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: 50%;
+}
+.on-course {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  font-weight: 600;
+}
+.btn-quiet {
+  border-color: transparent;
+  background: none;
+  color: var(--color-text-muted);
+}
+.btn-quiet:hover {
+  background: var(--color-surface-2);
+  color: var(--color-text);
+}
+.btn-small {
+  min-height: var(--space-6);
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--font-size-1);
+}
 .hardware-badge {
-  align-self: center;
   padding: var(--space-1) var(--space-2);
   border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-1);
+  border-radius: var(--radius-pill);
+  font-size: var(--font-size-1);
   font-weight: 600;
   text-decoration: none;
 }
@@ -828,87 +1174,142 @@ async function courseAction(action) {
   border-color: var(--color-danger);
   color: var(--color-danger);
 }
-.now {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  align-items: center;
-  font-weight: 600;
-}
-.course-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-left: auto;
-}
-.on-course {
-  display: inline-flex;
-  gap: var(--space-1);
-  align-items: center;
-}
-.dot {
-  display: inline-block;
-  width: 0.8em;
-  height: 0.8em;
-  margin-right: var(--space-1);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: 50%;
+.help {
+  position: relative;
 }
 .help summary {
   list-style: none;
   cursor: pointer;
 }
 .help p {
-  max-width: 28rem;
+  position: absolute;
+  z-index: 30;
+  right: 0;
+  width: min(28rem, 80vw);
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-2);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-2);
 }
-.columns {
+
+.tk-grid {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-3);
   grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'last' 'queue' 'runs' 'fix';
 }
-@media (min-width: 60rem) {
-  .columns {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-  }
+.tk-queue-panel {
+  grid-area: queue;
 }
-.column {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+.tk-runs-panel {
+  grid-area: runs;
+}
+.last-card {
+  grid-area: last;
+}
+.tk-fix-panel {
+  grid-area: fix;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
   gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-3);
+  background: var(--color-surface);
+}
+.panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.panel h2,
+.label {
+  margin: 0;
+  font-size: var(--font-size-0);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+.count {
+  margin-inline-start: var(--space-1);
+  color: var(--color-text);
+}
+.hint {
+  font-size: var(--font-size-0);
+  color: var(--color-text-muted);
+}
+.empty {
+  padding: var(--space-2);
+}
+
+/* Queue */
+.queue-list,
+.matches {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
   align-content: start;
 }
-.column h2,
-.column h3 {
-  margin: 0;
+.q-row {
+  flex: none;
+  flex-wrap: wrap;
 }
-.list {
-  display: grid;
-  gap: var(--space-1);
-  padding: 0;
-  margin: 0;
-  list-style: none;
+.q-row .who {
+  flex: 1 1 7rem;
 }
-.row {
+.q-actions {
   display: flex;
-  min-width: 0;
-  gap: var(--space-2);
+  flex: none;
   align-items: center;
-  width: 100%;
+  gap: var(--space-1);
+  margin-inline-start: auto;
+}
+.q-row,
+.match {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
   min-height: var(--tap-target);
   padding: var(--space-1) var(--space-2);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-1);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font: inherit;
-  text-align: left;
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-2);
+  background: var(--color-surface-2);
 }
-.row.next {
+.q-row.next {
   border-color: var(--color-accent);
-  border-width: calc(var(--border-width) * 2);
+  background: var(--color-accent-soft);
 }
-.pick {
-  cursor: pointer;
+.q-row.dragging {
+  opacity: 0.5;
+}
+.q-row.drop-here {
+  box-shadow: 0 calc(-1 * var(--focus-width)) 0 var(--color-accent);
+}
+.grip {
+  display: inline-flex;
+  flex: none;
+  align-self: stretch;
+  align-items: center;
+  color: var(--color-text-muted);
+  cursor: grab;
+  touch-action: none;
+}
+.grip.disabled {
+  opacity: 0.3;
+  cursor: default;
+  pointer-events: none;
 }
 .stripe {
   flex: none;
@@ -917,47 +1318,299 @@ async function courseAction(action) {
   border-radius: var(--radius-1);
 }
 .num {
+  flex: none;
   min-width: 3ch;
   font-size: var(--font-size-3);
+  font-variant-numeric: tabular-nums;
 }
 .who {
   display: grid;
   flex: 1;
   min-width: 0;
+  line-height: 1.25;
 }
-.small {
-  font-size: var(--font-size-1);
+.name {
+  overflow: hidden;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
-.small-btn {
-  min-height: auto;
-  padding: var(--space-1) var(--space-2);
+.meta {
+  overflow: hidden;
+  font-size: var(--font-size-0);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.row-menu {
+  position: relative;
+}
+.row-menu summary {
+  list-style: none;
+  cursor: pointer;
+}
+.row-menu summary::-webkit-details-marker {
+  display: none;
+}
+.row-menu-list {
+  position: absolute;
+  z-index: 20;
+  right: 0;
+  display: grid;
+  gap: var(--space-1);
+  min-width: 12rem;
+  padding: var(--space-2);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-2);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-2);
+}
+.row-menu-list .btn {
+  justify-content: flex-start;
+}
+.add {
+  display: grid;
+  gap: var(--space-2);
+}
+.add-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.add-row > :first-child {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+.add-row :deep(input) {
+  width: 100%;
+  min-width: 0;
+}
+.match {
+  width: 100%;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.matches {
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
+/* Runs */
+.tk-runs-panel {
+  container-type: inline-size;
 }
 .table-wrap {
-  overflow-x: auto;
+  overflow: auto;
 }
 .runs {
   width: 100%;
   border-collapse: collapse;
 }
-.runs th,
-.runs td {
+.runs th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   padding: var(--space-1) var(--space-2);
+  background: var(--color-surface);
   border-bottom: var(--border-width) solid var(--color-border);
+  font-size: var(--font-size-0);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
   text-align: left;
 }
-.link-btn {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--color-focus);
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
+.runs td {
+  padding: var(--space-1) var(--space-2);
+  border-bottom: var(--border-width) solid var(--color-border-subtle);
+  white-space: nowrap;
+}
+.runs tr.latest td {
+  background: var(--color-accent-soft);
+}
+.right {
+  text-align: right;
+}
+.runs th.right {
+  text-align: right;
+}
+.center,
+.runs th.center {
+  text-align: center;
+}
+.driver {
+  max-width: 1px;
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.driver .car {
+  margin-inline-end: var(--space-2);
+  font-variant-numeric: tabular-nums;
+}
+.driver .meta {
+  margin-inline-start: var(--space-2);
 }
 .time {
   font-variant-numeric: tabular-nums;
-  font-weight: 600;
+  color: var(--color-text-muted);
 }
+.time-btn {
+  padding: var(--space-1);
+  font-weight: inherit;
+  border: 0;
+  border-radius: var(--radius-1);
+  background: none;
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+  text-decoration: underline dotted;
+  cursor: pointer;
+}
+.time-btn:hover {
+  background: var(--color-surface-2);
+}
+.total {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.step {
+  width: var(--space-6);
+  height: var(--space-6);
+  padding: 0;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-1);
+  background: var(--color-surface-2);
+  font-weight: 700;
+}
+.step:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.cones-n {
+  min-width: 2ch;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-warn);
+}
+.cones-n.zero {
+  color: var(--color-text-muted);
+  font-weight: 400;
+}
+.pill {
+  display: inline-block;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-1);
+  font-weight: 700;
+}
+.pill-dnf,
+.pill-off {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+.pill-rerun {
+  background: var(--color-warn-soft);
+  color: var(--color-warn);
+}
+/* Narrow: the raw time stays on the last-finish card and in the run's options (Edit time). */
+@container (max-width: 30rem) {
+  .col-run,
+  .col-raw,
+  .driver .meta {
+    display: none;
+  }
+}
+@media (pointer: coarse) {
+  .step {
+    width: var(--tap-target);
+    height: var(--tap-target);
+  }
+}
+
+/* Last finish */
+.last-card {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+  padding: var(--space-4);
+  border: calc(var(--border-width) * 2) solid var(--color-accent);
+  border-radius: var(--radius-3);
+  background: var(--color-surface);
+}
+.last-card p {
+  margin: 0;
+}
+.last-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+.last-who .name {
+  font-size: var(--font-size-3);
+}
+.last-time {
+  font-size: var(--font-size-6);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.pill-big {
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--font-size-5);
+}
+.last-detail {
+  color: var(--color-text-muted);
+}
+.last-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.last-actions .btn.active {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+.last-edit {
+  grid-column: 1 / -1;
+}
+kbd.on-primary {
+  border-color: currentColor;
+  color: inherit;
+}
+kbd {
+  padding: 0 var(--space-1);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-1);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-0);
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
+
+/* Fix the course */
+.fix-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+/* Shortcut strip: only where there is a keyboard and room for it. */
+.tk-keys {
+  display: none;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  font-size: var(--font-size-0);
+  color: var(--color-text-muted);
+}
+
+/* Dialogs */
 .field {
   display: grid;
   gap: var(--space-1);
@@ -976,7 +1629,8 @@ async function courseAction(action) {
   font-size: var(--font-size-4);
   text-align: center;
 }
-.penalty {
+.penalty,
+.presets {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3);
@@ -990,5 +1644,167 @@ async function courseAction(action) {
 .swap-list {
   max-height: 50vh;
   overflow-y: auto;
+}
+.list {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.row {
+  display: flex;
+  min-width: 0;
+  gap: var(--space-2);
+  align-items: center;
+  width: 100%;
+  min-height: var(--tap-target);
+  padding: var(--space-1) var(--space-2);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-1);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+}
+.pick {
+  cursor: pointer;
+}
+.small {
+  font-size: var(--font-size-1);
+}
+.key-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.key-table td {
+  padding: var(--space-1) 0;
+  border-bottom: var(--border-width) solid var(--color-border-subtle);
+}
+.key-btn {
+  min-width: 6rem;
+  font-family: var(--font-mono);
+}
+.key-btn.capturing {
+  border-color: var(--color-focus);
+}
+.key-btn.clash {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+/* Keys only where there is a keyboard. */
+@media (pointer: coarse), (max-width: 39.99rem) {
+  .keeper kbd {
+    display: none;
+  }
+}
+
+/* Compact: half a laptop, a tablet. The last finish runs across the top as a bar. */
+@media (min-width: 40rem) {
+  .tk-keys-btn {
+    display: inline-flex;
+  }
+  .keeper {
+    flex: 1;
+    min-height: 0;
+  }
+  .tk-grid {
+    flex: 1;
+    min-height: 0;
+    grid-template-columns: minmax(15rem, 2fr) minmax(0, 3fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas: 'last last' 'queue runs' 'fix runs';
+  }
+  .tk-queue-panel,
+  .tk-runs-panel {
+    min-height: 0;
+  }
+  .queue-list,
+  .table-wrap {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .last-card {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+    padding: var(--space-2) var(--space-3);
+  }
+  .last-time {
+    font-size: var(--font-size-5);
+  }
+  .pill-big {
+    font-size: var(--font-size-3);
+  }
+  .last-actions {
+    display: flex;
+    flex-wrap: wrap;
+    margin-inline-start: auto;
+  }
+  .last-actions .btn {
+    min-height: var(--space-6);
+    padding: var(--space-1) var(--space-3);
+  }
+  .fix-actions .btn {
+    min-height: var(--space-6);
+    padding: var(--space-1) var(--space-2);
+    font-size: var(--font-size-1);
+  }
+  .tk-fix-panel {
+    padding: var(--space-2) var(--space-3);
+  }
+}
+
+/* Wide: queue, runs, and the last finish with the course fixes, side by side. */
+@media (min-width: 75rem) {
+  .tk-grid {
+    grid-template-columns: minmax(20rem, 24rem) minmax(0, 1fr) minmax(16rem, 20rem);
+    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-areas: 'queue runs last' 'queue runs fix';
+  }
+  .last-card {
+    display: grid;
+    align-self: start;
+    padding: var(--space-4);
+  }
+  .last-time {
+    font-size: var(--font-size-6);
+  }
+  .pill-big {
+    font-size: var(--font-size-5);
+  }
+  .last-actions {
+    display: grid;
+    margin-inline-start: 0;
+  }
+  .last-actions .btn {
+    min-height: var(--tap-target);
+  }
+  .tk-fix-panel {
+    padding: var(--space-3);
+  }
+  .fix-actions .btn {
+    min-height: var(--tap-target);
+    font-size: var(--font-size-2);
+  }
+}
+@media (max-width: 74.99rem) {
+  .keys-label {
+    display: none;
+  }
+  .tk-toolbar {
+    gap: var(--space-2);
+  }
+  .tk-toolbar h1 {
+    font-size: var(--font-size-3);
+  }
+}
+@media (min-width: 75rem) and (pointer: fine) {
+  .tk-keys {
+    display: flex;
+  }
 }
 </style>
