@@ -3,13 +3,14 @@
      tick it when it passes, and optionally note what the inspector saw. Saves at once and shows
      other inspectors' ticks live. -->
 <script setup>
-import { NotebookPen } from '@lucide/vue';
+import { CircleCheck, NotebookPen } from '@lucide/vue';
 import { computed, reactive, ref } from 'vue';
 import * as participantsApi from '../../api/participants.js';
 import AppDialog from '../../components/AppDialog.vue';
+import DeskHeader from '../../components/DeskHeader.vue';
 import EmptyState from '../../components/EmptyState.vue';
+import FilterChips from '../../components/FilterChips.vue';
 import FormField from '../../components/FormField.vue';
-import PageHeader from '../../components/PageHeader.vue';
 import SearchField from '../../components/SearchField.vue';
 import { useEventEntries } from '../../composables/useEventEntries.js';
 import { entryCarText, searchEntries } from '../../registration.js';
@@ -18,17 +19,20 @@ import { useToastsStore } from '../../stores/toasts.js';
 /** @typedef {import('../../api/participants.js').Participant} Participant */
 
 const toasts = useToastsStore();
-const { club, event, items, loading, error, applyResult } = useEventEntries();
+const { event, items, loading, error, applyResult } = useEventEntries();
 
-const filter = reactive({ text: '', notTeched: false });
+const filter = reactive({ text: '', show: 'all' });
+const techedCount = computed(() => items.value.filter((p) => p.teched).length);
+const showOptions = computed(() => [
+  { value: 'todo', label: 'To do', count: items.value.length - techedCount.value },
+  { value: 'done', label: 'Passed', count: techedCount.value },
+  { value: 'all', label: 'All', count: items.value.length },
+]);
 const shown = computed(() =>
-  searchEntries(items.value, filter.text).filter((p) => !filter.notTeched || !p.teched),
+  searchEntries(items.value, filter.text).filter(
+    (p) => filter.show === 'all' || (filter.show === 'done') === p.teched,
+  ),
 );
-const summary = computed(() => {
-  const teched = items.value.filter((p) => p.teched).length;
-  return `${teched} of ${items.value.length} teched`;
-});
-
 const pending = ref(new Set());
 
 /**
@@ -87,17 +91,16 @@ async function saveNote(passed) {
 
 <template>
   <section class="stack">
-    <p v-if="club && event"><RouterLink :to="`/c/${club.shortName}/events/${event.id}`">← {{ event.name }}</RouterLink></p>
     <p v-if="error" class="alert" role="alert">{{ error }}</p>
     <p v-if="loading" class="muted">Loading…</p>
     <EmptyState v-else-if="!event" title="No event here" text="This event doesn’t exist or was deleted." />
 
     <template v-else>
-      <PageHeader title="Tech inspection" :description="summary" />
+      <DeskHeader title="Tech inspection" :done="techedCount" :total="items.length" label="teched" />
 
       <div class="filters">
         <SearchField v-model="filter.text" label="Find a car" placeholder="Car number or name" large />
-        <label class="check"><input v-model="filter.notTeched" type="checkbox" /> Not teched yet</label>
+        <FilterChips v-model="filter.show" label="Show" :options="showOptions" />
       </div>
 
       <EmptyState v-if="items.length === 0" title="No cars yet" text="Cars appear here once registration adds them." />
@@ -117,6 +120,7 @@ async function saveNote(passed) {
               <span class="muted">{{ entry.lastName }}, {{ entry.firstName }} · {{ entry.className }}</span>
               <span v-if="entry.techNote" class="note">{{ entry.techNote }}</span>
             </span>
+            <span v-if="entry.teched" class="passed"><CircleCheck :size="18" aria-hidden="true" /> Passed</span>
           </label>
           <button class="icon-btn" type="button" :aria-label="`Note for car ${entry.carNumber}`" @click="openNote(entry)">
             <NotebookPen :size="20" aria-hidden="true" />
@@ -139,11 +143,18 @@ async function saveNote(passed) {
 </template>
 
 <style scoped>
+/* Search and filters stay in view while the list scrolls; the cars fill the width, two or three
+   to a row on a tablet or laptop (UI redesign, step 6). */
 .filters {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3);
+  gap: var(--space-2) var(--space-3);
   align-items: center;
+  padding: var(--space-2) 0;
+  background: var(--color-bg);
 }
 .search-field {
   flex: 1 1 16rem;
@@ -151,6 +162,7 @@ async function saveNote(passed) {
 }
 .cars {
   display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(22rem, 100%), 1fr));
   gap: var(--space-2);
   padding: 0;
   margin: 0;
@@ -167,7 +179,17 @@ async function saveNote(passed) {
   background: var(--color-surface);
 }
 .car.done {
-  border-left: calc(var(--border-width) * 4) solid var(--color-ok);
+  border-color: var(--color-ok);
+  box-shadow: inset calc(var(--border-width) * 4) 0 0 var(--color-ok);
+}
+.passed {
+  display: inline-flex;
+  flex: none;
+  gap: var(--space-1);
+  align-items: center;
+  margin-left: auto;
+  color: var(--color-ok);
+  font-weight: 600;
 }
 .tick {
   display: flex;
@@ -188,6 +210,7 @@ async function saveNote(passed) {
 }
 .details {
   display: grid;
+  min-width: 0;
 }
 .note {
   font-style: italic;

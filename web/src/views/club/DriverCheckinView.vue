@@ -3,15 +3,16 @@
      them in and mark them paid with one tap, or open the check-in sheet to fix what changed since
      registration. Changes from other phones arrive live. -->
 <script setup>
-import { Printer } from '@lucide/vue';
+import { CircleCheck, Printer } from '@lucide/vue';
 import { computed, reactive, ref, watch } from 'vue';
 import { ApiError } from '../../api/client.js';
 import * as participantsApi from '../../api/participants.js';
 import * as seasonsApi from '../../api/seasons.js';
 import * as workersApi from '../../api/workers.js';
 import AppDialog from '../../components/AppDialog.vue';
+import DeskHeader from '../../components/DeskHeader.vue';
 import EmptyState from '../../components/EmptyState.vue';
-import PageHeader from '../../components/PageHeader.vue';
+import FilterChips from '../../components/FilterChips.vue';
 import SearchField from '../../components/SearchField.vue';
 import SelectField from '../../components/SelectField.vue';
 import { useEventEntries } from '../../composables/useEventEntries.js';
@@ -52,16 +53,25 @@ watch(
 const runGroups = computed(() => event.value?.runGroups ?? []);
 const groupById = computed(() => new Map(runGroups.value.map((g) => [g.id, g])));
 
-const filter = reactive({ text: '', notCheckedIn: false, unpaid: false });
+const filter = reactive({ text: '', show: 'all' });
+const checkedCount = computed(() => items.value.filter((p) => p.checkedIn).length);
+const showOptions = computed(() => [
+  { value: 'todo', label: 'To do', count: items.value.length - checkedCount.value },
+  { value: 'done', label: 'Checked in', count: checkedCount.value },
+  { value: 'unpaid', label: 'Unpaid', count: items.value.filter((p) => !p.paid).length },
+  { value: 'all', label: 'All', count: items.value.length },
+]);
 const shown = computed(() =>
-  searchEntries(items.value, filter.text).filter(
-    (p) => (!filter.notCheckedIn || !p.checkedIn) && (!filter.unpaid || !p.paid),
+  searchEntries(items.value, filter.text).filter((p) =>
+    filter.show === 'todo'
+      ? !p.checkedIn
+      : filter.show === 'done'
+        ? p.checkedIn
+        : filter.show === 'unpaid'
+          ? !p.paid
+          : true,
   ),
 );
-const summary = computed(() => {
-  const checked = items.value.filter((p) => p.checkedIn).length;
-  return `${checked} of ${items.value.length} checked in`;
-});
 
 // Entries with a toggle on its way, so a double tap doesn't send it twice.
 const pending = ref(new Set());
@@ -207,18 +217,16 @@ async function save({ checkIn, printLabel = false }) {
 
 <template>
   <section class="stack">
-    <p v-if="club && event"><RouterLink :to="`/c/${club.shortName}/events/${event.id}`">← {{ event.name }}</RouterLink></p>
     <p v-if="error" class="alert" role="alert">{{ error }}</p>
     <p v-if="loading" class="muted">Loading…</p>
     <EmptyState v-else-if="!event" title="No event here" text="This event doesn’t exist or was deleted." />
 
     <template v-else>
-      <PageHeader title="Driver check-in" :description="summary" />
+      <DeskHeader title="Driver check-in" :done="checkedCount" :total="items.length" label="checked in" />
 
       <div class="filters">
         <SearchField v-model="filter.text" label="Find a driver" placeholder="Car number or name" large />
-        <label class="check"><input v-model="filter.notCheckedIn" type="checkbox" /> Not checked in</label>
-        <label class="check"><input v-model="filter.unpaid" type="checkbox" /> Unpaid</label>
+        <FilterChips v-model="filter.show" label="Show" :options="showOptions" />
       </div>
 
       <EmptyState v-if="items.length === 0" title="No drivers yet" text="Drivers appear here once registration adds them." />
@@ -257,6 +265,7 @@ async function save({ checkIn, printLabel = false }) {
               :disabled="pending.has(`${entry.id}:checkedIn`)"
               @click="toggle(entry, 'checkedIn')"
             >
+              <CircleCheck v-if="entry.checkedIn" :size="18" aria-hidden="true" />
               {{ entry.checkedIn ? 'Checked in' : 'Check in' }}
             </button>
           </span>
@@ -324,11 +333,18 @@ async function save({ checkIn, printLabel = false }) {
   margin: 0;
   padding-left: var(--space-4);
 }
+/* Search and filters stay in view while the list scrolls; drivers fill the width, two or three
+   to a row on a tablet or laptop (UI redesign, step 6). */
 .filters {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3);
+  gap: var(--space-2) var(--space-3);
   align-items: center;
+  padding: var(--space-2) 0;
+  background: var(--color-bg);
 }
 .search-field {
   flex: 1 1 16rem;
@@ -336,6 +352,7 @@ async function save({ checkIn, printLabel = false }) {
 }
 .drivers {
   display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(24rem, 100%), 1fr));
   gap: var(--space-2);
   padding: 0;
   margin: 0;
@@ -353,7 +370,8 @@ async function save({ checkIn, printLabel = false }) {
   background: var(--color-surface);
 }
 .driver.done {
-  border-left: calc(var(--border-width) * 4) solid var(--color-ok);
+  border-color: var(--color-ok);
+  box-shadow: inset calc(var(--border-width) * 4) 0 0 var(--color-ok);
 }
 .who {
   display: flex;
@@ -376,6 +394,7 @@ async function save({ checkIn, printLabel = false }) {
 }
 .details {
   display: grid;
+  min-width: 0;
 }
 .group {
   display: inline-flex;
@@ -391,6 +410,9 @@ async function save({ checkIn, printLabel = false }) {
 .toggles {
   display: flex;
   gap: var(--space-2);
+}
+.toggles .btn {
+  gap: var(--space-1);
 }
 .toggles .on {
   border-color: var(--color-ok);
