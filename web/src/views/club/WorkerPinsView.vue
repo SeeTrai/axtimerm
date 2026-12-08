@@ -179,7 +179,7 @@ const print = () => window.print();
           <p class="muted">PINs are shown only once, so print the cards right after making them.</p>
           <ul class="roles" data-testid="pin-roles">
             <li v-for="r in roles" :key="r.role">
-              <label class="check">
+              <label class="check check-top">
                 <input v-model="chosen[r.role]" type="checkbox" />
                 <span>
                   <strong>{{ r.roleName }}</strong>
@@ -250,12 +250,6 @@ const print = () => window.print();
   align-items: center;
   justify-content: space-between;
   border-bottom: var(--border-width) solid var(--color-border);
-}
-.check {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-  min-height: var(--tap-target);
 }
 .check > span {
   display: grid;

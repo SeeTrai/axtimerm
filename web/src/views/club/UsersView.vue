@@ -421,11 +421,6 @@ async function removeUser(user) {
   font-weight: 600;
   margin-bottom: var(--space-1);
 }
-.check {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-}
 .temp-password {
   font-size: var(--font-size-4);
   letter-spacing: 0.05em;

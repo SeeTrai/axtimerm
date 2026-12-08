@@ -176,11 +176,4 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
   gap: var(--space-4);
 }
-.check {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-  font-weight: 600;
-  min-height: var(--tap-target);
-}
 </style>

@@ -218,25 +218,12 @@ legend {
 .address .grid {
   width: 100%;
 }
-.check {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-  font-weight: 600;
-  min-height: var(--tap-target);
-}
 .notes {
   display: grid;
   gap: var(--space-1);
   font-weight: 600;
 }
 .notes textarea {
-  padding: var(--space-2) var(--space-3);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-1);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font: inherit;
-  font-weight: normal;
+  width: 100%;
 }
 </style>
