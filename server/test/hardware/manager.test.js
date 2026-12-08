@@ -483,3 +483,36 @@ test('a reset finish the timing service refuses leaves the timer as it was', asy
   assert.equal(manager.status().onCourse, 0);
   assert.match(manager.status().log.at(-1).text, /Refused/);
 });
+
+test('restarting with a car on course clears it in the timing service too', async () => {
+  const first = fakePort();
+  const { manager, timing } = setup({ ports: [first, fakePort()] });
+  await manager.start();
+  first.emit('data', ja('A100000'));
+  await manager.start();
+  assert.deepEqual(timing.calls.at(-1), ['clear', 7]);
+  assert.equal(manager.status().onCourse, 0);
+});
+
+test('a slow stop finishing after a replay began leaves the replay named', async () => {
+  const capture = parseCapture(
+    readFileSync(
+      new URL('../fixtures/hardware/jacircuits-chrono/derived-ten-runs.axtcap', import.meta.url),
+      'utf8',
+    ),
+  );
+  /** @type {() => void} */
+  let finishClose = () => {};
+  const port = fakePort();
+  port.close = () =>
+    new Promise((resolve) => {
+      finishClose = () => resolve(undefined);
+    });
+  const { manager } = setup({ ports: [port] });
+  await manager.start();
+  const stopping = manager.stop();
+  manager.replay(capture, { name: 'ten runs', speed: 1 });
+  finishClose();
+  await stopping;
+  assert.equal(manager.status().replay?.name, 'ten runs');
+});

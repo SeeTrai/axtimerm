@@ -44,7 +44,7 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 | TK-11 | Someone tripped the finish: erase time, back to front of queue, restore last start | P4B.1, P4B.3, P4B.5 | Done (Reset finish on the console; it always undoes the latest finish) |
 | TK-12 | Change this driver's time and move times up | P4B.1, P4B.3, P4B.5 | Done |
 | TK-13 | TLink menu: reset finish, reset start | P5.5, P4B.5 | Partial: Reset finish / Reset start / Clear course buttons on the console (P4B.5); sending them to TLink hardware is P5.5 |
-| TK-14 | TLink battery levels in the header | P5.5 | Partial: P5.5 puts battery on the hardware page and a status indicator on the Time Keeper; confirm battery shows on the Time Keeper too |
+| TK-14 | TLink battery levels in the header | P5.5 | Partial: battery levels on the Hardware page and a timer status on the Time Keeper (links to the page); battery on the Time Keeper itself not yet |
 | TK-15 | Banner after 5 failed uploads to RM Live, dismissable | P10.3 | Planned |
 | TK-16 | Cone and penalty updates from Cone Counter appear instantly | P4B.2, P4B.5 | Done (`runs` stream) |
 | TK-17 | New registrations appear in the add-driver list live | P3.3 `reg` stream, P4B.5 | Done |
@@ -233,14 +233,14 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 ## Timing hardware
 | ID | Feature | rm source | RM 3 | Status |
 |---|---|---|---|---|
-| HW-01 | JaCircuits Normal | `lib/hardwareEvents.js` | P5.2, P5.3 | Planned |
-| HW-02 | JaCircuits Chrono (start, finish, 2 splits, reset start, reset-finish zero time, disconnect) | `lib/hardwareEvents.js` | P5.2, P5.3 | Planned |
-| HW-03 | TLink Direct (start, finish, battery, integrity, error codes, duplicate-start skip) | `lib/hardwareEvents.js` | P5.2, P5.3 | Planned |
-| HW-04 | Hardware page: enable, interface, COM port list, splits, restart | `system/hardware.jade`, `settings.jade` | P5.5 | Planned (adds live log, replay) |
-| HW-05 | Reset start, reset finish, full reset | `/api/hardware/reset*` | P5.5 | Planned |
+| HW-01 | JaCircuits Normal | `lib/hardwareEvents.js` | P5.2, P5.3 | Done against derived data (P5.1); real capture pending |
+| HW-02 | JaCircuits Chrono (start, finish, 2 splits, reset start, reset-finish zero time, disconnect) | `lib/hardwareEvents.js` | P5.2, P5.3 | Done against derived data (P5.1); real capture pending |
+| HW-03 | TLink Direct (start, finish, battery, integrity, error codes, duplicate-start skip) | `lib/hardwareEvents.js` | P5.2, P5.3 | Done against derived data (P5.1); real capture pending |
+| HW-04 | Hardware page: enable, interface, COM port list, splits, restart | `system/hardware.jade`, `settings.jade` | P5.5 | Done (adds live log, replay, recordings; splits come from the live event) |
+| HW-05 | Reset start, reset finish, full reset | `/api/hardware/reset*` | P5.5 | Done (Hardware page) |
 | HW-06 | RA6X80 scoreboard output | `lib/hardwareEvents.js` | P5.6 | Planned (optional) |
-| HW-07 | Debug interface type | `settings.jade` | P5.4 | Changed: replay `.axtcap` files |
-| HW-08 | Raw hardware log | `_hardwareRawLog.txt` | P5.4 | Changed: rotating log and captures in data dir |
+| HW-07 | Debug interface type | `settings.jade` | P5.4 | Done, changed: replay `.axtcap` files |
+| HW-08 | Raw hardware log | `_hardwareRawLog.txt` | P5.4 | Done, changed: rotating captures in the data folder |
 
 ## Scoring
 | ID | Feature | RM 3 | Status |

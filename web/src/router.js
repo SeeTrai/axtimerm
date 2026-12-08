@@ -163,6 +163,20 @@ export const routes = [
     meta: { layout: 'admin', title: 'Import registrations', permission: 'registration.manage' },
   },
   {
+    // The same page for a Time Keeper who signed in with the event's PIN: an event-scoped session
+    // only gets in through a page of its event (the badge on the Time Keeper links here).
+    path: '/c/:clubShort/events/:id(\\d+)/hardware',
+    name: 'event-hardware',
+    component: () => import('./views/club/HardwareView.vue'),
+    meta: { layout: 'operator', title: 'Timing hardware', permission: 'timing.manage' },
+  },
+  {
+    path: '/c/:clubShort/admin/hardware',
+    name: 'club-hardware',
+    component: () => import('./views/club/HardwareView.vue'),
+    meta: { layout: 'admin', title: 'Timing hardware', permission: 'timing.manage' },
+  },
+  {
     path: '/c/:clubShort/admin/settings',
     name: 'club-settings',
     component: () => import('./views/club/ClubSettingsView.vue'),

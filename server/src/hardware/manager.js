@@ -165,6 +165,12 @@ export function createHardwareManager({
 
   /** @param {Device} device */
   function resetPipeline(device) {
+    // A fresh timer can't finish the cars the old one had on course (a restart, new settings or
+    // a replay), so they come off the Time Keeper's on-course list too.
+    if (timer && timer.starts.length > 0) {
+      followLiveEvent();
+      feed({ kind: 'clear' });
+    }
     framer = emptyFramer();
     const live = getLiveEvent();
     timer = createTimer({ device, splitCount: live?.numberOfSplits ?? 0 });
@@ -355,9 +361,10 @@ export function createHardwareManager({
 
   /** Closes whatever is open and stops recording. */
   async function shutDown() {
-    await closePort();
+    // Cleared before the await, so a slow close can't wipe out a replay that started meanwhile.
     recorder = null;
     replaying = null;
+    await closePort();
   }
 
   /** @param {number} ticket this connect's `lifecycle` value */
@@ -460,12 +467,15 @@ export function createHardwareManager({
      * @param {{ name: string, speed?: import('./replay.js').ReplaySpeed }} options
      * @returns {Promise<void>} resolves when the replay ends or is stopped
      */
-    async replay(capture, { name, speed = 1 }) {
-      const ticket = ++lifecycle;
+    replay(capture, { name, speed = 1 }) {
+      // Synchronous up to the start, so nothing can slip in between; a stop or start after this
+      // bumps the ticket and closes the replay port.
+      ++lifecycle;
       cancelRetry();
-      await shutDown();
-      // A stop (or start) while the old port closed wins: don't play into the live event.
-      if (ticket !== lifecycle) return;
+      // closePort drops the old port at once (its later events are ignored); the close itself
+      // can finish while the replay starts.
+      const closing = closePort();
+      recorder = null;
       const replayPort = createReplayPort(capture, { speed, setTimer, clearTimer });
       const device = capture.header.device;
       port = replayPort;
@@ -480,7 +490,7 @@ export function createHardwareManager({
       note('info', `Replaying ${name} (${speed === 'instant' ? 'instant' : `${speed}x`}).`);
       setState('replaying');
       replayPort.start();
-      return replayPort.done;
+      return closing.then(() => replayPort.done);
     },
   };
 

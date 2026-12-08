@@ -10,6 +10,7 @@ import { classRunGroupsRouter } from './api/classRunGroups.js';
 import { clubsRouter } from './api/clubs.js';
 import { errorBody, HttpError } from './api/errors.js';
 import { eventsRouter } from './api/events.js';
+import { hardwareRouter } from './api/hardware.js';
 import { healthRouter } from './api/health.js';
 import { membersRouter } from './api/members.js';
 import { participantsRouter } from './api/participants.js';
@@ -56,6 +57,9 @@ const CONTENT_SECURITY_POLICY = [
  * @param {import('./realtime/hub.js').Hub} [deps.hub] Where routes publish realtime updates.
  * @param {ReturnType<typeof createTimingService>} [deps.timing] The process's one timing service
  *   (`index.js` shares it with the streams); made here when not given, for tests.
+ * @param {ReturnType<typeof import('./hardware/manager.js').createHardwareManager>} [deps.hardware]
+ *   Timing hardware (P5.4); the hardware API is only mounted with it.
+ * @param {string} [deps.capturesDir] Hardware recordings and files to replay.
  * @param {(api: import('express').Router) => void} [deps.mountApi] Hook for later chunks and tests
  *   to add routes under `/api/v1`.
  * @returns {import('express').Express}
@@ -71,6 +75,8 @@ export function createApp({
   uploadsDir = path.join(tmpdir(), 'axtime-uploads'),
   hub = createHub({ clock }),
   timing = db ? createTimingService({ db, hub, clock }) : undefined,
+  hardware,
+  capturesDir = path.join(tmpdir(), 'axtime-captures'),
   mountApi,
 }) {
   const startedAt = clock();
@@ -106,6 +112,7 @@ export function createApp({
     api.use(classRunGroupsRouter({ db, hub }));
     api.use(workersRouter({ db, hub, throttle: createLoginThrottle({ clock }), log, getLanUrls }));
     if (timing) api.use(timingRouter({ db, timing }));
+    if (hardware) api.use(hardwareRouter({ db, hardware, capturesDir }));
   }
   mountApi?.(api);
   app.use('/api/v1', api);
