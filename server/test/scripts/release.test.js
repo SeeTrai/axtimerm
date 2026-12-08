@@ -37,4 +37,10 @@ test('release archives: zip for Windows and macOS, tar.gz for Linux, program nam
   assert.equal(releaseNames('3.0.0', 'linux-arm64').archive, 'axtime-3.0.0-linux-arm64.tar.gz');
   assert.match(startHere('3.0.0', 'linux-arm64'), /sudo \.\/axtime install-service/);
   assert.match(startHere('3.0.0', 'win-x64'), /axtime\.exe doctor\r\n/);
+  assert.match(startHere('3.0.0', 'win-x64'), /Run anyway/);
+  assert.match(
+    startHere('3.0.0', 'darwin-arm64'),
+    /Open Anyway[\s\S]*xattr -d com\.apple\.quarantine axtime/,
+  );
+  assert.doesNotMatch(startHere('3.0.0', 'linux-x64'), /First start/);
 });

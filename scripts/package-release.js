@@ -39,9 +39,22 @@ export function startHere(version, target) {
     : win
       ? 'axtime.exe install-service   (from a Command Prompt opened with "Run as administrator")'
       : './axtime install-service';
+  // Builds are not signed by Apple or Microsoft (no paid developer accounts, Chris 2026-12-08),
+  // so the first start needs one extra click.
+  const firstStart = target.startsWith('darwin')
+    ? `
+First start on a Mac: if macOS says it can't check the developer, open System Settings >
+Privacy & Security and choose Open Anyway, or run once in this folder:
+    xattr -d com.apple.quarantine axtime
+`
+    : win
+      ? `
+First start on Windows: if Windows says it protected your PC, choose More info, then Run anyway.
+`
+      : '';
   return `AXti.me RM ${version} (${target})
 ==========================================
-
+${firstStart}
 Start it:            ${run}
 Then open:           http://localhost:5181 on this computer, and the address it prints
                      (or http://axtime.local:5181) on phones on the same Wi-Fi.

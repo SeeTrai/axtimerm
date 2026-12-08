@@ -21,7 +21,7 @@ Unzip it. The folder holds `axtime` (`axtime.exe` on Windows), the license and `
 
 **Windows:** double-click `axtime.exe`. Windows may say it "protected your PC": choose **More info**, then **Run anyway** (the program is not code-signed yet). When Windows Firewall asks, allow **private networks** so phones can connect.
 
-**Mac:** in Terminal, `cd` to the folder and run `./axtime`. If macOS says it can't check the developer, open **System Settings → Privacy & Security** and choose **Open Anyway**, or run `xattr -d com.apple.quarantine axtime` once.
+**Mac:** in Terminal, `cd` to the folder and run `./axtime`. If macOS says it can't check the developer, open **System Settings → Privacy & Security** and choose **Open Anyway**, or run `xattr -d com.apple.quarantine axtime` once. This is needed only the first time: the Mac build is not signed with a paid Apple Developer ID, only ad hoc. Building from source ([CONTRIBUTING.md](../CONTRIBUTING.md)) avoids the prompt, since macOS only checks downloaded files.
 
 **Raspberry Pi or Linux:**
 ```bash

@@ -137,6 +137,6 @@ Optional mDNS advertisement so phones can use `http://axtime.local:<port>`. Use 
 - [ ] `3.0.0` released with checksums and docs.
 
 ## Open questions
-1. Code signing: is a Windows certificate and an Apple Developer ID available (about $100–400/year each)? Unsigned builds work but show scary warnings.
+1. Code signing: is a Windows certificate and an Apple Developer ID available (about $100–400/year each)? Unsigned builds work but show scary warnings. **Decided (Chris, 2026-12-08): no paid accounts for now.** macOS builds are signed ad hoc (`codesign --sign -`); `AXTIME_CODESIGN_IDENTITY` stays optional and is used only if set, and notarization would be added only then. The quick start and each archive's START-HERE.txt explain the one-time Open Anyway / Run anyway step.
 2. Should there be a ready-made Raspberry Pi SD-card image later, or is "Pi OS + install command" enough?
 3. Auto-update: rm had one (through live.axti.me). Keep it out of 3.0 and just show "a new version is available" when online? **Recommendation: yes, notify only, never auto-install during an event.**

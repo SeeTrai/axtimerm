@@ -66,7 +66,7 @@ jobs:
       - name: Build the executable
         run: node scripts/build-sea.js --target ${{ matrix.target }}
         env:
-          # Set when a Developer ID exists (phase 8 open question 1); ad-hoc signing otherwise.
+          # Optional: unset (the default, no paid Apple account) means ad-hoc signing.
           AXTIME_CODESIGN_IDENTITY: ${{ secrets.AXTIME_CODESIGN_IDENTITY }}
       - name: Smoke test
         shell: bash
