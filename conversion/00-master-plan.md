@@ -213,7 +213,7 @@ The heart of the app. This phase is usable **without timing hardware**.
 ## 8. To do on real hardware
 Checks that need hardware nobody on the project has yet. The work goes ahead without them (December 2026: no Raspberry Pi 5 and no timer captures yet). Tick each one and record its result where the item says. How to run each check: [docs/benchmarks.md](../docs/benchmarks.md). Until a Pi 5 is on hand, a Pi 4 stands in for the speed checks: it is slower, so a Pi 4 pass means a Pi 5 pass.
 
-**Pi 4 results so far** (Chris, 7 December 2026; Raspberry Pi 4, Cortex-A72, 2 GB, Node 26.14.0, linux arm64):
+**Pi 4 results so far** (Chris, 7 and 8 December 2026; a 2018 Raspberry Pi 4 Model B, Cortex-A72, 2 GB, running from a plain SD card (no SSD), Node 26.14.0, linux arm64):
 
 | Bench | Before the speed work | After (PR "Faster finishes") | Recheck after Phase 8 (main, 8 December 2026) |
 |---|---|---|---|
