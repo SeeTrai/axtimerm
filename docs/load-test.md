@@ -47,7 +47,7 @@ node scripts/bench-load.js --bench "…" --spectators 150
 
 ### Watching it in your own browser
 
-The bench server also prints links to the bench event's pages on the Pi's network address: results, announcer, on course and runs (public), and the worker login with the bench PIN, which works for the Time Keeper, Cone Counter and Car Queuer screens. Open them on a laptop or phone on the same network while the client runs to see the day from the screens' side. Watch only: the client is queueing cars and sending finishes, and anything you change on these screens changes what it measures. Each open page is one more connection, so a few make no difference to the numbers.
+The bench server also prints links to the bench event's pages on the Pi's network address: results, announcer, on course and runs (public), one-click links that log in as the Time Keeper, Cone Counter or Car Queuer (the bench PIN is in the link, as on a PIN card's QR code; one browser holds one role at a time), and an admin login (user `bench` with a random password, made fresh each start) to look round the rest of the app. Open them on a laptop or phone on the same network while the client runs to see the day from the screens' side. Watch only: the client is queueing cars and sending finishes, and anything you change on these screens changes what it measures. Each open page is one more connection, so a few make no difference to the numbers.
 
 ### Is it the SD card?
 

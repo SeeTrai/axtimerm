@@ -27,6 +27,7 @@ import { clubsRepo } from '../server/src/db/repos/clubs.js';
 import { eventsRepo } from '../server/src/db/repos/events.js';
 import { participantsRepo } from '../server/src/db/repos/participants.js';
 import { seasonsRepo } from '../server/src/db/repos/seasons.js';
+import { usersRepo } from '../server/src/db/repos/users.js';
 import { workerPinsRepo } from '../server/src/db/repos/workerPins.js';
 import { DB_FILE_NAME, openDatabase } from '../server/src/db/sqlite.js';
 import { lanUrls, startServer } from '../server/src/index.js';
@@ -276,10 +277,14 @@ async function runBenchServer({ drivers, runs, port, host, synchronous }) {
     console.log(`  Announcer     ${page('announcer')}`);
     console.log(`  On course     ${page('on-course')}`);
     console.log(`  Runs          ${page('runs')}`);
-    console.log(`  Worker login  ${page('login')}  PIN ${info.pin}, then:`);
-    console.log(`    Time Keeper   ${page('time-keeper')}  (log in as Time Keeper)`);
-    console.log(`    Cone Counter  ${page('cones')}  (log in as Cone Counter)`);
-    console.log(`    Car Queuer    ${page('queue')}  (log in as Car Queuer)`);
+    // The same one-click links as the PIN cards' QR codes: the PIN after # logs straight in.
+    const as = (/** @type {string} */ role) =>
+      `${page('login')}#${new URLSearchParams({ role, pin: info.pin })}`;
+    console.log(`  Worker screens (PIN ${info.pin}; one browser holds one role at a time):`);
+    console.log(`    Time Keeper   ${as(BENCH_ROLES.timeKeeper)}`);
+    console.log(`    Cone Counter  ${as(BENCH_ROLES.coneCounter)}`);
+    console.log(`    Car Queuer    ${as(BENCH_ROLES.carQueuer)}`);
+    console.log(`  Admin login   ${base}/login  user bench, password ${seeded.adminPassword}`);
     console.log(
       '  Watch only: the client is queuing cars and sending finishes, and anything you change\n' +
         '  on these screens (a car queued, a finish, a cone call) changes what it measures.',
@@ -297,6 +302,17 @@ async function seed({ dataDir, drivers, runs, onProgress }) {
   try {
     migrate(db);
     const club = clubsRepo(db).create({ name: 'Bench Club', shortName: 'bench' });
+    // An owner account counts as finished first-run setup: without one, every page sends the
+    // browser to the setup wizard. It also lets you look round as an admin while the bench runs.
+    const adminPassword = randomBytes(9).toString('base64url');
+    usersRepo(db).create({
+      clubId: null,
+      username: 'bench',
+      passwordHash: await hashPassword(adminPassword),
+      role: 'owner',
+      displayName: 'Bench owner',
+      email: null,
+    });
     const season = seasonsRepo(db).create({ clubId: club.id, year: new Date().getFullYear() });
     const event = eventsRepo(db).create({
       clubId: club.id,
@@ -347,7 +363,7 @@ async function seed({ dataDir, drivers, runs, onProgress }) {
       if (!done.ok) throw new Error(`Filling runs failed: ${JSON.stringify(done)}`);
       if ((i + 1) % 500 === 0) onProgress(i + 1);
     }
-    return { eventId: event.id, pin, drivers: list };
+    return { eventId: event.id, pin, drivers: list, adminPassword };
   } finally {
     db.close();
   }
