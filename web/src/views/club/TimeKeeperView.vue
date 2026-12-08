@@ -362,6 +362,22 @@ async function move(item, delta) {
 }
 
 /** @param {QueueItem} item */
+/**
+ * A car on course drove off without finishing (a DNF). Without this, the next finish would take
+ * that car's start and every later time would be wrong until the course is cleared.
+ * @param {QueueItem} item
+ */
+async function leftCourse(item) {
+  const ok = await confirm.ask({
+    title: `#${item.driver.carNumber} left the course?`,
+    message: `${item.driver.firstName} ${item.driver.lastName} gets a DNF for this run and is taken off course, so the next finish goes to the car behind.`,
+    confirmLabel: 'Left course (DNF)',
+    danger: true,
+  });
+  if (ok) await run(() => timingApi.leftCourse(item.id), `#${item.driver.carNumber}: DNF, off course`);
+}
+
+/** @param {QueueItem} item */
 async function unqueue(item) {
   const ok = await confirm.ask({
     title: `Take #${item.driver.carNumber} out of the queue?`,
@@ -601,7 +617,8 @@ async function courseAction(action) {
               times arrive, keep the queue in order, and fix mistakes from a run’s options. In the
               edit box: type the time, <kbd>c</kbd> adds a cone (<kbd>C</kbd> takes one off),
               <kbd>d</kbd> DNF, <kbd>o</kbd> off course, <kbd>r</kbd> rerun, <kbd>n</kbd> none,
-              <kbd>Enter</kbd> saves.
+              <kbd>Enter</kbd> saves. A car on course that drives off without finishing: press
+              <strong>Left course</strong> on it, so the next finish goes to the car behind it.
             </p>
           </details>
         </template>
@@ -647,6 +664,7 @@ async function courseAction(action) {
               <button class="icon-btn" type="button" :disabled="index === queue.length - 1 || busy || offline" :aria-label="`Move #${item.driver.carNumber} down`" @click="move(item, 1)">
                 <ChevronDown :size="18" aria-hidden="true" />
               </button>
+              <button v-if="index < onCourse.length" class="btn small-btn" type="button" :disabled="busy || offline" :aria-label="`#${item.driver.carNumber} left the course (DNF)`" @click="leftCourse(item)">Left course</button>
               <button class="btn small-btn" type="button" :disabled="busy || offline" :aria-label="`Finish #${item.driver.carNumber} now`" @click="openFinish(item)">Finish</button>
               <button class="icon-btn" type="button" :disabled="busy || offline" :aria-label="`Take #${item.driver.carNumber} out of the queue`" @click="unqueue(item)">
                 <Trash2 :size="16" aria-hidden="true" />
