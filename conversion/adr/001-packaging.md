@@ -49,11 +49,13 @@ A 2018 Raspberry Pi 4 Model B (Cortex-A72, 2 GB) on a plain SD card, Node 26.14.
 
 | | Pi 4 |
 |---|---|
-| SQLite: 10k inserts in one transaction | 77.6 ms |
-| SQLite: select 1000 rows | 6.11 ms |
-| Single-row write transaction | 0.065 ms, not valid: that run kept its database in the OS temp folder, which on current Raspberry Pi OS is in memory (tmpfs), so the flush each commit makes (`synchronous = FULL`) cost nothing. The script now uses the current folder; rerun it from the SD card. |
+| SQLite: 10k inserts in one transaction | 96.0 ms |
+| SQLite: select 1000 rows | 6.12 ms |
+| Single-row write transaction | 4.317 ms |
 
-About 6–7 times slower than the cloud runners, as expected, and fine for an event: `bench-timing.js` (on the SD card, with the real flush) puts a whole finish at 21 ms.
+The database sat on the SD card. A first run kept it in the OS temp folder, which on current Raspberry Pi OS is in memory (tmpfs): that gave 77.6 ms and 6.11 ms for the first two rows and only 0.065 ms per write, because the flush each commit makes (`synchronous = FULL`) cost nothing. The script now keeps its database in the current folder.
+
+Reads are about 6–7 times slower than the cloud runners, as expected. Each durable commit costs about 4 ms on an SD card, almost all of it the flush. That is fine for an event: `bench-timing.js` (on the SD card, with the real flush) puts a whole finish at 21 ms.
 
 ## Still to check on real hardware
 Chris, on a Raspberry Pi 5 with Raspberry Pi OS 64-bit, download the `axtimerm-spike-linux-arm64` artifact from the latest **Spike SEA** workflow run, then:
