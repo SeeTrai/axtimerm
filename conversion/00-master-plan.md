@@ -248,7 +248,21 @@ Analysis: the run list arrived within 241 ms every time, while the standings, se
 | Server CPU / RSS / event loop | 22% average (66% peak) of one core, 161 MB, p99 75 ms (max 150 ms) | pass |
 | Dropped / missed / failed | 0 / 0 / 0 | pass |
 
-Analysis: the whole tail is two finishes (9 and 45), whose standings reached all 150 phones about 1.5 s late while their run list arrived within 250 ms; two finishes × 150 phones is the 1.5% late share. Each of them moved the top of the order, so the place and gaps of about 226 drivers changed, and `results:update` sent every one of them whole: a 105 KB message (the usual one is 0.8 KB), about 16 MB through the router at once. The server itself kept up (saves under 131 ms, event loop max 150 ms), and the SD card wait is no longer a suspect. Fix: `results:update` now carries only the changed fields of a driver already on the board (105 KB → 8 KB, 0.8 KB → 0.4 KB locally), and pages merge them. 150-phone rerun pending.
+Analysis: the whole tail is two finishes (9 and 45), whose standings reached all 150 phones about 1.5 s late while their run list arrived within 250 ms; two finishes × 150 phones is the 1.5% late share. Each of them moved the top of the order, so the place and gaps of about 226 drivers changed, and `results:update` sent every one of them whole: a 105 KB message (the usual one is 0.8 KB), about 16 MB through the router at once. The server itself kept up (saves under 131 ms, event loop max 150 ms), and the SD card wait is no longer a suspect. Fix: `results:update` now carries only the changed fields of a driver already on the board (105 KB → 8 KB, 0.8 KB → 0.4 KB locally), and pages merge them.
+
+**After the fix, 150 phones** (Chris, 8 December 2026, same Pi 4 and router, fresh bench server, a finish every 3 s for 180 s): **every target passes.**
+
+| Measure | Result | Target |
+|---|---|---|
+| Finish → phone standings | p50 68 ms, p95 211 ms, p99 323 ms, max 552 ms, 0% over 1 s | 100 / 250 / 500 ms, 0.1%: pass |
+| Finish → phone run list | p50 58 ms, p95 149 ms, max 208 ms | (not a target) |
+| `POST /finish` / `POST /start` / `POST /queue` | p50 63 / 23 / 46 ms, p95 154 / 121 / 176 ms | (not a target) |
+| Timing save / of which disk wait | p50 25 / 9 ms, max 64 / 46 ms | (not a target) |
+| HTTP p95, all routes | 95 ms | 200 ms: pass |
+| Server CPU / RSS / event loop | 21% average (50% peak) of one core, 167 MB, p99 76 ms (max 129 ms) | pass |
+| Dropped / missed / failed | 0 / 0 / 0 | pass |
+
+The same two reordering finishes (9 and 45, the bench sends the same times on a fresh server) now reach the phones in 435 and 552 ms at worst instead of about 1.5 s. The Pi 4 on an SD card handles 150 phones, three times the realistic 50, within every target. Still to run: 50 phones, `--synchronous normal` and `--via timer` (informational).
 
 What changed: the timing service keeps the event in memory instead of reading it on every operation, and rescores only the drivers a change touched before placing everyone again ([phase 4B, P4B.2](phase-04b-run-queue-timing.md) "Speed").
 
@@ -258,7 +272,7 @@ What changed: the timing service keeps the event in memory instead of reading it
 | [ ] | Pi 5: SQLite and password hashing speeds | `node scripts/bench-sqlite.js`, `node scripts/bench-scrypt.js` | [phase 0, P0.7](phase-00-foundations.md) | far slower than the laptop numbers there |
 | [ ] | Pi 5 (Pi 4 measured, see above): scoring a 300-driver, 3,000-run event | `node scripts/bench-scoring.js` | the table above and [phase 4A](phase-04a-scoring-engine.md) "Done when" | the per-finish rescore over 10 ms or the full rescore over 50 ms |
 | [ ] | Pi 5 (Pi 4 measured, see above): one finish through the timing service | `node scripts/bench-timing.js` | the table above and [phase 4B, P4B.2](phase-04b-run-queue-timing.md) | over 50 ms: profile with `node --cpu-prof scripts/bench-timing.js` |
-| [ ] | Pi 4 or Pi 5: race-day load (finishes and cone calls with the worker screens and 50 phones connected, 150 as a stress run), on one machine and from a laptop over the event router's Wi-Fi | On the Pi: `node scripts/bench-load-server.js`, then on the laptop the `node scripts/bench-load.js --bench …` command it prints. On the Pi alone: `node scripts/bench-load.js`. How-to: [docs/load-test.md](../docs/load-test.md) | a row in the table above (finish → phone standings p50/p95/p99, HTTP p95, server CPU and RSS, dropped or missed updates) | any target in the report fails: profile the bench server with `node --cpu-prof scripts/bench-load-server.js` while the client runs |
+| [ ] | Pi 4 (150 phones passed, see above) or Pi 5: race-day load (finishes and cone calls with the worker screens and 50 phones connected, 150 as a stress run), on one machine and from a laptop over the event router's Wi-Fi | On the Pi: `node scripts/bench-load-server.js`, then on the laptop the `node scripts/bench-load.js --bench …` command it prints. On the Pi alone: `node scripts/bench-load.js`. How-to: [docs/load-test.md](../docs/load-test.md) | a row in the table above (finish → phone standings p50/p95/p99, HTTP p95, server CPU and RSS, dropped or missed updates) | any target in the report fails: profile the bench server with `node --cpu-prof scripts/bench-load-server.js` while the client runs |
 | [ ] | Real USB timer read by the spike executable | [ADR 002](adr/002-serialport-in-sea.md) | ADR 002 | the binding fails to load or open the port |
 | [ ] | Real byte captures from each timer (JaCircuits Chrono, JaCircuits Normal, TLink Direct) | `scripts/capture-serial.js` (P5.4), see [phase 5, P5.1](phase-05-hardware.md) | `server/test/fixtures/hardware/` next to the derived files | a capture disagrees with the derived fixtures: fix the parser and drop the assumption |
 | [ ] | Cross-platform hardware check (Windows, macOS, Pi 5, USB-serial adapters) | [phase 5, P5.7](phase-05-hardware.md) | `adr/003-hardware-validation.md` | any platform fails to time runs |
