@@ -749,6 +749,20 @@ export function createTimingService({ db, hub, clock = Date.now }) {
       return () => courseListeners.delete(listener);
     },
 
+    /**
+     * Sends the results stream a fresh snapshot, after a change made outside the timing
+     * service (registration) that results viewers must see: a new, edited or removed driver.
+     * The snapshot replaces the viewer's list, and its `seq` moves the stream on, so a viewer
+     * who reconnects later gets it too.
+     * @param {number} eventId
+     */
+    publishResults(eventId) {
+      hub?.publish(eventId, STREAMS.RESULTS, EVENTS.RESULTS_INIT, {
+        items: resultItems(eventId),
+        stats: stats.get(eventId),
+      });
+    },
+
     /** Snapshots for the streams' init messages. */
     snapshots: {
       /** @param {number} eventId */
