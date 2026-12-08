@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { io as connect } from 'socket.io-client';
 import { hashPassword } from '../../src/auth/password.js';
 import { membersRepo } from '../../src/db/repos/members.js';
 import { runGroupsRepo } from '../../src/db/repos/runGroups.js';
+import { EVENTS, STREAMS } from '../../src/realtime/events.js';
 import {
   aClub,
   aMember,
@@ -384,4 +386,40 @@ test('the check-in desk may fix car, number, class, run group and worker role on
     ['Roadster'],
   );
   assert.equal((await (await loginAs('queuer')).get(`/participants/${id}/cars`)).status, 403);
+});
+
+test('registration changes refresh the public results stream', async (t) => {
+  const { url, event, loginAs } = await setup(t);
+  const viewer = connect(url, { transports: ['websocket'], reconnection: false });
+  t.after(() => viewer.close());
+  await new Promise((resolve) => viewer.once('connect', () => resolve(undefined)));
+  /** @returns {Promise<any>} */
+  const nextSnapshot = () => new Promise((resolve) => viewer.once(EVENTS.RESULTS_INIT, resolve));
+  const first = nextSnapshot();
+  await viewer
+    .timeout(2000)
+    .emitWithAck(EVENTS.STREAM_JOIN, { eventId: event.id, stream: STREAMS.RESULTS });
+  assert.deepEqual((await first).items, []);
+
+  const reg = await loginAs('reg');
+  let snapshot = nextSnapshot();
+  const path = `/events/${event.id}/participants`;
+  const body = { firstName: 'Ada', lastName: 'Tester', carNumber: '12', className: 'SS' };
+  const { id } = (await reg.post(path, body)).body.participant;
+  let message = await snapshot;
+  assert.deepEqual(
+    message.items.map((/** @type {any} */ p) => [p.id, p.carNumber]),
+    [[id, '12']],
+    'a new driver shows up',
+  );
+  assert.equal('email' in message.items[0], false, 'no contact details');
+
+  snapshot = nextSnapshot();
+  assert.equal((await reg.patch(`/participants/${id}`, { carNumber: '21' })).status, 200);
+  message = await snapshot;
+  assert.equal(message.items[0].carNumber, '21', 'an edit shows up');
+
+  snapshot = nextSnapshot();
+  assert.equal((await reg.del(`/participants/${id}`)).status, 200);
+  assert.deepEqual((await snapshot).items, [], 'a removed driver goes away');
 });
