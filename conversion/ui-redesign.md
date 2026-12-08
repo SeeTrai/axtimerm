@@ -1,0 +1,24 @@
+# UI redesign
+
+Chris asked for a redesign of the web app on 2026-12-08: the look was plain, and most screens stopped at a tablet's width on a laptop. This work sits beside the phase plan, not in it. It changes how screens look and are laid out, never scoring, the API or permissions.
+
+- **Plan:** the redesign plan (a Claude Doc shared by Chris) lists every screen, who uses it, on which devices, and the order of work.
+- **Mockups:** the "AXti.me RM UI redesign" design canvas. A screen is designed there and approved by Chris before it is built.
+
+## Rules every redesigned screen follows
+1. **Use the whole window.** No layout caps the page width. A screen sets its own columns; prose and settings forms keep a readable measure (`.readable`, `.form`).
+2. **Three sizes, by window width:** phone under 640 px, compact 640 to 1099 px (half a laptop, a tablet), wide from 1100 px. A laptop split between the Time Keeper and the Cone Counter is two compact windows.
+3. **Race-day consoles fit without scrolling.** On the Time Keeper and the Cone Counter the page never scrolls; lists inside panels do, with the row that matters now pinned at the top.
+4. **The event bar** (`EventBar.vue`) sits on every console screen: the event and a tab for each race-day screen the login may open (`eventNav` in `navigation.js`). Club admin pages get the club menu as a strip of tabs (`ClubNav.vue`).
+5. **Themes follow each person's choice.** No screen forces dark or light. Every screen works in Light, Dark, Sunlight and High contrast, using the tokens only.
+6. **Dialogs are centered** on the screen, horizontally and vertically (`AppDialog.vue`).
+7. **Keyboard first on laptops, touch first on tablets and phones.** Time Keeper shortcuts are configurable, with left-hand and right-hand presets, and saved per computer.
+
+## Steps
+| # | Step | Status |
+|---|---|---|
+| 1 | Foundations: tokens, console and club shells, no width caps, sizes, centered dialogs | Done |
+| 2 | Time Keeper | In progress |
+| 3 | Cone Counter | Designed |
+| 4 | Club home (race-day launchpad) | Designed |
+| 5–14 | Car Queuer, Tech, Registration, Check-in, results, event home and setup, other timing screens, club admin, sign-in and help, displays | To design |

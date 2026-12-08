@@ -95,6 +95,12 @@ test('keyboard users can skip to the content', async ({ page }, testInfo) => {
 test('admin pages have club navigation; titles follow the page', async ({ page }) => {
   await logInAsAdmin(page);
   await page.goto(`/c/${CLUB.shortName}/admin/users`);
+  // No cap at a tablet's width: the page uses the whole window.
+  const widths = await page.evaluate(() => ({
+    main: document.querySelector('#main')?.getBoundingClientRect().width ?? 0,
+    window: document.documentElement.clientWidth,
+  }));
+  expect(widths.main).toBe(widths.window);
   const nav = page.getByRole('navigation', { name: 'Club' });
   await expect(nav.getByRole('link', { name: 'Users' })).toHaveAttribute('aria-current', 'page');
   await expect(page).toHaveTitle('Users · AXti.me RM');
@@ -120,6 +126,14 @@ test('deleting asks first and confirms with a toast', async ({ page }, testInfo)
   await row.getByRole('button', { name: 'Delete' }).click();
   const dialog = page.getByRole('dialog', { name: 'Delete user?' });
   await expect(dialog).toContainText(username);
+  // Every dialog sits in the middle of the screen, both ways (Chris, 2026-12-08).
+  const dialogBox = await dialog.boundingBox();
+  const screen = page.viewportSize();
+  expect(dialogBox && screen).toBeTruthy();
+  if (dialogBox && screen) {
+    expect(Math.abs(dialogBox.x + dialogBox.width / 2 - screen.width / 2)).toBeLessThanOrEqual(1);
+    expect(Math.abs(dialogBox.y + dialogBox.height / 2 - screen.height / 2)).toBeLessThanOrEqual(1);
+  }
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(dialog).toBeHidden();
   await expect(row).toBeVisible();

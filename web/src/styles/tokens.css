@@ -7,6 +7,8 @@
   /* Type: system fonts only, so nothing is downloaded (offline rule). */
   --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  /* Small caps-style labels above panels and in table heads. */
+  --font-size-0: 0.75rem;
   --font-size-1: 0.875rem;
   --font-size-2: 1rem;
   --font-size-3: 1.25rem;
@@ -38,6 +40,8 @@
 
   --radius-1: 4px;
   --radius-2: 8px;
+  /* Panels on the race-day consoles and the club home. */
+  --radius-3: 12px;
   --radius-pill: 999px;
   --tap-target: 44px;
   /* Form controls (base.css): checkbox and radio size, the bigger tick on operator lists, and
@@ -45,7 +49,6 @@
   --check-size: 1.25rem;
   --check-size-lg: 1.75rem;
   --select-arrow-size: 0.375rem;
-  --bottom-nav-height: 56px;
 
   /* Overlays. */
   --shadow-2: 0 4px 16px rgb(0 0 0 / 0.15);
@@ -63,6 +66,14 @@
   --color-ok: #15803d;
   --color-warn: #a16207;
   --color-danger: #b91c1c;
+  /* A second surface for rows and buttons inside a panel, a quieter line between rows, and soft
+     fills that mark the row that matters now (accent) or a DNF / rerun pill (danger / warn). Text
+     on them stays --color-text, or the matching strong color for pills. */
+  --color-surface-2: #eef0f3;
+  --color-border-subtle: #e6e8ec;
+  --color-accent-soft: #ffedd5;
+  --color-danger-soft: #fee2e2;
+  --color-warn-soft: #fefae8;
 
   /* Run-group colors. Always show the group name too; color is never the only signal. */
   --run-group-red: #dc2626;
@@ -87,6 +98,11 @@
     --color-ok: #4ade80;
     --color-warn: #facc15;
     --color-danger: #f87171;
+    --color-surface-2: #1f232b;
+    --color-border-subtle: #23272f;
+    --color-accent-soft: #2e1f12;
+    --color-danger-soft: #3f1d1d;
+    --color-warn-soft: #3b3313;
   }
 }
 
@@ -104,6 +120,11 @@
   --color-ok: #4ade80;
   --color-warn: #facc15;
   --color-danger: #f87171;
+  --color-surface-2: #1f232b;
+  --color-border-subtle: #23272f;
+  --color-accent-soft: #2e1f12;
+  --color-danger-soft: #3f1d1d;
+  --color-warn-soft: #3b3313;
 }
 
 :root[data-theme="light"] {
@@ -131,6 +152,11 @@
   --color-ok: #0a5c27;
   --color-warn: #6b3f00;
   --color-danger: #8f0e0e;
+  --color-surface-2: #f1f2f4;
+  --color-border-subtle: #3b4048;
+  --color-accent-soft: #ffe8d4;
+  --color-danger-soft: #ffe4e4;
+  --color-warn-soft: #fff1c2;
 }
 
 /* High contrast dark: white and amber on black, for dim places (a timing trailer at dawn) and for
@@ -154,4 +180,9 @@
   --color-ok: #5cf08a;
   --color-warn: #ffd84a;
   --color-danger: #ff8a8a;
+  --color-surface-2: #121212;
+  --color-border-subtle: #8a9099;
+  --color-accent-soft: #2a1c00;
+  --color-danger-soft: #2e0a0a;
+  --color-warn-soft: #262000;
 }

@@ -57,6 +57,12 @@ for (const [name, colors] of Object.entries(THEME_COLORS)) {
       ['--color-warn', '--color-surface', text === 7 ? 7 : 3],
       ['--color-focus', '--color-bg', 3],
       ['--color-border', '--color-surface', text === 7 ? 3 : 1.2],
+      ['--color-text', '--color-surface-2', text],
+      ['--color-text-muted', '--color-surface-2', text],
+      ['--color-text', '--color-accent-soft', text],
+      ['--color-text-muted', '--color-accent-soft', text],
+      ['--color-danger', '--color-danger-soft', text],
+      ['--color-warn', '--color-warn-soft', text === 7 ? 7 : 4.5],
     ])) {
       const ratio = contrast(colors[fg], colors[bg]);
       assert.ok(ratio >= min, `${fg} on ${bg}: ${ratio.toFixed(2)} < ${min}`);

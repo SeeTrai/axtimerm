@@ -39,7 +39,7 @@ const ICONS = { info: Info, success: CircleCheck, error: CircleAlert };
   position: fixed;
   z-index: 50;
   inset-inline: 0;
-  bottom: calc(var(--space-4) + var(--bottom-nav-height, 0px));
+  bottom: var(--space-4);
   display: grid;
   justify-items: center;
   gap: var(--space-2);

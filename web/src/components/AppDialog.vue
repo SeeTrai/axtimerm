@@ -31,11 +31,19 @@ watch(
 
 <style scoped>
 .app-dialog {
+  /* Centered on the screen both ways. The browser does this for a modal <dialog> with
+     `margin: auto`, but the reset in base.css (`* { margin: 0 }`) took it away and pinned every
+     dialog to the top left corner. */
+  inset: 0;
+  margin: auto;
   width: min(32rem, calc(100vw - 2 * var(--space-4)));
+  max-height: calc(100dvh - 2 * var(--space-4));
+  overflow-y: auto;
   padding: var(--space-5);
   border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-2);
+  border-radius: var(--radius-3);
   background: var(--color-surface);
+  box-shadow: var(--shadow-2);
   color: var(--color-text);
 }
 .app-dialog::backdrop {
