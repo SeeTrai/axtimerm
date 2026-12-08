@@ -118,6 +118,9 @@ export function attachRealtime(httpServer, { log, version, clock = Date.now, db,
     const def = Object.hasOwn(streams, stream) ? streams[stream] : undefined;
     const event = events?.getById(eventId);
     if (!def || !event) return () => 'not_found';
+    // Anyone may hold a public stream, so its messages go out as one broadcast: socket.io encodes
+    // them once instead of once per phone, which matters on a Pi with a crowd watching results.
+    if (def.isPublic) return null;
     return (socket) => refusal(socket, def, event, { touch: false });
   });
 

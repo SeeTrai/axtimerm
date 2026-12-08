@@ -39,6 +39,9 @@ const HELP = `Usage: node scripts/bench-load-server.js [options]
   --port N      port for AXti.me RM (default 5190, beside a real install on 5181); the control
                 service uses the next one
   --host H      address to listen on (default 0.0.0.0, every network)
+  --synchronous full|normal
+                how hard each save waits for the disk (default full, as the app does). normal
+                is an experiment: it shows how much of a finish is the SD card's flush
   --help`;
 
 const CLASSES = ['SS', 'AS', 'BS', 'CS', 'DS', 'ES', 'GS', 'STR', 'STU', 'STX', 'CSP', 'FUN'];
@@ -58,6 +61,7 @@ if (import.meta.main) {
       runs: { type: 'string', default: '3000' },
       port: { type: 'string', default: '5190' },
       host: { type: 'string', default: '0.0.0.0' },
+      synchronous: { type: 'string', default: 'full' },
       help: { type: 'boolean', default: false },
     },
   });
@@ -71,14 +75,24 @@ if (import.meta.main) {
       console.error('--drivers, --runs and --port must be whole numbers');
       process.exit(2);
     }
-    await runBenchServer({ drivers, runs, port, host: values.host });
+    if (!['full', 'normal'].includes(values.synchronous)) {
+      console.error('--synchronous must be full or normal');
+      process.exit(2);
+    }
+    await runBenchServer({
+      drivers,
+      runs,
+      port,
+      host: values.host,
+      synchronous: values.synchronous,
+    });
   }
 }
 
 /**
- * @param {{ drivers: number, runs: number, port: number, host: string }} opts
+ * @param {{ drivers: number, runs: number, port: number, host: string, synchronous: string }} opts
  */
-async function runBenchServer({ drivers, runs, port, host }) {
+async function runBenchServer({ drivers, runs, port, host, synchronous }) {
   /** Messages for a parent process (local mode); plain lines otherwise. @param {any} m */
   const tell = (m) => {
     if (process.send) process.send(m);
@@ -112,11 +126,56 @@ async function runBenchServer({ drivers, runs, port, host }) {
     },
     stdout: null,
   });
+  // The bench event is the live one, so the announcer and on-course pages follow it.
+  eventsRepo(running.db).setLive(seeded.eventId);
+  if (synchronous !== 'full')
+    running.db.raw.exec(`PRAGMA synchronous = ${synchronous.toUpperCase()}`);
+
+  // How long saves take. Every timing change is one transaction ending in a COMMIT, which waits
+  // for the disk (synchronous = FULL): on an SD card that wait can be long, and node:sqlite is
+  // synchronous, so the whole server waits with it. Timed here by wrapping the bench server's
+  // own handle; the app itself is unchanged.
+  /** @type {number[]} */
+  let commits = [];
+  /** @type {number[]} */
+  let saves = [];
+  const raw = running.db.raw;
+  const exec = raw.exec.bind(raw);
+  raw.exec = (/** @type {string} */ sql) => {
+    if (sql !== 'COMMIT') return exec(sql);
+    const started = performance.now();
+    try {
+      return exec(sql);
+    } finally {
+      commits.push(performance.now() - started);
+    }
+  };
+  const transaction = running.db.transaction;
+  let depth = 0;
+  running.db.transaction = (fn) => {
+    const started = performance.now();
+    depth++;
+    try {
+      return transaction(fn);
+    } finally {
+      depth--;
+      if (depth === 0) saves.push(performance.now() - started);
+    }
+  };
+  /** @param {number[]} list */
+  const summary = (list) => {
+    const sorted = [...list].sort((a, b) => a - b);
+    return {
+      n: sorted.length,
+      p50: sorted[Math.floor(sorted.length / 2)] ?? 0,
+      max: sorted.at(-1) ?? 0,
+    };
+  };
 
   // Resource samples, one a second, kept for an hour.
   const loop = monitorEventLoopDelay({ resolution: 10 });
   loop.enable();
-  /** @type {{ at: number, cpuPct: number, rssMb: number, loopP99Ms: number, loopMaxMs: number, sockets: number }[]} */
+  /** @type {any[]} */
   const samples = [];
   let lastCpu = process.cpuUsage();
   let lastAt = performance.now();
@@ -131,7 +190,13 @@ async function runBenchServer({ drivers, runs, port, host }) {
       loopP99Ms: loop.percentile(99) / 1e6,
       loopMaxMs: loop.max / 1e6,
       sockets: running.io.engine.clientsCount,
+      commits: summary(commits),
+      saves: summary(saves),
+      commitList: commits,
+      saveList: saves,
     });
+    commits = [];
+    saves = [];
     if (samples.length > 3600) samples.shift();
     lastAt = now;
     loop.reset();
@@ -148,6 +213,7 @@ async function runBenchServer({ drivers, runs, port, host }) {
     nextRun: runs,
     machine: `${platform()} ${arch()} ${cpus()[0]?.model ?? ''} ×${cpus().length}, ${Math.round(totalmem() / 1048576)} MB`,
     node: process.versions.node,
+    synchronous,
   };
   const control = http.createServer((req, res) => {
     const url = new URL(req.url ?? '/', 'http://bench');
@@ -190,13 +256,30 @@ async function runBenchServer({ drivers, runs, port, host }) {
   if (!process.send) {
     const urls = lanUrls(host, running.port).filter((u) => !u.includes('localhost'));
     console.log(`AXti.me RM bench server on ${info.machine}, Node ${info.node}`);
-    console.log(`Event ${info.eventId}, ${drivers} drivers, ${runs} runs. Run the client with:`);
-    for (const u of urls.length ? urls : lanUrls(host, running.port)) {
-      const control = new URL(u);
-      control.port = String(running.port + 1);
-      console.log(`  node scripts/bench-load.js --bench "${control.origin}/?key=${key}"`);
-    }
-    console.log('Ctrl+C stops the server and deletes its data.');
+    console.log(
+      `Event ${info.eventId}, ${drivers} drivers, ${runs} runs, saves flushed ` +
+        `${synchronous === 'full' ? 'fully (as the app does)' : 'lightly (synchronous = NORMAL, experiment)'}.`,
+    );
+    const base = urls[0] ?? lanUrls(host, running.port)[0];
+    const control = new URL(base);
+    control.port = String(running.port + 1);
+    console.log('\nRun the client with (from a laptop on the same network):');
+    console.log(`  node scripts/bench-load.js --bench "${control.origin}/?key=${key}"`);
+    const page = (/** @type {string} */ p) => `${base}/c/bench/events/${info.eventId}/${p}`;
+    console.log('\nWatch it live in your own browser (open these on the same network):');
+    console.log(`  Results       ${page('results')}`);
+    console.log(`  Announcer     ${page('announcer')}`);
+    console.log(`  On course     ${page('on-course')}`);
+    console.log(`  Runs          ${page('runs')}`);
+    console.log(`  Worker login  ${page('login')}  PIN ${info.pin}, then:`);
+    console.log(`    Time Keeper   ${page('time-keeper')}  (log in as Time Keeper)`);
+    console.log(`    Cone Counter  ${page('cones')}  (log in as Cone Counter)`);
+    console.log(`    Car Queuer    ${page('queue')}  (log in as Car Queuer)`);
+    console.log(
+      '  Watch only: the client is queuing cars and sending finishes, and anything you change\n' +
+        '  on these screens (a car queued, a finish, a cone call) changes what it measures.',
+    );
+    console.log('\nCtrl+C stops the server and deletes its data.');
   }
 }
 

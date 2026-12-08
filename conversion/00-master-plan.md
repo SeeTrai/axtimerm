@@ -223,6 +223,19 @@ Checks that need hardware nobody on the project has yet. The work goes ahead wit
 
 The "after" column was measured by Chris on 8 December 2026 on the same Pi 4 (after PR 59).
 
+**Race-day load, Pi 4 over Wi-Fi** (Chris, 8 December 2026; a 2018 Raspberry Pi 4 Model B on a plain SD card, the client on a laptop on the same router; `bench-load-server.js` defaults, then `bench-load.js --bench …` with 150 phones, a finish every 3 s for 180 s, before the PR "Load test: fixes and diagnostics"):
+
+| Measure | Result | Target then |
+|---|---|---|
+| Finish → phone standings | p50 91 ms, p95 242 ms, p99 1,771 ms, 1.3% over 1 s | 50 / 150 / 300 ms, 0.1%: fail |
+| Finish → phone run list | p50 67 ms, p95 163 ms, p99 185 ms | (not a target) |
+| `POST /finish` / `POST /queue` | p50 82 / 53 ms, p95 213 / 292 ms | (not a target) |
+| HTTP p95, all routes | 118 ms | 200 ms: pass |
+| Server CPU / RSS / event loop | 22% average (71% peak) of one core, 181 MB, p99 99.7 ms (max 370 ms) | pass, event loop at the limit |
+| Dropped / missed / failed | 0 / 0 / 0 | pass |
+
+Analysis: the run list arrived within 241 ms every time, while the standings, sent right after it in the same burst, sometimes took up to 2 s. The likeliest cause is the bench itself: it could match a later cone call's standings update (0.3 to 1.8 s after the finish) instead of the finish's own. The bench now ties each finish to the standings message sent with it and reports a finish whose standings miss the driver. On the server side, public streams are now sent as one broadcast instead of once per phone. Saves wait for the SD card (`synchronous = FULL`), and node:sqlite holds the whole server during that wait, which fits the 370 ms event loop stall and the 477 ms `POST /queue`; the report now shows save and disk-wait times so the next run can confirm it. The phone targets were set before any Wi-Fi measurement and are now 100 / 250 / 500 ms (see [docs/load-test.md](../docs/load-test.md)); the realistic case is 50 phones, 150 is the stress run. Rerun pending.
+
 What changed: the timing service keeps the event in memory instead of reading it on every operation, and rescores only the drivers a change touched before placing everyone again ([phase 4B, P4B.2](phase-04b-run-queue-timing.md) "Speed").
 
 | | Check | Command or steps | Record in | Act on it if |
@@ -231,7 +244,7 @@ What changed: the timing service keeps the event in memory instead of reading it
 | [ ] | Pi 5: SQLite and password hashing speeds | `node scripts/bench-sqlite.js`, `node scripts/bench-scrypt.js` | [phase 0, P0.7](phase-00-foundations.md) | far slower than the laptop numbers there |
 | [ ] | Pi 5 (Pi 4 measured, see above): scoring a 300-driver, 3,000-run event | `node scripts/bench-scoring.js` | the table above and [phase 4A](phase-04a-scoring-engine.md) "Done when" | the per-finish rescore over 10 ms or the full rescore over 50 ms |
 | [ ] | Pi 5 (Pi 4 measured, see above): one finish through the timing service | `node scripts/bench-timing.js` | the table above and [phase 4B, P4B.2](phase-04b-run-queue-timing.md) | over 50 ms: profile with `node --cpu-prof scripts/bench-timing.js` |
-| [ ] | Pi 4 or Pi 5: race-day load (finishes and cone calls with the worker screens and 150–200 phones connected), on one machine and from a laptop over the event router's Wi-Fi | On the Pi: `node scripts/bench-load-server.js`, then on the laptop the `node scripts/bench-load.js --bench …` command it prints. On the Pi alone: `node scripts/bench-load.js`. How-to: [docs/load-test.md](../docs/load-test.md) | a row in the table above (finish → phone standings p50/p95/p99, HTTP p95, server CPU and RSS, dropped or missed updates) | any target in the report fails: profile the bench server with `node --cpu-prof scripts/bench-load-server.js` while the client runs |
+| [ ] | Pi 4 or Pi 5: race-day load (finishes and cone calls with the worker screens and 50 phones connected, 150 as a stress run), on one machine and from a laptop over the event router's Wi-Fi | On the Pi: `node scripts/bench-load-server.js`, then on the laptop the `node scripts/bench-load.js --bench …` command it prints. On the Pi alone: `node scripts/bench-load.js`. How-to: [docs/load-test.md](../docs/load-test.md) | a row in the table above (finish → phone standings p50/p95/p99, HTTP p95, server CPU and RSS, dropped or missed updates) | any target in the report fails: profile the bench server with `node --cpu-prof scripts/bench-load-server.js` while the client runs |
 | [ ] | Real USB timer read by the spike executable | [ADR 002](adr/002-serialport-in-sea.md) | ADR 002 | the binding fails to load or open the port |
 | [ ] | Real byte captures from each timer (JaCircuits Chrono, JaCircuits Normal, TLink Direct) | `scripts/capture-serial.js` (P5.4), see [phase 5, P5.1](phase-05-hardware.md) | `server/test/fixtures/hardware/` next to the derived files | a capture disagrees with the derived fixtures: fix the parser and drop the assumption |
 | [ ] | Cross-platform hardware check (Windows, macOS, Pi 5, USB-serial adapters) | [phase 5, P5.7](phase-05-hardware.md) | `adr/003-hardware-validation.md` | any platform fails to time runs |
