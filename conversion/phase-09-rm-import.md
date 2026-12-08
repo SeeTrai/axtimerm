@@ -48,6 +48,14 @@ Findings from one club's backup (rm 2.3.6, dbVersion 1.0.2, 2014–2015, 681 mem
 `server/src/import/rm/read.js`: open the zip (a small zip reader such as `yauzl`, or `fflate`, pure JS), stream newline-delimited files, validate each document with lenient schemas, collect warnings (unknown fields, missing references, bad dates). Output an in-memory model plus a report.
 **Tests:** a synthetic backup built from rm's `dummydata.json`, plus at least one real backup from Chris (kept out of the public repo if it contains personal data; see open question 2).
 
+**Built (P9.1):** the reading is pure, in `server/src/domain/importers/rm/read.js` (`readRmBackup(files)` takes the file texts and returns the model in rm units plus a report of grouped warnings), so the layout's rule that I/O stays out of `domain/` holds; `server/src/services/rmImport.js` loads a zip (fflate, already a dependency since P8.5; only the backup's own `*.json` files are unpacked, at the top or in one folder, with an expansion limit) or an unzipped folder. Choices made:
+- Secrets are dropped while reading, so they never reach the model or a report: user passwords, worker-role passwords, the guest password, MSR/AXR credentials.
+- An entry whose member was deleted is **kept** without a member link (the plan said skip): its runs and results are part of the event rm showed. Runs, entries and times whose event or driver is missing are skipped.
+- Event dates are read as rm's form stored them (`7/11/2015`, `7-11-2015`, `07-11-2015`, month first), or ISO, else from `dateInt`.
+- Entries from before database version 1.0.1 take the member id from `driver.id` (rm `lib/dbupgrade.js`), and a full-name-only driver is split at the last space.
+- Tests use synthetic backups from `server/test/helpers/rmBackup.js` (invented names, rm 2.3.6 field shapes) instead of `dummydata.json`, which is not a backup.
+- Checked on the 5 real backups on Chris's machine (2.1.0 to 2.3.6, all dbVersion 1.0.2): each reads in under 130 ms. One copy has a truncated `events.json` (edited by hand after the backup); the reader skips the broken line and reports the entries, runs and times left without their event, so the import screen must make that warning prominent.
+
 ### P9.2 — Mapper and importer
 `map.js` (pure functions per entity, following the table above) and `apply.js` (one transaction per club; idempotent via `legacy_id`).
 **Tests:** each mapper; unit conversions; re-import updates rather than duplicates; a failure rolls back the whole club.
