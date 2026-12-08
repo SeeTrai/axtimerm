@@ -110,6 +110,7 @@ A phone screen for the volunteer at the start line. Built for big thumbs and qui
 - **Keyboard support** for a laptop at the start: type numbers, Backspace/Delete to edit, Enter to add, Esc to close, arrow keys to move the insertion point.
 - **Reconnect** prompt if the phone loses its connection.
 - Help text: queue at most 3 cars from the start line, so cars that pull out of line (tires, bathroom, mechanical) don't cause out-of-order runs.
+- *RM 3 console layout:* on a phone the pad comes first and the queue under it. From a tablet or half a laptop up the screen fits the window: the pad on the left, the queue on the right scrolling inside its panel. The cars on course (the front of the queue) are highlighted with a running clock, and the next car to start is marked **Next**. Drag a car by its grip to move it (works with a finger); the up and down buttons stay.
 
 ### Cone Counter
 
