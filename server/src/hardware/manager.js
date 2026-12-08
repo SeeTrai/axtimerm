@@ -195,6 +195,23 @@ export function createHardwareManager({
     if (hadCars) note('warn', 'The live event changed: cars on course from before were dropped.');
   }
 
+  // The Time Keeper took a car that left the course off the list. The timer drops the same start,
+  // or every later finish would be timed from the wrong car's start.
+  timing.onStartRemoved?.(({ eventId, index, countBefore }) => {
+    if (!timer || eventId !== pipelineEventId) return;
+    if (timer.starts.length !== countBefore) {
+      // Manual starts mixed in, or the two lists already disagree: guessing could drop the wrong car.
+      note(
+        'warn',
+        'A car was taken off course, but the timer has a different number of cars on course. Use Reset all if the next times look wrong.',
+      );
+      return;
+    }
+    timer = applyMessage(timer, { kind: 'removeStart', index }).state;
+    note('info', `Car ${index + 1} of ${countBefore} on course left the course (Time Keeper).`);
+    changed();
+  });
+
   /**
    * Feeds one message through the timer and sends its events on. The timer only takes the new
    * state when the timing service accepted every event, so the two never disagree about the cars

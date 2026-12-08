@@ -61,7 +61,7 @@ export const getRun = (runId) => get(`/runs/${runId}`);
  * @typedef {object} TimerEvent
  * @property {number} id
  * @property {'hardware' | 'manual' | 'replay' | 'keeper'} source
- * @property {'start' | 'finish' | 'split' | 'reset_start' | 'reset_finish' | 'clear'} kind
+ * @property {'start' | 'finish' | 'split' | 'reset_start' | 'reset_finish' | 'remove_start' | 'clear'} kind
  * @property {number | null} rawMs
  * @property {string | null} stamp
  * @property {number | null} runId
@@ -149,6 +149,13 @@ export const resetStart = (eventId) => post(`/events/${eventId}/reset-start`, {}
 
 /** @param {number} eventId @returns {Promise<{ ok: true }>} */
 export const clearCourse = (eventId) => post(`/events/${eventId}/clear-course`, {});
+
+/**
+ * A car on course drove off without finishing: its run gets a DNF and its start comes off course.
+ * @param {number} runId
+ * @returns {Promise<{ ok: true, runId: number, courseIndex: number }>}
+ */
+export const leftCourse = (runId) => post(`/runs/${runId}/left-course`, {});
 
 /** @param {number} eventId @returns {Promise<{ ok: true }>} */
 export const recalc = (eventId) => post(`/events/${eventId}/recalc`, {});

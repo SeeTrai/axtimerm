@@ -407,3 +407,79 @@ test('cones called after the finish rescore the whole event and push new places 
     [47000],
   );
 });
+
+test('left course: the car gets a DNF, its start comes off course, the next finish pairs right', (t) => {
+  const { db, event, ids, hub, timing, who, tick, ok } = setup(t);
+  for (const carNumber of ['1', '2', '3']) {
+    ok(timing.apply(event.id, 'queueAdd', { carNumber, session: 1 }, who));
+  }
+  // Three cars on course; the middle one (car 2) drives off without finishing.
+  ok(timing.start(event.id, { source: 'hardware', stamp: '000000', actor: null }));
+  tick(10_000);
+  ok(timing.start(event.id, { source: 'hardware', stamp: '010000', actor: null }));
+  tick(10_000);
+  ok(timing.start(event.id, { source: 'hardware', stamp: '020000', actor: null }));
+  const queued = runsRepo(db).listByEvent(event.id);
+  const bea = queued.find((r) => r.participantId === ids.bea);
+  /** @type {StartRemovedCall[]} */
+  const heard = [];
+  timing.onStartRemoved((change) => heard.push(change));
+  hub.sent.length = 0;
+
+  const result = ok(timing.apply(event.id, 'leftCourse', { runId: bea?.id }, who));
+  assert.equal(result.courseIndex, 1);
+  assert.deepEqual(heard, [{ eventId: event.id, index: 1, countBefore: 3 }]);
+  const run = runsRepo(db).getFull(/** @type {number} */ (bea?.id));
+  assert.equal(run?.status, 'F');
+  assert.equal(run?.penalty, 'dnf');
+  assert.equal(run?.rawMs, 0);
+  assert.deepEqual(
+    timing.snapshots.chrono(event.id).onCourse.map((s) => s.stamp),
+    ['000000', '020000'],
+  );
+  assert.ok(hub.sent.some((m) => m.stream === STREAMS.CHRONO));
+  assert.ok(hub.sent.some((m) => m.stream === STREAMS.QUEUE));
+  const removal = timerEventsRepo(db)
+    .listByEvent(event.id)
+    .find((e) => e.kind === 'remove_start');
+  assert.equal(removal?.runId, bea?.id);
+
+  // A restart drops the same car.
+  assert.deepEqual(
+    createTimingService({ db })
+      .snapshots.chrono(event.id)
+      .onCourse.map((s) => s.stamp),
+    ['000000', '020000'],
+  );
+
+  // Cars 1 and 3 finish with their own starts' times.
+  tick(30_000);
+  ok(timing.apply(event.id, 'finishNext', {}, { ...who, source: 'manual' }));
+  ok(timing.apply(event.id, 'finishNext', {}, { ...who, source: 'manual' }));
+  const times = runsRepo(db)
+    .listByEvent(event.id)
+    .map((r) => [r.participantId, r.penalty, r.rawMs]);
+  assert.deepEqual(times, [
+    [ids.ada, '', 50_000],
+    [ids.bea, 'dnf', 0],
+    [ids.cy, '', 30_000],
+  ]);
+});
+
+test('left course is refused for a car that has not started or already finished', (t) => {
+  const { db, event, timing, who, ok } = setup(t);
+  ok(timing.apply(event.id, 'queueAdd', { carNumber: '1', session: 1 }, who));
+  ok(timing.apply(event.id, 'queueAdd', { carNumber: '2', session: 1 }, who));
+  ok(timing.start(event.id, { source: 'manual', actor: 'starter' }));
+  const [first, second] = runsRepo(db).listByEvent(event.id);
+  const notStarted = timing.apply(event.id, 'leftCourse', { runId: second.id }, who);
+  assert.equal(notStarted.ok, false);
+  assert.equal(/** @type {any} */ (notStarted).code, 'conflict');
+  assert.equal(runsRepo(db).getById(second.id)?.status, 'Q', 'nothing written');
+  ok(timing.apply(event.id, 'finishNext', { rawMs: 40_000 }, who));
+  const finished = timing.apply(event.id, 'leftCourse', { runId: first.id }, who);
+  assert.equal(/** @type {any} */ (finished).code, 'conflict');
+  assert.equal(timing.apply(event.id, 'leftCourse', { runId: 999 }, who).ok, false);
+});
+
+/** @typedef {{ eventId: number, index: number, countBefore: number }} StartRemovedCall */

@@ -92,6 +92,35 @@ export function finishRun(state, { runId, ...edit }, { now }) {
 }
 
 /**
+ * A car on course left without finishing (Time Keeper "Left course"): a DNF. Its queued run
+ * finishes with a DNF and no time, and the result says where it was in the queue, which is also
+ * its place among the cars on course: the service takes that start off course so the next finish
+ * pairs with the car behind it. rm had no way to do this: every later finish took the wrong start
+ * until the course was cleared (rm-findings §2).
+ * @param {EventState} state
+ * @param {{ runId: number }} args
+ * @param {{ now: number }} clock
+ * @returns {{ ok: true, state: EventState, runId: number, courseIndex: number } | Refusal}
+ */
+export function leftCourse(state, { runId }, { now }) {
+  const queued = queuedRuns(state.runs);
+  const courseIndex = queued.findIndex((r) => r.id === runId);
+  if (courseIndex === -1) {
+    return state.runs.some((r) => r.id === runId)
+      ? refuse('conflict', 'That run has already finished.')
+      : refuse('not_found', 'That run no longer exists.');
+  }
+  /** @type {QueueRun} */
+  const run = { ...queued[courseIndex], status: 'F', penalty: 'dnf', finishedAt: now };
+  return {
+    ok: true,
+    state: { participants: state.participants, runs: withRun(state.runs, run) },
+    runId,
+    courseIndex,
+  };
+}
+
+/**
  * Edits a finished run only: the quick-change box on the run list, which must never finish a car
  * that is still waiting.
  * @param {EventState} state

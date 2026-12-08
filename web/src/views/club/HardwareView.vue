@@ -175,6 +175,10 @@ async function startReplay() {
           <span v-else class="muted">none (times are not recorded until an event is live)</span>
         </p>
         <p>Cars on course (timer): {{ status.onCourse }}</p>
+        <p class="muted small" data-testid="left-course-hint">
+          A car that drives off the course without finishing: press <strong>Left course</strong> on
+          that car in the Time Keeper. It gets a DNF and the timer drops its start.
+        </p>
         <div class="row">
           <button class="btn" type="button" :disabled="busy" @click="act(() => hardwareApi.hardwareAction('restart'))">
             Reconnect

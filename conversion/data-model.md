@@ -296,7 +296,7 @@ CREATE INDEX worker_checkins_event ON worker_checkins(event_id, session);
 ```
 
 ## Migration 005 — runs and timing (Phase 4B)
-As built this is `006_runs_timing.sql` (005 became the P3.6 tech note). `timer_events.source` also allows `keeper`, and `kind` also `clear` (P4B.2).
+As built this is `006_runs_timing.sql` (005 became the P3.6 tech note). `timer_events.source` also allows `keeper`, and `kind` also `clear` (P4B.2). Migration `008_timer_remove_start.sql` adds `timer_events.start_id` and the kind `remove_start` (the Time Keeper's **Left course**, which takes the start with that timer event id off course).
 
 ```sql
 CREATE TABLE runs (

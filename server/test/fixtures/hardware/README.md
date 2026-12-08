@@ -47,7 +47,7 @@ node scripts/derive-hardware-fixtures.js
 `events` lists what the timer reports, in order: `start`, `finish` (`rawMs`, `splits` with `null` for a missed split), `split` (`index` 1 or 2, `ms`), `resetStart`, `resetFinish`, `disconnected`, `battery` (`levels` per sensor A–G and Z), and `warning` with a `code`: `malformed_frame`, `unknown_frame`, `finish_without_start`, `split_without_car`, `split_not_configured`, `device_error` (with `sensor` and `deviceCode`), `start_ignored_after_error`, `duplicate_start`, `invalid_start`.
 
 ## DNFs
-A DNF (missed gate) that still crosses the finish is timed like any car; the Time Keeper marks the penalty, so the timer data looks normal. The hard case is a car that leaves the course **without** crossing the finish: the timer keeps its start, so the next finish is paired with it and every later time is off by one car. `dnf-leaves-course` records what the timer reports when nobody acts.
+A DNF (missed gate) that still crosses the finish is timed like any car; the Time Keeper marks the penalty, so the timer data looks normal. The hard case is a car that leaves the course **without** crossing the finish: the timer keeps its start, so the next finish is paired with it and every later time is off by one car. `dnf-leaves-course` records what the timer reports when nobody acts. The fix is **Left course** on the Time Keeper (DNF for that car, and its start comes off course in the timing service and the timer); see `server/test/hardware/manager.test.js`.
 
 ## Assumptions
 What rm's code doesn't settle, and what a real capture should confirm or correct:
