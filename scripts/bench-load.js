@@ -375,6 +375,8 @@ async function main() {
     joinErrors: 0,
     connectErrors: 0,
     standingsWithoutDriver: 0,
+    /** Times the Time Keeper started over from the server after a failed start or finish. */
+    resyncsAfterFailure: 0,
   };
   /** @type {number[]} */
   const joinTimes = [];
@@ -415,7 +417,7 @@ async function main() {
       holds: new Set(),
       seq: new Map(),
       cookie,
-      queue: /** @type {{ id: number }[]} */ ([]),
+      queue: /** @type {{ id: number, participantId: number }[]} */ ([]),
       awaitingStandings: new Set(),
     };
     for (const event of ['queue:init', 'queue:update']) {
@@ -661,6 +663,7 @@ async function main() {
   };
   let finishChain = Promise.resolve();
   let finishIndex = 0;
+  let needResync = false;
   /** Started and not yet finished, oldest first: the server pairs a finish with the oldest start. */
   /** @type {{ runId: number, participantId: number }[]} */
   const onCourse = [];
@@ -722,7 +725,9 @@ async function main() {
         });
       onCourse.push(head);
     } catch {
+      // The start may still have been saved (a lost response): resync before the next beat.
       failures.start++;
+      needResync = true;
     }
     topUp();
   }
@@ -752,7 +757,11 @@ async function main() {
         if (body.matchedRunId !== car.runId) failures.finish++;
       }
     } catch {
+      // Saved or not, this finish can't be measured, and the server's cars on course may no
+      // longer match the local list: resync before the next beat.
       failures.finish++;
+      openOps.delete(op);
+      needResync = true;
       return;
     }
     // Call cones on some runs a moment later.
@@ -761,8 +770,38 @@ async function main() {
     }
   }
 
+  /**
+   * After a failed start or finish the local lists may disagree with the server (the request may
+   * have been saved before the response was lost), and every later finish would be paired with
+   * the wrong car. Start over from the server's state: clear the course and take the queue from
+   * the Car Queuer's live list.
+   */
+  async function resync() {
+    needResync = false;
+    await queueChain;
+    try {
+      await http('POST /clear-course', 'POST', `/events/${eventId}/clear-course`, {
+        cookie: timeKeepers[0].cookie,
+        body: {},
+      });
+    } catch {
+      needResync = true;
+      return;
+    }
+    // Let the queue stream catch up with the last refills.
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    onCourse.length = 0;
+    queued.length = 0;
+    for (const item of carQueuers[0].queue) {
+      queued.push({ runId: item.id, participantId: item.participantId });
+    }
+    counters.resyncsAfterFailure++;
+  }
+
   /** One beat: the oldest car finishes once the course is full, and the next car starts. */
   async function beatOnce() {
+    if (needResync) await resync();
+    if (needResync) return;
     if (onCourse.length >= opts.onCourse) await finishOne();
     await startOne();
   }
@@ -1055,7 +1094,10 @@ function printReport(r) {
     `Phones: ${r.counters.reconnects} Wi-Fi drop-outs, ${r.counters.snapshots} snapshots sent, ` +
       `${r.counters.resyncs} resyncs, ${r.counters.joinErrors} join errors, ` +
       `${r.counters.connectErrors} connection errors, ${r.counters.standingsWithoutDriver} standings ` +
-      'without the finished driver',
+      'without the finished driver' +
+      (r.counters.resyncsAfterFailure
+        ? `, ${r.counters.resyncsAfterFailure} restarts from the server's queue after a failed start or finish`
+        : ''),
   );
   console.log("Slowest finishes to reach the phones' standings:");
   for (const f of r.slowestFinishes) {
