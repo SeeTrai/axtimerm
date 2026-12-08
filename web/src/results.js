@@ -125,6 +125,32 @@ export function classGroups(list) {
 }
 
 /**
+ * The starred drivers as one or more tables for the open tab. On the Class tab each class group
+ * gets its own table, ranked the way its full group is (PAX times when anyone in the group runs
+ * on PAX), so a starred driver shows the same time, place and gap as in the class list.
+ * @param {readonly ResultItem[]} list All drivers.
+ * @param {ReadonlySet<string>} starred Starred car numbers.
+ * @param {'class' | 'pax' | 'overall' | 'group'} tab
+ * @returns {{ key: string, drivers: ResultItem[], rank: 'overall' | 'pax' | 'class' | 'classPax' }[]}
+ */
+export function starredTables(list, starred, tab) {
+  if (tab === 'class') {
+    return classGroups(list)
+      .map((g) => ({
+        key: g.key,
+        drivers: g.drivers.filter((p) => starred.has(p.carNumber)),
+        rank: /** @type {'class' | 'classPax'} */ (g.usesPax ? 'classPax' : 'class'),
+      }))
+      .filter((t) => t.drivers.length > 0);
+  }
+  const mine = list.filter((p) => starred.has(p.carNumber));
+  if (mine.length === 0) return [];
+  return tab === 'pax'
+    ? [{ key: 'pax', drivers: paxOrder(mine), rank: 'pax' }]
+    : [{ key: tab, drivers: overallOrder(mine), rank: 'overall' }];
+}
+
+/**
  * Drivers by run group, in the event's run group order, each by overall place. Drivers with no
  * run group come last.
  * @param {readonly ResultItem[]} list
