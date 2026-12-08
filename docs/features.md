@@ -62,6 +62,7 @@ The master screen, normally on the timing laptop. A **Help** popup explains the 
 **Queue and runs, side by side**
 - **In Queue:** cars waiting to run, in order, each with run group color, car number, class, driver, car and the driver's run number.
 - **Recent Runs:** finished runs, newest first, with time, cones and penalty (DNF, OFF, RERUN). **Show All Runs** loads the full list.
+- *RM 3:* cars that have started are marked **on course**, each with a **Left course** button for a car that drives off without crossing the finish: its run gets a DNF and it comes off course (on the timer too), so the next finish goes to the car behind it. rm had no way to do this: every later finish took the wrong start until the course was cleared.
 - **Add Driver to Queue:** a number pad (0–9, Del, Clr) and a searchable list of registered drivers (filter by car number, name or class). Each entry shows run group, name, car number, class, car and how many counted runs the driver has so far.
 
 **Finishing and editing a run** (tap a run)

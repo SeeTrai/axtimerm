@@ -5,7 +5,7 @@
 
 /**
  * @typedef {'hardware' | 'manual' | 'replay' | 'keeper'} TimerSource
- * @typedef {'start' | 'finish' | 'split' | 'reset_start' | 'reset_finish' | 'clear'} TimerKind
+ * @typedef {'start' | 'finish' | 'split' | 'reset_start' | 'reset_finish' | 'remove_start' | 'clear'} TimerKind
  * @typedef {object} TimerEvent
  * @property {number} id
  * @property {number} eventId
@@ -14,6 +14,7 @@
  * @property {number | null} rawMs
  * @property {string | null} stamp Device clock reading, as sent.
  * @property {number | null} runId The run it went to, if any.
+ * @property {number | null} startId `remove_start`: the timer event id of the start it removes.
  * @property {number} at Epoch ms.
  */
 
@@ -21,17 +22,26 @@
 export function timerEventsRepo(db) {
   return {
     /**
-     * @param {Omit<TimerEvent, 'id' | 'rawMs' | 'stamp' | 'runId'> & Partial<Pick<TimerEvent, 'rawMs' | 'stamp' | 'runId'>>} entry
+     * @param {Omit<TimerEvent, 'id' | 'rawMs' | 'stamp' | 'runId' | 'startId'> & Partial<Pick<TimerEvent, 'rawMs' | 'stamp' | 'runId' | 'startId'>>} entry
      * @returns {number} The new id.
      */
-    record({ eventId, source, kind, rawMs = null, stamp = null, runId = null, at }) {
+    record({
+      eventId,
+      source,
+      kind,
+      rawMs = null,
+      stamp = null,
+      runId = null,
+      startId = null,
+      at,
+    }) {
       return Number(
         db
           .prepare(
-            `INSERT INTO timer_events (event_id, source, kind, raw_ms, stamp, run_id, at)
-             VALUES (?, ?, ?, ?, ?, ?, ?)`,
+            `INSERT INTO timer_events (event_id, source, kind, raw_ms, stamp, run_id, start_id, at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
           )
-          .run(eventId, source, kind, rawMs, stamp, runId, at).lastInsertRowid,
+          .run(eventId, source, kind, rawMs, stamp, runId, startId, at).lastInsertRowid,
       );
     },
 
@@ -44,7 +54,7 @@ export function timerEventsRepo(db) {
     listByEvent(eventId, { afterId = 0, limit = 100_000 } = {}) {
       return db
         .prepare(
-          `SELECT id, event_id, source, kind, raw_ms, stamp, run_id, at FROM timer_events
+          `SELECT id, event_id, source, kind, raw_ms, stamp, run_id, start_id, at FROM timer_events
            WHERE event_id = ? AND id > ? ORDER BY id LIMIT ?`,
         )
         .all(eventId, afterId, limit)
@@ -56,8 +66,24 @@ export function timerEventsRepo(db) {
           rawMs: row.raw_ms == null ? null : Number(row.raw_ms),
           stamp: row.stamp == null ? null : String(row.stamp),
           runId: row.run_id == null ? null : Number(row.run_id),
+          startId: row.start_id == null ? null : Number(row.start_id),
           at: Number(row.at),
         }));
+    },
+
+    /**
+     * The runs taken off course by `remove_start` (Time Keeper "Left course"), at any time.
+     * @param {number} eventId
+     * @returns {number[]}
+     */
+    leftCourseRunIds(eventId) {
+      return db
+        .prepare(
+          `SELECT run_id FROM timer_events
+           WHERE event_id = ? AND kind = 'remove_start' AND run_id IS NOT NULL`,
+        )
+        .all(eventId)
+        .map((row) => Number(row.run_id));
     },
 
     /**
