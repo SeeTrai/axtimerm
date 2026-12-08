@@ -243,7 +243,7 @@ test("tie rule 'finishes': countback over counted events breaks ties; still tied
     ...NO_LIMITS,
     classMaxEvents: 2,
     paxMaxEvents: 2,
-    tieRule: /** @type {const} */ ('finishes'),
+    standingsTieRule: /** @type {const} */ ('finishes'),
   };
   const s = computeStandings({ events, season, rows });
   // Class: 1 and 3 each have a win and a 3rd (tied, by name); 2 and 4 count two 2nds each.
@@ -266,11 +266,32 @@ test("tie rule 'finishes': countback over counted events breaks ties; still tied
   // The default rule ('rm') shares 1st among all four on both boards.
   const rm = computeStandings({
     events,
-    season: { ...season, tieRule: /** @type {const} */ ('rm') },
+    season: { ...season, standingsTieRule: /** @type {const} */ ('rm') },
     rows,
   });
   assert.deepEqual(
     rm.pax.map((e) => e.rank),
     [1, 1, 1, 1],
   );
+});
+
+test('two entries with equal points in one event keep the better place for countback', () => {
+  const events = [ev(1, '2026-01-01')];
+  const season = { ...NO_LIMITS, standingsTieRule: /** @type {const} */ ('finishes') };
+  const second = row(1, 1, 9, { classPlace: 2, paxPlace: 2 });
+  const win = row(1, 1, 9, { classPlace: 1, paxPlace: 1 });
+  const rival = row(1, 2, 9, { classPlace: 2, paxPlace: 3 });
+  for (const rows of [
+    [second, win, rival],
+    [win, second, rival],
+  ]) {
+    const s = computeStandings({ events, season, rows });
+    assert.deepEqual(
+      s.class.map((e) => [e.memberId, e.rank]),
+      [
+        [1, 1],
+        [2, 2],
+      ],
+    );
+  }
 });

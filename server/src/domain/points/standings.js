@@ -52,7 +52,7 @@ import { classGroupOf } from '../scoring/rankings.js';
  * @property {number} classMaxEvents Best N events count for class points (0 = all).
  * @property {number} paxMaxEvents
  * @property {number} eventsToQualify 0 = no minimum.
- * @property {TieRule} [tieRule] Default 'rm'.
+ * @property {TieRule} [standingsTieRule] Default 'rm'. Same name as the season's setting.
  */
 
 /** @typedef {'rm' | 'finishes'} TieRule */
@@ -110,6 +110,10 @@ export function countedEvents(attended, max) {
  *   attended: { eventId: number, pointsE3: number, place: number }[] }} Tally
  */
 
+/** A real place beats none, and a lower place beats a higher one. */
+const better = (/** @type {number} */ place, /** @type {number} */ than) =>
+  place > 0 && (than < 1 || place < than);
+
 /**
  * One board's entries before ranking.
  * @param {readonly PointsRow[]} rows Only rows of the events to include.
@@ -142,7 +146,8 @@ function tally(rows, eventIds, board) {
     const same = t.attended.find((a) => a.eventId === r.eventId);
     // A member entered twice in one event (two cars): keep their better result.
     if (!same) t.attended.push({ eventId: r.eventId, pointsE3, place });
-    else if (pointsE3 > same.pointsE3) Object.assign(same, { pointsE3, place });
+    else if (pointsE3 > same.pointsE3 || (pointsE3 === same.pointsE3 && better(place, same.place)))
+      Object.assign(same, { pointsE3, place });
   }
   return [...byKey.values()];
 }
@@ -219,7 +224,7 @@ function rankGroup(group, board, tieRule) {
  */
 function boardAfter(rows, eventIds, board, season) {
   const max = board === 'class' ? season.classMaxEvents : season.paxMaxEvents;
-  const tieRule = season.tieRule ?? 'rm';
+  const tieRule = season.standingsTieRule ?? 'rm';
   /** @type {Unranked[]} */
   const entries = tally(rows, eventIds, board).map((t) => {
     const counted = countedEvents(t.attended, max);

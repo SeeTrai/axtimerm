@@ -171,6 +171,24 @@ test('a season fixture: counting events in date order, numbered members, rm poin
   assert.doesNotMatch(JSON.stringify(f), /Otto|Zelda|Round|2015-|20150/);
 });
 
+test('a last event without stored standings is refused', () => {
+  const lastId = [...events].sort((a, b) => a.dateInt - b.dateInt).at(-1)._id;
+  const bare = {
+    ...backup,
+    events: events.map((e) => (e._id === lastId ? { ...e, paxLeaderBoard: undefined } : e)),
+  };
+  assert.throws(() => buildStandingsFixture(bare, 2015, { name: 'demo' }), /no stored standings/);
+});
+
+test('a class key named after a person in the stored boards is caught', () => {
+  const f = buildStandingsFixture(backup, 2015, { name: 'demo' });
+  const stale = {
+    ...f,
+    expected: { ...f.expected, class: [{ ...f.expected.class[0], classKey: 'FENDER-CUP' }] },
+  };
+  assert.deepEqual(findPersonalData(stale, personalStrings(backup)), ['FENDER-CUP']);
+});
+
 test('main writes the fixture, one row per line, and refuses bad arguments', (t) => {
   const dir = tempDir(t);
   const write = (/** @type {string} */ name, /** @type {any[]} */ rows, lines = false) =>

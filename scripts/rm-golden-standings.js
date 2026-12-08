@@ -90,9 +90,13 @@ export function buildStandingsFixture(backup, year, { name }) {
     .sort((a, b) => a.eventId - b.eventId || (a.memberId ?? 0) - (b.memberId ?? 0));
 
   const last = events[events.length - 1];
-  /** @param {any[] | undefined} board @param {boolean} isClass */
+  // A golden test needs rm's own answer: a last event without stored boards has none.
+  if (!Array.isArray(last.classLeaderBoard) || !Array.isArray(last.paxLeaderBoard)) {
+    throw new Error(`The last counting event of ${year} has no stored standings`);
+  }
+  /** @param {any[]} board @param {boolean} isClass */
   const expectedOf = (board, isClass) =>
-    (board ?? [])
+    board
       .map((r) => {
         /** @type {Record<number, number>} */
         const perEventE3 = {};

@@ -344,7 +344,7 @@ const GENERATED_WORDS = new Set([
 
 // Labels copied from the backup as they are. A club could name a class after a person
 // ("FENDER-CUP"), so these are also checked word by word against names, not only as whole strings.
-const COPIED_LABELS = new Set(['className', 'paxClass']);
+const COPIED_LABELS = new Set(['className', 'paxClass', 'classKey']);
 
 /**
  * String values in the fixture that match something personal in the backup. Must be empty.
