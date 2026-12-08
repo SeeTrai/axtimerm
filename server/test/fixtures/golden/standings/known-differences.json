@@ -1,0 +1,63 @@
+{
+  "rm-season-01": {
+    "class": {
+      "rm-duplicate-entry": [
+        "107|BS",
+        "152|FS",
+        "201|HS",
+        "248|SSM",
+        "255|GS",
+        "327|FS",
+        "356|SM",
+        "59|ES",
+        "74|SMF",
+        "88|EM",
+        "95|STR"
+      ],
+      "rm-stale-board": ["22|DSP", "374|FM"],
+      "rm-rank-shift": ["196|STR"]
+    },
+    "pax": {
+      "rm-duplicate-entry": [
+        "107|",
+        "152|",
+        "1|",
+        "201|",
+        "211|",
+        "245|",
+        "248|",
+        "255|",
+        "327|",
+        "340|",
+        "347|",
+        "356|",
+        "59|",
+        "74|",
+        "80|",
+        "82|",
+        "83|",
+        "88|",
+        "95|"
+      ],
+      "rm-stale-board": ["22|", "374|"]
+    }
+  },
+  "rm-season-02": {
+    "class": {
+      "rm-duplicate-entry": ["125|STF", "156|SM", "240|STX", "86|ES", "99|AS"],
+      "rm-stale-board": ["133|CAM-S", "79|ESP"]
+    },
+    "pax": {
+      "rm-duplicate-entry": ["125|", "156|", "240|", "86|", "99|"],
+      "rm-stale-board": ["133|", "79|"]
+    }
+  },
+  "rm-season-03": {
+    "class": {
+      "rm-duplicate-entry": ["258|STX", "281|STS", "294|STS", "314|FS", "76|KM"]
+    },
+    "pax": {
+      "rm-duplicate-entry": ["258|", "281|", "294|", "314|", "76|"]
+    }
+  }
+}

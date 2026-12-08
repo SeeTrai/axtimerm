@@ -168,7 +168,7 @@ export function main(argv) {
   const [dir, ...rest] = argv;
   if (!dir) {
     console.error(
-      'Usage: rm-golden-standings.js <backupDir> --list | --out <dir> --season <year>=<name>',
+      'Usage: rm-golden-standings.js <backupDir> --list | --out <dir> --season <year>=<name> [--allow-class <label>]',
     );
     return 2;
   }
@@ -190,6 +190,11 @@ export function main(argv) {
     console.error('Give --out <dir> and at least one --season <year>=<name>.');
     return 2;
   }
+  // A class label that happens to equal something personal (a common class like SSM matching
+  // someone's initials or user name) can be let through after a person has looked at it.
+  const allowed = new Set(
+    rest.flatMap((a, i) => (rest[i - 1] === '--allow-class' ? [a.trim().toLowerCase()] : [])),
+  );
   const personal = personalStrings(backup);
   mkdirSync(out, { recursive: true });
   for (const pick of picks) {
@@ -199,9 +204,18 @@ export function main(argv) {
       return 1;
     }
     const fixture = buildStandingsFixture(backup, Number(year), { name });
-    const leaks = findPersonalData(fixture, personal);
+    const labels = new Set(fixture.rows.flatMap((r) => [r.className, r.paxClass]));
+    const leaks = findPersonalData(fixture, personal).filter(
+      (v) => !(labels.has(v) && allowed.has(v.trim().toLowerCase())),
+    );
     if (leaks.length > 0) {
+      const shown = [...new Set(leaks.filter((v) => labels.has(v)))];
       console.error(`${name}: ${leaks.length} value(s) match personal data; nothing written.`);
+      if (shown.length > 0) {
+        console.error(
+          `  class labels among them: ${shown.join(', ')}. If a label is only a class name, check it and pass --allow-class <label>.`,
+        );
+      }
       return 1;
     }
     writeFileSync(path.join(out, `${name}.json`), formatStandingsFixture(fixture));

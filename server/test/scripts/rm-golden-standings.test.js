@@ -213,4 +213,12 @@ test('main writes the fixture, one row per line, and refuses bad arguments', (t)
   t.mock.method(console, 'error', () => {});
   assert.equal(main([dir, '--out', out, '--season', '2015']), 1);
   assert.equal(main([dir]), 2);
+
+  // A member whose last name is also a class name: refused until a person allows the label.
+  write('members', [...backup.members, { firstName: 'Sam', lastName: 'Fun', cars: [] }]);
+  assert.equal(main([dir, '--out', out, '--season', '2015=named-season']), 1);
+  assert.equal(
+    main([dir, '--out', out, '--season', '2015=named-season', '--allow-class', 'fun']),
+    0,
+  );
 });
