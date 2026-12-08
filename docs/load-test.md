@@ -47,7 +47,7 @@ node scripts/bench-load.js --bench "…" --spectators 150
 
 ### Watching it in your own browser
 
-The bench server also prints links to the bench event's pages on the Pi's network address: results, announcer, on course and runs (public), one-click links that log in as the Time Keeper, Cone Counter or Car Queuer (the bench PIN is in the link, as on a PIN card's QR code; one browser holds one role at a time), and an admin login (user `bench` with a random password, made fresh each start) to look round the rest of the app. Open them on a laptop or phone on the same network while the client runs to see the day from the screens' side. Watch only: the client is queueing cars and sending finishes, and anything you change on these screens changes what it measures. Each open page is one more connection, so a few make no difference to the numbers.
+The bench server also prints links to the bench event's pages on the Pi's network address: results, announcer, on course and runs (public), one-click links that log in as the Time Keeper, Cone Counter or Car Queuer (the bench PIN is in the link, as on a PIN card's QR code; one browser holds one role at a time), and an admin login (user `bench` with a random password, made fresh each start) to look round the rest of the app. Open them on a laptop or phone on the same network while the client runs to see the day from the screens' side. For screens that look like race day, run the client at a real pace, for example `--finish-every 20` (three cars on course, about a minute each): laps of 30 s or more are timed by the server from each start, as the timer would, so the on-course clocks and the posted times agree. At the default stress pace a lap would last a few seconds, so the Time Keeper sends plausible 40–55 s times instead and the clocks run short of them. Watch only: the client is queueing cars and sending finishes, and anything you change on these screens changes what it measures. Each open page is one more connection, so a few make no difference to the numbers.
 
 ### Is it the SD card?
 
@@ -67,7 +67,8 @@ Things to know:
 | `--bench URL` | none: local mode | the URL `bench-load-server.js` printed |
 | `--duration S` | 180 | seconds of play |
 | `--finish-every S` | 3 | seconds between finishes |
-| `--queue N` | 3 | cars kept queued |
+| `--queue N` | 3 | cars kept queued at the start line |
+| `--on-course N` | 3 | cars on course at once; the Time Keeper starts each one and the oldest finishes on every beat |
 | `--cone-rate R` | 0.3 | share of runs that get a cone call after the finish |
 | `--time-keepers N` / `--cone-counters N` / `--car-queuers N` | 2 / 2 / 1 | worker screens; the first Time Keeper sends the finishes |
 | `--spectators N` | 50 | phones on the results pages (150 for a stress run) |

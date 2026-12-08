@@ -41,6 +41,7 @@ const HELP = `Usage: node scripts/bench-load.js [options]
   --duration S         seconds of race-day play after warm-up (default 180)
   --finish-every S     seconds between finishes (default 3; a real day is about 15-40)
   --queue N            cars the Car Queuer keeps queued (default 3)
+  --on-course N        cars on course at once, each started by the Time Keeper (default 3)
   --cone-rate R        share of runs that get a cone call after the finish (default 0.3)
   --time-keepers N     Time Keeper screens (default 2; the first one sends the finishes)
   --cone-counters N    Cone Counter screens (default 2)
@@ -90,6 +91,7 @@ async function main() {
       duration: { type: 'string', default: '180' },
       'finish-every': { type: 'string', default: '3' },
       queue: { type: 'string', default: '3' },
+      'on-course': { type: 'string', default: '3' },
       'cone-rate': { type: 'string', default: '0.3' },
       'time-keepers': { type: 'string', default: '2' },
       'cone-counters': { type: 'string', default: '2' },
@@ -120,6 +122,7 @@ async function main() {
     durationS: num('duration', 1),
     finishEveryS: num('finish-every', 0.1),
     queue: num('queue', 1),
+    onCourse: num('on-course', 1),
     coneRate: Math.min(1, num('cone-rate', 0)),
     timeKeepers: num('time-keepers', 1),
     coneCounters: num('cone-counters', 1),
@@ -594,7 +597,7 @@ async function main() {
     timers.add(t);
   };
   // finishSkipped: a beat found no car queued, so the server got less load than asked for.
-  const failures = { finish: 0, finishSkipped: 0, cones: 0, queue: 0, pageView: 0 };
+  const failures = { start: 0, finish: 0, finishSkipped: 0, cones: 0, queue: 0, pageView: 0 };
   let carIndex = ready.nextRun;
   let queuerTurn = 0;
   let coneTurn = 0;
@@ -611,7 +614,11 @@ async function main() {
     queued.push({ runId: body.runId, participantId: driver.id });
   }
   try {
-    // Cars an earlier client run left queued would take this run's finishes: take them off.
+    // Cars an earlier client run left on course or queued would take this run's finishes.
+    await http('POST /clear-course', 'POST', `/events/${eventId}/clear-course`, {
+      cookie: timeKeepers[0].cookie,
+      body: {},
+    });
     for (const item of carQueuers[0].queue) {
       await http('DELETE /runs/:id/queue', 'DELETE', `/runs/${item.id}/queue`, {
         cookie: carQueuers[0].cookie,
@@ -645,7 +652,24 @@ async function main() {
   };
   let finishChain = Promise.resolve();
   let finishIndex = 0;
-  async function finishOne() {
+  /** Started and not yet finished, oldest first: the server pairs a finish with the oldest start. */
+  /** @type {{ runId: number, participantId: number }[]} */
+  const onCourse = [];
+  // Each car spends --on-course beats on course. At a real day's pace that is a real lap, so the
+  // server times it from the start, like a timer would; at a stress pace it would be a few
+  // seconds, so the Time Keeper sends a plausible time instead.
+  const lapS = opts.onCourse * opts.finishEveryS;
+  const serverTimed = lapS >= 30;
+  console.log(
+    `${opts.onCourse} cars on course, about ${Math.round(lapS)} s each: ` +
+      (serverTimed
+        ? 'times measured by the server from each start, as a timer would.'
+        : 'faster than real laps, so the Time Keeper sends 40–55 s times (the on-course clocks ' +
+          'run short of them). Use --finish-every 20 for race-day laps.'),
+  );
+
+  /** The Time Keeper (or the timer) starts the next queued car. */
+  async function startOne() {
     // A refill may still be on its way; wait for it rather than skip the beat.
     if (!queued.length) await queueChain;
     const head = queued.shift();
@@ -653,30 +677,50 @@ async function main() {
       failures.finishSkipped++;
       return;
     }
-    const rawMs = rawMsFor(ready.nextRun + finishIndex++);
+    try {
+      await http('POST /start', 'POST', `/events/${eventId}/start`, {
+        cookie: timeKeepers[0].cookie,
+        body: {},
+      });
+      onCourse.push(head);
+    } catch {
+      failures.start++;
+    }
+    topUp();
+  }
+
+  async function finishOne() {
+    const car = onCourse.shift();
+    if (!car) return;
+    const rawMs = serverTimed ? undefined : rawMsFor(ready.nextRun + finishIndex++);
     const op = openOp({
       kind: 'finish',
-      runId: head.runId,
-      participantId: head.participantId,
+      runId: car.runId,
+      participantId: car.participantId,
       t0: performance.now(),
-      matches: (item) => item.status === 'F' && item.rawMs === rawMs,
+      matches: (item) => item.status === 'F' && (rawMs === undefined || item.rawMs === rawMs),
     });
     try {
       const { body } = await http('POST /finish', 'POST', `/events/${eventId}/finish`, {
         cookie: timeKeepers[0].cookie,
-        body: { rawMs },
+        body: rawMs === undefined ? {} : { rawMs },
       });
       op.httpMs = performance.now() - op.t0;
-      if (body.matchedRunId !== head.runId) failures.finish++;
+      if (body.matchedRunId !== car.runId) failures.finish++;
     } catch {
       failures.finish++;
       return;
     }
-    // Keep the queue topped up, and call cones on some runs a moment later.
-    topUp();
+    // Call cones on some runs a moment later.
     if (Math.random() < opts.coneRate) {
-      later(() => callCones(head), 300 + Math.random() * opts.finishEveryS * 500);
+      later(() => callCones(car), 300 + Math.random() * opts.finishEveryS * 500);
     }
+  }
+
+  /** One beat: the oldest car finishes once the course is full, and the next car starts. */
+  async function beatOnce() {
+    if (onCourse.length >= opts.onCourse) await finishOne();
+    await startOne();
   }
 
   /** @param {{ runId: number, participantId: number }} run */
@@ -702,7 +746,7 @@ async function main() {
 
   // Finishes on a steady beat.
   const beat = setInterval(() => {
-    if (performance.now() < endAt) finishChain = finishChain.then(finishOne);
+    if (performance.now() < endAt) finishChain = finishChain.then(beatOnce);
   }, opts.finishEveryS * 1000);
 
   /** A phone opening a results page: the page, the event, the latest runs, one run's details. */
