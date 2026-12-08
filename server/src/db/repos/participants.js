@@ -162,6 +162,22 @@ export function participantsRepo(db) {
     },
 
     /**
+     * The club member numbers of an event's entries that are linked to a member and have one, by
+     * entry id (results CSV, P6.6).
+     * @param {number} eventId
+     * @returns {Map<number, string>}
+     */
+    memberNumbersByEvent(eventId) {
+      const rows = db
+        .prepare(
+          `SELECT p.id, m.club_member_no FROM participants p JOIN members m ON m.id = p.member_id
+           WHERE p.event_id = ? AND m.club_member_no <> ''`,
+        )
+        .all(eventId);
+      return new Map(rows.map((row) => [Number(row.id), String(row.club_member_no)]));
+    },
+
+    /**
      * The cached results of an event's entries, by id.
      * @param {number} eventId
      * @returns {Map<number, import('../../domain/scoring/types.js').ParticipantResults>}

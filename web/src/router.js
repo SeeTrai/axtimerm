@@ -157,6 +157,12 @@ export const routes = [
     meta: { layout: 'public', title: 'Course map' },
   },
   {
+    path: '/c/:clubShort/events/:id(\\d+)/results/print',
+    name: 'event-print-results',
+    component: () => import('./views/club/PrintResultsView.vue'),
+    meta: { layout: 'public', title: 'Printable results' },
+  },
+  {
     path: '/c/:clubShort/events/:id(\\d+)/runs/:runId(\\d+)',
     name: 'event-run',
     component: () => import('./views/club/RunView.vue'),

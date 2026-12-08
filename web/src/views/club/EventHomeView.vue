@@ -292,6 +292,11 @@ async function toggleLive() {
           <p class="muted">Class and PAX points this event earns, live as times come in.</p>
         </li>
         <li class="card section">
+          <Printer :size="22" aria-hidden="true" />
+          <h3><RouterLink :to="`${base}/results/print`">Print and export</RouterLink></h3>
+          <p class="muted">Results laid out for paper; organizers also download CSV and an HTML results page here.</p>
+        </li>
+        <li class="card section">
           <Car :size="22" aria-hidden="true" />
           <h3><RouterLink :to="`${base}/on-course`">On course</RouterLink></h3>
           <p class="muted">Cars on course with running clocks, the newest finishes and who is at the start line.</p>

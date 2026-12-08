@@ -292,6 +292,7 @@ Upload a JPG, PNG or PDF. It appears on the event home page for everyone.
 - **Print Results:** a printer-friendly page with Class, Overall and PAX tables. Class results show position, driver, car, best time, gap to first, gap to the driver ahead and every raw time. Includes driver and run counts.
 - **Export CSV:** one row per driver with first name, last name, member number, car number, car, class, best time, best indexed time, class rank, PAX rank, overall rank, rookie, and one column per run. A second option puts each run's penalty in its own column.
 - **Post Results** to the AXti.me online results site.
+- *RM 3:* **Print and export** on the event page prints the results (TTOD, class results with every run, PAX, overall) and, for organizers, downloads the results CSV (overall, class or PAX order, with or without a separate penalty column), an all-runs CSV for checking the scoring, and a self-contained HTML results page to email or post on the club website in place of Post Results. Columns are in [exports.md](exports.md).
 - **Sync with RM Live** to send the event to the online live results service.
 - **Print a car label** for any driver.
 

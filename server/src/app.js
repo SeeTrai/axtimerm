@@ -10,6 +10,7 @@ import { classRunGroupsRouter } from './api/classRunGroups.js';
 import { clubsRouter } from './api/clubs.js';
 import { errorBody, HttpError } from './api/errors.js';
 import { eventsRouter } from './api/events.js';
+import { exportsRouter } from './api/exports.js';
 import { hardwareRouter } from './api/hardware.js';
 import { healthRouter } from './api/health.js';
 import { membersRouter } from './api/members.js';
@@ -108,6 +109,7 @@ export function createApp({
     api.use(seasonsRouter({ db }));
     api.use(membersRouter({ db }));
     api.use(eventsRouter({ db, uploadsDir }));
+    api.use(exportsRouter({ db, clock }));
     api.use(participantsRouter({ db, hub }));
     api.use(classRunGroupsRouter({ db, hub }));
     api.use(workersRouter({ db, hub, throttle: createLoginThrottle({ clock }), log, getLanUrls }));
