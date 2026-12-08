@@ -108,7 +108,12 @@ export function useEventResults(eventId, { onError } = {}) {
     { immediate: true },
   );
 
+  // A reload or a closed tab doesn't unmount components, so write a pending copy then too.
+  const onPageHide = () => flush();
+  if (typeof window !== 'undefined') window.addEventListener('pagehide', onPageHide);
+
   onBeforeUnmount(() => {
+    if (typeof window !== 'undefined') window.removeEventListener('pagehide', onPageHide);
     leave?.();
     flush();
   });

@@ -16,12 +16,17 @@ const SHELL = `axtime-shell-${VERSION}`;
 const ASSETS = 'axtime-assets';
 const API = 'axtime-api';
 
-/** Public reads the results, runs and display screens make. */
+/**
+ * Public reads the results, runs and display screens make, and the club and event pages on the
+ * way to them (an installed app opens at /). Only reads that answer everyone the same: the
+ * entry list is not here, because a registrar gets the full records from the same URL and a
+ * cached copy would outlive their login.
+ */
 const CACHED_API = [
   /^\/api\/v1\/clubs$/,
+  /^\/api\/v1\/clubs\/\d+\/events$/,
   /^\/api\/v1\/events\/\d+$/,
   /^\/api\/v1\/events\/\d+\/runs$/,
-  /^\/api\/v1\/events\/\d+\/participants$/,
   /^\/api\/v1\/events\/\d+\/course-map$/,
 ];
 
@@ -53,11 +58,16 @@ self.addEventListener('activate', (event) => {
  * @param {Request} request
  * @param {string} cacheName
  * @param {Request | string} [fallback] What to answer from the cache when offline.
+ * @param {(response: Response) => boolean} [keep] Which answers to keep (all ok ones by default).
  */
-async function networkFirst(request, cacheName, fallback = request) {
+async function networkFirst(request, cacheName, fallback = request, keep = () => true) {
   try {
     const response = await fetch(request);
-    if (response.ok && !/no-store/.test(response.headers.get('cache-control') ?? '')) {
+    if (
+      response.ok &&
+      keep(response) &&
+      !/no-store/.test(response.headers.get('cache-control') ?? '')
+    ) {
       const cache = await caches.open(cacheName);
       await cache.put(fallback, response.clone());
     }
@@ -89,7 +99,13 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.startsWith('/socket.io/')) return;
   // Downloads (exports) are navigations too; they go to the network as usual.
   if (request.mode === 'navigate' && !url.pathname.startsWith('/api/')) {
-    event.respondWith(networkFirst(request, SHELL, '/index.html'));
+    // Only an HTML answer may become the offline shell (opening /icon-192.png in a tab is a
+    // navigation too).
+    event.respondWith(
+      networkFirst(request, SHELL, '/index.html', (r) =>
+        (r.headers.get('content-type') ?? '').startsWith('text/html'),
+      ),
+    );
     return;
   }
   if (url.pathname.startsWith('/assets/')) {

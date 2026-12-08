@@ -79,8 +79,33 @@ test('offline: the results page opens with the last results and catches up when 
   await lr.reload();
   await expect(ss.locator('li[data-car]').first()).toHaveAttribute('data-car', '11');
 
-  // Wi-Fi gone: a reload still opens the page with the last results.
+  // The way there from the club page is kept too (an installed app opens at /), and opening a
+  // picture as a page doesn't replace the app shell.
+  await lr.goto(`/c/${CLUB.shortName}`);
+  await expect(lr.getByRole('link', { name: `Offline ${last}` })).toBeVisible();
+  await lr.goto(`/c/${CLUB.shortName}/events/${event.id}`);
+  await expect(lr.getByRole('link', { name: 'Live results' })).toBeVisible();
+  await lr.goto(path);
+  await expect(ss.locator('li[data-car]').first()).toHaveAttribute('data-car', '11');
+  // Entry lists are never kept: a registrar gets full records from the same address.
+  const keptUrls = await lr.evaluate(async () => {
+    const urls = [];
+    for (const name of await caches.keys()) {
+      for (const req of await (await caches.open(name)).keys()) urls.push(req.url);
+    }
+    return urls;
+  });
+  expect(keptUrls.some((u) => u.includes('/participants'))).toBe(false);
+
+  // Wi-Fi gone (right after looking at a picture): from the club page to the results.
+  await lr.goto('/icon-192.png');
   await context.setOffline(true);
+  await lr.goto(`/c/${CLUB.shortName}`);
+  await lr.getByRole('link', { name: `Offline ${last}` }).click();
+  await lr.getByRole('link', { name: 'Live results' }).click();
+  await expect(ss.locator('li[data-car]').first()).toHaveAttribute('data-car', '11');
+
+  // A reload still opens the page with the last results.
   await lr.reload();
   await expect(lr.getByRole('heading', { name: 'Results', level: 1 })).toBeVisible();
   await expect(ss.locator('li[data-car]').first()).toHaveAttribute('data-car', '11');

@@ -1,35 +1,37 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { ref } from 'vue';
 
 /**
  * The browser's "install this app" offer (P6.7), for an Install button on the results page.
- * Only browsers that fire `beforeinstallprompt` (Chrome, Edge, Android) offer it; elsewhere
- * `canInstall` stays false and people use the browser's own Add to Home Screen.
+ * Only browsers that fire `beforeinstallprompt` (Chrome, Edge, Android) offer it, and only on a
+ * secure origin (https, or the server's own computer as localhost); elsewhere `canInstall` stays
+ * false and people use the browser's own Add to Home Screen.
+ *
+ * The offer can come while someone is on another page, before the results page mounts, so
+ * `captureInstallPrompt()` listens from app startup (main.js) and keeps it here for every page.
  */
-export function useInstallPrompt() {
-  /** @type {any} */
-  let deferred = null;
-  const canInstall = ref(false);
+/** @type {any} */
+let deferred = null;
+const canInstall = ref(false);
+let listening = false;
 
-  /** @param {Event} e */
-  function onPrompt(e) {
+/** Starts listening for the browser's offer. Call once at startup; later calls do nothing. */
+export function captureInstallPrompt() {
+  if (listening || typeof window === 'undefined') return;
+  listening = true;
+  window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     deferred = e;
     canInstall.value = true;
-  }
-  function onInstalled() {
+  });
+  window.addEventListener('appinstalled', () => {
     deferred = null;
     canInstall.value = false;
-  }
+  });
+}
 
-  onMounted(() => {
-    window.addEventListener('beforeinstallprompt', onPrompt);
-    window.addEventListener('appinstalled', onInstalled);
-  });
-  onBeforeUnmount(() => {
-    window.removeEventListener('beforeinstallprompt', onPrompt);
-    window.removeEventListener('appinstalled', onInstalled);
-  });
+export function useInstallPrompt() {
+  captureInstallPrompt();
 
   async function install() {
     if (!deferred) return;
