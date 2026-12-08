@@ -161,6 +161,15 @@ function printCard() {
         </ul>
         <p class="muted">Admin username: <span class="mono">{{ admin.username }}</span></p>
       </div>
+      <div class="card stack demo-offer">
+        <h2>Want to look around first?</h2>
+        <p class="muted">
+          Add the demo club: a made-up club with members, a season of results and a live event
+          you can run yourself. It sits beside {{ result.club.name }} and can be removed in one
+          click.
+        </p>
+        <p><button class="btn" type="button" data-testid="setup-demo" @click="router.push('/demo')">Try the demo club</button></p>
+      </div>
       <div class="form-actions">
         <button class="btn" type="button" @click="printCard">Print this</button>
         <button class="btn btn-primary" type="button" @click="router.push('/')">Continue</button>
@@ -195,6 +204,7 @@ function printCard() {
   font-size: var(--font-size-3);
 }
 @media print {
+  .demo-offer,
   .steps,
   .form-actions {
     display: none;

@@ -31,6 +31,8 @@ web/          Vue app (arrives in Phase 0)
 ## Using it
 Download the program for Windows, Mac or Raspberry Pi from [Releases](https://github.com/SeeTrai/axtimerm/releases) and follow the [quick start](docs/quick-start.md). More guides: [event-day network](docs/event-network.md), [timing hardware](docs/timing-hardware.md), [backup and restore](docs/backup-restore.md), [Raspberry Pi](docs/raspberry-pi.md), [troubleshooting](docs/troubleshooting.md). Measuring a machine for event day: [benchmarks and hardware checks](docs/benchmarks.md).
 
+**Just looking?** After setup, add the [demo club](docs/demo.md): a made-up club beside your own with members, a season of results and a live event that a demo timer runs by itself, so you can click through every screen. It's removed in one click.
+
 ## Developing
 ```bash
 git clone https://github.com/SeeTrai/axtimerm.git
@@ -38,6 +40,7 @@ cd axtimerm
 npm ci
 npm run dev        # server + web app with hot reload
 npm run check      # lint, type check, tests
+npm run demo       # after the setup wizard: add the demo club (npm run demo -- remove)
 ```
 Requires the Node.js version in `.node-version`.
 

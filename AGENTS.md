@@ -71,7 +71,7 @@ web/test/e2e/  Playwright
 | Build web app | `npm run build` |
 | Offline check of the build | `node scripts/check-offline.js` |
 | Single executable for this machine (needs Node 26 and `npm run build` first) | `node scripts/build-sea.js`, then `node scripts/smoke-sea.js dist/release/axtime-*` |
-| Add a demo club with a finished event (after the setup wizard) | `npm run demo` |
+| Add the demo club: members, a season of results, today's event (after the setup wizard) | `npm run demo` (remove: `npm run demo -- remove`) |
 | Health report / reset a password from source | `node server/src/cli.js doctor` / `node server/src/cli.js reset-password <user>` |
 | Release notes for a tag / pack a built executable | `node scripts/release-notes.js v3.0.0` / `node scripts/package-release.js dist/release/axtime-<ver>-<target> <target>` (a release is a `v*` tag; the CHANGELOG needs a `## [<version>]` section first) |
 | Benchmarks and real-hardware checks (Pi speed, load test, executable memory) | see [docs/benchmarks.md](docs/benchmarks.md) |

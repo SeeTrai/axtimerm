@@ -87,6 +87,7 @@ const PAUSE_EVERY = 20;
  * @property {string} shortName
  * @property {string} name
  * @property {number | null} todayEventId Today's event when the demo was added.
+ * @property {number | null} seasonYear The demo season's year.
  */
 
 /**
@@ -130,6 +131,7 @@ export function createDemoService({
         shortName: club.shortName,
         name: club.name,
         todayEventId: today && today.clubId === club.id ? today.id : null,
+        seasonYear: seasonsRepo(db).listByClub(club.id)[0]?.year ?? null,
       };
     },
 

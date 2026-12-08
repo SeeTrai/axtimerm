@@ -30,6 +30,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { ApiError } from '../../api/client.js';
 import * as eventsApi from '../../api/events.js';
+import DemoTimerCard from '../../components/DemoTimerCard.vue';
 import EmptyState from '../../components/EmptyState.vue';
 import PageHeader from '../../components/PageHeader.vue';
 import PhoneQrCard from '../../components/PhoneQrCard.vue';
@@ -38,6 +39,7 @@ import { formatEventDate } from '../../eventForm.js';
 import { useAuthStore } from '../../stores/auth.js';
 import { useClubsStore } from '../../stores/clubs.js';
 import { useConfirmStore } from '../../stores/confirm.js';
+import { useDemoStore } from '../../stores/demo.js';
 import { useToastsStore } from '../../stores/toasts.js';
 
 const route = useRoute();
@@ -84,6 +86,16 @@ const may = (permission) =>
   event.value ? auth.can(permission, { clubId: event.value.clubId, eventId: event.value.id }) : false;
 
 const base = computed(() => `/c/${route.params.clubShort}/events/${route.params.id}`);
+
+// The demo club's event of the day gets the demo timer.
+const demo = useDemoStore();
+onMounted(() => demo.load().catch(() => {}));
+const demoTimerShown = computed(
+  () =>
+    event.value !== null &&
+    demo.club?.todayEventId === event.value.id &&
+    may('timing.manage'),
+);
 const runningGroup = computed(
   () => event.value?.runGroups?.find((g) => g.id === event.value?.currentRunGroupId) ?? null,
 );
@@ -204,6 +216,8 @@ async function toggleLive() {
         <SelectField v-model="sessionForm.runGroupId" label="Run group on course" :options="groupOptions" />
         <button class="btn btn-primary" type="submit" :disabled="busy">Update</button>
       </form>
+
+      <DemoTimerCard v-if="demoTimerShown" />
 
       <template v-if="may('registration.manage') || may('checkin.drivers') || may('events.manage') || may('audit.view')">
         <h2>Administration</h2>
