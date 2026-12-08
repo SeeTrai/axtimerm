@@ -131,10 +131,11 @@ async function runBenchServer({ drivers, runs, port, host, synchronous }) {
   if (synchronous !== 'full')
     running.db.raw.exec(`PRAGMA synchronous = ${synchronous.toUpperCase()}`);
 
-  // How long saves take. Every timing change is one transaction ending in a COMMIT, which waits
+  // How long timing saves take. Every timing change is one transaction ending in a COMMIT, which waits
   // for the disk (synchronous = FULL): on an SD card that wait can be long, and node:sqlite is
   // synchronous, so the whole server waits with it. Timed here by wrapping the bench server's
-  // own handle; the app itself is unchanged.
+  // own handle; the app itself is unchanged. Only transactions are timed: the few writes made
+  // outside one (a worker session's last-seen time, at most once a minute per session) are not.
   /** @type {number[]} */
   let commits = [];
   /** @type {number[]} */
@@ -179,7 +180,7 @@ async function runBenchServer({ drivers, runs, port, host, synchronous }) {
   const samples = [];
   let lastCpu = process.cpuUsage();
   let lastAt = performance.now();
-  const sampler = setInterval(() => {
+  const takeSample = () => {
     const now = performance.now();
     const cpu = process.cpuUsage(lastCpu);
     lastCpu = process.cpuUsage();
@@ -200,7 +201,8 @@ async function runBenchServer({ drivers, runs, port, host, synchronous }) {
     if (samples.length > 3600) samples.shift();
     lastAt = now;
     loop.reset();
-  }, 1000);
+  };
+  const sampler = setInterval(takeSample, 1000);
 
   // The control service. A key keeps other people on the Wi-Fi from reading the PIN.
   const key = randomBytes(9).toString('base64url');
@@ -225,6 +227,9 @@ async function runBenchServer({ drivers, runs, port, host, synchronous }) {
     if (url.pathname === '/info') return send(200, info);
     if (url.pathname === '/stats') {
       const since = Number(url.searchParams.get('since') ?? 0);
+      // The client asks for one more sample at the end of play, so the saves of the last
+      // partial second are counted too.
+      if (url.searchParams.get('now') === '1') takeSample();
       return send(200, { samples: samples.filter((s) => s.at >= since) });
     }
     send(404, { error: 'Not found' });

@@ -482,7 +482,9 @@ async function main() {
             // connection), so the first standings message after a finish's run belongs to that
             // finish and must include its driver.
             for (const op of client.awaitingStandings) {
-              if (!op.excused.has(client)) {
+              // A finish past its 10 s wait is already counted as missed; a later message
+              // mustn't count for it.
+              if (openOps.has(op) && !op.excused.has(client)) {
                 if (m.items.some((/** @type {any} */ item) => item.id === op.participantId)) {
                   op.seenResults.add(client);
                   record(`${op.kind}:results:${group}`, at - op.t0);
@@ -759,9 +761,10 @@ async function main() {
   draining = true;
   for (const t of timers) clearTimeout(t);
   await finishChain;
+  await queueChain;
   /** @type {any[]} */
   const serverStats = (
-    await controlGet('/stats', { since: statsSince }).catch(() => ({ samples: [] }))
+    await controlGet('/stats', { since: statsSince, now: '1' }).catch(() => ({ samples: [] }))
   ).samples;
   // Give the last updates the full time before they count as missed.
   await new Promise((resolve) => setTimeout(resolve, MISS_AFTER_MS + 200));
@@ -951,7 +954,7 @@ function printReport(r) {
     console.log(`${row(label, s)}${s.errors ? `  (${s.errors} errors)` : ''}`);
   }
   console.log(row('Stream join (incl. snapshot)', r.joins));
-  console.log('Server saves (one per change, in the server):');
+  console.log('Server timing saves (one per change; session and other writes not included):');
   console.log(row('Whole save (rescore + write)', r.server.saves));
   console.log(row('…of which waiting for the disk', r.server.commits));
   console.log(
