@@ -2,7 +2,9 @@
 
 // Smoke test of a built single executable (phase-08 P8.1), run in CI on every platform:
 // start it on a fresh data folder, wait for /api/v1/health, check the version and commit, load
-// the web app and one of its scripts, stop it, and check it stopped cleanly. Prints cold start
+// the web app and one of its scripts, run the setup wizard and list serial ports (serialport
+// loads inside the executable, ADR 002), check it is still running, stop it, and check it stopped
+// cleanly. Prints cold start
 // and resident memory for ADR 001's budget (cold start under 2 s, idle RSS under 120 MB).
 //
 //   node scripts/smoke-sea.js dist/release/axtime-<version>-<target>[.exe]
@@ -81,6 +83,28 @@ try {
   report('web app script', js ? `${js.status} ${jsType}` : 'missing');
   check(js?.status === 200 && jsType.includes('javascript'), 'web app script not served');
 
+  // Serial ports through the API, which loads serialport from inside the executable (ADR 002;
+  // Linux lists through udevadm and only needs the binding to open a port). No hardware needed.
+  const setup = await fetch(`${base}/api/v1/setup`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      club: { name: 'Smoke Test Club', shortName: 'smoke' },
+      admin: { username: 'smoke', password: 'smoke-test-password-1' },
+    }),
+  });
+  check(setup.status === 201, `setup wizard answered ${setup.status}`);
+  const cookie = setup.headers.get('set-cookie')?.split(';')[0] ?? '';
+  const ports = await fetch(`${base}/api/v1/hardware/ports`, { headers: { cookie } });
+  const listed = /** @type {{ ports?: { path: string }[], error?: string }} */ (
+    await ports.json().catch(() => ({}))
+  );
+  report(
+    'serial ports',
+    `${ports.status} ${listed.error ? `error: ${listed.error}` : JSON.stringify(listed.ports?.map((p) => p.path))}`,
+  );
+  check(ports.status === 200 && !listed.error && Array.isArray(listed.ports), 'serial ports');
+
   await sleep(2000);
   if (process.platform !== 'win32') {
     const rss = await rssMb(server.pid);
@@ -89,6 +113,12 @@ try {
 } catch (err) {
   failures.push(err instanceof Error ? err.message : String(err));
 } finally {
+  // Still running after the checks and the idle wait: a crash here must not pass as a stop.
+  const alive = server.exitCode === null && server.signalCode === null;
+  check(
+    alive,
+    `it exited by itself (${server.exitCode ?? server.signalCode}) before being stopped`,
+  );
   server.kill('SIGTERM');
 }
 
@@ -96,7 +126,8 @@ const { code, signal } = /** @type {{ code: number | null, signal: string | null
   await Promise.race([exited, sleep(10_000).then(() => ({ code: null, signal: 'timeout' }))])
 );
 report('stopped', code === null ? `signal ${signal}` : `exit ${code}`);
-// Windows has no SIGTERM: kill() ends the process, which is fine there.
+check(signal !== 'timeout', 'did not stop within 10 s');
+// Windows has no SIGTERM: kill() ends the process there, so its exit code says nothing.
 if (process.platform !== 'win32') check(code === 0, `did not stop cleanly (${code ?? signal})`);
 if (signal === 'timeout') server.kill('SIGKILL');
 

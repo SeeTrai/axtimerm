@@ -28,6 +28,7 @@ import {
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { parseArgs } from 'node:util';
+import { stageLock } from './lib/stage-lock.js';
 
 const here = { os: { win32: 'win' }[process.platform] ?? process.platform, cpu: process.arch };
 const { values } = parseArgs({
@@ -63,6 +64,7 @@ for (const dir of ['server/src', 'web/dist']) {
 cpSync(path.join(root, 'scripts/sea-entry.js'), path.join(stage, 'sea-entry.js'));
 
 // version.js reads the version from the root package.json; build-info.json adds the commit.
+// The root's overrides (security pins such as ws) apply to the staged app too.
 writeFileSync(
   path.join(stage, 'package.json'),
   JSON.stringify({
@@ -72,20 +74,33 @@ writeFileSync(
     license: rootPkg.license,
     type: 'module',
     dependencies: serverPkg.dependencies,
+    ...(rootPkg.overrides ? { overrides: rootPkg.overrides } : {}),
   }),
+);
+// Exactly the tree in the repository's lockfile (CI tested and license-checked it).
+writeFileSync(
+  path.join(stage, 'package-lock.json'),
+  JSON.stringify(
+    stageLock(readJson('package-lock.json'), {
+      name: 'axtime',
+      version: rootPkg.version,
+      license: rootPkg.license,
+      dependencies: serverPkg.dependencies,
+      workspace: 'server',
+    }),
+  ),
 );
 writeFileSync(
   path.join(stage, 'build-info.json'),
   JSON.stringify({ commit: gitCommit(), target: values.target }),
 );
 
-// Production dependencies for the target OS and CPU. server/package.json pins exact versions
-// (serialport within 13.x, ADR 002). Install scripts are skipped: serialport ships prebuilt
-// bindings, and nothing may compile for the build machine instead of the target.
+// Production dependencies for the target OS and CPU, from the staged lockfile. Install scripts
+// are skipped: serialport ships prebuilt bindings, and nothing may compile for the build machine
+// instead of the target.
 const npmArgs = [
-  'install',
+  'ci',
   '--omit=dev',
-  '--no-package-lock',
   '--no-audit',
   '--no-fund',
   '--ignore-scripts',
