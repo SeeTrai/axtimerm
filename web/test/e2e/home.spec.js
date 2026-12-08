@@ -71,7 +71,8 @@ test('the club home leads with an event and offers the screens each login may op
   // Some event always leads (live, today's, the next or the last one), with its results.
   const featured = page.getByTestId('featured-event');
   await expect(featured).toContainText(/Live now|Today|Next event|Last event/);
-  await expect(featured.getByRole('link', { name: /Results/ })).toBeVisible();
+  // ("Live results" while an event is live, which another spec may do at the same time.)
+  await expect(featured.getByRole('link', { name: /results/i })).toBeVisible();
   // The club admin gets every race-day screen as well as the public ones.
   const screens = page.getByTestId('screens');
   await expect(screens.getByRole('heading', { name: 'Race-day screens' })).toBeVisible();

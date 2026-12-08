@@ -12,7 +12,7 @@ import {
   UserCog,
   Users,
 } from '@lucide/vue';
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import * as eventsApi from '../../api/events.js';
 import * as seasonsApi from '../../api/seasons.js';
@@ -22,6 +22,7 @@ import PhoneQrCard from '../../components/PhoneQrCard.vue';
 import { useEventResults } from '../../composables/useEventResults.js';
 import { formatEventDate, splitByDate } from '../../eventForm.js';
 import { localDate } from '../../memberForm.js';
+import { useConnectionStatus } from '../../realtime/socket.js';
 import { bestText, loadStarred, paxOrder, statCards } from '../../results.js';
 import { useAuthStore } from '../../stores/auth.js';
 import { useClubsStore } from '../../stores/clubs.js';
@@ -113,58 +114,107 @@ const standingsSeason = computed(() => {
 /** @param {number} e3 */
 const pointsText = (e3) => (e3 / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 });
 
+// Bumped on every load: a slow answer for another club (or an older read) is dropped.
 let loadCount = 0;
 async function load() {
   const mine = ++loadCount;
-  await clubs.load().catch(() => {});
-  loaded.value = true;
+  // Nothing of the previous club may stay on screen under this club's address.
+  events.value = [];
+  seasons.value = [];
   eventsError.value = '';
-  detail.value = null;
-  standings.value = [];
+  await clubs.load().catch(() => {});
+  if (mine !== loadCount) return;
+  loaded.value = true;
   if (!club.value) return;
-  const clubId = club.value.id;
-  seasonsApi
-    .listSeasons(clubId)
-    .then(({ items }) => {
-      if (mine === loadCount) seasons.value = [...items].sort((a, b) => b.year - a.year);
-    })
-    .catch(() => {
-      seasons.value = [];
-    });
+  await Promise.all([loadSeasons(mine), loadEvents(mine)]);
+}
+/** @param {number} mine */
+async function loadSeasons(mine) {
+  const clubId = club.value?.id;
+  if (!clubId) return;
+  try {
+    const { items } = await seasonsApi.listSeasons(clubId);
+    if (mine === loadCount) seasons.value = [...items].sort((a, b) => b.year - a.year);
+  } catch {
+    // Keep what is shown; the next refresh tries again.
+  }
+}
+/** @param {number} mine @param {{ quiet?: boolean }} [options] */
+async function loadEvents(mine, { quiet = false } = {}) {
+  const clubId = club.value?.id;
+  if (!clubId) return;
   try {
     const { items } = await eventsApi.listEvents(clubId);
-    if (mine === loadCount) events.value = items;
+    if (mine !== loadCount) return;
+    events.value = items;
+    eventsError.value = '';
   } catch (err) {
-    eventsError.value = err instanceof Error ? err.message : String(err);
+    if (mine === loadCount && !quiet) {
+      eventsError.value = err instanceof Error ? err.message : String(err);
+    }
+  }
+}
+/** @param {number} id */
+async function loadDetail(id) {
+  try {
+    const got = await eventsApi.getEvent(id);
+    if (featured.value?.event.id === id) detail.value = got;
+  } catch {
+    // The card still shows the event from the list.
+  }
+}
+/** @param {number} id */
+async function loadStandings(id) {
+  try {
+    const board = await seasonsApi.getStandings(id, { board: 'pax' });
+    if (standingsSeason.value?.id === id) standings.value = board.entries.slice(0, 5);
+  } catch {
+    // No standings yet (no points tables): the card keeps its links.
   }
 }
 watch(
   () => featured.value?.event.id,
-  async (id) => {
+  (id) => {
     detail.value = null;
-    if (!id) return;
-    try {
-      const got = await eventsApi.getEvent(id);
-      if (featured.value?.event.id === id) detail.value = got;
-    } catch {
-      // The card still shows the event from the list.
-    }
+    if (id) loadDetail(id);
   },
 );
 watch(
   () => standingsSeason.value?.id,
-  async (id) => {
+  (id) => {
     standings.value = [];
-    if (!id) return;
-    try {
-      const board = await seasonsApi.getStandings(id, { board: 'pax' });
-      if (standingsSeason.value?.id === id) standings.value = board.entries.slice(0, 5);
-    } catch {
-      // No standings yet (no points tables): the card keeps its links.
-    }
+    if (id) loadStandings(id);
   },
 );
-onMounted(load);
+
+// On race day the counts, the session, which event is live and the standings all move while
+// this page stays open: read them again every half minute while it is in view, when it comes
+// back into view, and when the connection comes back. Each read is a few ms on the server.
+const REFRESH_MS = 30_000;
+/** @type {ReturnType<typeof setInterval> | undefined} */
+let timer;
+async function refresh() {
+  if (document.visibilityState !== 'visible' || !club.value) return;
+  await loadEvents(loadCount, { quiet: true });
+  const id = featured.value?.event.id;
+  if (id) loadDetail(id);
+  const seasonId = standingsSeason.value?.id;
+  if (seasonId) loadStandings(seasonId);
+}
+const { status } = useConnectionStatus();
+watch(status, (now, before) => {
+  if (now === 'connected' && before && before !== 'connected') refresh();
+});
+onMounted(() => {
+  load();
+  timer = setInterval(refresh, REFRESH_MS);
+  document.addEventListener('visibilitychange', refresh);
+});
+onBeforeUnmount(() => {
+  loadCount++;
+  clearInterval(timer);
+  document.removeEventListener('visibilitychange', refresh);
+});
 watch(() => route.params.clubShort, load);
 </script>
 
