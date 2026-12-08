@@ -39,7 +39,7 @@ JSON Lines, one line per chunk received: `{"t": <ms since capture start>, "b": "
 ### Test plan
 Timing input decides results, and rm had no tests for it. Every layer gets the tests below. "Fixtures" means the real captures from P5.1 plus the synthetic streams described here. Until Chris records real captures, the synthetic streams are the only check, and they only prove we match our reading of rm.
 
-*Status (December 2026):* P5.1–P5.5 were built from derived fixtures (P5.1) before this plan was merged. Already covered: the scenario script plus generator (`server/test/fixtures/hardware/scenarios.js` and `scripts/derive-hardware-fixtures.js` play the role of `hardwareStream.js` below), every fixture fed whole, byte by byte and in seeded random chunks, the `248` disconnect (also mid-frame), noise and malformed frames, the 32-byte cap, every message type, wraparound, resets, TLink errors and duplicate starts, the fake-port manager tests and the recorder. Still to do, as a hardening chunk: fuzzing and fixture mutations, the reference model check, the long event-day stream, wrong-baud streams, the golden events replayed as byte streams, and the coverage gate with a nightly job.
+*Status (December 2026):* P5.1–P5.5 were built from derived fixtures (P5.1) before this plan was merged. Already covered: the scenario script plus generator (`server/test/fixtures/hardware/scenarios.js` and `scripts/derive-hardware-fixtures.js` play the role of `hardwareStream.js` below), every fixture fed whole, byte by byte and in seeded random chunks, the `248` disconnect (also mid-frame), noise and malformed frames, the 32-byte cap, every message type, wraparound, resets, TLink errors and duplicate starts, the fake-port manager tests and the recorder. The rest is chunk **[P5.8](#p58--hardware-test-hardening-before-300)** (issue #72), which must be done before the 3.0.0 release candidate (P8.7).
 
 **Synthetic stream generator** (`server/test/helpers/hardwareStream.js`). It builds the exact bytes a device would send from a script of physical events (`start`, `split 1`, `finish`, `reset finish`, `unplug`, `error 3`, …) with chosen clock stamps, and returns the bytes and the expected device messages and timing events. Each test then states its scenario in a few lines instead of hand-written byte arrays. The generator is checked against the real captures once they exist: the same scenario must produce byte-identical output.
 
@@ -144,6 +144,14 @@ Chris chose (2026-12-07) a way to fix a car that drives off the course without c
 
 ### P5.7 — Cross-platform hardware check
 Run the same session (live device + replay) on Windows, macOS and a Pi 5, and record results in `conversion/adr/003-hardware-validation.md`. Include a USB-serial adapter check (FTDI, CH340, Prolific), as those drivers differ by OS.
+
+### P5.8 — Hardware test hardening (before 3.0.0)
+The parts of the test plan above that P5.1–P5.5 didn't build, tracked in issue #72. Needs no hardware, so it can run any time; it must be done before the 3.0.0 release candidate (P8.7).
+- Fuzzing (section 1): seeded random bytes and mutated fixtures (flipped, dropped and duplicated bytes), invariants only.
+- Wrong-baud streams (section 1): warnings only, never a fake start or finish.
+- Reference model check and the long event-day stream (section 3).
+- The golden events replayed as timer byte streams through manager, timing service and scoring (section 4).
+- The coverage gate (over 95% in `framing.js`, `parsers/`, `timer.js`) in CI, and a nightly job with many more fuzz and model cases.
 
 ---
 

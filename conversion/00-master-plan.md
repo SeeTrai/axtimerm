@@ -143,7 +143,7 @@ The heart of the app. This phase is usable **without timing hardware**.
 ### Phase 5 — Timing hardware
 **Detailed plan:** [phase-05-hardware.md](phase-05-hardware.md)
 **Scope:** serial port discovery and selection, open with auto-reconnect, and the three parsers (JaCircuits Chrono, JaCircuits Normal, TLink Direct) as pure stream-to-event functions. Start/finish/split events feed the Phase 4 queue. Hardware admin page with port, interface type, status, battery levels, reset start/finish/full and restart. Raw stream logging to a file for diagnostics. **Replay mode:** play a recorded stream file as a virtual port, for development, tests and demos.
-**Testing:** derived byte streams built from rm's device formats (P5.1) until real captures from each device exist (see [to do on real hardware](#8-to-do-on-real-hardware)), in `test/fixtures/hardware/`. Parser unit tests assert the decoded events. An integration test replays a stream end to end into a finished, scored run.
+**Testing:** derived byte streams built from rm's device formats (P5.1) until real captures from each device exist (see [to do on real hardware](#8-to-do-on-real-hardware)), in `test/fixtures/hardware/`. Parser unit tests assert the decoded events. An integration test replays a stream end to end into a finished, scored run. **Still open:** P5.8 hardware test hardening (fuzzing, model check, golden replay as byte streams, coverage gate; issue #72), required before the 3.0.0 release candidate.
 **rm reference:** `lib/hardwareEvents.js` (parsers around lines 520–640, port handling around 680–790), `lib/hardware.js.deprecated`, `admin/hardware` route, `public/scripts/hardware.js`
 **Done when:** all three devices time a run on Windows, macOS and a Pi, and the replay tests pass in CI.
 

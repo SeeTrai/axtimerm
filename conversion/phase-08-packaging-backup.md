@@ -74,6 +74,7 @@ Optional mDNS advertisement so phones can use `http://axtime.local:<port>`. Use 
 - Pi guide: recommended hardware (Pi 5 4 GB, good power supply, SSD or high-endurance SD card), OS image, install steps, optional read-only root tips.
 
 ### P8.7 — Release candidate and 3.0.0
+- Needs [P5.8](phase-05-hardware.md#p58--hardware-test-hardening-before-300) (hardware test hardening, issue #72) done first.
 - Run a full event on a Pi with the packaged build.
 - Fix blocking issues, then tag `3.0.0`.
 
