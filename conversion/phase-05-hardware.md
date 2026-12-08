@@ -36,6 +36,47 @@ Because layers 1–3 are pure, almost all hardware behaviour is tested with capt
 ### Capture file format (`.axtcap`)
 JSON Lines, one line per chunk received: `{"t": <ms since capture start>, "b": "<base64 bytes>"}`, with a first header line `{"device": "jacircuits-chrono", "baud": 9600, "splits": 1, "capturedAt": "...", "notes": "..."}`. Easy to diff, edit and replay at real speed or instantly.
 
+### Test plan
+Timing input decides results, and rm had no tests for it. Every layer gets the tests below. "Fixtures" means the real captures from P5.1 plus the synthetic streams described here. Until Chris records real captures, the synthetic streams are the only check, and they only prove we match our reading of rm.
+
+*Status (December 2026):* P5.1–P5.5 were built from derived fixtures (P5.1) before this plan was merged. Already covered: the scenario script plus generator (`server/test/fixtures/hardware/scenarios.js` and `scripts/derive-hardware-fixtures.js` play the role of `hardwareStream.js` below), every fixture fed whole, byte by byte and in seeded random chunks, the `248` disconnect (also mid-frame), noise and malformed frames, the 32-byte cap, every message type, wraparound, resets, TLink errors and duplicate starts, the fake-port manager tests and the recorder. The rest is chunk **[P5.8](#p58--hardware-test-hardening-before-300)** (issue #72), which must be done before the 3.0.0 release candidate (P8.7).
+
+**Synthetic stream generator** (`server/test/helpers/hardwareStream.js`). It builds the exact bytes a device would send from a script of physical events (`start`, `split 1`, `finish`, `reset finish`, `unplug`, `error 3`, …) with chosen clock stamps, and returns the bytes and the expected device messages and timing events. Each test then states its scenario in a few lines instead of hand-written byte arrays. The generator is checked against the real captures once they exist: the same scenario must produce byte-identical output.
+
+**1. Framing (`framing.js`)**
+- Chunking: every fixture, fed in every split point for short ones and in 1,000 random chunkings (1 byte up to the whole file) for long ones, yields the same frames. Uses a seeded random generator so a failure is reproducible from the printed seed.
+- Partial frames: a frame cut at every byte position, with the rest arriving later, or never (port closed). A trailing partial frame is reported once at close, not as a frame.
+- Terminators: `13 10`, `13` alone (TLink), `10` alone, `10 13`, and a stray `13` or `10` between frames.
+- `248` disconnect: alone, mid-frame (the partial frame is dropped with a warning), repeated, and followed by normal frames once the timer is back.
+- Noise: random bytes before, between and inside frames; long runs of `0x00` and `0xFF` (what a floating line or a wrong baud rate produces); a byte stream with no terminator for a long time. The buffer is capped (for example 256 bytes): past the cap it drops data with one warning instead of growing forever.
+- Wrong baud or framing: the bytes a 9600-baud stream turns into when read at 4800, 19200 and 115200 baud (generated, and captured once in P5.1 if Chris can). These must give warnings and no timing events, never a fake start or finish.
+- Fuzzing: `node:test` property tests that feed seeded random byte arrays (and random mutations of real fixtures: flipped bits, dropped bytes, duplicated bytes) and assert only invariants: never throws, every frame is well formed or reported, memory stays bounded. Runs a fixed number of cases in `npm test` and many more in a nightly CI job.
+
+**2. Parsers (one per device)**
+- Every message type in rm-findings §4, valid and invalid: wrong length, non-digit in the stamp, unknown leading byte, a JaCircuits code arriving on the TLink parser and the other way round, all-zero time (reset finish), TLink `E1`–`E5`, battery and integrity messages with each sensor value.
+- JaCircuits Normal's reversed digit order, tested with asymmetric values (`000123` vs `321000`) so a reversal bug can't pass.
+- Table-driven: one row per byte sequence and the exact expected message or warning.
+
+**3. Timer state machine (`timer.js`)**
+- Clock wraparound at exactly the limit, one below and one above, for 6 digits (JaCircuits) and 9 digits (TLink); a finish stamp equal to the start stamp; a run that would be longer than a full clock cycle (warning, not a negative or tiny time).
+- Ordering: 1 to 5 cars on course; finishes paired with the oldest start; splits paired by position; a split or finish with no car on course (warning, matching rm's message); a start, then an unplug, then a finish.
+- Resets: reset start and reset finish at every point of a multi-car sequence; reset finish when nothing has finished; repeated resets.
+- TLink errors: an error then the duplicate start (ignored); an error with no following start; two errors in a row; a real new start with the same stamp as the previous one long after (must decide and document whether rm's "same stamp = duplicate" rule applies).
+- Configuration mismatch: split messages when the event has 0 splits; 2 splits configured but the device sends 1.
+- Model check: a small reference model (a plain list of cars on course) runs alongside the timer on thousands of seeded random event scripts, and both must agree on every finish time and warning.
+- Long streams: a generated event-day stream (for example 1,500 runs over 8 hours, with wraparounds, resets, errors and unplugs) runs through framing, parser and timer in under a second, with flat memory use, and gives the expected finish times.
+
+**4. Full-event replay against known results**
+- The anonymized golden events from the 2015 backup (`server/test/fixtures/golden/rm-real-*`) have each run's raw time. The generator turns each event into a timer byte stream (starts and finishes spaced like a real event, with several cars on course). Replay feeds it through the whole path (manager → timing service → scoring) on a temp database. Every run must finish with the same raw time, and the event must score to the same results as the golden file.
+- The same for each real P5.1 capture: its "truth" notes become the expected finish times.
+- The backup has finish times only, not serial bytes, so this tests the path from bytes to results, not rm's exact byte format. Real captures cover that.
+
+**5. Manager and ports**
+- A fake port (`EventEmitter` with the serialport interface): open fails, open succeeds after retries, data, `error`, `close` mid-frame, unplug and replug (the partial frame is discarded and the timer state is kept), the port disappearing from the list, two quick reconnects.
+- Recorder: rotating capture files stay under their size limit, and a recorded session replays to the same events.
+
+Coverage target: over 95% of lines and branches in `framing.js`, `parsers/` and `timer.js` (`node --test --experimental-test-coverage`), checked in CI for those files.
+
 ### serialport packaging
 Uses `serialport` v13 (`@serialport/bindings-cpp` prebuilt for win-x64, macOS arm64/x64, linux-x64, linux-arm64). How it ships inside the single executable is decided by the Phase 0 spike (ADR 002). The hardware module is loaded lazily, so the app still runs (manual timing only) if the native binding fails to load, and the Hardware page says why.
 
@@ -57,12 +98,12 @@ On a Pi the user running the app must be in the `dialout` group. The Hardware pa
 When real captures arrive, record them with `scripts/capture-serial.js` (built in P5.4 with the recorder), write down what physically happened as a `.truth.json`, and store them without the `derived-` prefix. If one disagrees with a derived fixture, the capture wins: fix the code and the scenario, and drop the assumption.
 
 ### P5.2 — Framing and parsers
-`framing.js` and the three parsers. **Tests:** each fixture file fed in random chunk sizes (1 byte to whole file) produces the same messages; malformed frames are reported as warnings, never crash; `248` disconnect handling.
+`framing.js`, the three parsers and the synthetic stream generator. **Tests:** sections 1 and 2 of the test plan above (chunking, partial frames, terminators, `248`, noise, wrong baud, fuzzing, every message type).
 
 *As built:* `framing.js` (`splitFrames(device, state, chunk)`, pure, state is the unfinished frame), `parsers/jacircuitsChrono.js`, `jacircuitsNormal.js`, `tlinkDirect.js` and `parsers/index.js` (`parseFrame`, `decodeChunk` = framing + parsing), with the message types in `parsers/messages.js`. Stamps stay digit strings so the timer knows the clock width. `capture.js` reads `.axtcap` files (needed by the tests now, and by replay in P5.4). Differences from rm (rm-findings §2): a frame with non-digit characters is `malformed`, an error frame from any TLink sensor is `error` (not a start or finish), an LF after a TLink CR is skipped, and more than 32 bytes without a terminator are cut off as `malformed` instead of growing forever; the rest of that line is then dropped up to its terminator (or a JaCircuits 248), so a valid-looking tail of noise can't become a reset or a time. Frames rm dropped silently (wrong length, unknown flag) become `malformed` / `unknown` messages so the timer can warn. The fixture test feeds every capture whole, byte by byte, as recorded and in seeded random chunks, and checks the message kinds against the scenario's steps.
 
 ### P5.3 — Timer state machine
-`timer.js`. **Tests:** from fixtures and synthetic cases — FIFO pairing with multiple cars on course, splits pairing and the "split tripped with no car on course" warning, wraparound at the clock limit, reset start and reset finish (the last start goes back to the front of the FIFO), TLink error then duplicate start ignored, configuration mismatch (event has 0 splits but split messages arrive → warning, matching rm's message).
+`timer.js`. **Tests:** from fixtures and synthetic cases — FIFO pairing with multiple cars on course, splits pairing and the "split tripped with no car on course" warning, wraparound at the clock limit, reset start and reset finish (the last start goes back to the front of the FIFO), TLink error then duplicate start ignored, configuration mismatch (event has 0 splits but split messages arrive → warning, matching rm's message). Plus the rest of section 3 of the test plan: the reference model check and the long event-day stream.
 
 *As built:* `timer.js`: `createTimer({ device, splitCount })` and `applyMessage(state, message) → { state, events }`. Events are `start` (with `stamp`), `finish` (`rawMs`, `splits` with `null` for a missed split, plus the start and finish stamps), `split`, `resetStart`, `resetFinish`, `disconnected`, `cleared` (operator `clear`), `battery` (only when levels change) and `warning` (`code`, a `message` for the Hardware page, and `sensor`/`deviceCode` for TLink errors). Reset start and reset finish are always reported, as rm did, so the timing service can act on them after a restart; reset finish reaches back 10 cars. Reset start drops the cancelled car's split times too. Reset finish puts the car's split times back in front; a split it had not reached stays to come, unless a car behind it has passed that split since, in which case a `null` placeholder keeps later splits paired with the right car. A disconnect or `clear` forgets the cars on course but keeps battery levels and the TLink duplicate-start memory (rm's `init()` did the same). The fixture test checks every `.truth.json` event by event; the split warning keeps rm's wording.
 
@@ -73,7 +114,7 @@ When real captures arrive, record them with `scripts/capture-serial.js` (built i
 - Replay: choose a capture file, play at 1× / 5× / instant into the live event.
 - Rotating raw-capture recording during real events (keeps the last N MB), so a problem at an event can be replayed later.
 
-**Tests:** manager with a fake port (an `EventEmitter` honouring the same interface) — connect, data, unplug, reconnect; replay end to end into the timing service on a temp db, producing finished, scored runs.
+**Tests:** manager with a fake port (an `EventEmitter` honouring the same interface) — connect, data, unplug, reconnect; replay end to end into the timing service on a temp db, producing finished, scored runs. Sections 4 and 5 of the test plan: the golden events replayed as byte streams must score to the same results.
 
 *As built:* `ports.js` loads `serialport` 13 on first use (a failed binding becomes an error on the Hardware page, not a crash) and lists ports; on Linux without `udevadm` (containers, minimal images) it lists `/dev/tty{USB,ACM,AMA,S}*` itself, because `serialport` crashes the process there instead of rejecting. `openErrorHelp` turns permission denied (with the `dialout` fix on Linux), busy and not-found errors into plain words. `manager.js` (`createHardwareManager`) reads the `hardware` setting (`{ enabled, port, interface, recordRaw }`; defaults off), takes the split count from the live event when it connects, and routes timer events to the timing service: start → `start`, finish → `finishNext` with `rawMs` (a missed split ends the split list so later splits keep their places), reset start → `timerEvent('reset_start')`, reset finish → `resetFinish`, disconnect and operator reset all → `timerEvent('clear')`. Battery, splits and warnings go to a 50-line log in the status. Reconnects wait 1, 2, 5, 10 then 30 s. `replay.js` plays a capture as a port at 1×, 5× or instantly (source `replay`). `recorder.js` writes `<dataDir>/captures/hw-<time>-<device>.axtcap`, rotating at 5 MB and keeping 4 files. `scripts/capture-serial.js` records a real timer for fixtures. `index.js` starts the manager last and stops it on shutdown. The status reaches the admin stream in P5.5. Changing the live event's split count takes effect on the next connect (P5.5 restarts the manager when settings change). Keeping the timer and the timing service in step: the timer takes a message's new state only when the timing service accepted every event it produced (a refused reset finish, a start with no live event or a failed write leave the timer as it was; an unplug or reset all always clears). When another event goes live, the timer drops its cars on course, so a finish never pairs with another event's start. When the port closes with cars on course, they are cleared in the timing service too, since the new connection starts a fresh timer. Start, stop, replay and reconnects each take a ticket and give up after any await if a newer one began, so a stop right after a start or a replay always wins, and starting with hardware turned off closes the open port. Recordings started in the same second are numbered after the highest one there, pruning orders them by time and number, and never deletes the file being written.
 
@@ -104,11 +145,21 @@ Chris chose (2026-12-07) a way to fix a car that drives off the course without c
 ### P5.7 — Cross-platform hardware check
 Run the same session (live device + replay) on Windows, macOS and a Pi 5, and record results in `conversion/adr/003-hardware-validation.md`. Include a USB-serial adapter check (FTDI, CH340, Prolific), as those drivers differ by OS.
 
+### P5.8 — Hardware test hardening (before 3.0.0)
+The parts of the test plan above that P5.1–P5.5 didn't build, tracked in issue #72. Needs no hardware, so it can run any time; it must be done before the 3.0.0 release candidate (P8.7).
+- Fuzzing (section 1): seeded random bytes and mutated fixtures (flipped, dropped and duplicated bytes), invariants only.
+- Wrong-baud streams (section 1): warnings only, never a fake start or finish.
+- Reference model check and the long event-day stream (section 3).
+- The golden events replayed as timer byte streams through manager, timing service and scoring (section 4).
+- The coverage gate (over 95% in `framing.js`, `parsers/`, `timer.js`) in CI, and a nightly job with many more fuzz and model cases.
+
 ---
 
 ## Done when
 - [ ] All three interfaces time real runs on Windows, macOS and a Pi.
-- [ ] Parsers and timer state machine have over 95% coverage, driven by the derived fixtures (and real captures once they exist).
+- [ ] Parsers and timer state machine have over 95% coverage, driven by the derived fixtures (and real captures once they exist), and every item in the test plan has a test.
+- [ ] Fuzz and model-check tests run in `npm test` (fixed cases) and in a nightly CI job (many more cases).
+- [ ] The golden events replayed as timer byte streams score to the same results.
 - [ ] Replay of a full recorded event produces the same results as the live session did.
 - [ ] Unplugging and replugging mid-event recovers without restarting the app.
 - [ ] Feature inventory rows for hardware ticked.
