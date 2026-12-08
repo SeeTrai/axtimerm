@@ -14,6 +14,7 @@ import {
   runTimeText,
   STARRED_KEY,
   searchResults,
+  starredTables,
   statCards,
   toggleStarred,
 } from '../../../web/src/results.js';
@@ -83,6 +84,33 @@ test('class groups follow the scoring: PAX class when set, names without colons'
       ['STR', false, [2, 1]],
     ],
   );
+});
+
+test('starred tables: per class group on the Class tab, ranked like the full group', () => {
+  const list = [
+    driver(1, { className: 'STR', rankClass: 1, rankOverall: 2, rankPax: 3 }),
+    driver(2, { className: 'SS', paxClass: 'PRO', rankClass: 2, rankOverall: 1, rankPax: 1 }),
+    driver(3, { className: 'CS', paxClass: 'PRO', rankClass: 1, rankOverall: 3, rankPax: 2 }),
+    driver(4, { className: 'STR', rankClass: 2 }),
+  ];
+  const starred = new Set(['1', '2', '3']);
+  assert.deepEqual(
+    starredTables(list, starred, 'class').map((t) => [t.key, t.rank, ids(t.drivers)]),
+    [
+      ['PRO', 'classPax', [3, 2]],
+      ['STR', 'class', [1]],
+    ],
+  );
+  assert.deepEqual(
+    starredTables(list, starred, 'pax').map((t) => [t.rank, ids(t.drivers)]),
+    [['pax', [2, 3, 1]]],
+  );
+  assert.deepEqual(
+    starredTables(list, starred, 'overall').map((t) => [t.rank, ids(t.drivers)]),
+    [['overall', [2, 1, 3]]],
+  );
+  assert.deepEqual(starredTables(list, new Set(), 'class'), []);
+  assert.deepEqual(starredTables(list, new Set(), 'group'), []);
 });
 
 test('run group groups keep the event order, drop empty ones and gather the rest', () => {
