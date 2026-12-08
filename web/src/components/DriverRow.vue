@@ -89,7 +89,8 @@ const who = computed(() => `#${props.driver.carNumber} ${props.driver.firstName}
 }
 .line {
   display: grid;
-  grid-template-columns: var(--space-6) var(--tap-target) 1fr auto;
+  /* minmax(0, …) lets a long name wrap instead of pushing the best time off a phone screen. */
+  grid-template-columns: var(--space-6) var(--tap-target) minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-2);
   min-height: var(--tap-target);
@@ -101,7 +102,8 @@ const who = computed(() => `#${props.driver.carNumber} ${props.driver.firstName}
 }
 .who {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
+  min-width: 0;
   align-items: center;
   column-gap: var(--space-2);
   min-height: var(--tap-target);
@@ -112,6 +114,10 @@ const who = computed(() => `#${props.driver.carNumber} ${props.driver.firstName}
   font: inherit;
   text-align: left;
   cursor: pointer;
+}
+.name,
+.meta {
+  overflow-wrap: anywhere;
 }
 .meta {
   grid-column: 1;

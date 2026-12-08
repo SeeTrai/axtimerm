@@ -64,9 +64,11 @@ const REQUIRED_MISSING = 'Choose the first name, last name, car number and class
  * @param {object} deps
  * @param {import('../db/sqlite.js').Db} deps.db
  * @param {import('../realtime/hub.js').Hub} deps.hub
+ * @param {{ publishResults: (eventId: number) => void }} [deps.timing] Refreshes public results
+ *   viewers after a change to who is entered (names, numbers, classes, run groups).
  * @returns {import('express').Router}
  */
-export function participantsRouter({ db, hub }) {
+export function participantsRouter({ db, hub, timing }) {
   const router = Router();
   const events = eventsRepo(db);
   const members = membersRepo(db);
@@ -291,6 +293,7 @@ export function participantsRouter({ db, hub }) {
     });
     // `seq` lets the client tell whether the live stream already brought something newer.
     const seq = hub.publish(event.id, STREAMS.REG, EVENTS.REG_UPSERT, { participant });
+    timing?.publishResults(event.id);
     res.status(201).json({ participant, seq });
   });
 
@@ -435,6 +438,7 @@ export function participantsRouter({ db, hub }) {
     });
     // One fresh snapshot instead of an upsert per row.
     hub.publish(event.id, STREAMS.REG, EVENTS.REG_INIT, regSnapshot(event.id));
+    timing?.publishResults(event.id);
     res.json({ counts });
   });
 
@@ -533,6 +537,7 @@ export function participantsRouter({ db, hub }) {
       return { participant: updated, eventId: event.id };
     });
     const seq = hub.publish(eventId, STREAMS.REG, EVENTS.REG_UPSERT, { participant });
+    timing?.publishResults(eventId);
     res.json({ participant, seq });
   });
 
@@ -611,6 +616,7 @@ export function participantsRouter({ db, hub }) {
       return { id: current.id, eventId: event.id };
     });
     const seq = hub.publish(eventId, STREAMS.REG, EVENTS.REG_REMOVE, { id });
+    timing?.publishResults(eventId);
     res.json({ id, seq });
   });
 
