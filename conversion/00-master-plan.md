@@ -211,15 +211,15 @@ The heart of the app. This phase is usable **without timing hardware**.
 4. Should the live.axti.me server live in this repo or its own?
 
 ## 8. To do on real hardware
-Checks that need hardware nobody on the project has yet. The work goes ahead without them (December 2026: no Raspberry Pi 5 and no timer captures yet). Tick each one and record its result where the item says. Until a Pi 5 is on hand, a Pi 4 stands in for the speed checks: it is slower, so a Pi 4 pass means a Pi 5 pass.
+Checks that need hardware nobody on the project has yet. The work goes ahead without them (December 2026: no Raspberry Pi 5 and no timer captures yet). Tick each one and record its result where the item says. How to run each check: [docs/benchmarks.md](../docs/benchmarks.md). Until a Pi 5 is on hand, a Pi 4 stands in for the speed checks: it is slower, so a Pi 4 pass means a Pi 5 pass.
 
-**Pi 4 results so far** (Chris, 7 December 2026; Raspberry Pi 4, Cortex-A72, 2 GB, Node 26.14.0, linux arm64):
+**Pi 4 results so far** (Chris, 7 and 8 December 2026; a 2018 Raspberry Pi 4 Model B, Cortex-A72, 2 GB, running from a plain SD card (no SSD), Node 26.14.0, linux arm64):
 
-| Bench | Before the speed work | After (PR "Faster finishes") |
-|---|---|---|
-| `node scripts/bench-scoring.js`, full `scoreEvent` (startup and Recalculate), 300 drivers / 3,000 runs | median 13.05 ms (fastest 10.47, slowest 32.58), over the 10 ms target | median 15.13 ms (fastest 11.37, slowest 25.05), under its new 50 ms target |
-| `node scripts/bench-scoring.js`, per-finish `rescoreDrivers`, 300 drivers / 3,000 runs | (did not exist) | median 3.89 ms (fastest 3.81, slowest 6.36), under the 10 ms target |
-| `node scripts/bench-timing.js`, one finish through the timing service | median 94.6 ms, p95 97.0 ms, over the 50 ms target | median 22.1 ms, p95 25.2 ms, under the 50 ms target |
+| Bench | Before the speed work | After (PR "Faster finishes") | Recheck after Phase 8 (main, 8 December 2026) |
+|---|---|---|---|
+| `node scripts/bench-scoring.js`, full `scoreEvent` (startup and Recalculate), 300 drivers / 3,000 runs | median 13.05 ms (fastest 10.47, slowest 32.58), over the 10 ms target | median 15.13 ms (fastest 11.37, slowest 25.05), under its new 50 ms target | median 15.35 ms (fastest 11.25, slowest 26.03), under 50 ms |
+| `node scripts/bench-scoring.js`, per-finish `rescoreDrivers`, 300 drivers / 3,000 runs | (did not exist) | median 3.89 ms (fastest 3.81, slowest 6.36), under the 10 ms target | median 3.88 ms (fastest 3.74, slowest 6.53), under 10 ms |
+| `node scripts/bench-timing.js`, one finish through the timing service | median 94.6 ms, p95 97.0 ms, over the 50 ms target | median 22.1 ms, p95 25.2 ms, under the 50 ms target | median 21.3 ms, p95 23.7 ms, under 50 ms |
 
 The "after" column was measured by Chris on 8 December 2026 on the same Pi 4 (after PR 59).
 
@@ -236,4 +236,4 @@ What changed: the timing service keeps the event in memory instead of reading it
 | [ ] | Real byte captures from each timer (JaCircuits Chrono, JaCircuits Normal, TLink Direct) | `scripts/capture-serial.js` (P5.4), see [phase 5, P5.1](phase-05-hardware.md) | `server/test/fixtures/hardware/` next to the derived files | a capture disagrees with the derived fixtures: fix the parser and drop the assumption |
 | [ ] | Cross-platform hardware check (Windows, macOS, Pi 5, USB-serial adapters) | [phase 5, P5.7](phase-05-hardware.md) | `adr/003-hardware-validation.md` | any platform fails to time runs |
 | [ ] | Installed service survives a reboot (Windows, Pi, Mac) | `axtime install-service`, reboot, open it from a phone | [ADR 004](adr/004-windows-service.md) | it doesn't come back: on Windows, switch to WinSW (ADR 004 fallback) |
-| [ ] | `http://axtime.local:5181` opens on an iPhone, an Android phone and a Windows laptop at the event, with the server on Windows, a Pi and a Mac | `axtime start`, then type the address on each device | [phase 8, P8.4](phase-08-packaging.md) | it fails on Windows servers: default `mdnsName` to `""` there |
+| [ ] | `http://axtime.local:5181` opens on an iPhone, an Android phone and a Windows laptop at the event, with the server on Windows, a Pi and a Mac | `axtime start`, then type the address on each device | [phase 8, P8.4](phase-08-packaging-backup.md) | it fails on Windows servers: default `mdnsName` to `""` there |

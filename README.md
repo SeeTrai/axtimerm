@@ -29,7 +29,7 @@ web/          Vue app (arrives in Phase 0)
 ```
 
 ## Using it
-Download the program for Windows, Mac or Raspberry Pi from [Releases](https://github.com/SeeTrai/axtimerm/releases) and follow the [quick start](docs/quick-start.md). More guides: [event-day network](docs/event-network.md), [timing hardware](docs/timing-hardware.md), [backup and restore](docs/backup-restore.md), [Raspberry Pi](docs/raspberry-pi.md), [troubleshooting](docs/troubleshooting.md).
+Download the program for Windows, Mac or Raspberry Pi from [Releases](https://github.com/SeeTrai/axtimerm/releases) and follow the [quick start](docs/quick-start.md). More guides: [event-day network](docs/event-network.md), [timing hardware](docs/timing-hardware.md), [backup and restore](docs/backup-restore.md), [Raspberry Pi](docs/raspberry-pi.md), [troubleshooting](docs/troubleshooting.md). Measuring a machine for event day: [benchmarks and hardware checks](docs/benchmarks.md).
 
 ## Developing
 ```bash
