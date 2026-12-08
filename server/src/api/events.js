@@ -62,9 +62,11 @@ const COURSE_MAP_TYPES = [
  * @param {object} deps
  * @param {import('../db/sqlite.js').Db} deps.db
  * @param {string} deps.uploadsDir Folder for uploaded files, inside the data folder.
+ * @param {{ publishResults: (eventId: number) => void }} [deps.timing] Refreshes public results
+ *   viewers after a run group change (they show group names and colors).
  * @returns {import('express').Router}
  */
-export function eventsRouter({ db, uploadsDir }) {
+export function eventsRouter({ db, uploadsDir, timing }) {
   const router = Router();
   const clubs = clubsRepo(db);
   const seasons = seasonsRepo(db);
@@ -225,6 +227,7 @@ export function eventsRouter({ db, uploadsDir }) {
       });
       return saved;
     });
+    timing?.publishResults(Number(req.params.id));
     res.json({ items });
   });
 

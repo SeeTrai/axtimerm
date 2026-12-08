@@ -120,6 +120,26 @@ test('live results: class, PAX and overall tabs, live updates, runs, search and 
   await expect(lr.getByTestId('starred')).toContainText('Casey');
   await expect(lr.getByRole('tab', { name: 'Overall' })).toHaveAttribute('aria-selected', 'true');
 
+  // Registration changes reach the page live: a new driver, then a new run group for them.
+  const added = await api.post(`/api/v1/events/${event.id}/participants`, {
+    data: { firstName: 'Drew', lastName: last, carNumber: '44', className: 'SS' },
+  });
+  const drew = (await added.json()).participant;
+  await expect(overall.locator('li[data-car="44"]')).toContainText('Drew');
+  const groups = (await (await api.get(`/api/v1/events/${event.id}`)).json()).event.runGroups;
+  const saved = await api.put(`/api/v1/events/${event.id}/run-groups`, {
+    data: {
+      runGroups: [
+        ...groups.map((/** @type {any} */ g) => ({ id: g.id, name: g.name, color: g.color })),
+        { name: 'Lime', color: '#33cc33' },
+      ],
+    },
+  });
+  const lime = (await saved.json()).items.find((/** @type {any} */ g) => g.name === 'Lime');
+  await api.patch(`/api/v1/participants/${drew.id}`, { data: { runGroupId: lime.id } });
+  await lr.getByRole('tab', { name: 'Run group' }).click();
+  await expect(lr.getByRole('list', { name: 'Lime results' })).toContainText('Drew');
+
   // The event page links here.
   await page.goto(base);
   await expect(page.getByRole('link', { name: 'Live results' })).toHaveAttribute(
