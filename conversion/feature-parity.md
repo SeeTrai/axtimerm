@@ -251,7 +251,7 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 | SC-03 | Overall, PAX (no FUN), class / PAX-class rankings with gaps | P4A.3 | Done in the engine (ties broken by next-best time, SCCA rule); used from P4B |
 | SC-04 | Class points (table or best-time %), PAX points, minimum points | P4A.3 | Done in the engine (points stored × 1000); season totals in P7 |
 | SC-05 | Per-run rank snapshot and change | P4A.4 | Done in the engine (`runSnapshot`); saved on runs from P4B |
-| SC-06 | Season standings with drops | P7.1 | Planned |
+| SC-06 | Season standings with drops | P7.1 | Done in the domain (`computeStandings`: drops, dense ranks, events to qualify, prior rank); stored and shown from P7.2/P7.3 |
 | SC-07 | Season time calc methods `multiheatsumbest`, `sumallruns` | P4A.6 | Not in rm (options existed, never implemented); only if wanted |
 
 ---

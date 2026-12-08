@@ -21,8 +21,8 @@
 - **Member totals** (events attended, total runs), recomputed for the member page.
 
 ## Design
-- `server/src/domain/points/standings.js`: pure function `computeStandings({ events, pointsRows, season })` → `{ class: [...], pax: [...] }`, each row `{ memberId, name, classKey, perEvent: { [eventId]: points }, total, totalWithDrops, eventCount, qualified, rank, priorRank, rankChange }`. Prior rank = the same function run without the latest event.
-- `season_points` table (migration 006) holds one row per (season, board, class key, member, event). It's rewritten for an event whenever that event is rescored (a hook in `services/timing.js` after `scoreEvent`, debounced to at most once every 5 s during a live event).
+- `server/src/domain/points/standings.js`: pure function `computeStandings({ events, rows, season })` → `{ eventIds, class: [...], pax: [...] }`, each entry `{ memberId, name, classKey, perEventE3: { [eventId]: points }, droppedEventIds, totalE3, totalWithDropsE3, eventCount, qualified, rank, priorRank, rankChange }`. Points stay integers × 1000 like Phase 4A. Prior rank = the same boards built without the latest event. (As built in P7.1: `rows` are per-participant points rows with `memberId`, `className`, `paxClass` and `isFun`, so the function works out class keys itself.)
+- `season_points` table (migration 009; 006–008 were taken by Phase 4B and 5) holds one row per (season, board, class key, member, event). It's rewritten for an event whenever that event is rescored (a hook in `services/timing.js` after `scoreEvent`, debounced to at most once every 5 s during a live event).
 - Standings are computed on request from `season_points` (a season has at most a few thousand rows) and cached in memory until the next change.
 
 ---
@@ -31,10 +31,10 @@
 
 ### P7.1 — Standings domain logic
 `standings.js` and tests: drops (fewer events than N, exactly N, more than N), qualification, dense ranking and tie rules, class key changes mid-season, prior rank and rank change, a driver missing events in the middle.
-**Golden test:** reproduce a full past season's standings from Chris's rm data (same approach as P4A.5).
+**Golden test:** reproduce a full past season's standings from Chris's rm data (same approach as P4A.5). As built: `scripts/rm-golden-standings.js` makes an anonymized season fixture from an rm backup (`--list`, then `--out <dir> --season 2015=rm-season-01`), refusing to write if any personal data is left. The fixture and its golden test follow once the script has run on Chris's backup.
 
 ### P7.2 — Points storage and recalculation
-- Migration `006_season_points.sql`.
+- Migration `009_season_points.sql`.
 - `services/points.js`: `rewriteEventPoints(eventId)`, `recalcSeason(seasonId)`; hooked into event rescoring and into changes to an event's `counts_for_points` or date.
 - `POST /api/v1/seasons/:id/recalc` (`club.manage`).
 - Member totals refresh (`total_events`, `total_runs`) in the same job.

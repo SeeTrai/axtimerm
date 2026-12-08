@@ -1,0 +1,232 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+// Season standings for class and PAX (phase-07 P7.1; rm's lib/leaderboard2.js). Pure: the caller
+// passes the counting events and the points each member earned in them.
+//
+// Rules, as rm did unless noted:
+// - Only members score (a participant linked to a member), and never in a FUN class. rm spotted
+//   FUN by "fun" in the class name; here it is the class's FUN flag.
+// - Class board: one entry per member and class group (the PAX class when the class has one,
+//   else the class), so a driver who changes class has two entries. PAX board: one per member.
+// - Total with drops: only the best N events count when the season sets a maximum. rm summed
+//   nothing at all when the maximum was 0, so every total was 0; 0 means "every event" here
+//   (rm-findings.md §2).
+// - Ranking: by total with drops, highest first; equal totals share a place and the next place
+//   follows on (dense: 1, 1, 2). In class standings a tie lists the driver with fewer events
+//   first. rm left other ties in whatever order its sort produced; here they go by name.
+// - Events to qualify: rm passed it along and never used it. Drivers below it are listed,
+//   marked, and ranked after every qualified driver.
+// - Prior rank: the place after the previous counting event (null for a driver new this event).
+// - A member entered twice in one event in the same class group (two cars) counts once, with
+//   the better result. rm added both, counting the event twice.
+
+import { classGroupOf } from '../scoring/rankings.js';
+
+/**
+ * @typedef {object} StandingsEvent A counting event of the season.
+ * @property {number} id
+ * @property {string} date YYYY-MM-DD; events count in date order (then id).
+ */
+
+/**
+ * @typedef {object} PointsRow What one participant earned at one event.
+ * @property {number} eventId
+ * @property {number | null} memberId Null for a driver who isn't a member: never scores.
+ * @property {string} name The driver's name as entered at that event.
+ * @property {string} className
+ * @property {string} paxClass
+ * @property {boolean} isFun
+ * @property {number} classPointsE3 Points × 1000.
+ * @property {number} paxPointsE3
+ */
+
+/**
+ * @typedef {object} StandingsSeason
+ * @property {number} classMaxEvents Best N events count for class points (0 = all).
+ * @property {number} paxMaxEvents
+ * @property {number} eventsToQualify 0 = no minimum.
+ */
+
+/**
+ * @typedef {object} StandingsEntry
+ * @property {number} memberId
+ * @property {string} name The name at the member's latest event on this board.
+ * @property {string} classKey The class group (class board) or '' (PAX board).
+ * @property {Record<number, number>} perEventE3 Points by event id, for events attended.
+ * @property {number[]} droppedEventIds Attended events left out of the total with drops.
+ * @property {number} totalE3 Every event's points.
+ * @property {number} totalWithDropsE3 The best N events' points.
+ * @property {number} eventCount
+ * @property {boolean} qualified
+ * @property {number} rank 1 = first, within the class group on the class board.
+ * @property {number | null} priorRank The rank after the previous counting event.
+ * @property {number | null} rankChange priorRank − rank: positive moved up, negative down.
+ */
+
+/**
+ * @typedef {object} Standings
+ * @property {number[]} eventIds The counting events, in season order.
+ * @property {StandingsEntry[]} class Grouped by class key (in name order), each group in rank order.
+ * @property {StandingsEntry[]} pax In rank order.
+ */
+
+const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
+
+/**
+ * The counting events in season order.
+ * @param {readonly StandingsEvent[]} events
+ */
+export const seasonOrder = (events) =>
+  [...events].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.id - b.id));
+
+/**
+ * The events whose points make the total: the best `max` (all when `max` is 0). Equal points
+ * keep the earlier event.
+ * @param {readonly { eventId: number, pointsE3: number }[]} attended In season order.
+ * @param {number} max
+ * @returns {Set<number>} Event ids that count.
+ */
+export function countedEvents(attended, max) {
+  if (max <= 0 || attended.length <= max) return new Set(attended.map((a) => a.eventId));
+  const best = attended
+    .map((a, order) => ({ ...a, order }))
+    .sort((a, b) => b.pointsE3 - a.pointsE3 || a.order - b.order)
+    .slice(0, max);
+  return new Set(best.map((a) => a.eventId));
+}
+
+/**
+ * @typedef {{ memberId: number, name: string, classKey: string,
+ *   attended: { eventId: number, pointsE3: number }[] }} Tally
+ */
+
+/**
+ * One board's entries before ranking.
+ * @param {readonly PointsRow[]} rows Only rows of the events to include.
+ * @param {readonly number[]} eventIds In season order.
+ * @param {'class' | 'pax'} board
+ * @returns {Tally[]}
+ */
+function tally(rows, eventIds, board) {
+  const order = new Map(eventIds.map((id, i) => [id, i]));
+  /** @type {Map<string, Tally>} */
+  const byKey = new Map();
+  const sorted = rows
+    .filter((r) => r.memberId !== null && !r.isFun && order.has(r.eventId))
+    .sort(
+      (a, b) =>
+        /** @type {number} */ (order.get(a.eventId)) - /** @type {number} */ (order.get(b.eventId)),
+    );
+  for (const r of sorted) {
+    const memberId = /** @type {number} */ (r.memberId);
+    const classKey = board === 'class' ? classGroupOf(r) : '';
+    const key = `${memberId}\u0000${classKey}`;
+    let t = byKey.get(key);
+    if (!t) {
+      t = { memberId, name: r.name, classKey, attended: [] };
+      byKey.set(key, t);
+    }
+    t.name = r.name;
+    const pointsE3 = board === 'class' ? r.classPointsE3 : r.paxPointsE3;
+    const same = t.attended.find((a) => a.eventId === r.eventId);
+    // A member entered twice in one event (two cars): keep their better result.
+    if (same) same.pointsE3 = Math.max(same.pointsE3, pointsE3);
+    else t.attended.push({ eventId: r.eventId, pointsE3 });
+  }
+  return [...byKey.values()];
+}
+
+/**
+ * Ranks one group of entries (a class, or the PAX board): qualified first, then by total with
+ * drops; equal totals share a dense place. Returns the entries in rank order.
+ * @param {(Omit<StandingsEntry, 'rank' | 'priorRank' | 'rankChange'>)[]} group
+ * @param {'class' | 'pax'} board
+ * @returns {(Omit<StandingsEntry, 'priorRank' | 'rankChange'>)[]}
+ */
+function rankGroup(group, board) {
+  const sorted = [...group].sort(
+    (a, b) =>
+      Number(b.qualified) - Number(a.qualified) ||
+      b.totalWithDropsE3 - a.totalWithDropsE3 ||
+      (board === 'class' ? a.eventCount - b.eventCount : 0) ||
+      collator.compare(a.name, b.name) ||
+      a.memberId - b.memberId,
+  );
+  let rank = 0;
+  /** @type {{ qualified: boolean, total: number } | null} */
+  let last = null;
+  return sorted.map((e) => {
+    if (!last || last.qualified !== e.qualified || last.total !== e.totalWithDropsE3) rank++;
+    last = { qualified: e.qualified, total: e.totalWithDropsE3 };
+    return { ...e, rank };
+  });
+}
+
+/**
+ * One board after the given events.
+ * @param {readonly PointsRow[]} rows
+ * @param {readonly number[]} eventIds
+ * @param {'class' | 'pax'} board
+ * @param {StandingsSeason} season
+ */
+function boardAfter(rows, eventIds, board, season) {
+  const max = board === 'class' ? season.classMaxEvents : season.paxMaxEvents;
+  const entries = tally(rows, eventIds, board).map((t) => {
+    const counted = countedEvents(t.attended, max);
+    /** @type {Record<number, number>} */
+    const perEventE3 = {};
+    let totalE3 = 0;
+    let totalWithDropsE3 = 0;
+    for (const a of t.attended) {
+      perEventE3[a.eventId] = a.pointsE3;
+      totalE3 += a.pointsE3;
+      if (counted.has(a.eventId)) totalWithDropsE3 += a.pointsE3;
+    }
+    return {
+      memberId: t.memberId,
+      name: t.name,
+      classKey: t.classKey,
+      perEventE3,
+      droppedEventIds: t.attended.filter((a) => !counted.has(a.eventId)).map((a) => a.eventId),
+      totalE3,
+      totalWithDropsE3,
+      eventCount: t.attended.length,
+      qualified: season.eventsToQualify <= 0 || t.attended.length >= season.eventsToQualify,
+    };
+  });
+  /** @type {Map<string, typeof entries>} */
+  const groups = new Map();
+  for (const e of entries) {
+    const g = groups.get(e.classKey);
+    if (g) g.push(e);
+    else groups.set(e.classKey, [e]);
+  }
+  return [...groups.entries()]
+    .sort(([a], [b]) => collator.compare(a, b))
+    .flatMap(([, g]) => rankGroup(g, board));
+}
+
+/**
+ * Season standings after every counting event, with each entry's rank after the event before.
+ * @param {{ events: readonly StandingsEvent[], rows: readonly PointsRow[], season: StandingsSeason }} input
+ * @returns {Standings}
+ */
+export function computeStandings({ events, rows, season }) {
+  const eventIds = seasonOrder(events).map((e) => e.id);
+  const before = eventIds.slice(0, -1);
+  /** @param {'class' | 'pax'} board */
+  const withPrior = (board) => {
+    const now = boardAfter(rows, eventIds, board, season);
+    const prior = new Map(
+      boardAfter(rows, before, board, season).map((e) => [
+        `${e.memberId}\u0000${e.classKey}`,
+        e.rank,
+      ]),
+    );
+    return now.map((e) => {
+      const priorRank = prior.get(`${e.memberId}\u0000${e.classKey}`) ?? null;
+      return { ...e, priorRank, rankChange: priorRank === null ? null : priorRank - e.rank };
+    });
+  };
+  return { eventIds, class: withPrior('class'), pax: withPrior('pax') };
+}
