@@ -29,6 +29,8 @@ import { formatMs } from './timeKeeper.js';
  * @property {number} gapMs The run's gap to that leader's best, on the time the class ranks on
  *   (0 when there is no leader or the run had no time).
  * @property {boolean} usesPax Whether the class group ranks on PAX time.
+ * @property {string | null} group The class group the driver's class place is in: the PAX class
+ *   when their class has one (an SS driver in PRO is ranked within PRO), else the class.
  */
 
 /**
@@ -58,7 +60,7 @@ export function feedItems(runs, results, limit = 30) {
     const leaderTime = leader ? (usesPax ? leader.bestPaxMs : leader.bestMs) : 0;
     const gapMs =
       leader && !run.penalty && runTime > 0 && leaderTime > 0 ? runTime - leaderTime : 0;
-    items.push({ run, driver, leader, gapMs, usesPax });
+    items.push({ run, driver, leader, gapMs, usesPax, group });
     if (items.length >= limit) break;
   }
   return items;

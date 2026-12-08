@@ -78,19 +78,21 @@ test('the feed pairs each finish with its driver and the class leader now', () =
   ];
   const feed = feedItems(runs, results);
   assert.deepEqual(
-    feed.map((f) => [f.run.id, f.driver?.id, f.leader?.id ?? null, f.gapMs, f.usesPax]),
+    feed.map((f) => [f.run.id, f.driver?.id, f.leader?.id ?? null, f.gapMs, f.usesPax, f.group]),
     [
-      [13, 3, 4, 1500, true],
-      [12, 2, 1, 1000, false],
-      [11, 1, null, 0, false],
-      [10.5, 2, null, 0, false],
-      [9, 2, 1, 0, false],
+      // A CS driver in PRO is placed within PRO, so the announcer says "P2 in PRO".
+      [13, 3, 4, 1500, true, 'PRO'],
+      [12, 2, 1, 1000, false, 'SS'],
+      [11, 1, null, 0, false, 'SS'],
+      [10.5, 2, null, 0, false, 'SS'],
+      [9, 2, 1, 0, false, 'SS'],
     ],
   );
   assert.equal(leaderGapText(feed[1]), '+1.000 back of #1');
   assert.equal(leaderGapText(feed[2]), '');
   assert.equal(feedItems(runs, results, 2).length, 2);
   assert.equal(feedItems([run(1, 99)], results)[0].driver, null);
+  assert.equal(feedItems([run(1, 99)], results)[0].group, null);
 });
 
 test('moves read as arrows (a negative change is up), time off as a cut', () => {
