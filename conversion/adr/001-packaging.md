@@ -34,7 +34,7 @@ For comparison, the same server under plain `node server/src/index.js` on linux-
 ## Decision
 1. Release artifacts are Node SEAs built with `node --build-sea`, `useVfs` and a `vfsArchive` holding the normal repository layout. **No esbuild bundling step**; `npm start` and the executable run the same files.
 2. Each platform is built natively on its own GitHub runner (as the spike workflow does), from the exact Node version in `.node-version`.
-3. Linux executables are stripped (`strip`) before packaging; this saved 27 MB with no change in behaviour.
+3. Linux executables are stripped (`strip`) before packaging; this saved 27 MB with no change in behaviour. *P8.1:* strip the Node binary **before** `--build-sea`: stripping the finished executable removes the section holding the app, and it then crashes at start.
 4. macOS executables need at least an ad-hoc signature (`codesign --sign -`); Developer ID signing and notarization stay a Phase 8 decision.
 5. The source archive plus `npm start` remains a supported way to run, and is the fallback if a platform's SEA misbehaves.
 

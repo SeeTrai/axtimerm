@@ -49,6 +49,17 @@ A zip containing `manifest.json` (app version, schema version, created at, club 
 Implement `scripts/build-sea.js` per ADR 001/002. Assets served from SEA (`sea.getAsset`) when packaged, from disk in dev, behind one `assets.js` interface. Version and commit embedded at build time.
 **Tests:** smoke test in CI on each platform: start the built executable, hit `/api/v1/health`, load the home page, stop.
 
+*As built:*
+- `scripts/build-sea.js [--target <os>-<cpu>] [--node <binary>] [--out dir]` writes `dist/release/axtime-<version>-<target>[.exe]` and a `.sha256` beside it. The target defaults to the machine running it. The entry is `scripts/sea-entry.js`, which calls the same `main()` as `npm start`.
+- **No `assets.js`:** ADR 001's virtual file system serves `web/dist` and the migrations through plain `node:fs`, so `npm start` and the executable share every code path.
+- **Version and commit:** the version comes from the staged `package.json`, and the commit and target from a staged `build-info.json`. They are shown in `/api/v1/health` (`build`, `null` from source) and in the startup log line.
+- **Linux:** a copy of Node is stripped **before** the app goes in (117 MB instead of 149 MB). Stripping the finished executable drops the app's section, and it crashes (found while building this chunk).
+- **macOS:** the executable is signed ad hoc, or with `AXTIME_CODESIGN_IDENTITY` when a Developer ID exists (open question 1).
+- **Dependencies:** `npm ci` from a lockfile cut out of the repository's `package-lock.json` (`scripts/lib/stage-lock.js`, with the root's `overrides`), so the executable holds exactly the tree CI tested and license-checked, and the same commit always builds the same files. They install with `--ignore-scripts`, so nothing compiles for the build machine instead of the target. serialport ships prebuilt bindings (ADR 002).
+- **Smoke test:** `scripts/smoke-sea.js` starts the executable on a fresh data folder. It checks health (version, commit, migrated db), `index.html` and a hashed script, runs the setup wizard and lists serial ports through the API (serialport loaded from inside the executable, ADR 002), checks it is still running, then stops it with SIGTERM and expects exit 0 (any exit within 10 s on Windows, which has no SIGTERM). It prints cold start and idle RSS. On linux-x64 (Xeon, December 2026) it measured 608 ms cold start and 119 MB idle RSS, still inside ADR 001's budget but at its edge.
+- **Workflow:** `.github/workflows/sea.yml` ("Executables") builds and smoke tests linux-x64, linux-arm64, win-x64 and darwin-arm64 natively. It runs on pushes to main, on PRs touching packaging files, and by hand, and keeps the executables as artifacts for 14 days. macOS x64 joins in the release workflow (P8.6).
+- The P0.7 spike (`scripts/spike/`, `spike-sea.yml`) stays until P8.2's `axtime doctor` covers its `ports`, `open` and `bench` commands, because the real-hardware checks in ADR 001 and 002 use them.
+
 ### P8.2 — CLI, data dir and doctor
 `server/src/cli.js` with the subcommands above (except service install). Data dir resolution per OS. `doctor` output designed for support ("paste this when asking for help").
 

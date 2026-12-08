@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Single-executable build (phase-08 P8.1, ADR 001): build natively on each platform, smoke test
+# the executable, and keep it as an artifact for trying on real hardware (Pi, timing laptops).
+# The release workflow (P8.6) reuses the same two scripts.
+name: Executables
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - scripts/build-sea.js
+      - scripts/smoke-sea.js
+      - scripts/lib/stage-lock.js
+      - scripts/sea-entry.js
+      - server/package.json
+      - package-lock.json
+      - server/src/index.js
+      - server/src/version.js
+      - .node-version
+      - .github/workflows/sea.yml
+
+permissions:
+  contents: read
+
+jobs:
+  sea:
+    name: sea (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, target: linux-x64 }
+          - { os: ubuntu-24.04-arm, target: linux-arm64 }
+          - { os: windows-latest, target: win-x64 }
+          - { os: macos-latest, target: darwin-arm64 }
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Build the executable
+        run: node scripts/build-sea.js --target ${{ matrix.target }}
+      - name: Smoke test
+        shell: bash
+        run: node scripts/smoke-sea.js dist/release/axtime-*-${{ matrix.target }}${{ runner.os == 'Windows' && '.exe' || '' }}
+      - uses: actions/upload-artifact@v5
+        with:
+          name: axtime-${{ matrix.target }}
+          path: dist/release/axtime-*
+          retention-days: 14

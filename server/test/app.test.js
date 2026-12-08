@@ -33,6 +33,8 @@ test('GET /api/v1/health reports status, version, uptime and db info', async (t)
     status: 'ok',
     version: '9.9.9-test',
     node: process.version,
+    // A source checkout has no build-info.json; the single executable does (smoke-sea.js).
+    build: null,
     uptimeSec: 61,
     db: { path: '/data/axtime.db', schemaVersion: 1 },
   });
