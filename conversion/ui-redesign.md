@@ -23,4 +23,5 @@ Chris asked for a redesign of the web app on 2026-12-08: the look was plain, and
 | 4 | Club home (race-day launchpad) | Done |
 | 5 | Car Queuer | Done |
 | 6 | Tech, driver check-in, worker check-in: desk header with progress, filter chips, wide card grid | Done |
-| 7–14 | Registration, results, event home and setup, other timing screens, club admin, sign-in and help, displays | To design |
+| 7 | Registration: register panel beside the list on a laptop, fits the window, filter chips | Done |
+| 8–14 | Results, event home and setup, other timing screens, club admin, sign-in and help, displays | To design |

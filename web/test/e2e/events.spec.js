@@ -118,7 +118,9 @@ test('create an event, run its day settings, set it up and delete it', async ({
 
   // The club home lists it.
   await page.goto(`/c/${CLUB.shortName}`);
-  await expect(page.getByRole('link', { name: new RegExp(name) })).toBeVisible();
+  await expect(
+    page.getByTestId('upcoming-events').getByRole('link', { name: new RegExp(name) }),
+  ).toBeVisible();
 
   // Delete: the name must be typed.
   await page.goto(`${home}/setup`);
