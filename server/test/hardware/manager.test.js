@@ -57,14 +57,18 @@ function fakeTimers() {
 function fakeTiming() {
   /** @type {any[]} */
   const calls = [];
+  /** Operation names the fake refuses, like the real service does in some states. */
+  const refuse = new Set();
   return {
     calls,
+    refuse,
     start: (/** @type {number} */ id, /** @type {any} */ args) => {
       calls.push(['start', id, args.stamp, args.source]);
       return { ok: true };
     },
     apply: (/** @type {number} */ id, /** @type {string} */ name, /** @type {any} */ args) => {
       calls.push([name, id, args]);
+      if (refuse.has(name)) return { ok: false, code: 'conflict', message: 'Refused.' };
       return { ok: true, matchedRunId: name === 'finishNext' ? 1 : undefined };
     },
     timerEvent: (/** @type {number} */ id, /** @type {string} */ kind) => {
@@ -77,10 +81,16 @@ function fakeTiming() {
 /** A manager with fakes all round; `ports` are handed out by openPort in order. */
 function setup({
   settings = {},
+  /** @type {{ id: number, numberOfSplits: number } | null} */
   live = { id: 7, numberOfSplits: 1 },
   ports = [fakePort()],
   failures = 0,
 } = {}) {
+  /** Tests change these to turn hardware off or switch the live event mid-test. */
+  const world = {
+    settings: { enabled: true, port: '/dev/ttyUSB0', interface: 'jacircuits-chrono', ...settings },
+    live,
+  };
   const timers = fakeTimers();
   const timing = fakeTiming();
   /** @type {any[]} */
@@ -90,15 +100,8 @@ function setup({
   let failLeft = failures;
   const manager = createHardwareManager({
     timing: /** @type {any} */ (timing),
-    getLiveEvent: () => live,
-    settings: {
-      get: () => ({
-        enabled: true,
-        port: '/dev/ttyUSB0',
-        interface: 'jacircuits-chrono',
-        ...settings,
-      }),
-    },
+    getLiveEvent: () => world.live,
+    settings: { get: () => ({ ...world.settings }) },
     openPort: async (path) => {
       opened.push(path);
       if (failLeft > 0) {
@@ -114,7 +117,7 @@ function setup({
     clock: () => 1000,
     onStatus: (s) => statuses.push(s),
   });
-  return { manager, timers, timing, statuses, opened };
+  return { manager, timers, timing, statuses, opened, world };
 }
 
 test('bytes from the timer become timing calls for the live event', async () => {
@@ -388,4 +391,95 @@ test('three cars on course, one a DNF: the replay times all three and the DNF ne
   assert.equal(byRun()[1].penalty, 'dnf');
   assert.ok(!second.bestMs, JSON.stringify(second));
   assert.equal(first.bestMs, 46000);
+});
+
+test('a stop right after a start wins: no port stays open', async () => {
+  const port = fakePort();
+  const { manager, opened } = setup({ ports: [port] });
+  const starting = manager.start();
+  await manager.stop();
+  await starting;
+  assert.equal(manager.status().state, 'stopped');
+  assert.ok(opened.length === 0 || port.closed, 'the port was never opened, or was closed');
+});
+
+test('turning hardware off and starting again closes the open port', async () => {
+  const port = fakePort();
+  const { manager, timing, world } = setup({ ports: [port] });
+  await manager.start();
+  world.settings.enabled = false;
+  await manager.start();
+  assert.equal(port.closed, true);
+  assert.equal(manager.status().state, 'disabled');
+  port.emit('data', ja('A100000'));
+  assert.deepEqual(timing.calls, []);
+});
+
+test('a stop right after a replay starts wins: nothing is played into the event', async () => {
+  const capture = parseCapture(
+    readFileSync(
+      new URL('../fixtures/hardware/jacircuits-chrono/derived-ten-runs.axtcap', import.meta.url),
+      'utf8',
+    ),
+  );
+  const { manager, timing } = setup();
+  const playing = manager.replay(capture, { name: 'ten runs', speed: 'instant' });
+  await manager.stop();
+  await playing;
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(manager.status().replay, null);
+  assert.equal(manager.status().state, 'stopped');
+  assert.deepEqual(timing.calls, []);
+});
+
+test("a start from another live event never pairs with this event's finish", async () => {
+  const port = fakePort();
+  const { manager, timing, world } = setup({ ports: [port] });
+  await manager.start();
+  port.emit('data', ja('A100000'));
+  world.live = { id: 8, numberOfSplits: 0 };
+  port.emit('data', ja('B145000'));
+  assert.equal(manager.status().onCourse, 0);
+  assert.deepEqual(
+    timing.calls.map((c) => [c[0], c[1]]),
+    [['start', 7]],
+  );
+  assert.match(
+    manager
+      .status()
+      .log.map((l) => l.text)
+      .join('\n'),
+    /live event changed/,
+  );
+});
+
+test('a start with no live event is not kept on course for the next event', async () => {
+  const port = fakePort();
+  const { manager, timing, world } = setup({ ports: [port], live: null });
+  await manager.start();
+  port.emit('data', ja('A100000'));
+  world.live = { id: 7, numberOfSplits: 0 };
+  port.emit('data', ja('B145000'));
+  assert.deepEqual(timing.calls, []);
+});
+
+test('the port closing with a car on course clears it in the timing service too', async () => {
+  const first = fakePort();
+  const { manager, timing } = setup({ ports: [first, fakePort()] });
+  await manager.start();
+  first.emit('data', ja('A100000'));
+  first.emit('close');
+  assert.deepEqual(timing.calls.at(-1), ['clear', 7]);
+  assert.equal(manager.status().onCourse, 0);
+});
+
+test('a reset finish the timing service refuses leaves the timer as it was', async () => {
+  const port = fakePort();
+  const { manager, timing } = setup({ ports: [port], live: { id: 7, numberOfSplits: 0 } });
+  await manager.start();
+  port.emit('data', Buffer.concat([ja('A100000'), ja('B145000')]));
+  timing.refuse.add('resetFinish');
+  manager.resetFinish();
+  assert.equal(manager.status().onCourse, 0);
+  assert.match(manager.status().log.at(-1).text, /Refused/);
 });

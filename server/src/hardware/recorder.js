@@ -4,7 +4,7 @@
 // in the data folder, so a problem at an event can be replayed later. Files rotate at a size
 // limit and only the newest few are kept (rm's raw log grew forever, rm-findings §2).
 
-import { appendFileSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 export const RECORDING_PREFIX = 'hw-';
@@ -46,8 +46,18 @@ export function createRecorder({
 
   function open() {
     startedAt = clock();
-    let name = recordingName(startedAt, device);
-    for (let n = 2; existsIn(name); n++) name = name.replace(/(-\d+)?\.axtcap$/, `-${n}.axtcap`);
+    // Later recordings in the same second get -2, -3, ... after the highest one there, never a
+    // freed lower number, so the names keep their order after older files are pruned.
+    const base = recordingName(startedAt, device);
+    const stem = base.slice(0, -'.axtcap'.length);
+    const taken = readdirSync(dir)
+      .filter(
+        (n) =>
+          n === base ||
+          (n.startsWith(`${stem}-`) && /^\d+\.axtcap$/.test(n.slice(stem.length + 1))),
+      )
+      .map((n) => (n === base ? 1 : Number(n.slice(stem.length + 1, -'.axtcap'.length))));
+    const name = taken.length === 0 ? base : `${stem}-${Math.max(...taken) + 1}.axtcap`;
     file = path.join(dir, name);
     const header = {
       device,
@@ -62,27 +72,35 @@ export function createRecorder({
     prune();
   }
 
-  /** @param {string} name */
-  function existsIn(name) {
-    try {
-      statSync(path.join(dir, name));
-      return true;
-    } catch {
-      return false;
-    }
-  }
-
-  /** Recordings in the folder, oldest first (names sort by time). */
+  /**
+   * Recordings in the folder, oldest first: by the time in the name, then by the `-2`, `-3`
+   * suffix two recordings in the same second get (a plain name sort puts `-2` first).
+   */
   function recordings() {
+    /** @param {string} name */
+    const order = (name) => {
+      const n = /-(\d+)\.axtcap$/.exec(name.slice(RECORDING_PREFIX.length + 15));
+      return [
+        name.slice(RECORDING_PREFIX.length, RECORDING_PREFIX.length + 15),
+        n ? Number(n[1]) : 1,
+      ];
+    };
     return readdirSync(dir)
       .filter((name) => name.startsWith(RECORDING_PREFIX) && name.endsWith('.axtcap'))
-      .sort();
+      .map((name) => ({ name, key: order(name) }))
+      .sort((a, b) =>
+        a.key[0] === b.key[0]
+          ? /** @type {number} */ (a.key[1]) - /** @type {number} */ (b.key[1])
+          : String(a.key[0]).localeCompare(String(b.key[0])),
+      )
+      .map((r) => r.name);
   }
 
   function prune() {
     if (maxFiles <= 0) return;
-    const all = recordings();
-    for (const name of all.slice(0, Math.max(0, all.length - maxFiles))) {
+    // Never the file being written: deleting it would leave appends without a header.
+    const all = recordings().filter((name) => path.join(dir, name) !== file);
+    for (const name of all.slice(0, Math.max(0, all.length - (maxFiles - 1)))) {
       rmSync(path.join(dir, name), { force: true });
     }
   }

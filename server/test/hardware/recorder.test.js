@@ -49,6 +49,28 @@ test('recordings rotate at the size limit and only the newest are kept', (t) => 
   }
 });
 
+test('rotating within one second keeps the newest files and the one being written', (t) => {
+  const dir = tempDir(t);
+  const recorder = createRecorder({
+    dir,
+    device: 'jacircuits-chrono',
+    maxBytes: 200,
+    maxFiles: 2,
+    clock: () => Date.UTC(2026, 4, 1, 9, 0, 0),
+  });
+  for (let i = 0; i < 40; i++) recorder.write(Buffer.from('A123456\r\n'));
+  const files = readdirSync(dir);
+  assert.equal(files.length, 2);
+  assert.ok(files.includes(path.basename(recorder.file)), 'the file being written is kept');
+  for (const file of files) {
+    assert.ok(parseCapture(readFileSync(path.join(dir, file), 'utf8')).chunks.length > 0);
+  }
+  const suffixes = files
+    .map((f) => Number(/-(\d+)\.axtcap$/.exec(f)?.[1] ?? 1))
+    .sort((a, b) => a - b);
+  assert.equal(suffixes[1] - suffixes[0], 1, 'the two newest');
+});
+
 test('two recordings in the same second get different names', (t) => {
   const dir = tempDir(t);
   const clock = () => Date.UTC(2026, 4, 1);
