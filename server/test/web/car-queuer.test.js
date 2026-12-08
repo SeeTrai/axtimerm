@@ -10,6 +10,7 @@ import {
   matchesFor,
   moveInQueue,
   moveInsertion,
+  moveToIndex,
   textAfterAdd,
 } from '../../../web/src/carQueuer.js';
 
@@ -188,4 +189,14 @@ test('keyAction maps hardware keys', () => {
   assert.equal(keyAction({ key: 'r', ctrlKey: true }), null, 'shortcuts pass through');
   assert.equal(keyAction({ key: 'Tab' }), null);
   assert.equal(keyAction({ key: 'F5' }), null);
+});
+
+test('moveToIndex drops a dragged car at its new place, or says nothing moved', () => {
+  const queue = [{ id: 10 }, { id: 11 }, { id: 12 }, { id: 13 }];
+  assert.deepEqual(moveToIndex(queue, 10, 2), [11, 12, 10, 13]);
+  assert.deepEqual(moveToIndex(queue, 13, 0), [13, 10, 11, 12]);
+  assert.deepEqual(moveToIndex(queue, 11, 99), [10, 12, 13, 11]);
+  assert.deepEqual(moveToIndex(queue, 12, -5), [12, 10, 11, 13]);
+  assert.equal(moveToIndex(queue, 11, 1), null);
+  assert.equal(moveToIndex(queue, 99, 0), null);
 });

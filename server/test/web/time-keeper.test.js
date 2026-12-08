@@ -7,6 +7,7 @@ import {
   editKeyAction,
   formatMs,
   parseTime,
+  quickFix,
   removeRuns,
   upsertRuns,
 } from '../../../web/src/timeKeeper.js';
@@ -169,4 +170,16 @@ test('countedRunsOf keeps the count of a driver whose update did not carry it', 
     ],
   );
   assert.equal(init.get(1), 2, 'input untouched');
+});
+
+test('quickFix: a cone more or less, and DNF or rerun that a second press takes back off', () => {
+  const run = { cones: 1, penalty: /** @type {const} */ ('') };
+  assert.deepEqual(quickFix(run, 'coneUp'), { delta: 1 });
+  assert.deepEqual(quickFix(run, 'coneDown'), { delta: -1 });
+  assert.equal(quickFix({ cones: 0, penalty: '' }, 'coneDown'), null);
+  assert.equal(quickFix({ cones: 99, penalty: '' }, 'coneUp'), null);
+  assert.deepEqual(quickFix(run, 'dnf'), { penalty: 'dnf' });
+  assert.deepEqual(quickFix({ cones: 0, penalty: 'dnf' }, 'dnf'), { penalty: '' });
+  assert.deepEqual(quickFix({ cones: 0, penalty: 'dnf' }, 'rerun'), { penalty: 'rerun' });
+  assert.deepEqual(quickFix({ cones: 0, penalty: 'rerun' }, 'rerun'), { penalty: '' });
 });

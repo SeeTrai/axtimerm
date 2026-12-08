@@ -70,6 +70,18 @@ test('cone counter: station calls in advanced mode, +1 in basic mode, live', asy
   const cc = await counterContext.newPage();
   await cc.goto(`${base}/login#role=cone_counter&pin=${pin}`);
   await expect(cc.getByRole('heading', { name: 'Cone Counter', level: 1 })).toBeVisible();
+  // The event bar offers only the screens this PIN may open, and the console fills the window.
+  const bar = cc.getByRole('navigation', { name: 'Event screens' });
+  await expect(bar.getByRole('link')).toHaveText([event.name, 'Cone Counter', 'Results']);
+  await expect(bar.getByRole('link', { name: 'Cone Counter' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  const widths = await cc.evaluate(() => ({
+    main: document.querySelector('#main')?.getBoundingClientRect().width ?? 0,
+    window: document.documentElement.clientWidth,
+  }));
+  expect(widths.main).toBe(widths.window);
   await expect(cc).toHaveURL(`${base}/cones`);
 
   // The finished car comes first, then the queue.

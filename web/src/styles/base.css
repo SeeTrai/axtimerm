@@ -74,49 +74,34 @@ a {
   flex-direction: column;
 }
 
-.layout-body {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-}
-
-@media (min-width: 64rem) {
-  .layout-body {
-    flex-direction: row;
-  }
-}
-
 .layout-main {
   flex: 1;
   min-width: 0;
   width: 100%;
-  margin-inline: auto;
   padding: var(--space-4);
 }
 
-.layout-admin .layout-main {
-  max-width: 72rem;
-}
-
-.layout-operator .layout-main {
-  max-width: 40rem;
-  /* Room for the bottom tab bar on phones. */
-  padding-bottom: calc(var(--bottom-nav-height) + var(--space-4) + env(safe-area-inset-bottom));
-}
-
-@media (min-width: 64rem) {
-  .layout-operator .layout-main {
-    padding-bottom: var(--space-4);
-  }
-}
+/* No page is capped at a tablet's width any more (UI redesign, step 1): race-day consoles and
+   admin tables use the whole window, and each screen sets its own columns. Long text and forms
+   keep a readable measure with .readable (utilities.css). */
 
 .layout-main:focus {
   outline: none;
 }
 
-/* Laptop consoles (the Time Keeper, P4B.5) use the whole width for their columns. */
-.layout-operator .layout-main:has(.wide-console) {
-  max-width: 96rem;
+/* Race-day consoles that must fit the window without scrolling (Time Keeper, Cone Counter): from
+   the compact size up, the page is exactly the window and only lists inside the console scroll.
+   Phones keep a normal scrolling page. */
+@media (min-width: 40rem) {
+  .layout:has(.console-fill) {
+    height: 100dvh;
+  }
+  .layout-main:has(.console-fill) {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding: var(--space-3);
+  }
 }
 
 /* A label sheet (Printables, P3.8) lines up with the label stock only if nothing but the page

@@ -22,6 +22,7 @@ This page lists what RM does, screen by screen, organized around the people who 
 - **Season.** A year of events with its own class list, PAX indexes, points tables and championship rules.
 - **Event.** One autocross day. Each event has sessions (heats), run groups, worker stations, a cone penalty and optional run limits.
 - **Live event.** The event that the timing hardware and the manual timer feed right now.
+- **Race-day screens use the whole window.** An event bar under the header has a tab for each race-day screen your login may open (Time Keeper, Cone Counter, Car Queuer, Manual Timer, Check-in, Workers, Tech, Registration, Results), so one laptop moves between them in a click. Club admin pages show the club menu as tabs under the header. Dialogs open in the middle of the screen.
 - **Everything is live.** Every screen updates within a second when anyone changes something: a car added to the queue on one phone appears on the Time Keeper laptop, the announcer screen and every driver's results page at once. If a device loses Wi-Fi it shows a "reconnecting" notice and catches up when it's back.
 
 ## Event-day roles at a glance
@@ -82,6 +83,13 @@ The master screen, normally on the timing laptop. A **Help** popup explains the 
 
 **Timing hardware menu** (when TLink buttons are enabled)
 - **Reset Finish** and **Reset Start** on the timing hardware from the screen.
+
+**RM 3 console layout**
+- The whole console fits the window without scrolling: three columns on a laptop (queue, runs, last finish with the course fixes), a compact arrangement for half a laptop split with the Cone Counter or a tablet in either direction (last finish across the top, queue beside runs), and one column on a phone. Only the lists inside scroll.
+- **Last finish** card: the newest run large, with **+1 cone**, **−1 cone**, **DNF** and **Rerun** (press again to undo) and **Edit**, without opening a dialog. Every run in the list has its own cone − and + too.
+- Cars on course show a running clock. The next car to finish has the **Finish** button; finishing another car out of turn, moving a car up or down and taking it out of the queue are in the car's menu (⋯).
+- **Drag and drop**: drag a car by its grip to a new place in the queue, with a mouse, pen or finger.
+- **Keyboard shortcuts** on one side of the keyboard, so the hand off the mouse does all of it. **Left hand** (for a mouse on the right): F finish next car, C cone +1, X cone −1, D DNF, R rerun, E edit last run, A add car. **Right hand** (for a mouse on the left): J, M, N, K, U, I, L. **Shortcuts** changes the preset or any single key (it warns when two actions share a key), and the choice is kept on that computer. Shortcuts don't fire while typing in a box, and a strip along the bottom shows the keys in use.
 
 **Other**
 - Cone and penalty entries from the Cone Counter appear on the runs instantly.

@@ -13,6 +13,7 @@ The old app ([SeeTrai/rm](https://github.com/SeeTrai/rm), v2.3.7) is **reference
 | [rm-findings.md](rm-findings.md) | What we learned reading rm: behaviours to keep, bugs not to copy, features that were never finished |
 | [feature-inventory.md](feature-inventory.md) | Every rm route mapped to the phase that replaces it (or marked dropped) |
 | [feature-parity.md](feature-parity.md) | Every rm feature, screen by screen, mapped to the chunk that rebuilds it, with status and the gaps still to decide |
+| [ui-redesign.md](ui-redesign.md) | The UI redesign beside the phases: rules every redesigned screen follows, and its steps |
 | [adr/](adr/README.md) | Architecture decision records (packaging, serialport, …) |
 | [../AGENTS.md](../AGENTS.md) | Rules and context for AI coding agents (and a good summary for humans) |
 

@@ -93,6 +93,11 @@
   font-weight: 400;
 }
 
+/* A comfortable line length for prose and settings pages, now that pages use the whole window. */
+.readable {
+  max-width: 72ch;
+}
+
 .form {
   display: grid;
   gap: var(--space-4);

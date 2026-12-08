@@ -178,3 +178,26 @@ export function editBody(run, form) {
   if (Object.keys(body).length === 0) return { ok: false, message: 'Nothing changed' };
   return { ok: true, body };
 }
+
+/**
+ * The change for a one-key fix on a finished run (UI redesign, step 2): a cone more or less as a
+ * cone call delta (keeps each station's count), or a DNF or rerun edit that a second press takes
+ * back off. `null` when nothing would change (no cones to take off).
+ * @param {{ cones: number, penalty: Penalty }} run
+ * @param {'coneUp' | 'coneDown' | 'dnf' | 'rerun'} fix
+ * @returns {{ delta: 1 | -1 } | { penalty: Penalty } | null}
+ */
+export function quickFix(run, fix) {
+  switch (fix) {
+    case 'coneUp':
+      return run.cones >= 99 ? null : { delta: 1 };
+    case 'coneDown':
+      return run.cones <= 0 ? null : { delta: -1 };
+    case 'dnf':
+      return { penalty: run.penalty === 'dnf' ? '' : 'dnf' };
+    case 'rerun':
+      return { penalty: run.penalty === 'rerun' ? '' : 'rerun' };
+    default:
+      return null;
+  }
+}
