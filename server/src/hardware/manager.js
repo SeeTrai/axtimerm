@@ -491,6 +491,16 @@ export function createHardwareManager({
       await this.start();
     },
 
+    /**
+     * Drops the timer's cars on course without telling the timing service: after a restore the
+     * database they belonged to is gone. Call while stopped; `start()` builds a fresh timer.
+     */
+    forgetTimer() {
+      timer = null;
+      framer = emptyFramer();
+      pipelineEventId = null;
+    },
+
     /** Operator buttons. TLink has none on the device, so these matter most there. */
     resetStart: () => operator({ kind: 'resetStart' }),
     resetFinish: () => operator({ kind: 'resetFinish' }),

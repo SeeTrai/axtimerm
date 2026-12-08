@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import {
   copyFileSync,
   existsSync,
@@ -32,14 +33,20 @@ function setup(t, over = {}) {
   const db = testDb(t, { clock: () => now });
   const dataDir = path.dirname(db.path);
   let restored = 0;
+  /** @type {string[]} */
+  const hooks = [];
   const service = createBackupService({
     db,
     dataDir,
     version: '3.0.0-test',
     log: memoryLogger(),
     clock: () => now,
-    onRestored: () => {
-      restored++;
+    beforeSwap: () => {
+      hooks.push('pause');
+    },
+    afterSwap: (swapped) => {
+      hooks.push(swapped ? 'resume restored' : 'resume unchanged');
+      if (swapped) restored++;
       assert.ok(service.restoring, 'other requests wait while the data is swapped');
     },
     ...over,
@@ -54,6 +61,7 @@ function setup(t, over = {}) {
       now += ms;
     },
     restoredCount: () => restored,
+    hooks,
   };
 }
 
@@ -153,6 +161,7 @@ test('restore round trip: data and uploads come back, the old state is kept as a
   assert.ok(!existsSync(path.join(uploads, 'stray.png')));
   assert.equal(restoredCount(), 1);
   assert.ok(!service.restoring);
+  assert.ok(!readdirSync(dataDir).some((n) => n.startsWith('uploads.')), 'no staging left behind');
 
   // What was there before is one restore away.
   assert.equal(done.before, 'axtime-20260601-080100-before-restore.axtbak');
@@ -199,7 +208,7 @@ function handmade(manifest, files) {
 }
 
 test('restore refuses files that are not backups, damaged, from a newer version or unsafe', async (t) => {
-  const { dataDir, service, clubs } = setup(t);
+  const { dataDir, service, clubs, hooks } = setup(t);
   clubs.create({ name: 'Bay Solo', shortName: 'bay' });
   const good = unzipSync(fileIn(dataDir, service.create('manual').name));
   const manifest = JSON.parse(Buffer.from(good['manifest.json']).toString());
@@ -234,12 +243,114 @@ test('restore refuses files that are not backups, damaged, from a newer version 
     ),
     /unexpected file: uploads\/\.\.\/\.\.\/evil\.js/,
   );
-  // Nothing was changed by the refusals.
+  const files = { ...manifest.files };
+  // Every file in the zip must be listed and checked.
+  assert.match(
+    await problem(handmade(manifest, { 'axtime.db': db, 'uploads/extra.png': evil })),
+    /unexpected file: uploads\/extra\.png/,
+  );
+  // A manifest of the wrong shape is refused before anything is used.
+  assert.match(
+    await problem(
+      handmade({ ...manifest, files: { ...files, 'uploads/x.png': null } }, { 'axtime.db': db }),
+    ),
+    /manifest is not valid/,
+  );
+  const { clubs: _clubs, ...noClubs } = manifest;
+  assert.match(await problem(handmade(noClubs, { 'axtime.db': db })), /manifest is not valid/);
+  // A file and a folder of the same name can't both be unpacked.
+  const one = strToU8('1');
+  const digest = { bytes: 1, sha256: createHash('sha256').update(one).digest('hex') };
+  assert.match(
+    await problem(
+      handmade(
+        { ...manifest, files: { ...files, 'uploads/a': digest, 'uploads/a/b': digest } },
+        { 'axtime.db': db, 'uploads/a': one, 'uploads/a/b': one },
+      ),
+    ),
+    /unexpected file: uploads\/a$/,
+  );
+  // A small file that unpacks to something huge is refused from the zip's directory.
+  const bomb = zipSync({
+    'manifest.json': strToU8('{}'),
+    'axtime.db': new Uint8Array(64 * 2 ** 20),
+  });
+  assert.ok(bomb.length < 2 ** 20);
+  assert.match(await problem(bomb), /unpacks to far more than its size/);
+  // Nothing was changed by the refusals, and nothing was paused.
   assert.deepEqual(
     clubs.list().map((c) => c.shortName),
     ['bay'],
   );
   assert.equal(service.list().length, 1);
+  assert.deepEqual(hooks, []);
+});
+
+test('a restore waits for changes already under way, and new ones are turned away meanwhile', async (t) => {
+  const { dataDir, service, clubs, hooks } = setup(t);
+  clubs.create({ name: 'Bay Solo', shortName: 'bay' });
+  const saved = service.create('manual');
+  const release = service.holdRequest();
+  const restoring = service.restore(fileIn(dataDir, saved.name), { actor: null, source: 'x' });
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assert.ok(service.restoring);
+  assert.deepEqual(hooks, [], 'nothing swapped while a change is still running');
+  release();
+  release(); // twice is harmless
+  const done = await restoring;
+  assert.ok(done.ok);
+  assert.deepEqual(hooks, ['pause', 'resume restored']);
+});
+
+test('a failed upgrade after the swap puts the old database back and resumes unchanged', async (t) => {
+  const { db, dataDir, service, clubs, hooks } = setup(t);
+  clubs.create({ name: 'Bay Solo', shortName: 'bay' });
+  const saved = service.create('manual');
+  clubs.create({ name: 'Later Club', shortName: 'later' });
+  const uploads = path.join(dataDir, 'uploads');
+  mkdirSync(uploads, { recursive: true });
+  writeFileSync(path.join(uploads, 'keep.png'), 'keep');
+  // A migrations folder whose next migration fails.
+  const broken = tempDir(t);
+  for (const m of listMigrations()) copyFileSync(m.file, path.join(broken, path.basename(m.file)));
+  const next = (listMigrations().at(-1)?.version ?? 0) + 1;
+  writeFileSync(path.join(broken, `${String(next).padStart(3, '0')}_broken.sql`), 'NOT SQL;');
+  const failing = createBackupService({
+    db,
+    dataDir,
+    version: '3.0.0-test',
+    log: memoryLogger(),
+    migrationsDir: broken,
+    beforeSwap: () => {
+      hooks.push('pause');
+    },
+    afterSwap: (swapped) => {
+      hooks.push(swapped ? 'resume restored' : 'resume unchanged');
+    },
+  });
+  await assert.rejects(failing.restore(fileIn(dataDir, saved.name), { actor: null, source: 'x' }));
+  assert.deepEqual(hooks, ['pause', 'resume unchanged']);
+  assert.deepEqual(
+    clubs.list().map((c) => c.shortName),
+    ['bay', 'later'],
+  );
+  assert.equal(readFileSync(path.join(uploads, 'keep.png'), 'utf8'), 'keep');
+  assert.ok(!failing.restoring);
+});
+
+test('two backups made in the same second by two processes get their own names', (t) => {
+  const { db, dataDir, service } = setup(t);
+  const other = createBackupService({
+    db,
+    dataDir,
+    version: '3.0.0-test',
+    log: memoryLogger(),
+    clock: () => T0,
+  });
+  const a = service.create('manual');
+  const b = other.create('manual');
+  assert.notEqual(a.name, b.name);
+  assert.equal(service.list().length, 2);
 });
 
 test('automatic backups are kept 14 deep; ones people made are never removed', () => {
