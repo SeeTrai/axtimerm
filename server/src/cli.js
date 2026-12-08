@@ -7,7 +7,7 @@
 //   axtime [start]                         run the server (the default)
 //   axtime doctor                          check this machine; paste the output when asking for help
 //   axtime reset-password <user> [--club <short name>]
-//   axtime demo                            add a demo club with a finished event
+//   axtime demo [remove]                   add (or remove) the demo club
 //   axtime backup [--out <file>] | restore <file>   (P8.5)
 //   axtime install-service | uninstall-service   start with the computer (P8.3, ADR 004)
 //   axtime --version | --help
@@ -31,7 +31,9 @@ Commands:
   doctor                   Check this computer and print a report to paste when asking for help.
   reset-password <user>    Give a user a temporary password (add --club <short name> or
                            --owner when more than one account has that name).
-  demo                     Add a demo club with a finished event, to try things out.
+  demo                     Add the demo club: made-up members, a season of events and
+                           today's event, to try things out beside your own club.
+  demo remove              Remove the demo club again (no other club is touched).
   backup [--out <file>]    Make a backup now (kept in the data folder's backups folder).
   restore <file>           Restore a backup (.axtbak). Stop AXti.me first; what is there now
                            is kept as a backup.
@@ -143,9 +145,11 @@ export async function runCli(argv, io) {
       return done.ok ? 0 : 1;
     }
     case 'demo': {
-      if (rest.length > 0) return usage(io, 'demo takes no arguments');
-      const { addDemo } = await import('./cli/demo.js');
-      const done = addDemo(dataDir);
+      if (rest.length > 1 || (rest.length === 1 && rest[0] !== 'remove')) {
+        return usage(io, 'demo takes no arguments, or "remove"');
+      }
+      const { addDemo, removeDemo } = await import('./cli/demo.js');
+      const done = rest[0] === 'remove' ? await removeDemo(dataDir) : await addDemo(dataDir);
       (done.ok ? io.out : io.err)(done.message);
       return done.ok ? 0 : 1;
     }
