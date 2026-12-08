@@ -67,7 +67,7 @@ test('cone counter: station calls in advanced mode, +1 in basic mode, live', asy
     .textContent();
 
   const counterContext = await browser.newContext({ ...testInfo.project.use });
-  const cc = await counterContext.newPage();
+  let cc = await counterContext.newPage();
   await cc.goto(`${base}/login#role=cone_counter&pin=${pin}`);
   await expect(cc.getByRole('heading', { name: 'Cone Counter', level: 1 })).toBeVisible();
   // The event bar offers only the screens this PIN may open, and the console fills the window.
@@ -85,10 +85,13 @@ test('cone counter: station calls in advanced mode, +1 in basic mode, live', asy
   await expect(cc).toHaveURL(`${base}/cones`);
 
   // The finished car comes first, then the queue.
-  const boxes = cc.getByTestId('cone-boxes');
+  let boxes = cc.getByTestId('cone-boxes');
   await expect(boxes.locator('li').first()).toHaveAttribute('data-car', '11');
   await expect(boxes.locator('[data-car="11"]')).toContainText('45.000');
-  await expect(boxes.locator('[data-car="22"]')).toContainText('queued');
+  // The queued car is next to start (nothing on course).
+  await expect(boxes.locator('[data-car="22"]')).toHaveAttribute('data-state', 'next');
+  await expect(boxes.locator('[data-car="22"]')).toContainText('next');
+  await expect(cc.getByTestId('cc-on-course')).toContainText('0 on course');
 
   // Advanced: station 3 called two cones and a DNF on the finished car.
   await boxes.getByRole('button', { name: 'Enter cones for car 11 Avery' }).click();
@@ -108,11 +111,58 @@ test('cone counter: station calls in advanced mode, +1 in basic mode, live', asy
   await api.put(`/api/v1/runs/${runs.items[0].id}/cones`, { data: { station: 5, cones: 1 } });
   await expect(car11).toContainText('#5: 1');
 
+  // The counter's own station, picked once in the toolbar, starts every call and is kept.
+  await cc.getByRole('button', { name: 'My station: 4' }).click();
+  await cc.reload();
+  await expect(cc.getByRole('button', { name: 'My station: 4' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await boxes.getByRole('button', { name: 'Enter cones for car 22 Blake' }).click();
+  await expect(pick.getByRole('button', { name: 'Station 4' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await pick.getByRole('button', { name: 'Cancel' }).click();
+
+  // Switching to basic +1 on this screen, without changing the event.
+  await cc.getByRole('button', { name: 'Basic +1' }).click();
+  await expect(boxes.getByRole('button', { name: 'One cone more for #22' })).toBeVisible();
+  await cc.getByRole('button', { name: 'By station' }).click();
+
   // Basic mode: big +1 per car.
   await api.patch(`/api/v1/events/${event.id}`, { data: { coneCounterMode: 'basic' } });
-  await cc.reload();
+  // A fresh tab follows the event's mode (the switch above lasts for that tab only).
+  await cc.close();
+  cc = await counterContext.newPage();
+  await cc.goto(`${base}/cones`);
+  boxes = cc.getByTestId('cone-boxes');
   await boxes.getByRole('button', { name: 'One cone more for #22' }).click();
   await expect(boxes.locator('[data-car="22"]').getByLabel('1 cones')).toBeVisible();
+
+  // From half a laptop up the console fits the window, even with a long queue: the tile grid
+  // scrolls, not the page.
+  if (!phone) {
+    for (let n = 30; n < 60; n++) {
+      await api.post(`/api/v1/events/${event.id}/participants`, {
+        data: { firstName: 'Extra', lastName: last, carNumber: String(n), className: 'SS' },
+      });
+      await api.post(`/api/v1/events/${event.id}/queue`, { data: { carNumber: String(n) } });
+    }
+    await expect(boxes.locator('li')).toHaveCount(32);
+    for (const size of [
+      { width: 720, height: 900 },
+      { width: 1024, height: 768 },
+      { width: 820, height: 1180 },
+    ]) {
+      await cc.setViewportSize(size);
+      const overflow = await cc.evaluate(() => ({
+        down: document.documentElement.scrollHeight - document.documentElement.clientHeight,
+        across: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      }));
+      expect(overflow, `${size.width}×${size.height}`).toEqual({ down: 0, across: 0 });
+    }
+  }
 
   await counterContext.close();
   expect(outsideRequests).toEqual([]);
