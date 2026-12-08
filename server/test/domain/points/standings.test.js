@@ -2,8 +2,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  compareFinishes,
   computeStandings,
   countedEvents,
+  finishCounts,
   seasonOrder,
 } from '../../../src/domain/points/standings.js';
 
@@ -211,4 +213,64 @@ test('rows of events that do not count are ignored; no events means empty boards
     class: [],
     pax: [],
   });
+});
+
+test('finishCounts and compareFinishes: more wins first, then more 2nds', () => {
+  assert.deepEqual(finishCounts([2, 0, 1, 2, 4]), [1, 2, 0, 1]);
+  assert.deepEqual(finishCounts([]), []);
+  assert.ok(compareFinishes([1], [0, 5]) < 0);
+  assert.ok(compareFinishes([1, 1], [1, 0, 3]) < 0);
+  assert.ok(compareFinishes([0, 0, 1], [0, 0, 0, 2]) < 0);
+  assert.equal(compareFinishes([1, 0], [1]), 0);
+});
+
+test("tie rule 'finishes': countback over counted events breaks ties; still tied share", () => {
+  const events = [ev(1, '2026-01-01'), ev(2, '2026-02-01'), ev(3, '2026-03-01')];
+  // Members 1, 2, 3 and 4 all end on 18 points.
+  const rows = [
+    row(1, 1, 10, { classPlace: 1, paxPlace: 2 }),
+    row(2, 1, 8, { classPlace: 3, paxPlace: 3 }),
+    row(1, 2, 9, { classPlace: 2, paxPlace: 1 }),
+    row(2, 2, 9, { classPlace: 2, paxPlace: 1 }),
+    row(2, 3, 10, { classPlace: 1, paxPlace: 2 }),
+    row(3, 3, 8, { classPlace: 3, paxPlace: 3 }),
+    // Member 4's win is dropped (best 2 count: 9 + 9), so it doesn't count back.
+    row(1, 4, 9, { classPlace: 2, paxPlace: 4 }),
+    row(2, 4, 9, { classPlace: 2, paxPlace: 4 }),
+    row(3, 4, 9, { classPlace: 1, paxPlace: 4 }),
+  ];
+  const season = {
+    ...NO_LIMITS,
+    classMaxEvents: 2,
+    paxMaxEvents: 2,
+    tieRule: /** @type {const} */ ('finishes'),
+  };
+  const s = computeStandings({ events, season, rows });
+  // Class: 1 and 3 each have a win and a 3rd (tied, by name); 2 and 4 count two 2nds each.
+  assert.deepEqual(brief(s.class), [
+    ['SS', 1, 18, 1],
+    ['SS', 3, 18, 1],
+    ['SS', 2, 18, 2],
+    ['SS', 4, 18, 2],
+  ]);
+  // PAX: 2 has two wins; 1 and 3 a 2nd and a 3rd; 4 two 4ths.
+  assert.deepEqual(
+    s.pax.map((e) => [e.memberId, e.rank]),
+    [
+      [2, 1],
+      [1, 2],
+      [3, 2],
+      [4, 3],
+    ],
+  );
+  // The default rule ('rm') shares 1st among all four on both boards.
+  const rm = computeStandings({
+    events,
+    season: { ...season, tieRule: /** @type {const} */ ('rm') },
+    rows,
+  });
+  assert.deepEqual(
+    rm.pax.map((e) => e.rank),
+    [1, 1, 1, 1],
+  );
 });

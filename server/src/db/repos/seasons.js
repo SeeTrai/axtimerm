@@ -5,6 +5,7 @@ import { seasonClassesRepo } from './seasonClasses.js';
 /**
  * @typedef {'table' | 'besttimediffpct'} ClassPointsMethod
  * @typedef {'best' | 'sum_best_per_session' | 'sum_all'} TimeCalcMethod
+ * @typedef {'rm' | 'finishes'} StandingsTieRule
  */
 
 /**
@@ -21,6 +22,7 @@ import { seasonClassesRepo } from './seasonClasses.js';
  * @property {TimeCalcMethod} timeCalcMethod
  * @property {number} minClassPoints
  * @property {number} minPaxPoints
+ * @property {StandingsTieRule} standingsTieRule How season standings break tied totals.
  */
 
 /**
@@ -29,7 +31,7 @@ import { seasonClassesRepo } from './seasonClasses.js';
 
 const COLUMNS = `id, club_id, year, cone_penalty_ms, total_events, class_max_events,
   pax_max_events, events_to_qualify, class_points_method, time_calc_method, min_class_points,
-  min_pax_points`;
+  min_pax_points, standings_tie_rule`;
 
 /** Settings columns, camelCase → snake_case, in the order used for inserts and copies. */
 const SETTINGS = /** @type {const} */ ([
@@ -42,6 +44,7 @@ const SETTINGS = /** @type {const} */ ([
   ['timeCalcMethod', 'time_calc_method'],
   ['minClassPoints', 'min_class_points'],
   ['minPaxPoints', 'min_pax_points'],
+  ['standingsTieRule', 'standings_tie_rule'],
 ]);
 
 /** @param {import('../sqlite.js').Db} db */
@@ -157,5 +160,6 @@ function toSeason(row) {
     timeCalcMethod: row.time_calc_method,
     minClassPoints: Number(row.min_class_points),
     minPaxPoints: Number(row.min_pax_points),
+    standingsTieRule: row.standings_tie_rule,
   };
 }

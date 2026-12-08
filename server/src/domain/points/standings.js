@@ -12,8 +12,13 @@
 //   nothing at all when the maximum was 0, so every total was 0; 0 means "every event" here
 //   (rm-findings.md §2).
 // - Ranking: by total with drops, highest first; equal totals share a place and the next place
-//   follows on (dense: 1, 1, 2). In class standings a tie lists the driver with fewer events
-//   first. rm left other ties in whatever order its sort produced; here they go by name.
+//   follows on (dense: 1, 1, 2). The season picks how ties are handled (Chris, 2026-12-07):
+//   - 'rm' (rm's rule, the default): tied drivers share the place; in class standings the one
+//     with fewer events is listed first. rm left other ties in whatever order its sort produced;
+//     here they go by name.
+//   - 'finishes': ties are broken by countback over the events that make the total: most event
+//     wins, then most 2nd places, and so on (places as in the event's class or PAX results).
+//     Drivers still tied share the place.
 // - Events to qualify: rm passed it along and never used it. Drivers below it are listed,
 //   marked, and ranked after every qualified driver.
 // - Prior rank: the place after the previous counting event (null for a driver new this event).
@@ -38,6 +43,8 @@ import { classGroupOf } from '../scoring/rankings.js';
  * @property {boolean} isFun
  * @property {number} classPointsE3 Points × 1000.
  * @property {number} paxPointsE3
+ * @property {number} [classPlace] Place in the event's class results (0 or missing = none).
+ * @property {number} [paxPlace] Place in the event's PAX results.
  */
 
 /**
@@ -45,7 +52,10 @@ import { classGroupOf } from '../scoring/rankings.js';
  * @property {number} classMaxEvents Best N events count for class points (0 = all).
  * @property {number} paxMaxEvents
  * @property {number} eventsToQualify 0 = no minimum.
+ * @property {TieRule} [tieRule] Default 'rm'.
  */
+
+/** @typedef {'rm' | 'finishes'} TieRule */
 
 /**
  * @typedef {object} StandingsEntry
@@ -97,7 +107,7 @@ export function countedEvents(attended, max) {
 
 /**
  * @typedef {{ memberId: number, name: string, classKey: string,
- *   attended: { eventId: number, pointsE3: number }[] }} Tally
+ *   attended: { eventId: number, pointsE3: number, place: number }[] }} Tally
  */
 
 /**
@@ -128,36 +138,74 @@ function tally(rows, eventIds, board) {
     }
     t.name = r.name;
     const pointsE3 = board === 'class' ? r.classPointsE3 : r.paxPointsE3;
+    const place = (board === 'class' ? r.classPlace : r.paxPlace) ?? 0;
     const same = t.attended.find((a) => a.eventId === r.eventId);
     // A member entered twice in one event (two cars): keep their better result.
-    if (same) same.pointsE3 = Math.max(same.pointsE3, pointsE3);
-    else t.attended.push({ eventId: r.eventId, pointsE3 });
+    if (!same) t.attended.push({ eventId: r.eventId, pointsE3, place });
+    else if (pointsE3 > same.pointsE3) Object.assign(same, { pointsE3, place });
   }
   return [...byKey.values()];
 }
 
 /**
+ * How many times a driver finished in each place: index 0 counts wins, 1 second places, ...
+ * @param {readonly number[]} places Places in the counted events (0 = none).
+ * @returns {number[]}
+ */
+export function finishCounts(places) {
+  /** @type {number[]} */
+  const counts = [];
+  for (const place of places) {
+    if (place < 1) continue;
+    while (counts.length < place) counts.push(0);
+    counts[place - 1]++;
+  }
+  return counts;
+}
+
+/**
+ * Countback: negative when `a` has the better finishes (more wins, then more 2nds, ...).
+ * @param {readonly number[]} a From finishCounts.
+ * @param {readonly number[]} b
+ */
+export function compareFinishes(a, b) {
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const diff = (b[i] ?? 0) - (a[i] ?? 0);
+    if (diff !== 0) return diff;
+  }
+  return 0;
+}
+
+/**
+ * @typedef {Omit<StandingsEntry, 'rank' | 'priorRank' | 'rankChange'> & { finishes: number[] }}
+ *   Unranked
+ */
+
+/**
  * Ranks one group of entries (a class, or the PAX board): qualified first, then by total with
- * drops; equal totals share a dense place. Returns the entries in rank order.
- * @param {(Omit<StandingsEntry, 'rank' | 'priorRank' | 'rankChange'>)[]} group
+ * drops; equal totals share a dense place unless the tie rule breaks them. Returns the entries
+ * in rank order.
+ * @param {Unranked[]} group
  * @param {'class' | 'pax'} board
+ * @param {TieRule} tieRule
  * @returns {(Omit<StandingsEntry, 'priorRank' | 'rankChange'>)[]}
  */
-function rankGroup(group, board) {
+function rankGroup(group, board, tieRule) {
+  /** @param {Unranked} a @param {Unranked} b */
+  const tied = (a, b) =>
+    Number(b.qualified) - Number(a.qualified) ||
+    b.totalWithDropsE3 - a.totalWithDropsE3 ||
+    (tieRule === 'finishes' ? compareFinishes(a.finishes, b.finishes) : 0);
   const sorted = [...group].sort(
     (a, b) =>
-      Number(b.qualified) - Number(a.qualified) ||
-      b.totalWithDropsE3 - a.totalWithDropsE3 ||
-      (board === 'class' ? a.eventCount - b.eventCount : 0) ||
+      tied(a, b) ||
+      (tieRule === 'rm' && board === 'class' ? a.eventCount - b.eventCount : 0) ||
       collator.compare(a.name, b.name) ||
       a.memberId - b.memberId,
   );
   let rank = 0;
-  /** @type {{ qualified: boolean, total: number } | null} */
-  let last = null;
-  return sorted.map((e) => {
-    if (!last || last.qualified !== e.qualified || last.total !== e.totalWithDropsE3) rank++;
-    last = { qualified: e.qualified, total: e.totalWithDropsE3 };
+  return sorted.map(({ finishes, ...e }, i) => {
+    if (i === 0 || tied(sorted[i - 1], sorted[i]) !== 0) rank++;
     return { ...e, rank };
   });
 }
@@ -171,6 +219,8 @@ function rankGroup(group, board) {
  */
 function boardAfter(rows, eventIds, board, season) {
   const max = board === 'class' ? season.classMaxEvents : season.paxMaxEvents;
+  const tieRule = season.tieRule ?? 'rm';
+  /** @type {Unranked[]} */
   const entries = tally(rows, eventIds, board).map((t) => {
     const counted = countedEvents(t.attended, max);
     /** @type {Record<number, number>} */
@@ -192,6 +242,7 @@ function boardAfter(rows, eventIds, board, season) {
       totalWithDropsE3,
       eventCount: t.attended.length,
       qualified: season.eventsToQualify <= 0 || t.attended.length >= season.eventsToQualify,
+      finishes: finishCounts(t.attended.filter((a) => counted.has(a.eventId)).map((a) => a.place)),
     };
   });
   /** @type {Map<string, typeof entries>} */
@@ -203,7 +254,7 @@ function boardAfter(rows, eventIds, board, season) {
   }
   return [...groups.entries()]
     .sort(([a], [b]) => collator.compare(a, b))
-    .flatMap(([, g]) => rankGroup(g, board));
+    .flatMap(([, g]) => rankGroup(g, board, tieRule));
 }
 
 /**

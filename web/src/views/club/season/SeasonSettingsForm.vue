@@ -32,6 +32,10 @@ const pointsMethods = [
   { value: 'table', label: 'Points table by position' },
   { value: 'besttimediffpct', label: 'Best time % (class winner gets 1000)' },
 ];
+const tieRules = [
+  { value: 'rm', label: 'Share the place, fewer events first (RM 2)' },
+  { value: 'finishes', label: 'Most wins, then most 2nds, and so on' },
+];
 const timeMethods = [
   { value: 'best', label: 'Best single run' },
   { value: 'sum_best_per_session', label: 'Sum of the best run in each session' },
@@ -98,6 +102,12 @@ async function save() {
         label="Events to qualify"
         hint="0 means no minimum"
         :error="fields.eventsToQualify"
+      />
+      <SelectField
+        v-model="form.standingsTieRule"
+        label="Season ties"
+        :options="tieRules"
+        :error="fields.standingsTieRule"
       />
       <FormField
         v-model="form.minClassPoints"

@@ -325,7 +325,7 @@ For Club Admins.
 ### Seasons and classes
 
 - **New season**, **Copy existing season** into a new year, and a list of seasons to edit.
-- **Season settings:** year, events to qualify, max indexed (PAX) events, max class events (best N count; the rest are drops), cone penalty.
+- **Season settings:** year, events to qualify, max indexed (PAX) events, max class events (best N count; the rest are drops), cone penalty, season ties (RM 2 rule: shared place, fewer events first in class; or most wins, then most 2nds, and so on).
 - **Class points method:** points table by position, or class best time ÷ driver's best time × 1000.
 - **Minimum participation points** for class and PAX.
 - **PAX classes (rollups):** group small classes so they compete together on indexed time. Each can be ladies-only.

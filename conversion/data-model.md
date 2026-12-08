@@ -143,6 +143,7 @@ CREATE TABLE seasons (
   time_calc_method      TEXT NOT NULL DEFAULT 'best',    -- 'best' | 'sum_best_per_session' | 'sum_all'
   min_class_points      INTEGER NOT NULL DEFAULT 0,
   min_pax_points        INTEGER NOT NULL DEFAULT 0,
+  standings_tie_rule    TEXT NOT NULL DEFAULT 'rm',    -- 'rm' | 'finishes' (009): how tied season totals rank
   legacy_id             TEXT,
   UNIQUE (club_id, year)
 );

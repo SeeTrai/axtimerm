@@ -32,6 +32,9 @@ const SettingsEntries = {
   ),
   minClassPoints: v.optional(count('the points', 10_000)),
   minPaxPoints: v.optional(count('the points', 10_000)),
+  standingsTieRule: v.optional(
+    v.picklist(['rm', 'finishes'], 'Choose how tied season totals are ranked'),
+  ),
 };
 
 export const CreateSeasonSchema = v.pipe(

@@ -83,6 +83,8 @@ export function buildStandingsFixture(backup, year, { name }) {
         isFun: className.toLowerCase().includes('fun'),
         classPointsE3: toE3(p.classPoints),
         paxPointsE3: toE3(p.paxPoints),
+        classPlace: Number(p.rankClass) || 0,
+        paxPlace: Number(p.rankPax) || 0,
       };
     })
     .sort((a, b) => a.eventId - b.eventId || (a.memberId ?? 0) - (b.memberId ?? 0));
