@@ -58,7 +58,9 @@ async function withDemo(dataDir, hashParams, fn) {
   try {
     migrate(db);
     const timing = createTimingService({ db, hub: createHub() });
-    return await fn(createDemoService({ db, timing, hashParams }));
+    return await fn(
+      createDemoService({ db, timing, hashParams, uploadsDir: path.join(dataDir, 'uploads') }),
+    );
   } finally {
     db.close();
   }

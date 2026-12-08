@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 import { test } from 'node:test';
 import { verifyPassword } from '../../src/auth/password.js';
 import { clubsRepo } from '../../src/db/repos/clubs.js';
@@ -34,6 +36,7 @@ import {
   TEST_HASH_PARAMS,
 } from '../builders.js';
 import { testDb } from '../helpers/db.js';
+import { tempDir } from '../helpers/tmp.js';
 
 const TODAY = '2026-06-13';
 const NOW = Date.UTC(2026, 5, 13, 15);
@@ -236,6 +239,31 @@ test('removing the demo deletes only the demo club', async (t) => {
   assert.equal(demo.remove().removed, false);
   // And it can come back.
   assert.equal((await demo.add({ today: TODAY })).added, true);
+});
+
+test('removing the demo deletes its course maps and keeps other clubs’ maps', async (t) => {
+  const { db, timing } = setup(t);
+  const uploads = tempDir(t);
+  const demo = createDemoService({
+    db,
+    timing,
+    hashParams: TEST_HASH_PARAMS,
+    uploadsDir: uploads,
+    members: 10,
+    pause: async () => {},
+  });
+  const club = aClub(db);
+  const real = anEvent(db, { clubId: club.id, seasonId: aSeason(db, club.id).id });
+  await demo.add({ today: TODAY });
+  const demoEvent = /** @type {number} */ (demo.status()?.todayEventId);
+  for (const id of [real.id, demoEvent]) {
+    mkdirSync(path.join(uploads, 'events', String(id)), { recursive: true });
+    writeFileSync(path.join(uploads, 'events', String(id), 'map.png'), 'x');
+    eventsRepo(db).setCourseMapPath(id, `events/${id}/map.png`);
+  }
+  demo.remove();
+  assert.equal(existsSync(path.join(uploads, 'events', String(demoEvent))), false);
+  assert.equal(existsSync(path.join(uploads, 'events', String(real.id), 'map.png')), true);
 });
 
 test('a failed add takes away the half-made demo club', async (t) => {

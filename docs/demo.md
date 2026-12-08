@@ -5,7 +5,7 @@ The demo club is a made-up autocross club that sits beside your own club. Use it
 ## What's in it
 - **Demo Autocross Club** at `/c/demo`: about 150 members with cars, member numbers and dedicated numbers. Every name is invented and every email address is at `example.com`.
 - **A season** with the SCCA classes plus FUN, points tables, eight events (the best six count, four to qualify), and **seven finished points events**, two weeks apart, with about 100 drivers each, four runs each, cones, DNFs and the odd off course. The season standings have drops, rank moves, and Ladies and Rookies boards.
-- **Today's event**, part way through the first heat: most drivers checked in and teched (a few walk-ups still to come), the first heat on its third run with six cars queued, the second heat out working the course stations, and a PIN for every event-day role. It goes live if no other event is live.
+- **Today's event**, part way through the first heat: most drivers checked in and teched (a few walk-ups still to come), the first heat on its third run with six cars queued, the second heat out working the course stations, and a PIN for every event-day role. It goes live if no other event is live. While it is live, only the install owner can change the timing hardware settings, because the demo logins are public.
 - **A login for every role.** They only reach the demo club.
 
 | User name | Role |

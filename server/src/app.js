@@ -94,7 +94,7 @@ export function createApp({
   hardware,
   capturesDir = path.join(tmpdir(), 'axtime-captures'),
   backups,
-  demo = db && timing ? createDemoService({ db, timing, clock }) : undefined,
+  demo = db && timing ? createDemoService({ db, timing, clock, uploadsDir }) : undefined,
   demoTimer = db && timing && demo
     ? createDemoTimer({ db, timing, demoClubId: () => demo.status()?.clubId ?? null, log })
     : undefined,
@@ -154,7 +154,16 @@ export function createApp({
     if (timing) api.use(timingRouter({ db, timing }));
     if (hardware) api.use(hardwareRouter({ db, hardware, capturesDir }));
     if (backups) api.use(backupsRouter({ db, backups }));
-    if (demo && demoTimer) api.use(demoRouter({ demo, demoTimer, clock }));
+    if (demo && demoTimer) {
+      api.use(
+        demoRouter({
+          demo,
+          demoTimer,
+          clock,
+          hold: backups ? () => backups.holdRequest() : undefined,
+        }),
+      );
+    }
   }
   mountApi?.(api);
   app.use('/api/v1', api);

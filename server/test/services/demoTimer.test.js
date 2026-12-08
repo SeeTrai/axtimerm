@@ -47,14 +47,18 @@ function fakeTimers() {
     get pending() {
       return due.length;
     },
+    now: () => now,
   };
 }
 
 /** @param {import('node:test').TestContext} t */
 async function setup(t) {
-  const db = testDb(t);
+  const timers = fakeTimers();
+  const db = testDb(t, { clock: () => 1_750_000_000_000 + timers.now() });
   aUser(db, { clubId: null, username: 'owner', role: 'owner' });
-  const timing = createTimingService({ db, hub: createHub() });
+  // The timing service stamps starts with the same clock the demo timer plans finishes by.
+  const clock = () => 1_750_000_000_000 + timers.now();
+  const timing = createTimingService({ db, hub: createHub(), clock });
   const demo = createDemoService({
     db,
     timing,
@@ -63,12 +67,12 @@ async function setup(t) {
     pause: async () => {},
   });
   await demo.add({ today: '2026-06-13' });
-  const timers = fakeTimers();
   const demoTimer = createDemoTimer({
     db,
     timing,
     demoClubId: () => demo.status()?.clubId ?? null,
     timers,
+    clock,
   });
   const eventId = /** @type {number} */ (demo.status()?.todayEventId);
   return { db, timing, demo, demoTimer, timers, eventId };
@@ -172,4 +176,64 @@ test('stops by itself when the demo club is removed', async (t) => {
   timers.advance(DEMO_TIMER_START_GAP_MS + DEMO_TIMER_CONE_DELAY_MS + 60_000);
   assert.equal(demoTimer.status().running, false);
   assert.equal(timers.pending, 0);
+});
+
+test('a car taken off course never gets another car’s time', async (t) => {
+  const { db, timing, demoTimer, timers, eventId } = await setup(t);
+  const runs = runsRepo(db);
+  demoTimer.start(eventId);
+  timers.advance(DEMO_TIMER_START_GAP_MS * 2);
+  assert.equal(timing.snapshots.chrono(eventId).onCourse.length, 3);
+  const finished = () => runs.listByEvent(eventId).filter((r) => r.status === 'F').length;
+  const before = finished();
+  // The Time Keeper clears the course: the three planned finishes must not land on the cars
+  // the timer starts next, which are only seconds into their runs.
+  timing.timerEvent(eventId, 'clear', { source: 'manual', actor: 'keeper' });
+  timers.advance(45_000);
+  assert.equal(finished(), before);
+  timers.advance(3 * 60_000);
+  assert.ok(finished() > before);
+  // Every finish matched the car the timer planned it for: each time is a believable run.
+  assert.ok(
+    runs
+      .listByEvent(eventId)
+      .filter((r) => r.status === 'F')
+      .every((r) => r.rawMs > 40_000),
+  );
+});
+
+test('changing speed keeps finishes in start order', async (t) => {
+  const { timing, demoTimer, timers, eventId } = await setup(t);
+  demoTimer.start(eventId);
+  timers.advance(DEMO_TIMER_START_GAP_MS * 3);
+  assert.equal(demoTimer.start(eventId, { speed: 5 }).ok, true);
+  const order = [];
+  for (let i = 0; i < 60; i++) {
+    const before = timing.snapshots.chrono(eventId).onCourse.map((s) => s.id);
+    timers.advance(1_000);
+    const after = new Set(timing.snapshots.chrono(eventId).onCourse.map((s) => s.id));
+    order.push(...before.filter((id) => !after.has(id)));
+  }
+  assert.ok(order.length > 5);
+  assert.deepEqual(
+    order,
+    [...order].sort((a, b) => Number(a) - Number(b)),
+  );
+});
+
+test('stops before touching an event that is no longer the demo club’s', async (t) => {
+  const { db, timing, demoTimer, timers, eventId } = await setup(t);
+  demoTimer.start(eventId);
+  timers.advance(DEMO_TIMER_START_GAP_MS);
+  const club = aClub(db);
+  db.prepare('UPDATE events SET club_id = ? WHERE id = ?').run(club.id, eventId);
+  const applied = [];
+  const realApply = timing.apply;
+  timing.apply = (...args) => {
+    applied.push(args[1]);
+    return realApply(...args);
+  };
+  timers.advance(5 * 60_000);
+  assert.deepEqual(applied, []);
+  assert.equal(demoTimer.status().running, false);
 });

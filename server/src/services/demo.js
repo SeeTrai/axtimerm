@@ -11,6 +11,8 @@
 // to use the short name "demo" is never mistaken for it. Runs go through the real timing
 // service, so the demo is scored exactly like a real event.
 
+import { rmSync } from 'node:fs';
+import path from 'node:path';
 import { hashPassword } from '../auth/password.js';
 import { auditRepo } from '../db/repos/audit.js';
 import { clubsRepo } from '../db/repos/clubs.js';
@@ -97,6 +99,7 @@ const PAUSE_EVERY = 20;
  * @param {() => number} [deps.clock] Epoch ms.
  * @param {Partial<typeof import('../auth/password.js').SCRYPT_PARAMS>} [deps.hashParams] Faster hashing
  *   in tests.
+ * @param {string} [deps.uploadsDir] Where course maps are kept, to delete the demo's.
  * @param {number} [deps.members] How many members (a smaller club makes tests quicker).
  * @param {() => Promise<void>} [deps.pause] Called every few runs while adding, so a server
  *   keeps answering other requests (the whole season takes several seconds, longer on a Pi).
@@ -106,6 +109,7 @@ export function createDemoService({
   timing,
   clock = Date.now,
   hashParams,
+  uploadsDir,
   members: memberCount = DEMO_MEMBERS,
   pause = () => new Promise((resolve) => setImmediate(resolve)),
 }) {
@@ -209,6 +213,13 @@ export function createDemoService({
   /** @returns {boolean} */
   function removeClub() {
     const saved = /** @type {{ clubId?: number } | undefined} */ (settings.get(DEMO_SETTINGS_KEY));
+    // Course maps someone uploaded while trying the demo live outside the database.
+    const maps = saved?.clubId
+      ? eventsRepo(db)
+          .listByClub(saved.clubId)
+          .map((e) => eventsRepo(db).courseMapPath(e.id))
+          .filter((p) => p !== null)
+      : [];
     const removed = db.transaction(() => {
       const clubId = saved?.clubId;
       const found = clubId ? clubs.getById(clubId) : null;
@@ -222,6 +233,11 @@ export function createDemoService({
     });
     // The timing service may still hold the demo's events in memory.
     if (removed) timing.forgetAll();
+    if (removed && uploadsDir) {
+      for (const map of maps) {
+        rmSync(path.join(uploadsDir, path.dirname(map)), { recursive: true, force: true });
+      }
+    }
     return removed;
   }
 

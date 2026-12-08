@@ -111,7 +111,11 @@ export async function startServer({
   // One timing service per process: it keeps the cars on course in memory (rebuilt from the
   // database on first use), so the API and the streams must share it.
   const timing = createTimingService({ db: openDb, hub });
-  const demo = createDemoService({ db: openDb, timing });
+  const demo = createDemoService({
+    db: openDb,
+    timing,
+    uploadsDir: path.join(config.dataDir, 'uploads'),
+  });
   const demoTimer = createDemoTimer({
     db: openDb,
     timing,

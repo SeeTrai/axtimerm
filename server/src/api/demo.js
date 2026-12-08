@@ -16,9 +16,11 @@ import { parseBody } from './validate.js';
  * @param {ReturnType<typeof import('../services/demo.js').createDemoService>} deps.demo
  * @param {ReturnType<typeof import('../services/demoTimer.js').createDemoTimer>} deps.demoTimer
  * @param {() => number} [deps.clock]
+ * @param {() => () => void} [deps.hold] Keeps a backup restore waiting until the returned
+ *   function is called (backups.holdRequest).
  * @returns {import('express').Router}
  */
-export function demoRouter({ demo, demoTimer, clock = Date.now }) {
+export function demoRouter({ demo, demoTimer, clock = Date.now, hold }) {
   const router = Router();
 
   /** @param {import('express').Request} req */
@@ -55,7 +57,15 @@ export function demoRouter({ demo, demoTimer, clock = Date.now }) {
 
   router.post('/demo', requirePermission('clubs.create'), async (req, res) => {
     const { today } = parseBody(AddDemoSchema, req.body ?? {});
-    const done = await demo.add({ today: today ?? localDate(new Date(clock())) });
+    // Adding writes for several seconds between pauses. A restore must wait for all of it, not
+    // just for this request, which ends early if the browser goes away.
+    const release = hold?.();
+    let done;
+    try {
+      done = await demo.add({ today: today ?? localDate(new Date(clock())) });
+    } finally {
+      release?.();
+    }
     if (!done.ok) {
       throw new HttpError('conflict', done.message);
     }

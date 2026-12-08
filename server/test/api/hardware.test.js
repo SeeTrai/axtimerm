@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { hashPassword } from '../../src/auth/password.js';
 import { eventsRepo } from '../../src/db/repos/events.js';
 import { runsRepo } from '../../src/db/repos/runs.js';
+import { settingsRepo } from '../../src/db/repos/settings.js';
+import { DEMO_SETTINGS_KEY } from '../../src/services/demo.js';
 import { aClub, anEvent, aParticipant, aSeason, aUser, TEST_HASH_PARAMS } from '../builders.js';
 import { apiClient } from '../helpers/client.js';
 import { startTestServer } from '../helpers/server.js';
@@ -42,6 +44,18 @@ async function setup(t) {
   const goLive = () => eventsRepo(db).setLive(event.id);
   return { url, db, event, dataDir, loginAs, goLive };
 }
+
+test('while the demo club’s event is live, only the owner manages the real timer', async (t) => {
+  const { url, db, event, loginAs } = await setup(t);
+  // Make the test club stand in for the demo club (its logins are public in a real install).
+  settingsRepo(db).set(DEMO_SETTINGS_KEY, { clubId: event.clubId });
+  eventsRepo(db).setLive(event.id);
+  const keeper = await loginAs('keeper');
+  assert.equal((await keeper.get('/hardware')).status, 403);
+  assert.equal((await keeper.put('/hardware', SETTINGS)).status, 403);
+  assert.equal((await (await loginAs('owner')).get('/hardware')).status, 200);
+  assert.equal((await apiClient(url).get('/hardware')).status, 401);
+});
 
 const SETTINGS = {
   enabled: true,

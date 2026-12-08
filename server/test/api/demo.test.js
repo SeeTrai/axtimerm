@@ -16,8 +16,11 @@ import { memoryLogger } from '../helpers/log.js';
 
 const PASSWORD = 'a long test password';
 
-/** @param {import('node:test').TestContext} t */
-async function setup(t) {
+/**
+ * @param {import('node:test').TestContext} t
+ * @param {{ backups?: any, pause?: () => Promise<void> }} [options]
+ */
+async function setup(t, { backups, pause = async () => {} } = {}) {
   const db = testDb(t, { clock: Date.now });
   const hub = createHub();
   const timing = createTimingService({ db, hub });
@@ -26,7 +29,7 @@ async function setup(t) {
     timing,
     hashParams: TEST_HASH_PARAMS,
     members: 30,
-    pause: async () => {},
+    pause,
   });
   /** @type {Set<unknown>} */
   const handles = new Set();
@@ -44,7 +47,16 @@ async function setup(t) {
       clearTimeout: (handle) => handles.delete(handle),
     },
   });
-  const app = createApp({ log: memoryLogger(), version: 'test', db, hub, timing, demo, demoTimer });
+  const app = createApp({
+    log: memoryLogger(),
+    version: 'test',
+    db,
+    hub,
+    timing,
+    demo,
+    demoTimer,
+    backups,
+  });
   const url = await listen(t, app);
   const real = aClub(db, { shortName: 'real' });
   const passwordHash = await hashPassword(PASSWORD, TEST_HASH_PARAMS);
@@ -164,4 +176,32 @@ test('PUT /demo/timer: the demo club’s time keepers start and stop it', async 
   await keeper.put('/demo/timer', { running: true });
   await owner.del('/demo');
   assert.equal(demoTimer.status().running, false);
+});
+
+test('a backup restore waits until the demo is fully added', async (t) => {
+  let held = 0;
+  /** @type {number[]} */
+  const seen = [];
+  const backups = {
+    restoring: false,
+    holdRequest: () => {
+      held++;
+      let done = false;
+      return () => {
+        if (!done) held--;
+        done = true;
+      };
+    },
+  };
+  const { loginAs } = await setup(t, {
+    backups,
+    pause: async () => {
+      seen.push(held);
+    },
+  });
+  const owner = await loginAs('owner');
+  assert.equal((await owner.post('/demo', {})).status, 201);
+  // Held by the route itself, not only by the request (which a closed tab would end).
+  assert.ok(seen.length > 0 && seen.every((n) => n >= 2), JSON.stringify(seen.slice(0, 5)));
+  assert.equal(held, 0);
 });
