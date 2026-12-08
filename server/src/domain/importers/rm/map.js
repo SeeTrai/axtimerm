@@ -74,7 +74,8 @@ export function mapClub(club) {
  *   null when rm's role has no RM 3 equivalent.
  */
 export function mapUser(user) {
-  const role = ROLE_MAP[user.role.toLowerCase()];
+  // rm treated a user without a role as a club admin when logging in (rm server.js).
+  const role = ROLE_MAP[user.role.toLowerCase() || 'club admin'];
   if (!role) return null;
   const displayName = `${user.firstName} ${user.lastName}`.trim();
   return {

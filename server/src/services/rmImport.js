@@ -3,7 +3,7 @@
 // Loads an RM 2.x backup from disk or from uploaded bytes and reads it (conversion/
 // phase-09-rm-import.md, P9.1). rm wrote a zip; clubs often kept the unzipped folder, so both work.
 
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { unzipSync } from 'fflate';
 import { auditRepo } from '../db/repos/audit.js';
@@ -19,6 +19,14 @@ import { seasonClassesRepo } from '../db/repos/seasonClasses.js';
 import { seasonsRepo } from '../db/repos/seasons.js';
 import { timerEventsRepo } from '../db/repos/timerEvents.js';
 import { usersRepo } from '../db/repos/users.js';
+import {
+  conePenaltyFor,
+  diffEvent,
+  diffReportCsv,
+  diffReportHtml,
+  diffStandings,
+  storedStandings,
+} from '../domain/importers/rm/diff.js';
 import {
   mapClub,
   mapEvent,
@@ -147,6 +155,7 @@ export function readRmBackupFrom(source) {
  * @property {boolean} created
  * @property {number[]} seasonIds Seasons the import wrote, to rescore afterwards.
  * @property {number[]} eventIds
+ * @property {{ rmId: string, eventId: number, conePenalty: { settingMs: number, scoredMs: number | null, usedMs: number } }[]} events
  * @property {Record<string, { created: number, updated: number }>} counts
  */
 
@@ -162,11 +171,17 @@ export function readRmBackupFrom(source) {
  * (`legacy_id`) and updates it. Cached results are left at zero: call `rescoreImport` after.
  * @param {import('../db/sqlite.js').Db} db
  * @param {import('../domain/importers/rm/read.js').RmModel} model
- * @param {{ targets?: ClubTargets, only?: string[] | null, actor?: string | null }} [options]
- *   `only` limits the import to these rm club ids.
+ * @param {{ targets?: ClubTargets, only?: string[] | null, actor?: string | null, conePenalty?: 'scored' | 'setting' }} [options]
+ *   `only` limits the import to these rm club ids. `conePenalty` (default 'scored'): when an
+ *   event's results were scored with another cone penalty than its setting says, keep the
+ *   penalty the results used, so they stay as rm published them; 'setting' uses the setting.
  * @returns {ImportResult}
  */
-export function importRmModel(db, model, { targets = {}, only = null, actor = null } = {}) {
+export function importRmModel(
+  db,
+  model,
+  { targets = {}, only = null, actor = null, conePenalty = 'scored' } = {},
+) {
   /** @type {Map<string, import('../domain/importers/rm/read.js').RmWarning>} */
   const warnings = new Map();
   /** @param {string} code @param {string} message @param {string} [example] */
@@ -185,7 +200,9 @@ export function importRmModel(db, model, { targets = {}, only = null, actor = nu
   for (const rmClub of model.clubs) {
     if (only && !only.includes(rmClub.id)) continue;
     clubs.push(
-      db.transaction(() => importClub(db, model, rmClub, targets[rmClub.id], warn, actor)),
+      db.transaction(() =>
+        importClub(db, model, rmClub, targets[rmClub.id], { warn, actor, conePenalty }),
+      ),
     );
   }
   return { clubs, warnings: [...warnings.values()] };
@@ -196,11 +213,10 @@ export function importRmModel(db, model, { targets = {}, only = null, actor = nu
  * @param {import('../domain/importers/rm/read.js').RmModel} model
  * @param {import('../domain/importers/rm/read.js').RmClub} rmClub
  * @param {number | 'new' | undefined} target
- * @param {(code: string, message: string, example?: string) => void} warn
- * @param {string | null} actor
+ * @param {{ warn: (code: string, message: string, example?: string) => void, actor: string | null, conePenalty: 'scored' | 'setting' }} options
  * @returns {ImportedClub}
  */
-function importClub(db, model, rmClub, target, warn, actor) {
+function importClub(db, model, rmClub, target, { warn, actor, conePenalty }) {
   const legacy = legacyRepo(db);
   const clubs = clubsRepo(db);
   /** @type {Record<string, { created: number, updated: number }>} */
@@ -361,6 +377,8 @@ function importClub(db, model, rmClub, target, warn, actor) {
   const timesByEvent = groupBy(model.times, (t) => t.eventId);
   /** @type {number[]} */
   const importedEvents = [];
+  /** @type {ImportedClub['events']} */
+  const eventResults = [];
   for (const e of clubEvents) {
     const seasonId = /** @type {number} */ (seasonByYear.get(e.season));
     const eventParts = partsByEvent.get(e.id) ?? [];
@@ -370,13 +388,24 @@ function importClub(db, model, rmClub, target, warn, actor) {
       [...eventParts.map((p) => p.runGroup), ...eventRuns.map((r) => r.runGroup)],
       DEFAULT_RUN_GROUPS,
     );
+    const penalty = conePenaltyFor(e, eventRuns, conePenalty);
+    if (penalty.scoredMs !== null) {
+      warn(
+        'cone_penalty',
+        penalty.usedMs === penalty.scoredMs
+          ? "Events whose results were scored with another cone penalty than their setting keep the penalty the results used (rm didn't rescore after the setting changed)."
+          : 'Events whose results were scored with another cone penalty than their setting were rescored with the setting, so their results change.',
+        e.name,
+      );
+    }
+    const eventFields = { ...mapEvent(e), conePenaltyMs: penalty.usedMs };
     let eventId = eventIds.get(e.id);
     const eventCreated = eventId === undefined;
     if (eventId === undefined) {
-      eventId = events.create({ clubId, seasonId, ...mapEvent(e) }, groupsWanted).id;
+      eventId = events.create({ clubId, seasonId, ...eventFields }, groupsWanted).id;
       legacy.setLegacyId('events', eventId, e.id);
     } else {
-      events.update(eventId, { seasonId, ...mapEvent(e) });
+      events.update(eventId, { seasonId, ...eventFields });
       const byName = new Map(runGroups.list(eventId).map((g) => [g.name.toLowerCase(), g.id]));
       runGroups.replaceAll(
         eventId,
@@ -385,6 +414,7 @@ function importClub(db, model, rmClub, target, warn, actor) {
     }
     count('events', eventCreated);
     importedEvents.push(eventId);
+    eventResults.push({ rmId: e.id, eventId, conePenalty: penalty });
     const groupId = new Map(runGroups.list(eventId).map((g) => [g.name.toLowerCase(), g.id]));
     const groupOf = (/** @type {string} */ name) => groupId.get(name.toLowerCase()) ?? null;
     runGroups.replaceClassGroups(
@@ -473,6 +503,7 @@ function importClub(db, model, rmClub, target, warn, actor) {
     created,
     seasonIds: [...new Set(seasonByYear.values())],
     eventIds: importedEvents,
+    events: eventResults,
     counts,
   };
 }
@@ -507,4 +538,146 @@ export function rescoreImport({ db, timing }, result, { actor = null } = {}) {
   for (const club of result.clubs) {
     for (const seasonId of club.seasonIds) points.recalcSeason(seasonId, { timing, actor });
   }
+}
+
+/**
+ * Compares what rm stored with RM 3's rescore (P9.3): every imported event's results, then each
+ * season's final standings as rm stored them on its last event that had them. Call after
+ * `rescoreImport`.
+ * @param {import('../db/sqlite.js').Db} db
+ * @param {import('../domain/importers/rm/read.js').RmModel} model
+ * @param {ImportResult} result
+ * @param {{ now?: number }} [options]
+ * @returns {import('../domain/importers/rm/diff.js').DiffReport}
+ */
+export function buildDiffReport(db, model, result, { now = Date.now() } = {}) {
+  const legacy = legacyRepo(db);
+  const participants = participantsRepo(db);
+  const points = createPointsService({ db });
+  const events = eventsRepo(db);
+  const partsByEvent = groupBy(model.participants, (p) => p.eventId);
+  const runsByEvent = groupBy(model.runs, (r) => r.eventId);
+  const rmEvents = new Map(model.events.map((e) => [e.id, e]));
+
+  /** @type {import('../domain/importers/rm/diff.js').EventDiff[]} */
+  const eventDiffs = [];
+  /** @type {import('../domain/importers/rm/diff.js').DiffReport['standings']} */
+  const standings = [];
+  for (const club of result.clubs) {
+    /** @type {Set<string>} rm member ids with a changed event result */
+    const changedMembers = new Set();
+    const partMember = new Map(model.participants.map((p) => [p.id, p.memberId]));
+    for (const imported of club.events) {
+      const e = /** @type {import('../domain/importers/rm/read.js').RmEvent} */ (
+        rmEvents.get(imported.rmId)
+      );
+      const ids = legacy.idMap('participants', imported.eventId);
+      const stored = participants.resultsByEvent(imported.eventId);
+      /** @type {Map<string, import('../domain/importers/rm/diff.js').NewResult>} */
+      const results = new Map();
+      for (const [rmId, id] of ids) {
+        const r = stored.get(id);
+        if (r) results.set(rmId, r);
+      }
+      const diff = diffEvent({
+        event: e,
+        eventId: imported.eventId,
+        participants: partsByEvent.get(e.id) ?? [],
+        runs: runsByEvent.get(e.id) ?? [],
+        results,
+        conePenalty: imported.conePenalty,
+      });
+      for (const c of diff.changes) {
+        const m = partMember.get(c.participantRmId);
+        if (m) changedMembers.add(m);
+      }
+      eventDiffs.push(diff);
+    }
+
+    const rmOfMember = new Map(
+      [...legacy.idMap('members', club.clubId)].map(([rm, id]) => [id, rm]),
+    );
+    for (const seasonId of club.seasonIds) {
+      const season = seasonsRepo(db).getById(seasonId);
+      if (!season) continue;
+      // rm stored the standings on each event; the last one that has them is the final word.
+      const withBoards = club.events
+        .map((x) => ({
+          x,
+          e: /** @type {import('../domain/importers/rm/read.js').RmEvent} */ (rmEvents.get(x.rmId)),
+        }))
+        .filter(
+          ({ e }) =>
+            e.season === season.year &&
+            e.storedStandings.class.length + e.storedStandings.pax.length > 0,
+        )
+        .sort((a, b) => (a.e.date < b.e.date ? -1 : a.e.date > b.e.date ? 1 : 0));
+      const last = withBoards.at(-1);
+      if (!last) continue;
+      const event = events.getById(last.x.eventId);
+      const ours = event
+        ? points.standings(seasonId, { asOf: { id: event.id, date: event.date } })
+        : null;
+      if (!ours) continue;
+      /** @param {{ memberId: number, name: string, classKey: string, rank: number, totalWithDropsE3: number }[]} list */
+      const mapped = (list) =>
+        list.flatMap((x) => {
+          const rm = rmOfMember.get(x.memberId);
+          return rm
+            ? [
+                {
+                  memberRmId: rm,
+                  driver: x.name,
+                  classKey: x.classKey,
+                  rank: x.rank,
+                  totalE3: x.totalWithDropsE3,
+                },
+              ]
+            : [];
+        });
+      standings.push({
+        seasonYear: season.year,
+        eventName: last.e.name,
+        changes: [
+          ...diffStandings({
+            board: 'class',
+            rm: storedStandings(last.e.storedStandings.class, 'class'),
+            now: mapped(ours.class),
+            changedMembers,
+          }),
+          ...diffStandings({
+            board: 'pax',
+            rm: storedStandings(last.e.storedStandings.pax, 'pax'),
+            now: mapped(ours.pax),
+            changedMembers,
+          }),
+        ],
+      });
+    }
+  }
+  eventDiffs.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  return {
+    createdAt: new Date(now).toISOString(),
+    rmVersion: model.version,
+    events: eventDiffs,
+    standings,
+  };
+}
+
+/**
+ * Saves the report as HTML and CSV in `<dataDir>/imports/`, named by time. The data folder is
+ * the club's own; the report names drivers, so it never goes anywhere else.
+ * @param {string} dataDir
+ * @param {import('../domain/importers/rm/diff.js').DiffReport} report
+ * @returns {{ html: string, csv: string }} The two files' paths.
+ */
+export function saveDiffReport(dataDir, report) {
+  const dir = path.join(dataDir, 'imports');
+  mkdirSync(dir, { recursive: true });
+  const stamp = report.createdAt.replace(/[-:]/g, '').replace(/\..*$/, '').replace('T', '-');
+  const html = path.join(dir, `rm-import-${stamp}.html`);
+  const csv = path.join(dir, `rm-import-${stamp}.csv`);
+  writeFileSync(html, diffReportHtml(report));
+  writeFileSync(csv, diffReportCsv(report));
+  return { html, csv };
 }

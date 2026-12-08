@@ -429,3 +429,105 @@ export function rmBackupZip(docs, { folder = '' } = {}) {
   }
   return zipSync(entries);
 }
+
+/**
+ * A backup holding the anonymized golden events (server/test/fixtures/golden/rm-real-*.json),
+ * with the results rm stored for them, so the import's rescore and diff report can be checked
+ * against real rm output. Each fixture is its own season (2011, 2012, …) so its points table
+ * applies; each driver is a member of their own.
+ * @param {readonly any[]} fixtures Parsed fixture files.
+ */
+export function goldenRmBackup(fixtures) {
+  const b = rmBackupBuilder();
+  const club = b.club();
+  fixtures.forEach((fx, i) => {
+    const year = 2011 + i;
+    const table = (/** @type {number[]} */ list) =>
+      list.map((points, n) => ({ position: n + 1, points }));
+    /** @type {Map<string, any>} */
+    const classes = new Map();
+    for (const p of fx.participants) {
+      if (!classes.has(p.className)) {
+        classes.set(p.className, {
+          name: p.className,
+          index: p.paxIndexE4 / 10000,
+          paxClass: p.paxClass,
+          isLadies: p.isLadies,
+          isStock: false,
+          include: !p.isFun,
+          category: '',
+          description: '',
+        });
+      }
+    }
+    b.season(club, {
+      seasonYear: year,
+      conePenalty: fx.eventRules.conePenaltyMs / 1000,
+      classes: [...classes.values()],
+      classPoints: table(fx.seasonRules.classPoints),
+      paxPoints: table(fx.seasonRules.paxPoints),
+      classPointsCalcMethod:
+        fx.seasonRules.classMethod === 'table' ? 'default' : fx.seasonRules.classMethod,
+      minimumClassParticipationPoints: fx.seasonRules.minClassPoints,
+      minimumPaxParticipationPoints: fx.seasonRules.minPaxPoints,
+    });
+    const event = b.event(club, {
+      name: fx.fixture,
+      season: year,
+      date: `6/${i + 1}/${year}`,
+      dateInt: year * 10000 + 600 + i + 1,
+      conePenalty: fx.eventRules.conePenaltyMs / 1000,
+      maxRunsPerDriver: fx.eventRules.maxRuns,
+      sessions: Math.max(1, fx.eventRules.sessions),
+      runGroups: [],
+    });
+    const expected = new Map(fx.expected.participants.map((/** @type {any} */ e) => [e.id, e]));
+    /** @type {Map<string, any>} */
+    const parts = new Map();
+    for (const p of fx.participants) {
+      const member = b.member(club, {
+        firstName: p.firstName,
+        lastName: `${p.lastName}-${fx.fixture}`,
+        dedicatedNumber: p.carNumber,
+      });
+      const e = /** @type {any} */ (expected.get(p.id));
+      const doc = b.participant(event, member, {
+        axClass: classes.get(p.className),
+        runGroup: null,
+        bestTime: e.bestMs / 1000,
+        bestPaxTime: e.bestPaxMs / 1000,
+        rankOverall: e.rankOverall,
+        rankClass: e.rankClass,
+        rankPax: e.rankPax,
+        classPoints: e.classPoints,
+        paxPoints: e.paxPoints,
+        totalRuns: e.totalRuns,
+        totalCones: e.totalCones,
+        totalDnfs: e.totalDnfs,
+        totalReruns: e.totalReruns,
+      });
+      doc.driver.carNumber = p.carNumber;
+      parts.set(p.id, doc);
+    }
+    const storedRuns = new Map(fx.expected.runs.map((/** @type {any} */ r) => [r.id, r]));
+    for (const r of fx.runs) {
+      const s = /** @type {any} */ (storedRuns.get(r.id));
+      b.run(parts.get(r.participantId), {
+        runNumber: r.runNumber,
+        driverRunNumber: s?.driverRunNumber ?? 0,
+        session: Math.max(1, r.session),
+        status: r.status,
+        rawTime: r.rawMs / 1000,
+        cones: r.cones,
+        coneHits: r.cones > 0 ? [{ _id: b.oid(), station: 0, cones: r.cones }] : [],
+        isDnf: r.penalty === 'dnf',
+        isOff: r.penalty === 'off',
+        getsRerun: r.penalty === 'rerun',
+        totalTime: (s?.totalMs ?? 0) / 1000,
+        paxTime: (s?.paxMs ?? 0) / 1000,
+        runGroup: { name: null, color: null, label: '' },
+      });
+    }
+  });
+  return b;
+}

@@ -172,6 +172,7 @@ test('users: rm role names map to RM 3 roles; unknown roles are left out', () =>
     role: 'time_keeper',
   });
   assert.equal(mapUser({ ...u, role: 'Admin' })?.role, 'club_admin');
+  assert.equal(mapUser({ ...u, role: '' })?.role, 'club_admin'); // rm's login default
   assert.equal(mapUser({ ...u, role: 'Worker Checkin' })?.role, 'worker_checkin');
   assert.equal(mapUser({ ...u, role: 'Janitor' }), null);
 });
