@@ -19,6 +19,7 @@ import { applyMessage, createTimer } from './timer.js';
 /** @typedef {import('./framing.js').Device} Device */
 /** @typedef {import('./ports.js').PortLike} PortLike */
 /** @typedef {import('./timer.js').TimingEvent} TimingEvent */
+/** @typedef {import('./parsers/messages.js').DeviceMessage} DeviceMessage */
 
 /**
  * @typedef {object} HardwareSettings
@@ -93,6 +94,13 @@ export function createHardwareManager({
   let port = null;
   /** Bumped on every connect and stop, so callbacks from an old port are ignored. */
   let generation = 0;
+  /**
+   * Bumped by every start, stop, replay and reconnect. Each one checks it after every await and
+   * gives up if a newer one has begun, so a stop right after a start (or a replay) always wins.
+   */
+  let lifecycle = 0;
+  /** The live event the timer's cars on course belong to. */
+  let pipelineEventId = /** @type {number | null} */ (null);
   let attempt = 0;
   /** @type {any} */
   let retryHandle = null;
@@ -158,7 +166,43 @@ export function createHardwareManager({
   /** @param {Device} device */
   function resetPipeline(device) {
     framer = emptyFramer();
-    timer = createTimer({ device, splitCount: getLiveEvent()?.numberOfSplits ?? 0 });
+    const live = getLiveEvent();
+    timer = createTimer({ device, splitCount: live?.numberOfSplits ?? 0 });
+    pipelineEventId = live?.id ?? null;
+  }
+
+  /**
+   * A start belongs to the event that was live when the car left. If another event has gone live
+   * since (or none was), the timer forgets its cars on course, so a finish never pairs with a
+   * start from another event. Nothing is sent to the timing service: the new event has its own
+   * cars on course.
+   */
+  function followLiveEvent() {
+    const live = getLiveEvent();
+    const id = live?.id ?? null;
+    if (!timer || id === pipelineEventId) return;
+    const hadCars = timer.starts.length > 0;
+    const cleared = applyMessage(timer, { kind: 'clear' }).state;
+    const splitCount = live?.numberOfSplits ?? 0;
+    timer = { ...cleared, splitCount, splits: Array.from({ length: splitCount }, () => []) };
+    pipelineEventId = id;
+    if (hadCars) note('warn', 'The live event changed: cars on course from before were dropped.');
+  }
+
+  /**
+   * Feeds one message through the timer and sends its events on. The timer only takes the new
+   * state when the timing service accepted every event, so the two never disagree about the cars
+   * on course (a refused reset finish, a start with no live event, a failed write).
+   * @param {DeviceMessage | { kind: 'resetStart' | 'resetFinish' | 'clear' }} message
+   */
+  function feed(message) {
+    if (!timer) return;
+    const result = applyMessage(timer, message);
+    let accepted = true;
+    for (const event of result.events) accepted = route(event) && accepted;
+    // An unplugged timer or a reset-all forgets its cars whatever the timing service said.
+    const forgets = message.kind === 'disconnected' || message.kind === 'clear';
+    if (accepted || forgets) timer = result.state;
   }
 
   /**
@@ -190,12 +234,8 @@ export function createHardwareManager({
     }
     const decoded = decodeChunk(device, framer, chunk);
     framer = decoded.state;
-    for (const message of decoded.messages) {
-      if (!timer) return;
-      const result = applyMessage(timer, message);
-      timer = result.state;
-      for (const event of result.events) route(event);
-    }
+    followLiveEvent();
+    for (const message of decoded.messages) feed(message);
     changed();
   }
 
@@ -205,20 +245,27 @@ export function createHardwareManager({
   /**
    * Sends one timing event to the timing service for the live event.
    * @param {TimingEvent} event
+   * @returns {boolean} whether the timing service took it (or it needed nothing from it)
    */
   function route(event) {
     if (event.type === 'battery') {
       battery = event.levels;
       note('info', 'Battery levels updated.');
-      return;
+      return true;
     }
-    if (event.type === 'warning') return note('warn', event.message);
-    if (event.type === 'split') return note('info', `Split ${event.index}: ${seconds(event.ms)}`);
+    if (event.type === 'warning') {
+      note('warn', event.message);
+      return true;
+    }
+    if (event.type === 'split') {
+      note('info', `Split ${event.index}: ${seconds(event.ms)}`);
+      return true;
+    }
 
     const live = getLiveEvent();
     if (!live) {
       note('warn', `No live event: ${describe(event)} was not recorded.`);
-      return;
+      return false;
     }
     /** @type {import('../db/repos/timerEvents.js').TimerSource} */
     const source = replaying ? 'replay' : 'hardware';
@@ -248,7 +295,7 @@ export function createHardwareManager({
               'warn',
               `Finish ${seconds(event.rawMs)} with no car in the queue: kept as a raw time.`,
             );
-            return;
+            return true;
           }
           break;
         }
@@ -264,10 +311,15 @@ export function createHardwareManager({
           result = timing.timerEvent(live.id, 'clear', who);
           break;
       }
-      if (result && !result.ok) note('warn', `${describe(event)}: ${result.message}`);
-      else note(event.type === 'disconnected' ? 'warn' : 'info', describe(event));
+      if (result && !result.ok) {
+        note('warn', `${describe(event)}: ${result.message}`);
+        return false;
+      }
+      note(event.type === 'disconnected' ? 'warn' : 'info', describe(event));
+      return true;
     } catch (err) {
       note('error', `${describe(event)} failed: ${/** @type {Error} */ (err).message}`);
+      return false;
     }
   }
 
@@ -297,17 +349,29 @@ export function createHardwareManager({
     attempt++;
     retryHandle = setTimer(() => {
       retryHandle = null;
-      connect();
+      connect(++lifecycle);
     }, wait);
   }
 
-  async function connect() {
+  /** Closes whatever is open and stops recording. */
+  async function shutDown() {
+    await closePort();
+    recorder = null;
+    replaying = null;
+  }
+
+  /** @param {number} ticket this connect's `lifecycle` value */
+  async function connect(ticket) {
     const { port: path, interface: device } = current;
-    if (!current.enabled) return setState('disabled');
-    if (!path || !DEVICES.includes(/** @type {Device} */ (device))) {
+    if (!current.enabled || !path || !DEVICES.includes(/** @type {Device} */ (device))) {
+      // Turned off or unset while connected: the old port must not keep feeding the event.
+      await shutDown();
+      if (ticket !== lifecycle) return;
+      if (!current.enabled) return setState('disabled');
       return setState('error', 'Choose a port and an interface first.');
     }
     await closePort();
+    if (ticket !== lifecycle) return;
     const mine = generation;
     setState(attempt === 0 ? 'connecting' : 'reconnecting', error);
     /** @type {PortLike} */
@@ -315,14 +379,14 @@ export function createHardwareManager({
     try {
       opened = await openPort(path);
     } catch (err) {
-      if (mine !== generation) return;
+      if (mine !== generation || ticket !== lifecycle) return;
       const help = openErrorHelp(path, err);
       note('error', help);
       setState('reconnecting', help);
       return scheduleRetry();
     }
-    if (mine !== generation) {
-      // Stopped while the port was opening.
+    if (mine !== generation || ticket !== lifecycle) {
+      // Stopped, or another start or replay began, while the port was opening.
       await opened.close().catch(() => {});
       return;
     }
@@ -341,6 +405,12 @@ export function createHardwareManager({
     attach(opened, typed, () => {
       port = null;
       generation++;
+      // The new connection starts a fresh timer, so cars it can no longer finish come off the
+      // Time Keeper's on-course list too.
+      if (timer && timer.starts.length > 0) {
+        followLiveEvent();
+        feed({ kind: 'clear' });
+      }
       note('warn', `${path} closed (unplugged?). Reconnecting.`);
       setState('reconnecting', `${path} closed. Check the cable.`);
       scheduleRetry();
@@ -357,19 +427,20 @@ export function createHardwareManager({
 
     /** Reads the settings again and connects if hardware is enabled. */
     async start() {
+      const ticket = ++lifecycle;
       cancelRetry();
       replaying = null;
       current = readSettings();
       attempt = 0;
-      await connect();
+      await connect(ticket);
     },
 
     /** Closes the port (or replay) and stops reconnecting. */
     async stop() {
+      const ticket = ++lifecycle;
       cancelRetry();
-      await closePort();
-      recorder = null;
-      replaying = null;
+      await shutDown();
+      if (ticket !== lifecycle) return;
       setState(current.enabled ? 'stopped' : 'disabled');
     },
 
@@ -390,9 +461,11 @@ export function createHardwareManager({
      * @returns {Promise<void>} resolves when the replay ends or is stopped
      */
     async replay(capture, { name, speed = 1 }) {
+      const ticket = ++lifecycle;
       cancelRetry();
-      await closePort();
-      recorder = null;
+      await shutDown();
+      // A stop (or start) while the old port closed wins: don't play into the live event.
+      if (ticket !== lifecycle) return;
       const replayPort = createReplayPort(capture, { speed, setTimer, clearTimer });
       const device = capture.header.device;
       port = replayPort;
@@ -414,18 +487,16 @@ export function createHardwareManager({
   /** @param {{ kind: 'resetStart' | 'resetFinish' | 'clear' }} message */
   function operator(message) {
     if (!timer) {
-      timer = createTimer({
-        device: /** @type {Device} */ (
+      resetPipeline(
+        /** @type {Device} */ (
           DEVICES.includes(/** @type {Device} */ (current.interface))
             ? current.interface
             : 'jacircuits-chrono'
         ),
-        splitCount: getLiveEvent()?.numberOfSplits ?? 0,
-      });
+      );
     }
-    const result = applyMessage(timer, message);
-    timer = result.state;
-    for (const event of result.events) route(event);
+    followLiveEvent();
+    feed(message);
     changed();
   }
 }
