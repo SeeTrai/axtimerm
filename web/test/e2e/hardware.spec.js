@@ -22,6 +22,9 @@ test('hardware page: connect to a port, see why it fails, use the timer buttons'
   await expect(page.getByLabel('Interface')).toBeVisible();
   // The timer is one per install, so only one project changes its settings.
   if (testInfo.project.name === 'phone') {
+    // The event-scoped address the Time Keeper badge links to shows the same page.
+    await page.goto(`/c/${CLUB.shortName}/events/1/hardware`);
+    await expect(page.getByRole('heading', { name: 'Timing hardware', level: 1 })).toBeVisible();
     expect(outsideRequests).toEqual([]);
     return;
   }

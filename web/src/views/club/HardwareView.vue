@@ -66,10 +66,16 @@ async function refresh() {
   }
 }
 
+let polls = 0;
 function poll() {
   if (stopped) return;
   timer = setTimeout(async () => {
-    if (document.visibilityState === 'visible') await refresh();
+    if (document.visibilityState === 'visible') {
+      await refresh();
+      // New raw recordings appear (and rotated ones go) while the timer runs: refresh the list
+      // every 10 s or so, not on every status poll.
+      if (++polls % 5 === 0) await loadCaptures();
+    }
     poll();
   }, 2000);
 }
@@ -103,15 +109,20 @@ onBeforeUnmount(() => {
   if (timer) clearTimeout(timer);
 });
 
-/** @param {() => Promise<import('../../api/hardware.js').HardwareReply>} call */
+/**
+ * @param {() => Promise<import('../../api/hardware.js').HardwareReply>} call
+ * @returns {Promise<boolean>} whether it worked
+ */
 async function act(call, done = '') {
   busy.value = true;
   try {
     reply.value = await call();
     if (done) toasts.success(done);
+    return true;
   } catch (err) {
     if (err instanceof ApiError && err.fields) fields.value = err.fields;
     toasts.error(err instanceof Error ? err.message : String(err));
+    return false;
   } finally {
     busy.value = false;
   }
@@ -119,8 +130,9 @@ async function act(call, done = '') {
 
 async function save() {
   fields.value = {};
-  await act(() => hardwareApi.saveHardware(form.value), 'Hardware settings saved');
-  if (reply.value) form.value = { ...reply.value.status.settings };
+  const ok = await act(() => hardwareApi.saveHardware(form.value), 'Hardware settings saved');
+  // After a failed save the form keeps what was typed, so it can be sent again.
+  if (ok && reply.value) form.value = { ...reply.value.status.settings };
 }
 
 async function resetAll() {

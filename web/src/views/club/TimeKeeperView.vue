@@ -588,10 +588,10 @@ async function courseAction(action) {
       <PageHeader title="Time Keeper" :description="event.name">
         <template #actions>
           <RouterLink
-            v-if="hardwareBadge && club"
+            v-if="hardwareBadge && club && event"
             class="hardware-badge"
             :class="`tone-${hardwareBadge.tone}`"
-            :to="`/c/${club.shortName}/admin/hardware`"
+            :to="`/c/${club.shortName}/events/${event.id}/hardware`"
             data-testid="hardware-badge"
           >Timer: {{ hardwareBadge.label }}</RouterLink>
           <details class="help">

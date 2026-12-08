@@ -165,6 +165,12 @@ export function createHardwareManager({
 
   /** @param {Device} device */
   function resetPipeline(device) {
+    // A fresh timer can't finish the cars the old one had on course (a restart, new settings or
+    // a replay), so they come off the Time Keeper's on-course list too.
+    if (timer && timer.starts.length > 0) {
+      followLiveEvent();
+      feed({ kind: 'clear' });
+    }
     framer = emptyFramer();
     const live = getLiveEvent();
     timer = createTimer({ device, splitCount: live?.numberOfSplits ?? 0 });
@@ -355,9 +361,10 @@ export function createHardwareManager({
 
   /** Closes whatever is open and stops recording. */
   async function shutDown() {
-    await closePort();
+    // Cleared before the await, so a slow close can't wipe out a replay that started meanwhile.
     recorder = null;
     replaying = null;
+    await closePort();
   }
 
   /** @param {number} ticket this connect's `lifecycle` value */
