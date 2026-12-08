@@ -114,6 +114,15 @@ Optional mDNS advertisement so phones can use `http://axtime.local:<port>`. Use 
 - User docs in `docs/` (or a docs site later): Quick start (Windows, Mac, Pi), "Setting up an event day network" (laptop or Pi + travel router, phones join Wi-Fi, nothing needs internet), Timing hardware setup, Backup and restore, Troubleshooting.
 - Pi guide: recommended hardware (Pi 5 4 GB, good power supply, SSD or high-endurance SD card), OS image, install steps, optional read-only root tips.
 
+**As built:**
+- `.github/workflows/release.yml`, on a `v*` tag (or by hand for an existing tag):
+  - `scripts/release-notes.js` fails unless the tag matches `package.json` and `CHANGELOG.md` has a `## [<version>]` section, which becomes the notes.
+  - Each target (linux-x64, linux-arm64, win-x64, darwin-arm64, darwin-x64 on `macos-15-intel`) runs `npm run check`, builds, runs both smoke tests (program and service) and packs with `scripts/package-release.js`.
+  - The publish job adds the source archive (`git archive`) and `SHA256SUMS`, and creates the release (a pre-release for tags with `-`).
+- **Archives:** `axtime-<version>-<target>/` holds `axtime[.exe]`, `LICENSE.txt` and `START-HERE.txt`, as a `.zip` (Windows, macOS; made with the system bsdtar) or `.tar.gz` (Linux). The Executables workflow also packs on every run, including darwin-x64, so packing is tried before the first tag.
+- **Signing:** a `AXTIME_CODESIGN_IDENTITY` secret is passed through for macOS when a Developer ID exists (open question 1); until then the docs explain the Gatekeeper and SmartScreen steps.
+- **Docs:** `docs/quick-start.md`, `event-network.md`, `timing-hardware.md`, `backup-restore.md`, `troubleshooting.md` and `raspberry-pi.md`, linked from the README.
+
 ### P8.7 — Release candidate and 3.0.0
 - Needs [P5.8](phase-05-hardware.md#p58--hardware-test-hardening-before-300) (hardware test hardening, issue #72) done first.
 - Run a full event on a Pi with the packaged build.

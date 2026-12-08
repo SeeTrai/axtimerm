@@ -15,6 +15,8 @@ on:
       - scripts/lib/stage-lock.js
       - scripts/sea-entry.js
       - scripts/smoke-service.js
+      - scripts/package-release.js
+      - .github/workflows/release.yml
       - server/src/cli.js
       - server/src/cli/**
       - server/src/dataDir.js
@@ -41,6 +43,7 @@ jobs:
           - { os: ubuntu-24.04-arm, target: linux-arm64 }
           - { os: windows-latest, target: win-x64 }
           - { os: macos-latest, target: darwin-arm64 }
+          - { os: macos-15-intel, target: darwin-x64 }
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -59,6 +62,10 @@ jobs:
       - name: Service smoke test
         shell: bash
         run: node scripts/smoke-service.js dist/release/axtime-*-${{ matrix.target }}${{ runner.os == 'Windows' && '.exe' || '' }}
+      # The release workflow's packing step, so it is tried on every platform before a tag.
+      - name: Pack
+        shell: bash
+        run: node scripts/package-release.js dist/release/axtime-*-${{ matrix.target }}${{ runner.os == 'Windows' && '.exe' || '' }} ${{ matrix.target }}
       - uses: actions/upload-artifact@v5
         with:
           name: axtime-${{ matrix.target }}

@@ -1,0 +1,114 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Release (phase-08 P8.6): on a v* tag, check the tag against package.json and CHANGELOG.md,
+# build the single executable natively on every target, smoke test it (as a program and as a
+# service), pack it with its license and a start-here file, and publish a GitHub Release with
+# SHA256SUMS, a source archive and the CHANGELOG section as notes. A tag with a "-" (3.0.0-rc.1)
+# makes a pre-release.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to build and publish, for example v3.0.0 (the release must not exist yet)
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .node-version
+      - name: Tag, package.json and CHANGELOG agree
+        run: node scripts/release-notes.js "$TAG" > notes.md
+      - uses: actions/upload-artifact@v5
+        with:
+          name: notes
+          path: notes.md
+
+  build:
+    needs: check
+    name: build (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { os: ubuntu-latest, target: linux-x64 }
+          - { os: ubuntu-24.04-arm, target: linux-arm64 }
+          - { os: windows-latest, target: win-x64 }
+          - { os: macos-latest, target: darwin-arm64 }
+          - { os: macos-15-intel, target: darwin-x64 }
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build
+      - name: Build the executable
+        run: node scripts/build-sea.js --target ${{ matrix.target }}
+        env:
+          # Set when a Developer ID exists (phase 8 open question 1); ad-hoc signing otherwise.
+          AXTIME_CODESIGN_IDENTITY: ${{ secrets.AXTIME_CODESIGN_IDENTITY }}
+      - name: Smoke test
+        shell: bash
+        run: node scripts/smoke-sea.js dist/release/axtime-*-${{ matrix.target }}${{ runner.os == 'Windows' && '.exe' || '' }}
+      - name: Service smoke test
+        shell: bash
+        run: node scripts/smoke-service.js dist/release/axtime-*-${{ matrix.target }}${{ runner.os == 'Windows' && '.exe' || '' }}
+      - name: Pack
+        shell: bash
+        run: node scripts/package-release.js dist/release/axtime-*-${{ matrix.target }}${{ runner.os == 'Windows' && '.exe' || '' }} ${{ matrix.target }}
+      - uses: actions/upload-artifact@v5
+        with:
+          name: release-${{ matrix.target }}
+          path: |
+            dist/release/*.zip
+            dist/release/*.tar.gz
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/download-artifact@v5
+        with:
+          path: out
+          merge-multiple: true
+      - name: Source archive and checksums
+        run: |
+          version="${TAG#v}"
+          git archive --format=tar.gz --prefix="axtime-${version}/" -o "out/axtime-${version}-source.tar.gz" HEAD
+          cd out
+          sha256sum axtime-* > SHA256SUMS
+          cat SHA256SUMS
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prerelease=""
+          case "$TAG" in *-*) prerelease="--prerelease" ;; esac
+          cd out
+          gh release create "$TAG" axtime-* SHA256SUMS --title "AXti.me RM ${TAG#v}" --notes-file notes.md --verify-tag $prerelease
