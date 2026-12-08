@@ -8,6 +8,7 @@
 //   axtime doctor                          check this machine; paste the output when asking for help
 //   axtime reset-password <user> [--club <short name>]
 //   axtime demo                            add a demo club with a finished event
+//   axtime backup [--out <file>] | restore <file>   (P8.5)
 //   axtime install-service | uninstall-service   start with the computer (P8.3, ADR 004)
 //   axtime --version | --help
 //
@@ -31,6 +32,9 @@ Commands:
   reset-password <user>    Give a user a temporary password (add --club <short name> or
                            --owner when more than one account has that name).
   demo                     Add a demo club with a finished event, to try things out.
+  backup [--out <file>]    Make a backup now (kept in the data folder's backups folder).
+  restore <file>           Restore a backup (.axtbak). Stop AXti.me first; what is there now
+                           is kept as a backup.
   install-service          Start AXti.me whenever the computer starts (and after a crash).
                            Linux: run with sudo. Windows: run as administrator.
   uninstall-service        Stop that again. Your data stays where it is.
@@ -70,6 +74,7 @@ export async function runCli(argv, io) {
         service: { type: 'boolean', default: false },
         club: { type: 'string' },
         owner: { type: 'boolean', default: false },
+        out: { type: 'string' },
         version: { type: 'boolean', short: 'v', default: false },
         help: { type: 'boolean', short: 'h', default: false },
       },
@@ -141,6 +146,20 @@ export async function runCli(argv, io) {
       if (rest.length > 0) return usage(io, 'demo takes no arguments');
       const { addDemo } = await import('./cli/demo.js');
       const done = addDemo(dataDir);
+      (done.ok ? io.out : io.err)(done.message);
+      return done.ok ? 0 : 1;
+    }
+    case 'backup': {
+      if (rest.length > 0) return usage(io, 'backup takes no arguments (use --out <file>)');
+      const { backupNow } = await import('./cli/backup.js');
+      const done = backupNow({ env, cwd: io.cwd, out: values.out });
+      (done.ok ? io.out : io.err)(done.message);
+      return done.ok ? 0 : 1;
+    }
+    case 'restore': {
+      if (rest.length !== 1) return usage(io, 'restore needs one backup file');
+      const { restoreFile } = await import('./cli/backup.js');
+      const done = await restoreFile({ env, cwd: io.cwd, file: rest[0] });
       (done.ok ? io.out : io.err)(done.message);
       return done.ok ? 0 : 1;
     }

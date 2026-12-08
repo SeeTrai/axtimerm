@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { copyFileSync, existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
+import { io as connect } from 'socket.io-client';
 import { listMigrations, MigrationError, migrate } from '../src/db/migrate.js';
 import { openDatabase } from '../src/db/sqlite.js';
 import { lanUrls, startServer } from '../src/index.js';
+import { EVENTS, STREAMS } from '../src/realtime/events.js';
+import { aClub, anEvent, aSeason } from './builders.js';
 import { startTestServer } from './helpers/server.js';
 import { tempDir } from './helpers/tmp.js';
 
@@ -26,6 +29,26 @@ test('startServer boots, answers health checks and stops cleanly', async (t) => 
   await running.stop();
   assert.equal(running.server.listening, false);
   assert.equal(running.db.raw.isOpen, false);
+});
+
+test('startServer backs up an older database before upgrading it', async (t) => {
+  const dataDir = tempDir(t);
+  const oldMigrations = tempDir(t);
+  for (const m of listMigrations().slice(0, 3)) {
+    copyFileSync(m.file, path.join(oldMigrations, path.basename(m.file)));
+  }
+  const db = openDatabase(path.join(dataDir, 'axtime.db'));
+  migrate(db, { dir: oldMigrations });
+  db.close();
+  const running = await startServer({
+    env: { AXTIME_DATA_DIR: dataDir, AXTIME_PORT: '0', AXTIME_HOST: '127.0.0.1' },
+    stdout: null,
+  });
+  await running.stop();
+  assert.deepEqual(
+    readdirSync(path.join(dataDir, 'backups')).map((name) => name.replace(/\d{8}-\d{6}/, 'T')),
+    ['axtime-T-before-upgrade.axtbak'],
+  );
 });
 
 test('startServer refuses a database from a newer version', async (t) => {
@@ -59,4 +82,47 @@ test('lanUrls lists localhost and every external IPv4 address', () => {
   ]);
   assert.deepEqual(lanUrls('127.0.0.1', 3000, interfaces), ['http://127.0.0.1:3000']);
   assert.deepEqual(lanUrls('::1', 3000, interfaces), ['http://[::1]:3000']);
+});
+
+/**
+ * @param {import('socket.io-client').Socket} socket
+ * @param {string} event
+ * @returns {Promise<any[]>}
+ */
+const once = (socket, event) =>
+  new Promise((resolve) => socket.once(event, (/** @type {any[]} */ ...args) => resolve(args)));
+
+test('after a restore, open screens reconnect by themselves and get the restored data', async (t) => {
+  const { running, url } = await startTestServer(t);
+  const club = aClub(running.db);
+  const event = anEvent(running.db, { clubId: club.id, seasonId: aSeason(running.db, club.id).id });
+  const saved = running.backups.create('manual');
+
+  const socket = connect(url, { transports: ['websocket'], reconnectionDelay: 50 });
+  t.after(() => socket.close());
+  await once(socket, 'connect');
+  const joined = await socket.timeout(2000).emitWithAck(EVENTS.STREAM_JOIN, {
+    eventId: event.id,
+    stream: STREAMS.RESULTS,
+  });
+  assert.equal(joined.ok, true);
+
+  const done = await running.backups.restore(
+    readFileSync(path.join(running.backups.dir, saved.name)),
+    { actor: null, source: saved.name },
+  );
+  assert.ok(done.ok);
+  // Not a server-side disconnect: the client reconnects on its own.
+  const [reason] = await once(socket, 'disconnect');
+  assert.equal(reason, 'transport close');
+  await once(socket, 'connect');
+  // The seq it held no longer matches, so it gets a fresh snapshot.
+  const init = once(socket, EVENTS.RESULTS_INIT);
+  const again = await socket.timeout(2000).emitWithAck(EVENTS.STREAM_JOIN, {
+    eventId: event.id,
+    stream: STREAMS.RESULTS,
+    seq: joined.seq,
+  });
+  assert.equal(again.upToDate, false);
+  await init;
 });

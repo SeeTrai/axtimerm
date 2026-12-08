@@ -100,6 +100,15 @@ Optional mDNS advertisement so phones can use `http://axtime.local:<port>`. Use 
 - UI: Backup page (create, download, list, restore with a typed confirmation).
 **Tests:** backup while writes are happening produces a valid db; restore round trip; refuses a newer schema.
 
+**As built:**
+- `services/backup.js` with `db/backup.js` (SQLite: `VACUUM INTO` snapshot, read-only check, and the swap). New dependency `fflate` 0.8.4 (MIT, pure JS) for the zip: Node 24 has no zip reader. Files are **stored, not compressed**: compressing a big database would hold up a running event for seconds on a Pi.
+- **Restore swaps the database in place** with SQLite's online backup into the server's own file, in one step, so every route, stream and the timing service keep their connection (prepared statements re-prepare themselves). Before the swap it checks the file strictly (a valibot manifest schema, every zip entry listed and checksummed, safe paths, unpacked size at most twice the file plus 16 MB), unpacks the uploads to the side, waits for requests that change data and are already running (new ones get a 503; health still answers), and stops the timer hardware. Then it upgrades an older backup and swaps `uploads/`; if either fails, the previous database and uploads go back. Afterwards it drops the timing service's and the timer's memory, moves every stream's `seq` on and closes socket transports, so screens reconnect by themselves and get fresh snapshots, and starts the hardware again with the restored settings.
+- **What was there is kept as a `before-restore` backup** (restorable from the list) rather than `axtime.db.before-restore-<timestamp>`, so undo is the same button.
+- **Owner only** (`backups.manage`, a new owner-only permission) instead of `club.manage`: a backup holds every club's members, so a club admin of one club must not download another's. rm let club admins back up because it had one club per install in practice.
+- Automatic backups: `daily` (a minute after start, then hourly checks; when the newest backup is a day old), `before-upgrade` (at start when migrations are pending), `before-restore`. The 14 newest automatic ones are kept; manual ones are never deleted.
+- `axtime backup [--out file]` works while the server runs. `axtime restore <file>` refuses while AXti.me answers on its port.
+- e2e stops at a refused file (a real restore would swap the database under the specs running alongside); the round trip, a backup during an open write transaction, newer schema, damaged checksum and `../` paths are server tests.
+
 ### P8.6 — Release workflow and docs
 - `.github/workflows/release.yml`: on a `v*` tag, build every target natively, run the smoke test on each, attach artifacts and checksums to a GitHub Release with notes from `CHANGELOG.md`.
 - User docs in `docs/` (or a docs site later): Quick start (Windows, Mac, Pi), "Setting up an event day network" (laptop or Pi + travel router, phones join Wi-Fi, nothing needs internet), Timing hardware setup, Backup and restore, Troubleshooting.

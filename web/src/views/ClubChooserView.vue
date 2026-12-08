@@ -30,14 +30,20 @@ onMounted(async () => {
       </li>
     </ul>
     <EmptyState v-if="!error && clubs.items.length === 0" title="No clubs yet" />
-    <p v-if="auth.can('clubs.create')">
-      <RouterLink class="btn" to="/clubs/new">Add a club</RouterLink>
+    <p v-if="auth.can('clubs.create') || auth.can('backups.manage')" class="owner-links">
+      <RouterLink v-if="auth.can('clubs.create')" class="btn" to="/clubs/new">Add a club</RouterLink>
+      <RouterLink v-if="auth.can('backups.manage')" class="btn" to="/backups">Backups</RouterLink>
     </p>
     <p><RouterLink to="/about">About this server</RouterLink></p>
   </section>
 </template>
 
 <style scoped>
+.owner-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
 .clubs {
   display: grid;
   gap: var(--space-3);

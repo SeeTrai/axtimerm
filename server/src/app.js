@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import compression from 'compression';
 import express from 'express';
 import { authRouter } from './api/auth.js';
+import { backupsRouter } from './api/backups.js';
 import { classRunGroupsRouter } from './api/classRunGroups.js';
 import { clubsRouter } from './api/clubs.js';
 import { errorBody, HttpError } from './api/errors.js';
@@ -28,6 +29,8 @@ import { createLoginThrottle } from './auth/throttle.js';
 import { createHub } from './realtime/hub.js';
 import { createTimingService } from './services/timing.js';
 
+// The restore requests themselves: the restore waits for every other request.
+const RESTORE_ROUTE = /^\/backups\/(?:[^/]+\/)?restore$/;
 /** Where `npm run build` puts the web app. */
 export const DEFAULT_WEB_DIST = fileURLToPath(new URL('../../web/dist', import.meta.url));
 
@@ -64,6 +67,8 @@ const CONTENT_SECURITY_POLICY = [
  * @param {ReturnType<typeof import('./hardware/manager.js').createHardwareManager>} [deps.hardware]
  *   Timing hardware (P5.4); the hardware API is only mounted with it.
  * @param {string} [deps.capturesDir] Hardware recordings and files to replay.
+ * @param {ReturnType<typeof import('./services/backup.js').createBackupService>} [deps.backups]
+ *   Backups (P8.5); the backup API is only mounted with it.
  * @param {(api: import('express').Router) => void} [deps.mountApi] Hook for later chunks and tests
  *   to add routes under `/api/v1`.
  * @returns {import('express').Express}
@@ -82,6 +87,7 @@ export function createApp({
   timing = db ? createTimingService({ db, hub, clock }) : undefined,
   hardware,
   capturesDir = path.join(tmpdir(), 'axtime-captures'),
+  backups,
   mountApi,
 }) {
   const startedAt = clock();
@@ -105,6 +111,22 @@ export function createApp({
   api.use(requireJsonWrites);
   api.use(healthRouter({ version, clock, startedAt, getDbInfo }));
   api.use(lanRouter({ getLanUrls, getMdnsUrl }));
+  // While a restore swaps the database, everything else waits (health still answers). Requests
+  // that change data are counted, so a restore waits for those already running instead of
+  // letting them write into the restored database.
+  api.use((req, res, next) => {
+    if (!backups) return next();
+    if (backups.restoring) {
+      throw new HttpError('conflict', 'A backup is being restored. Try again in a moment.', {
+        status: 503,
+      });
+    }
+    if (req.method === 'GET' || req.method === 'HEAD' || RESTORE_ROUTE.test(req.path)) {
+      return next();
+    }
+    res.once('close', backups.holdRequest());
+    next();
+  });
   if (db) {
     api.use(loadSession(db));
     api.use(setupRouter({ db, getLanUrls }));
@@ -121,6 +143,7 @@ export function createApp({
     api.use(workersRouter({ db, hub, throttle: createLoginThrottle({ clock }), log, getLanUrls }));
     if (timing) api.use(timingRouter({ db, timing }));
     if (hardware) api.use(hardwareRouter({ db, hardware, capturesDir }));
+    if (backups) api.use(backupsRouter({ db, backups }));
   }
   mountApi?.(api);
   app.use('/api/v1', api);

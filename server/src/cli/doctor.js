@@ -200,7 +200,7 @@ export async function runDoctor({ env, cwd }, deps = {}) {
  * @param {number} port
  * @returns {Promise<'free' | 'axtime' | 'other'>}
  */
-async function portState(host, port) {
+export async function portState(host, port) {
   const free = await new Promise((resolve) => {
     const server = createServer();
     server.once('error', () => resolve(false));

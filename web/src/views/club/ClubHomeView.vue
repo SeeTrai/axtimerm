@@ -170,6 +170,7 @@ watch(() => route.params.clubShort, load);
       </template>
 
       <p v-if="canAddClub"><RouterLink to="/clubs/new">Add another club</RouterLink></p>
+      <p v-if="auth.can('backups.manage')"><RouterLink to="/backups">Backups</RouterLink></p>
       <p class="muted"><RouterLink to="/about">About this server</RouterLink></p>
     </template>
   </section>

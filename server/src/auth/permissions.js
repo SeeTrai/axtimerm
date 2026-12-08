@@ -35,6 +35,9 @@ export const PERMISSIONS = Object.freeze({
   'audit.view': ['club_admin', 'event_admin'],
   // Creating clubs is only for the owner of the install.
   'clubs.create': [],
+  // A backup holds every club's data, members' contact details included, so only the owner of
+  // the install makes, downloads or restores them (P8.5).
+  'backups.manage': [],
 });
 
 /** @typedef {keyof typeof PERMISSIONS} Permission */

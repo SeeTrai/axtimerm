@@ -5,9 +5,15 @@ import path from 'node:path';
 import { createApp } from './app.js';
 import { sessionStore } from './auth/sessions.js';
 import { ConfigError, loadConfig } from './config.js';
-import { MigrationError, migrate } from './db/migrate.js';
+import {
+  schemaVersion as currentSchema,
+  listMigrations,
+  MigrationError,
+  migrate,
+} from './db/migrate.js';
 import { eventsRepo } from './db/repos/events.js';
 import { settingsRepo } from './db/repos/settings.js';
+import { usersRepo } from './db/repos/users.js';
 import { DB_FILE_NAME, openDatabase } from './db/sqlite.js';
 import { createHardwareManager } from './hardware/manager.js';
 import { createRecorder } from './hardware/recorder.js';
@@ -16,6 +22,7 @@ import { createLogger } from './log.js';
 import { startMdns } from './mdns.js';
 import { createHub } from './realtime/hub.js';
 import { attachRealtime } from './realtime/index.js';
+import { createBackupService } from './services/backup.js';
 import { createTimingService } from './services/timing.js';
 import { BUILD, VERSION } from './version.js';
 
@@ -30,6 +37,7 @@ import { BUILD, VERSION } from './version.js';
  * @property {import('socket.io').Server} io
  * @property {number} port The port actually bound (useful when the config asks for 0).
  * @property {string | null} mdnsUrl `http://<mdnsName>.local:<port>` when it is answered (P8.4).
+ * @property {ReturnType<typeof createBackupService>} backups
  * @property {() => Promise<void>} stop Graceful shutdown.
  */
 
@@ -68,6 +76,15 @@ export async function startServer({
   let schemaVersion;
   try {
     db = openDatabase(dbPath);
+    // A backup before every upgrade of an existing database (P8.5), so a failed or unwanted
+    // upgrade can be undone by restoring it with the older version.
+    const current = currentSchema(db);
+    const known = listMigrations().at(-1)?.version ?? 0;
+    if (current > 0 && current < known) {
+      createBackupService({ db, dataDir: config.dataDir, version: VERSION, log }).create(
+        'before-upgrade',
+      );
+    }
     ({ version: schemaVersion } = migrate(db, { log }));
   } catch (err) {
     log.error(`Cannot open the database ${dbPath}`, { err });
@@ -93,6 +110,38 @@ export async function startServer({
   // database on first use), so the API and the streams must share it.
   const timing = createTimingService({ db: openDb, hub });
   const capturesDir = path.join(config.dataDir, 'captures');
+  /** @type {import('socket.io').Server | undefined} */
+  let realtime;
+  const backups = createBackupService({
+    db: openDb,
+    dataDir: config.dataDir,
+    version: VERSION,
+    log,
+    // The timer must not feed the database while it is swapped.
+    beforeSwap: () => hardware.stop(),
+    afterSwap: async (swapped) => {
+      if (swapped) {
+        // The restored data replaces what the timing service, the timer and every open screen
+        // hold. Drop the first two; for screens, move every stream's seq on and close the
+        // connections (not a server disconnect, which clients don't recover from): they
+        // reconnect by themselves and get fresh snapshots.
+        timing.forgetAll();
+        hardware.forgetTimer();
+        hub.invalidate();
+        for (const socket of realtime?.sockets.sockets.values() ?? []) socket.conn.close();
+      }
+      // Reads the (restored) hardware settings again.
+      await hardware.start();
+    },
+  });
+  // The daily backup: checked a minute after start and then every hour (P8.5).
+  const daily = () => {
+    if (usersRepo(openDb).count() > 0) backups.dailyIfDue();
+  };
+  const firstDaily = setTimeout(daily, 60 * 1000);
+  const hourly = setInterval(daily, 60 * 60 * 1000);
+  firstDaily.unref();
+  hourly.unref();
   const events = eventsRepo(openDb);
   const hardware = createHardwareManager({
     timing,
@@ -123,15 +172,19 @@ export async function startServer({
     getLanUrls: () => lanUrls(config.host, address.port),
     getMdnsUrl: () => currentMdnsUrl(),
     uploadsDir: path.join(config.dataDir, 'uploads'),
+    backups,
   });
   const server = http.createServer(app);
   const io = attachRealtime(server, { log, version: VERSION, db: openDb, hub, timing });
+  realtime = io;
   server.listen(config.port, config.host);
   try {
     await once(server, 'listening');
   } catch (err) {
     log.error(`Cannot listen on ${config.host}:${config.port}`, { err });
     clearInterval(purge);
+    clearTimeout(firstDaily);
+    clearInterval(hourly);
     openDb.close();
     log.close();
     throw err;
@@ -149,6 +202,8 @@ export async function startServer({
     stopping ??= (async () => {
       log.info('Shutting down');
       clearInterval(purge);
+      clearTimeout(firstDaily);
+      clearInterval(hourly);
       responder?.stop();
       await hardware.stop();
       const closed = once(server, 'close');
@@ -177,6 +232,7 @@ export async function startServer({
     io,
     port: address.port,
     mdnsUrl: currentMdnsUrl(),
+    backups,
     stop,
   };
 }

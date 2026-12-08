@@ -19,6 +19,7 @@ export const roomFor = (eventId, stream) => `event:${eventId}:${stream}`;
 /**
  * @typedef {object} Hub
  * @property {(io: import('socket.io').Server, guard?: StreamGuard) => void} attach
+ * @property {() => void} invalidate Makes every client that joins again get a fresh snapshot.
  * @property {(eventId: number, stream: string) => number} currentSeq
  * @property {(eventId: number, stream: string, name: string, payload: object) => number} publish
  *   Send `{ eventId, seq, ...payload }` to the stream's room; returns the new seq.
@@ -37,7 +38,7 @@ export function createHub({ clock = Date.now } = {}) {
   // number from before a restart never looks up to date by accident. It counts per event and
   // stream: a client joins one stream and must see every number in it, so one timing change that
   // updates the queue, runs and results streams mustn't look like a gap to a queue-only page.
-  const start = clock();
+  let start = clock();
   /** @type {Map<string, number>} */
   const seqs = new Map();
 
@@ -45,6 +46,12 @@ export function createHub({ clock = Date.now } = {}) {
     attach(server, streamGuard) {
       io = server;
       guard = streamGuard ?? null;
+    },
+    invalidate() {
+      // Moving every number on means no client's last seq matches any more, so each one that
+      // joins again gets a fresh snapshot (after a restore replaced the data under them).
+      start += 1;
+      for (const [room, seq] of seqs) seqs.set(room, seq + 1);
     },
     currentSeq(eventId, stream) {
       return seqs.get(roomFor(eventId, stream)) ?? start;

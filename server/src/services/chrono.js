@@ -60,5 +60,10 @@ export function createChrono({ db }) {
     forget(eventId) {
       states.delete(eventId);
     },
+
+    /** Drops every event's cached state (after a backup was restored). */
+    forgetAll() {
+      states.clear();
+    },
   };
 }
