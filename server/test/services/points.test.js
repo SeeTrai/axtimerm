@@ -110,3 +110,45 @@ test('season recalculation applies new points tables, recounts members, and is i
   assert.deepEqual(points.standings(season.id), after);
   assert.equal(points.recalcSeason(999, { timing, actor: 'admin' }), null);
 });
+
+test('standings as of an event leave later events out; a non-counting event cuts at its date', (t) => {
+  const { db, season, points, anEventWith } = setup(t);
+  const first = anEventWith('2026-04-01', [45_000, 46_000]);
+  const practice = anEventWith('2026-04-15', [45_000, 46_000]);
+  eventsRepo(db).update(practice.id, { countsForPoints: false });
+  anEventWith('2026-05-01', [47_000, 44_000]);
+  assert.deepEqual(
+    points.events(season.id).map((e) => e.date),
+    ['2026-04-01', '2026-05-01'],
+  );
+  assert.equal(points.events(season.id)[0].name, first.name);
+  for (const asOf of [first, practice]) {
+    const s = points.standings(season.id, { asOf });
+    assert.deepEqual(s?.eventIds, [first.id]);
+    assert.deepEqual(brief(s?.class ?? []), [
+      ['Ada Lane', 10, 1],
+      ['Bea Moss', 9, 2],
+    ]);
+  }
+});
+
+test('event ranks give each member entry its season place as of that event', (t) => {
+  const { db, season, points, anEventWith } = setup(t);
+  const first = anEventWith('2026-04-01', [45_000, 46_000]);
+  const second = anEventWith('2026-05-01', [47_000, 44_000]);
+  // A driver who isn't a member never has a season rank.
+  aParticipant(db, second.id, { carNumber: '9', memberId: null });
+  const ranks = (/** @type {typeof first} */ e) =>
+    points
+      .eventRanks({ ...e, seasonId: season.id })
+      .map((r) => [r.classRank, r.classTotalE3 / 1000, r.paxRank, r.paxTotalE3 / 1000]);
+  assert.deepEqual(ranks(first), [
+    [1, 10, 1, 10],
+    [2, 9, 2, 9],
+  ]);
+  assert.deepEqual(ranks(second), [
+    [1, 19, 1, 19],
+    [1, 19, 1, 19],
+  ]);
+  assert.deepEqual(points.eventRanks({ id: 999, date: '2026-01-01', seasonId: 999 }), []);
+});

@@ -186,7 +186,7 @@ A laptop screen for the PA announcer. Public, no login needed.
 - **Just Finished:** the last finished run with driver, car number, car, class, time, cones (by station), penalty, raw and indexed totals, and the class standings after that run, including gap to first and to the driver ahead.
 - **Class list** down the side: tap a class to see its full standings.
 - Tap any driver for their details and runs.
-- *RM 3:* the "just finished" block is a feed of the last 30 finishes, each with the class place after the run and how it moved (▲1), time cut from the driver's best and the gap to the class leader. **Next to finish** is the oldest car on course.
+- *RM 3:* the "just finished" block is a feed of the last 30 finishes, each with the class place after the run and how it moved (▲1), time cut from the driver's best and the gap to the class leader. **Next to finish** is the oldest car on course. A driver's details and the class standings show each member's season place as of this event.
 
 ---
 
@@ -223,6 +223,7 @@ All of these are open to anyone on the Wi-Fi, no login needed. They update live.
 ### Driver page
 
 - One driver's event: total runs, overall/class/PAX rank, and every run with session, run group, time, cones by station and splits. Best run, DNFs and reruns are marked.
+- *RM 3:* a driver opens in place on the results page. Club members also see their season place as of this event, for example "Season: P2 in SS (19 pts) · P5 PAX (40 pts)".
 
 ### On Course Live
 
@@ -242,7 +243,7 @@ All of these are open to anyone on the Wi-Fi, no login needed. They update live.
 - Class standings and PAX standings for the season, as of this event: rank, previous rank, total points and total with drops.
 - Switch between the season's events to see standings as of any event.
 - **Print or Export** each board as printer-friendly HTML, CSV or tab-separated text.
-- *RM 3 so far:* `/c/:club/events/:id/leaderboard` shows the class and PAX points this event earns, live as times come in, with a note when the event doesn't count for points. The season standings as of the event (previous rank, totals with drops, switching events, exports) come with the championship screens.
+- *RM 3:* `/c/:club/events/:id/leaderboard` shows the class and PAX points this event earns, live as times come in, with a note when the event doesn't count for points. Its **Season standings as of this event** link opens the season standings (below) as of that event, where any other event can be picked.
 
 ---
 
@@ -337,6 +338,7 @@ For Club Admins.
 - Pick an event to see the class championship and PAX standings as of that event.
 - **Recalc Leaderboards** rebuilds a season's standings from all its events.
 - Drops: only each driver's best N events count.
+- *RM 3:* public at `/c/:club/seasons/:year/standings`, linked from the club home page. **Class** (grouped by class) and **PAX** tabs; each driver's place and how it moved since the event before (▲2, ▼1, new), total with drops, events attended and every event's points, dropped ones struck through. Drivers short of the events to qualify are marked and ranked after the rest. **As of** picks any event of the season. On a phone the event columns scroll sideways with the driver column fixed. **Print** prints the board shown; **CSV** downloads it (see [exports](exports.md)). Standings are worked out from the events' results each time, so a corrected run shows at once; **Recalculate standings** on the admin season page applies changed points tables or settings to past events.
 
 ### Admin users
 

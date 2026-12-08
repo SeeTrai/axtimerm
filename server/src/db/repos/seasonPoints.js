@@ -10,17 +10,18 @@
 export function seasonPointsRepo(db) {
   return {
     /**
-     * The season's events that count for points.
+     * The season's events that count for points, in season order.
      * @param {number} seasonId
-     * @returns {{ id: number, date: string }[]}
+     * @returns {{ id: number, date: string, name: string }[]}
      */
     countingEvents(seasonId) {
       return db
         .prepare(
-          'SELECT id, date FROM events WHERE season_id = ? AND counts_for_points = 1 ORDER BY date, id',
+          `SELECT id, date, name FROM events WHERE season_id = ? AND counts_for_points = 1
+           ORDER BY date, id`,
         )
         .all(seasonId)
-        .map((row) => ({ id: Number(row.id), date: String(row.date) }));
+        .map((row) => ({ id: Number(row.id), date: String(row.date), name: String(row.name) }));
     },
 
     /**
@@ -49,6 +50,27 @@ export function seasonPointsRepo(db) {
           paxPointsE3: Number(row.pax_points_e3),
           classPlace: Number(row.rank_class),
           paxPlace: Number(row.rank_pax),
+        }));
+    },
+
+    /**
+     * The members entered in one event, for their season ranks.
+     * @param {number} eventId
+     * @returns {{ participantId: number, memberId: number, className: string, paxClass: string, isFun: boolean }[]}
+     */
+    eventMembers(eventId) {
+      return db
+        .prepare(
+          `SELECT id, member_id, class_name, pax_class, is_fun FROM participants
+           WHERE event_id = ? AND member_id IS NOT NULL ORDER BY id`,
+        )
+        .all(eventId)
+        .map((row) => ({
+          participantId: Number(row.id),
+          memberId: Number(row.member_id),
+          className: String(row.class_name),
+          paxClass: String(row.pax_class),
+          isFun: Number(row.is_fun) === 1,
         }));
     },
 

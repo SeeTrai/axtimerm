@@ -18,6 +18,7 @@ import TtodCard from '../../components/TtodCard.vue';
 import { useAllRuns } from '../../composables/useAllRuns.js';
 import { useEventResults } from '../../composables/useEventResults.js';
 import { useInstallPrompt } from '../../composables/useInstallPrompt.js';
+import { useSeasonRanks } from '../../composables/useSeasonRanks.js';
 import { useConnectionStatus } from '../../realtime/socket.js';
 import {
   classGroups,
@@ -56,6 +57,7 @@ const { items, stats, loaded, updatedAt, snapshotAt } = useEventResults(eventId,
 });
 const { canInstall, install } = useInstallPrompt();
 const { runs } = useAllRuns(eventId, { onError: showError });
+const { ranks: seasonRanks, refresh: refreshSeasonRanks } = useSeasonRanks(eventId);
 const { status } = useConnectionStatus();
 
 const tab = computed({
@@ -99,7 +101,10 @@ const runHref = (r) => `/c/${club.value?.shortName}/events/${event.value?.id}/ru
 function toggle(id) {
   const next = new Set(open.value);
   if (next.has(id)) next.delete(id);
-  else next.add(id);
+  else {
+    next.add(id);
+    refreshSeasonRanks();
+  }
   open.value = next;
 }
 /** @param {string} carNumber */
@@ -202,6 +207,7 @@ watch(() => route.params.id, load);
           :open="open"
           label="Starred drivers"
           :run-href="runHref"
+          :season-ranks="seasonRanks"
           @toggle="toggle"
           @star="star"
         />
@@ -247,6 +253,7 @@ watch(() => route.params.id, load);
               :open="open"
               :label="`${g.label} results`"
               :run-href="runHref"
+              :season-ranks="seasonRanks"
               @toggle="toggle"
               @star="star"
             />
@@ -263,6 +270,7 @@ watch(() => route.params.id, load);
           :open="open"
           :label="tab === 'pax' ? 'PAX results' : 'Overall results'"
           :run-href="runHref"
+          :season-ranks="seasonRanks"
           @toggle="toggle"
           @star="star"
         />

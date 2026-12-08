@@ -161,8 +161,8 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 | PR-10 | On course: running clock, splits, cones; recent finishes; at the start line | `event_oncourse.jade` | P6.4 | Done (P6.4; splits show with the finish) |
 | PR-11 | Chrono display: 4 timer boxes + recent runs | `event_chrono.jade` | P6.4 | Done (P6.4) |
 | PR-12 | Timer display with dark/light theme | `event_timerdisplay.jade` | P6.4 + app-wide themes (UI-01) | Done (P6.4, theme from the shared menu) |
-| PR-13 | Event leaderboard: class and PAX standings as of event, prev rank, total, with drops; switch events | `event_leaderboard.jade` | P6.5, P7.3 | Partly done (P6.5: this event's class and PAX points; season standings, prior rank, drops, switching events and exports wait for P7.3) |
-| PR-14 | Leaderboard export: HTML, CSV, TSV | `/event/leaderboard/:id/export/:board/:type` | P7.3 | Partial: CSV and printable planned; TSV not |
+| PR-13 | Event leaderboard: class and PAX standings as of event, prev rank, total, with drops; switch events | `event_leaderboard.jade` | P6.5, P7.3 | Done: the event leaderboard (P6.5) links to the season standings as of the event, which show prior rank, totals with drops and any event of the season (P7.3) |
+| PR-14 | Leaderboard export: HTML, CSV, TSV | `/event/leaderboard/:id/export/:board/:type` | P7.3 | Changed: CSV download and a printable page; no TSV or HTML file (CSV opens in any spreadsheet) |
 | PR-15 | Course map viewer | `event_home.jade` | P6.5 | Done (P6.5: image with zoom, PDF inline with an open link) |
 | PR-16 | "My driver" star, PWA, offline cache | — | P6.1, P6.7 | Done (star P6.1; manifest, service worker, last results kept on the device and Install button P6.7) |
 
@@ -220,7 +220,7 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 | CA-21 | Class presets: SCCA 2012/2013 (± ladies), PCA GGR 2013 | `club_season.jade` | P2.2 | Changed: current SCCA national classes |
 | CA-22 | AXware class import (`class.def`) | `classimport_axware.jade` | P2.3 | On hold (Chris, 2026-12-06) |
 | CA-23 | Class and index points tables | `club_season.jade` | P2.1, P2.2 | PR #18, #19 |
-| CA-24 | Season leaderboards "as of" an event; recalc | `club_leaderboard.jade`, `club_leaderboardrecalc.jade` | P7.2, P7.3 | Partly done (P7.2: season recalculation; standings pages in P7.3) |
+| CA-24 | Season leaderboards "as of" an event; recalc | `club_leaderboard.jade`, `club_leaderboardrecalc.jade` | P7.2, P7.3 | Done: `/c/:club/seasons/:year/standings` with an "As of" event picker; Recalculate standings on the admin season page |
 | CA-25 | Import past event from CSV | `club_importeventcsv.jade` | P9.5 | Planned (only if needed) |
 | CA-26 | Import past event from AXware `.rgg` | `club_importaxwareevent.jade` | P9.5 | Planned (only if needed); note it was disabled in rm 2.3.7 |
 | CA-27 | Local backup with label, restore from list | `backup.jade`, `restores.jade`, `restore.jade` | P8.5 | Planned (adds scheduled backups and typed confirmation; rm restored without confirming) |
@@ -251,7 +251,7 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 | SC-03 | Overall, PAX (no FUN), class / PAX-class rankings with gaps | P4A.3 | Done in the engine (ties broken by next-best time, SCCA rule); used from P4B |
 | SC-04 | Class points (table or best-time %), PAX points, minimum points | P4A.3 | Done in the engine (points stored × 1000); season totals in P7 |
 | SC-05 | Per-run rank snapshot and change | P4A.4 | Done in the engine (`runSnapshot`); saved on runs from P4B |
-| SC-06 | Season standings with drops | P7.1 | Done in the domain (`computeStandings`: drops, dense ranks, events to qualify, prior rank); built from the entries' points on request (P7.2), shown in P7.3 |
+| SC-06 | Season standings with drops | P7.1 | Done in the domain (`computeStandings`: drops, dense ranks, events to qualify, prior rank); built from the entries' points on request (P7.2), shown at `/c/:club/seasons/:year/standings` and as a season line on driver rows (P7.3) |
 | SC-07 | Season time calc methods `multiheatsumbest`, `sumallruns` | P4A.6 | Not in rm (options existed, never implemented); only if wanted |
 
 ---
@@ -272,6 +272,6 @@ These are rm behaviours that look like features in screenshots but are bugs. RM 
 
 rm features with no chunk, or only part of one. Each needs a yes/no from Chris; when decided, add it to the phase plan or mark it Dropped above.
 
-1. **Leaderboard TSV export** (PR-14). Probably drop (CSV opens in Excel).
+1. **Leaderboard TSV export** (PR-14). P7.3 shipped CSV and print only; drop TSV unless Chris wants it (CSV opens in Excel).
 
 Decided on 2026-12-06 (Chris: "yes, those should be features"), now in the phase plans: Car Queuer auto-add, name search, insertion point and keyboard (P4B.4); Driver Check-in edits with worker role and station (P3.6); worker role and rookie flag on the registration form (P3.3); Manual Timer split and resets (P4B.7); rookie and per-run columns in the CSV export (P6.6); app-wide switchable themes for outdoor use (UI-01, which covers the timer display toggle).

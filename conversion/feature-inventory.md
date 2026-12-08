@@ -15,7 +15,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | Realtime streams (queue, runs, results, reg, chrono, manualtimer, admin) | `lib/sockets.js` | P0.5, P3.3, P4B.2 | ☐ partly built: reg, queue, runs, results, chrono (P4B.2); manualtimer not needed (P4B.7 acks over HTTP), admin later |
 | JaCircuits Normal / Chrono, TLink Direct parsers | `lib/hardwareEvents.js` | P5.2, P5.3 | ☑ |
 | RA6X80 scoreboard output | `lib/hardwareEvents.js` | P5.6 (optional, skipped 2026-12-07) | ☐ |
-| Season leaderboards with drops | `lib/leaderboard2.js` | P7 | ☐ |
+| Season leaderboards with drops | `lib/leaderboard2.js` | P7 | ☑ `computeStandings` (P7.1), `/c/:club/seasons/:year/standings` (P7.3) |
 | Member totals (events, runs) | `engine.updateMemberTotals` | P7.2 | ☐ |
 | CSV / AXware importers | `lib/importer.js` | P2.6, P3.4 | ☑ CSV (AXware on hold) |
 | Backup / restore (local) | `lib/backupRestore.js` | P8.5 | ☐ |
@@ -101,7 +101,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/club/:clubname/import` | GET/POST | P9.5 (import past events: AXware/CSV), confirm need | ☐ |
 | `/club/:clubname/importevent/csv` | GET/POST | P9.5 (import past events: AXware/CSV), confirm need | ☐ |
 | `/club/:clubname/importhome` | GET | P9.5 (import past events: AXware/CSV), confirm need | ☐ |
-| `/club/:clubname/leaderboard` | GET | P7 | ☐ |
+| `/club/:clubname/leaderboard` | GET | P7 | ☑ `/c/:club/seasons/:year/standings`, `GET /seasons/:id/standings` (P7.3) |
 | `/club/:clubname/leaderboard/recalc/:year?` | GET | P7 | ☑ `POST /seasons/:id/recalc` (P7.2) |
 | `/club/:clubname/login` | GET/POST | P1.2 | ☑ |
 | `/club/:clubname/manageseasons` | GET | P2.2 | ☑ |
@@ -144,8 +144,8 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/event/drivercheckin/:id` | GET | P3 (registration) | ☑ P3.6 |
 | `/event/edit/:id` | GET | P3.2 | ☑ |
 | `/event/exports/:id` | GET | P6 | ☑ P6.6 (Print and export page) |
-| `/event/leaderboard/:id` | GET | P6.5 event / P7 season | ◐ P6.5 event points at `/c/:club/events/:id/leaderboard`; season standings in P7 |
-| `/event/leaderboard/:id/export/:board/:type` | GET | P6.5 event / P7 season | ☐ |
+| `/event/leaderboard/:id` | GET | P6.5 event / P7 season | ☑ P6.5 event points at `/c/:club/events/:id/leaderboard`, linking to the season standings as of the event (`?asOf=`, P7.3) |
+| `/event/leaderboard/:id/export/:board/:type` | GET | P6.5 event / P7 season | ☑ `GET /seasons/:id/standings.csv?board=&asOf=` and the page's Print (P7.3); no TSV or HTML file |
 | `/event/liveresults/:id` | GET | P6 | ☑ P6.2 (`/c/:club/events/:id/results`) |
 | `/event/login/:id` | GET/POST | P3.7 (worker PINs) | ☑ P3.7 (`/c/:club/events/:id/login`, `POST /events/:id/worker-login`) |
 | `/event/manualtimer/:id` | GET | P4B | ☑ P4B.7 (`/c/:club/events/:id/manual-timer`) |

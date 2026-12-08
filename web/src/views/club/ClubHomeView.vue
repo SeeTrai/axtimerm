@@ -5,6 +5,7 @@ import { CalendarPlus, ListOrdered, Radio, Settings, Trophy, UserCog, Users } fr
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import * as eventsApi from '../../api/events.js';
+import * as seasonsApi from '../../api/seasons.js';
 import EmptyState from '../../components/EmptyState.vue';
 import { formatEventDate, splitByDate } from '../../eventForm.js';
 import { localDate } from '../../memberForm.js';
@@ -31,6 +32,9 @@ const canManageEvents = computed(() =>
 /** @type {import('vue').Ref<import('../../api/events.js').Event[]>} */
 const events = ref([]);
 const eventsError = ref('');
+/** Season years, newest first, for the standings links. */
+/** @type {import('vue').Ref<number[]>} */
+const seasonYears = ref([]);
 const showAllPast = ref(false);
 const PAST_SHOWN = 5;
 const byDate = computed(() => splitByDate(events.value, localDate(new Date())));
@@ -43,18 +47,23 @@ async function load() {
   loaded.value = true;
   eventsError.value = '';
   if (!club.value) return;
+  const clubId = club.value.id;
+  seasonsApi
+    .listSeasons(clubId)
+    .then(({ items }) => {
+      if (club.value?.id === clubId) seasonYears.value = items.map((s) => s.year);
+    })
+    .catch(() => {
+      seasonYears.value = [];
+    });
   try {
-    events.value = (await eventsApi.listEvents(club.value.id)).items;
+    events.value = (await eventsApi.listEvents(clubId)).items;
   } catch (err) {
     eventsError.value = err instanceof Error ? err.message : String(err);
   }
 }
 onMounted(load);
 watch(() => route.params.clubShort, load);
-
-const SECTIONS = [
-  { title: 'Leaderboard', icon: Trophy, text: 'Season points standings.', phase: 7 },
-];
 </script>
 
 <template>
@@ -113,11 +122,16 @@ const SECTIONS = [
       </section>
 
       <ul class="sections">
-        <li v-for="section in SECTIONS" :key="section.title" class="card section" aria-disabled="true">
-          <component :is="section.icon" :size="22" aria-hidden="true" />
-          <h2>{{ section.title }}</h2>
-          <p class="muted">{{ section.text }}</p>
-          <p class="soon">Coming in Phase {{ section.phase }}</p>
+        <li class="card section" data-testid="standings-links">
+          <Trophy :size="22" aria-hidden="true" />
+          <h2>Season standings</h2>
+          <p v-if="seasonYears.length === 0" class="muted">Standings appear once the club has a season.</p>
+          <p v-else>
+            <template v-for="(y, i) in seasonYears.slice(0, 3)" :key="y">
+              <template v-if="i > 0"> · </template>
+              <RouterLink :to="`/c/${club.shortName}/seasons/${y}/standings`">{{ y }}</RouterLink>
+            </template>
+          </p>
         </li>
       </ul>
 
@@ -227,10 +241,5 @@ const SECTIONS = [
 }
 .link:hover {
   border-color: var(--color-accent);
-}
-.section p.soon {
-  margin-top: var(--space-2);
-  font-size: var(--font-size-1);
-  color: var(--color-text-muted);
 }
 </style>

@@ -6,6 +6,33 @@ import { eventsRepo } from '../db/repos/events.js';
 import { seasonPointsRepo } from '../db/repos/seasonPoints.js';
 import { seasonsRepo } from '../db/repos/seasons.js';
 import { computeStandings } from '../domain/points/standings.js';
+import { classGroupOf } from '../domain/scoring/rankings.js';
+
+/** @typedef {import('../domain/points/standings.js').Standings} Standings */
+/** @typedef {{ id: number, date: string, name: string }} CountingEvent */
+
+/**
+ * The counting events up to and including `asOf` (all of them without it). An event that doesn't
+ * count itself still cuts the season at its place in it.
+ * @param {CountingEvent[]} events In season order.
+ * @param {{ id: number, date: string } | undefined} asOf
+ */
+function eventsUpTo(events, asOf) {
+  if (!asOf) return events;
+  return events.filter((e) => e.date < asOf.date || (e.date === asOf.date && e.id <= asOf.id));
+}
+
+/**
+ * Season ranks for one entry, or null when the entry isn't on either board.
+ * @typedef {object} SeasonRank
+ * @property {number} participantId
+ * @property {string} classKey
+ * @property {number | null} classRank
+ * @property {number} classTotalE3 Total with drops.
+ * @property {number | null} paxRank
+ * @property {number} paxTotalE3
+ * @property {boolean} qualified
+ */
 
 /**
  * @param {object} deps
@@ -18,18 +45,62 @@ export function createPointsService({ db }) {
 
   return {
     /**
-     * A season's class and PAX standings, or null for an unknown season. Built fresh on every
-     * call: a 1,500-entry season takes about 5 ms on a laptop.
+     * The season's counting events, in season order, up to `asOf` when given.
      * @param {number} seasonId
-     * @returns {import('../domain/points/standings.js').Standings | null}
+     * @param {{ asOf?: { id: number, date: string } }} [options]
+     * @returns {CountingEvent[]}
      */
-    standings(seasonId) {
+    events(seasonId, { asOf } = {}) {
+      return eventsUpTo(points.countingEvents(seasonId), asOf);
+    },
+
+    /**
+     * A season's class and PAX standings, or null for an unknown season. Built fresh on every
+     * call: a 1,500-entry season takes about 5 ms on a laptop. With `asOf`, the standings as
+     * they were after that event (later events left out).
+     * @param {number} seasonId
+     * @param {{ asOf?: { id: number, date: string } }} [options]
+     * @returns {Standings | null}
+     */
+    standings(seasonId, { asOf } = {}) {
       const season = seasons.getById(seasonId);
       if (!season) return null;
+      const events = eventsUpTo(points.countingEvents(seasonId), asOf);
+      const ids = new Set(events.map((e) => e.id));
       return computeStandings({
-        events: points.countingEvents(seasonId),
-        rows: points.pointsRows(seasonId),
+        events,
+        rows: points.pointsRows(seasonId).filter((r) => ids.has(r.eventId)),
         season,
+      });
+    },
+
+    /**
+     * Every member entered in the event, with their season ranks as of that event (the event's
+     * live points included). Entries on neither board (FUN classes, no points yet) are left out.
+     * @param {{ id: number, date: string, seasonId: number }} event
+     * @returns {SeasonRank[]}
+     */
+    eventRanks(event) {
+      const standings = this.standings(event.seasonId, { asOf: event });
+      if (!standings) return [];
+      const classBy = new Map(standings.class.map((e) => [`${e.memberId}\u0000${e.classKey}`, e]));
+      const paxBy = new Map(standings.pax.map((e) => [e.memberId, e]));
+      return points.eventMembers(event.id).flatMap((p) => {
+        const classKey = classGroupOf(p);
+        const inClass = p.isFun ? undefined : classBy.get(`${p.memberId}\u0000${classKey}`);
+        const inPax = p.isFun ? undefined : paxBy.get(p.memberId);
+        if (!inClass && !inPax) return [];
+        return [
+          {
+            participantId: p.participantId,
+            classKey,
+            classRank: inClass?.rank ?? null,
+            classTotalE3: inClass?.totalWithDropsE3 ?? 0,
+            paxRank: inPax?.rank ?? null,
+            paxTotalE3: inPax?.totalWithDropsE3 ?? 0,
+            qualified: (inClass ?? inPax)?.qualified ?? false,
+          },
+        ];
       });
     },
 

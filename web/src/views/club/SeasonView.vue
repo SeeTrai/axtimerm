@@ -60,6 +60,29 @@ async function load() {
 }
 watch(() => [route.params.clubShort, route.params.year], load, { immediate: true });
 
+const recalculating = ref(false);
+/** Rescores every event of the season, after its points tables or settings changed (P7.2). */
+async function recalc() {
+  const target = season.value;
+  if (!target || recalculating.value) return;
+  const ok = await confirm.ask({
+    title: `Recalculate the ${target.year} standings?`,
+    message:
+      'Every event of the season is scored again with the current classes, points tables and settings. Results that already match don’t change.',
+    confirmLabel: 'Recalculate',
+  });
+  if (!ok) return;
+  recalculating.value = true;
+  try {
+    const done = await seasonsApi.recalcSeason(target.id);
+    toasts.success(`Recalculated ${done.events} ${done.events === 1 ? 'event' : 'events'}`);
+  } catch (err) {
+    toasts.error(err);
+  } finally {
+    recalculating.value = false;
+  }
+}
+
 async function remove() {
   const target = season.value;
   if (!target || !club.value) return;
@@ -108,6 +131,14 @@ async function remove() {
       <section class="card stack" aria-labelledby="points-title">
         <h2 id="points-title">Points tables</h2>
         <PointsTablesEditor :season-id="season.id" :tables="pointsTables" @saved="pointsTables = $event" />
+      </section>
+      <section class="card stack" aria-labelledby="standings-title">
+        <h2 id="standings-title">Standings</h2>
+        <p class="muted">Standings update by themselves as events are scored. After changing the points tables or settings, recalculate to apply them to past events.</p>
+        <div class="form-actions">
+          <RouterLink v-if="club" class="btn" :to="`/c/${club.shortName}/seasons/${season.year}/standings`">View standings</RouterLink>
+          <button class="btn" type="button" :disabled="recalculating" data-testid="recalc" @click="recalc">{{ recalculating ? 'Recalculating…' : 'Recalculate standings' }}</button>
+        </div>
       </section>
     </template>
   </section>

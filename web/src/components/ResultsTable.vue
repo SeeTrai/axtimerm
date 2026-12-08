@@ -6,6 +6,7 @@
 -->
 <script setup>
 import { computed } from 'vue';
+import { seasonRankText } from '../standings.js';
 import DriverRow from './DriverRow.vue';
 
 const props = defineProps({
@@ -25,6 +26,9 @@ const props = defineProps({
   canStar: { type: Boolean, default: true },
   /** @type {import('vue').PropType<((run: import('../results.js').ResultRun) => string) | null>} */
   runHref: { type: Function, default: null },
+  /** Season places by entry id (P7.3), shown in open rows. */
+  /** @type {import('vue').PropType<Map<number, import('../api/events.js').SeasonRank>>} */
+  seasonRanks: { type: Map, default: () => new Map() },
 });
 const emit = defineEmits(['toggle', 'star']);
 
@@ -59,6 +63,7 @@ const rows = computed(() => props.drivers.map((p) => ({ p, ...columns(p) })));
       :open="open.has(row.p.id)"
       :can-star="canStar"
       :run-href="runHref"
+      :season-text="open.has(row.p.id) ? seasonRankText(seasonRanks.get(row.p.id)) : ''"
       @toggle="emit('toggle', $event)"
       @star="emit('star', $event)"
     />

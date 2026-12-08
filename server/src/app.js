@@ -17,6 +17,7 @@ import { membersRouter } from './api/members.js';
 import { participantsRouter } from './api/participants.js';
 import { seasonsRouter } from './api/seasons.js';
 import { setupRouter } from './api/setup.js';
+import { standingsRouter } from './api/standings.js';
 import { timingRouter } from './api/timing.js';
 import { usersRouter } from './api/users.js';
 import { requireJsonWrites } from './api/validate.js';
@@ -107,6 +108,7 @@ export function createApp({
     api.use(clubsRouter({ db }));
     api.use(usersRouter({ db }));
     api.use(seasonsRouter({ db, timing }));
+    api.use(standingsRouter({ db }));
     api.use(membersRouter({ db }));
     api.use(eventsRouter({ db, uploadsDir, timing }));
     api.use(exportsRouter({ db, clock }));
