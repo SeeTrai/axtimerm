@@ -201,6 +201,7 @@ All of these are open to anyone on the Wi-Fi, no login needed. They update live.
 - **Course map** (image, or a PDF download). *RM 3:* opens in a viewer page; an image zooms in steps (and pinches on phones), a PDF shows inline with a link to open it on its own.
 - Links to every screen the visitor is allowed to use: roles (after login), administration (for admins) and all results screens.
 - **Role Login** for event-day volunteers.
+- *RM 3:* **Open this event on a phone**: a QR code with the laptop's network address (opened on the laptop itself, it swaps `localhost` for the Wi-Fi address), plus `http://axtime.local:5181` for phones that support it.
 
 ### Live Results
 

@@ -14,7 +14,7 @@ import { listMigrations, storedSchemaVersion } from '../db/migrate.js';
 import { usersRepo } from '../db/repos/users.js';
 import { DB_FILE_NAME, openDatabase } from '../db/sqlite.js';
 import { listPorts } from '../hardware/ports.js';
-import { lanUrls } from '../index.js';
+import { lanUrls } from '../lan.js';
 import { BUILD, VERSION } from '../version.js';
 
 /**
@@ -159,6 +159,14 @@ export async function runDoctor({ env, cwd }, deps = {}) {
       'Phones connect to',
       'no network found: join the event Wi-Fi or plug in the router',
     );
+  const everywhere = config.host === '0.0.0.0' || config.host === '::';
+  add(
+    'info',
+    'Network name',
+    config.mdnsName && everywhere
+      ? `http://${config.mdnsName}.local:${config.port} (iPhones, Macs, Windows; not every Android)`
+      : 'off ("mdnsName" in axtime.config.json)',
+  );
 
   const serial = await (deps.listPorts ?? listPorts)();
   if ('error' in serial) {

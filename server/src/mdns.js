@@ -1,0 +1,157 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+// Answers "where is axtime.local?" on the local network (multicast DNS, phase-08 P8.4), so people
+// can type http://axtime.local:5181 instead of an IP address. iPhones, Macs, Windows 10+ and most
+// Linux machines ask this way; some Android phones don't, which is why the QR codes use the IP
+// address. Uses the small pure-JS multicast-dns library; anything that goes wrong here is logged
+// and leaves the server running.
+
+import { networkInterfaces } from 'node:os';
+import { addressesFacing, lanAddresses } from './lan.js';
+
+/**
+ * @typedef {object} MdnsQuestion
+ * @property {string} name
+ * @property {string} type
+ */
+
+/**
+ * The answer to one mDNS query, or null when it isn't about us.
+ * @param {{ questions?: MdnsQuestion[] }} query
+ * @param {{ host: string, addresses: { address: string, netmask: string }[], remote: string }} context
+ *   `host` is the full name (`axtime.local`), `remote` the asking device's address.
+ */
+export function mdnsAnswer(query, { host, addresses, remote }) {
+  const wanted = host.toLowerCase();
+  const asked = (query.questions ?? []).some(
+    (q) => q.name.toLowerCase() === wanted && (q.type === 'A' || q.type === 'ANY'),
+  );
+  if (!asked || addresses.length === 0) return null;
+  return {
+    answers: addressesFacing(remote, addresses).map((ip) => ({
+      name: host,
+      type: 'A',
+      class: 'IN',
+      ttl: 120,
+      // This name is ours alone: tell caches to drop older answers for it.
+      flush: true,
+      data: ip,
+    })),
+  };
+}
+
+/**
+ * @typedef {object} MdnsResponder
+ * @property {() => boolean} active Whether at least one network is being answered on right now.
+ * @property {() => void} stop
+ */
+
+/**
+ * Starts answering for `<name>.local`: one responder per network address, so an answer leaves
+ * through the network the asking phone is on (a single socket sends every multicast reply
+ * through one interface, so a Wi-Fi phone could get its answer on Ethernet). Each responder
+ * answers only the queries its own address faces; the list of addresses is checked again every
+ * `rescanMs`, so joining the event Wi-Fi after starting works too.
+ * @param {object} options
+ * @param {string} options.name
+ * @param {import('./log.js').Logger} options.log
+ * @param {() => ReturnType<typeof networkInterfaces>} [options.interfaces]
+ * @param {(address: string) => Promise<import('multicast-dns').MulticastDNS>} [options.create]
+ *   Opens a responder on one address; tests replace it.
+ * @param {number} [options.rescanMs]
+ * @returns {Promise<MdnsResponder>}
+ */
+export async function startMdns({
+  name,
+  log,
+  interfaces = networkInterfaces,
+  create = open,
+  rescanMs = 30_000,
+}) {
+  const host = `${name}.local`;
+  /** @type {Map<string, import('multicast-dns').MulticastDNS>} */
+  const responders = new Map();
+  let stopped = false;
+  let warned = false;
+
+  /** @param {string} ip @param {import('multicast-dns').MulticastDNS} mdns */
+  function drop(ip, mdns) {
+    if (responders.get(ip) === mdns) responders.delete(ip);
+    mdns.destroy();
+  }
+
+  async function sync() {
+    const wanted = new Set(lanAddresses(interfaces()).map((a) => a.address));
+    for (const [ip, mdns] of responders) if (!wanted.has(ip)) drop(ip, mdns);
+    for (const ip of wanted) {
+      if (responders.has(ip) || stopped) continue;
+      let mdns;
+      try {
+        mdns = await create(ip);
+      } catch (err) {
+        if (!warned)
+          log.warn(`Can't answer for ${host} on ${ip}; use the IP address instead`, { err });
+        warned = true;
+        continue;
+      }
+      if (stopped) {
+        mdns.destroy();
+        return;
+      }
+      responders.set(ip, mdns);
+      mdns.on('error', (err) => {
+        log.warn(`${host} stopped answering on ${ip}; use the IP address instead`, { err });
+        drop(ip, mdns);
+      });
+      mdns.on('query', (query, rinfo) => {
+        const response = mdnsAnswer(query, {
+          host,
+          addresses: lanAddresses(interfaces()),
+          remote: rinfo.address,
+        });
+        // Only the responder on the address facing the asker replies, out of its own network.
+        if (!response || response.answers[0]?.data !== ip) return;
+        // A query from port 5353 gets the usual multicast answer; any other port is a plain DNS
+        // client (dig, nslookup) asking directly, which expects a direct reply with its id.
+        if (rinfo.port === 5353) mdns.respond(response);
+        else mdns.respond({ ...response, id: query.id, questions: query.questions }, rinfo);
+      });
+    }
+  }
+
+  let syncing = sync();
+  await syncing;
+  const timer = setInterval(() => {
+    syncing = syncing.then(sync, sync);
+  }, rescanMs);
+  timer.unref();
+  if (responders.size > 0) log.info(`Answering for ${host} on the local network`);
+  return {
+    active: () => !stopped && responders.size > 0,
+    stop: () => {
+      stopped = true;
+      clearInterval(timer);
+      for (const [ip, mdns] of responders) drop(ip, mdns);
+    },
+  };
+}
+
+/**
+ * Opens a responder on one address once its socket is ready. Loaded on start only, so a problem
+ * with the library can't stop the server from booting.
+ * @param {string} address
+ * @returns {Promise<import('multicast-dns').MulticastDNS>}
+ */
+async function open(address) {
+  const { default: multicastDns } = await import('multicast-dns');
+  // Bound to every address: a socket bound to one unicast address hears no multicast on
+  // Linux. `interface` picks the network it joins and sends through.
+  const mdns = multicastDns({ interface: address, bind: '0.0.0.0' });
+  return new Promise((resolve, reject) => {
+    mdns.once('ready', () => resolve(mdns));
+    mdns.once('error', (err) => {
+      mdns.destroy();
+      reject(err);
+    });
+  });
+}

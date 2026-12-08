@@ -13,6 +13,7 @@ export const LOG_LEVELS = /** @type {const} */ (['debug', 'info', 'warn', 'error
  * @property {string} host Address to bind; 0.0.0.0 lets phones on the LAN connect.
  * @property {string} dataDir Absolute path of the folder holding the database, logs and config.
  * @property {'debug'|'info'|'warn'|'error'} logLevel Lowest level that gets logged.
+ * @property {string} mdnsName Answer for `<mdnsName>.local` on the network (P8.4); empty turns it off.
  */
 
 /** Values written to a new config file on first run. The data dir is never stored in the file. */
@@ -22,6 +23,9 @@ export const DEFAULTS = Object.freeze({
   port: 5181,
   host: '0.0.0.0',
   logLevel: 'info',
+  // Phones can open http://axtime.local:5181. Set to "" to turn it off, or to another name when
+  // two AXti.me computers share a network.
+  mdnsName: 'axtime',
 });
 
 const PortSchema = v.pipe(
@@ -35,6 +39,15 @@ const FileSchema = v.object({
   port: v.optional(PortSchema),
   host: v.optional(v.pipe(v.string('must be text'), v.nonEmpty('must not be empty'))),
   logLevel: v.optional(v.picklist(LOG_LEVELS, `must be one of ${LOG_LEVELS.join(', ')}`)),
+  mdnsName: v.optional(
+    v.pipe(
+      v.string('must be text'),
+      v.regex(
+        /^$|^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/i,
+        'must be letters, digits and dashes (or "" to turn it off)',
+      ),
+    ),
+  ),
 });
 
 /** Thrown for any config problem; the message is written for the person running the server. */

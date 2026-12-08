@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { once } from 'node:events';
 import http from 'node:http';
-import { networkInterfaces } from 'node:os';
 import path from 'node:path';
 import { createApp } from './app.js';
 import { sessionStore } from './auth/sessions.js';
@@ -12,7 +11,9 @@ import { settingsRepo } from './db/repos/settings.js';
 import { DB_FILE_NAME, openDatabase } from './db/sqlite.js';
 import { createHardwareManager } from './hardware/manager.js';
 import { createRecorder } from './hardware/recorder.js';
+import { lanUrls } from './lan.js';
 import { createLogger } from './log.js';
+import { startMdns } from './mdns.js';
 import { createHub } from './realtime/hub.js';
 import { attachRealtime } from './realtime/index.js';
 import { createTimingService } from './services/timing.js';
@@ -28,6 +29,7 @@ import { BUILD, VERSION } from './version.js';
  * @property {http.Server} server
  * @property {import('socket.io').Server} io
  * @property {number} port The port actually bound (useful when the config asks for 0).
+ * @property {string | null} mdnsUrl `http://<mdnsName>.local:<port>` when it is answered (P8.4).
  * @property {() => Promise<void>} stop Graceful shutdown.
  */
 
@@ -39,9 +41,16 @@ import { BUILD, VERSION } from './version.js';
  * @param {Record<string, string | undefined>} [options.env]
  * @param {string} [options.cwd]
  * @param {{ write: (line: string) => unknown } | null} [options.stdout]
+ * @param {boolean} [options.mdns] Answer for `<mdnsName>.local` (P8.4). Off by default so tests
+ *   don't all answer on the network; `main` turns it on.
  * @returns {Promise<RunningServer>}
  */
-export async function startServer({ env = process.env, cwd = process.cwd(), stdout } = {}) {
+export async function startServer({
+  env = process.env,
+  cwd = process.cwd(),
+  stdout,
+  mdns = false,
+} = {}) {
   const config = loadConfig({ env, cwd });
   const log = createLogger({
     level: config.logLevel,
@@ -92,6 +101,16 @@ export async function startServer({ env = process.env, cwd = process.cwd(), stdo
     log,
     createRecorder: ({ device, splits }) => createRecorder({ dir: capturesDir, device, splits }),
   });
+  // Only when listening on every address: otherwise axtime.local would point phones at a server
+  // that isn't listening for them.
+  const allInterfaces = config.host === '0.0.0.0' || config.host === '::';
+  const mdnsWanted = mdns && allInterfaces && config.mdnsName !== '';
+  /** @type {import('./mdns.js').MdnsResponder | null} */
+  let responder = null;
+  // Published only while something answers for the name, so pages and the log never offer a
+  // name that doesn't work.
+  const currentMdnsUrl = () =>
+    responder?.active() ? `http://${config.mdnsName}.local:${address.port}` : null;
   const app = createApp({
     log,
     hub,
@@ -102,6 +121,7 @@ export async function startServer({ env = process.env, cwd = process.cwd(), stdo
     getDbInfo: () => ({ path: dbPath, schemaVersion }),
     db: openDb,
     getLanUrls: () => lanUrls(config.host, address.port),
+    getMdnsUrl: () => currentMdnsUrl(),
     uploadsDir: path.join(config.dataDir, 'uploads'),
   });
   const server = http.createServer(app);
@@ -122,11 +142,14 @@ export async function startServer({ env = process.env, cwd = process.cwd(), stdo
   // timer problem only shows up on the Hardware page and in the log.
   await hardware.start();
 
+  responder = mdnsWanted ? await startMdns({ name: config.mdnsName, log }) : null;
+
   let stopping;
   async function stop() {
     stopping ??= (async () => {
       log.info('Shutting down');
       clearInterval(purge);
+      responder?.stop();
       await hardware.stop();
       const closed = once(server, 'close');
       // Closes every socket.io connection, then the HTTP server.
@@ -144,29 +167,21 @@ export async function startServer({ env = process.env, cwd = process.cwd(), stdo
     return stopping;
   }
 
-  return { config, log, db: openDb, timing, hardware, server, io, port: address.port, stop };
+  return {
+    config,
+    log,
+    db: openDb,
+    timing,
+    hardware,
+    server,
+    io,
+    port: address.port,
+    mdnsUrl: currentMdnsUrl(),
+    stop,
+  };
 }
 
-/**
- * URLs people can type on a phone or laptop to reach the server.
- * @param {string} host The bind address.
- * @param {number} port
- * @param {ReturnType<typeof networkInterfaces>} [interfaces]
- * @returns {string[]}
- */
-export function lanUrls(host, port, interfaces = networkInterfaces()) {
-  if (host !== '0.0.0.0' && host !== '::') {
-    // IPv6 literals need brackets in a URL: http://[::1]:3000
-    return [`http://${host.includes(':') ? `[${host}]` : host}:${port}`];
-  }
-  const urls = [`http://localhost:${port}`];
-  for (const list of Object.values(interfaces)) {
-    for (const item of list ?? []) {
-      if (item.family === 'IPv4' && !item.internal) urls.push(`http://${item.address}:${port}`);
-    }
-  }
-  return urls;
-}
+export { lanUrls };
 
 /**
  * Starts the server for `npm start` and `axtime start`, reporting startup problems.
@@ -175,7 +190,7 @@ export function lanUrls(host, port, interfaces = networkInterfaces()) {
 export async function main({ env = process.env, cwd = process.cwd() } = {}) {
   let running;
   try {
-    running = await startServer({ env, cwd });
+    running = await startServer({ env, cwd, mdns: true });
   } catch (err) {
     if (err instanceof ConfigError) {
       console.error(`Configuration problem: ${err.message}`);
@@ -190,6 +205,7 @@ export async function main({ env = process.env, cwd = process.cwd() } = {}) {
   const { config, log, port, stop } = running;
   log.info('Open AXti.me RM at:');
   for (const url of lanUrls(config.host, port)) log.info(`  ${url}`);
+  if (running.mdnsUrl) log.info(`  ${running.mdnsUrl} (on phones and computers that support it)`);
 
   const onSignal = () => {
     stop().then(

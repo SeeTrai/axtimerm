@@ -147,6 +147,18 @@ test('live results: class, PAX and overall tabs, live updates, runs, search and 
     `${base}/results`,
   );
 
+  // On the server's own screen it offers a QR code with the network address for phones (P8.4).
+  await page.route('**/api/v1/lan', (route) =>
+    route.fulfill({
+      json: { urls: ['http://192.168.4.20:5181'], mdnsUrl: 'http://axtime.local:5181' },
+    }),
+  );
+  await page.reload();
+  const qr = page.getByRole('region', { name: 'Open this event on a phone' });
+  await expect(qr).toContainText(`http://192.168.4.20:5181${base}`);
+  await expect(qr).toContainText(`http://axtime.local:5181${base}`);
+  await expect(qr.locator('svg')).toBeVisible();
+
   await phoneContext.close();
   expect(outsideRequests).toEqual([]);
 });
