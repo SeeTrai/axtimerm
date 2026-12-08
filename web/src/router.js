@@ -82,13 +82,13 @@ export const routes = [
     path: '/c/:clubShort/events/:id(\\d+)/registration',
     name: 'event-registration',
     component: () => import('./views/club/RegistrationView.vue'),
-    meta: { layout: 'admin', title: 'Registration', permission: 'registration.manage' },
+    meta: { layout: 'operator', title: 'Registration', permission: 'registration.manage' },
   },
   {
     path: '/c/:clubShort/events/:id(\\d+)/registration/run-groups',
     name: 'event-class-run-groups',
     component: () => import('./views/club/ClassRunGroupsView.vue'),
-    meta: { layout: 'admin', title: 'Run groups by class', permission: 'registration.manage' },
+    meta: { layout: 'operator', title: 'Run groups by class', permission: 'registration.manage' },
   },
   {
     path: '/c/:clubShort/events/:id(\\d+)/print',
@@ -232,7 +232,7 @@ export const routes = [
     path: '/c/:clubShort/events/:id(\\d+)/registration/import',
     name: 'event-registration-import',
     component: () => import('./views/club/RegistrationImportView.vue'),
-    meta: { layout: 'admin', title: 'Import registrations', permission: 'registration.manage' },
+    meta: { layout: 'operator', title: 'Import registrations', permission: 'registration.manage' },
   },
   {
     // The same page for a Time Keeper who signed in with the event's PIN: an event-scoped session

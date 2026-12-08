@@ -1,8 +1,10 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!-- The registration table (phase-03 P3.3): find a member or add a new driver, then fix numbers,
-     classes, run groups and payment inline. Changes from other tablets arrive live. -->
+     classes, run groups and payment inline. Changes from other tablets arrive live. UI redesign
+     step 7: on a laptop the register panel sits beside the entries and the page fits the window,
+     with only the list scrolling; on a tablet the panel sits above the list. -->
 <script setup>
-import { Layers, Pencil, Printer, Trash2, Upload, UserPlus } from '@lucide/vue';
+import { CircleCheck, Layers, Pencil, Printer, Trash2, Upload, UserPlus } from '@lucide/vue';
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { ApiError } from '../../api/client.js';
@@ -10,8 +12,9 @@ import * as eventsApi from '../../api/events.js';
 import * as participantsApi from '../../api/participants.js';
 import * as seasonsApi from '../../api/seasons.js';
 import AppDialog from '../../components/AppDialog.vue';
+import DeskHeader from '../../components/DeskHeader.vue';
 import EmptyState from '../../components/EmptyState.vue';
-import PageHeader from '../../components/PageHeader.vue';
+import FilterChips from '../../components/FilterChips.vue';
 import SearchField from '../../components/SearchField.vue';
 import { labelTab } from '../../labelTab.js';
 import { labelUrl } from '../../printables.js';
@@ -38,6 +41,7 @@ const clubs = useClubsStore();
 const confirm = useConfirmStore();
 const toasts = useToastsStore();
 const club = computed(() => clubs.byShort(String(route.params.clubShort)));
+const base = computed(() => `/c/${route.params.clubShort}/events/${route.params.id}`);
 
 const loading = ref(true);
 const error = ref('');
@@ -132,13 +136,37 @@ const registeredMembers = computed(
 );
 
 // Filters
-const filter = reactive({ text: '', unpaid: false, notCheckedIn: false, runGroupId: '' });
-const shown = computed(() => filterEntries(items.value, filter));
+const filter = reactive({ text: '', show: 'all', runGroupId: '' });
+const paidCount = computed(() => items.value.filter((p) => p.paid).length);
+const checkedCount = computed(() => items.value.filter((p) => p.checkedIn).length);
+const showOptions = computed(() => [
+  { value: 'all', label: 'All', count: items.value.length },
+  { value: 'unpaid', label: 'Unpaid', count: items.value.length - paidCount.value },
+  { value: 'todo', label: 'Not checked in', count: items.value.length - checkedCount.value },
+]);
+const shown = computed(() =>
+  filterEntries(items.value, {
+    text: filter.text,
+    unpaid: filter.show === 'unpaid',
+    notCheckedIn: filter.show === 'todo',
+    runGroupId: filter.runGroupId,
+  }),
+);
 const groupFilterOptions = computed(() => [
   { value: '', label: 'All run groups' },
   { value: 'none', label: 'No run group' },
   ...runGroups.value.map((g) => ({ value: String(g.id), label: g.name })),
 ]);
+
+/** Drivers per run group, for the register panel on a laptop. */
+const groupCounts = computed(() => {
+  const counts = new Map();
+  for (const p of items.value) counts.set(p.runGroupId, (counts.get(p.runGroupId) ?? 0) + 1);
+  const rows = runGroups.value.map((g) => ({ name: g.name, color: g.color, count: counts.get(g.id) ?? 0 }));
+  const none = counts.get(null) ?? 0;
+  if (none > 0) rows.push({ name: 'No run group', color: 'transparent', count: none });
+  return rows;
+});
 
 // Member search: type a name or number, then register from the results.
 const memberQuery = ref('');
@@ -317,149 +345,170 @@ async function remove(entry) {
     toasts.error(err);
   }
 }
-
-const summary = computed(() => {
-  const total = items.value.length;
-  const paid = items.value.filter((p) => p.paid).length;
-  return `${total} registered · ${paid} paid`;
-});
 </script>
 
 <template>
-  <section class="stack">
-    <p v-if="club && event"><RouterLink :to="`/c/${club.shortName}/events/${event.id}`">← {{ event.name }}</RouterLink></p>
+  <section class="reg console-fill">
     <p v-if="error" class="alert" role="alert">{{ error }}</p>
     <p v-if="loading" class="muted">Loading…</p>
     <EmptyState v-else-if="!event" title="No event here" text="This event doesn’t exist or was deleted." />
 
     <template v-else>
-      <PageHeader title="Registration" :description="summary">
+      <DeskHeader
+        title="Registration"
+        :done="paidCount"
+        :total="items.length"
+        label="paid"
+        :extra="`${checkedCount} checked in`"
+      >
         <template #actions>
-          <RouterLink class="btn" :to="`/c/${route.params.clubShort}/events/${event.id}/print`">
+          <RouterLink class="btn" :to="`${base}/print`">
             <Printer :size="18" aria-hidden="true" /> Print
           </RouterLink>
-          <RouterLink class="btn" :to="`/c/${route.params.clubShort}/events/${event.id}/registration/import`">
+          <RouterLink class="btn" :to="`${base}/registration/import`">
             <Upload :size="18" aria-hidden="true" /> Import
           </RouterLink>
-          <RouterLink class="btn" :to="`/c/${route.params.clubShort}/events/${event.id}/registration/run-groups`">
+          <RouterLink class="btn" :to="`${base}/registration/run-groups`">
             <Layers :size="18" aria-hidden="true" /> Run groups by class
           </RouterLink>
-          <button class="btn btn-primary" type="button" @click="startRegister(null)">
-            <UserPlus :size="18" aria-hidden="true" /> New driver
-          </button>
         </template>
-      </PageHeader>
+      </DeskHeader>
 
-      <div class="card find">
-        <SearchField v-model="memberQuery" label="Find a member to register" placeholder="Find a member: name, car number or member number" />
-        <p v-if="searching" class="muted">Searching…</p>
-        <p v-else-if="memberQuery.trim() && memberResults.length === 0" class="muted">
-          No members match. Use <strong>New driver</strong> to register someone new.
-        </p>
-        <ul v-if="memberResults.length > 0" class="results" data-testid="member-results">
-          <li v-for="member in memberResults" :key="member.id">
-            <span>
-              <strong>{{ member.lastName }}, {{ member.firstName }}</strong>
-              <span class="muted">
-                {{ [member.dedicatedNumber && `#${member.dedicatedNumber}`, member.dedicatedClass || member.lastClass].filter(Boolean).join(' · ') }}
-              </span>
-            </span>
-            <span v-if="registeredMembers.get(member.id)" class="muted">
-              Registered, car {{ registeredMembers.get(member.id)?.carNumber }}
-            </span>
-            <button v-else class="btn" type="button" @click="startRegister(member)">Register</button>
-          </li>
-        </ul>
-      </div>
-
-      <div class="filters">
-        <SearchField v-model="filter.text" label="Filter entries" placeholder="Filter: name, number or class" />
-        <label class="check"><input v-model="filter.unpaid" type="checkbox" /> Unpaid</label>
-        <label class="check"><input v-model="filter.notCheckedIn" type="checkbox" /> Not checked in</label>
-        <label class="visually-hidden" for="group-filter">Run group</label>
-        <select id="group-filter" v-model="filter.runGroupId">
-          <option v-for="option in groupFilterOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
-        </select>
-      </div>
-
-      <EmptyState
-        v-if="items.length === 0"
-        title="No drivers yet"
-        text="Find a member above, or register a new driver."
-      />
-      <p v-else-if="shown.length === 0" class="muted">No entries match the filters.</p>
-      <div v-else class="table-scroll">
-        <table class="entries" data-testid="entries">
-          <thead>
-            <tr>
-              <th scope="col">Car</th>
-              <th scope="col">Driver</th>
-              <th scope="col">Class</th>
-              <th scope="col">Vehicle</th>
-              <th scope="col">Run group</th>
-              <th scope="col">Paid</th>
-              <th scope="col">Checked in</th>
-              <th scope="col"><span class="visually-hidden">Actions</span></th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="entry in shown" :key="entry.id" :data-car="entry.carNumber">
-              <td class="number">{{ entry.carNumber }}</td>
-              <th scope="row">
-                {{ entry.lastName }}, {{ entry.firstName }}
-                <span v-if="entry.isRookie" class="tag">Rookie</span>
-                <span v-if="entry.workerRole" class="muted small">{{ entry.workerRole }}</span>
-              </th>
-              <td>
-                <select
-                  name="class"
-                  :value="entry.className"
-                  :aria-label="`Class for car ${entry.carNumber}`"
-                  @change="onClass(entry, $event)"
-                >
-                  <option v-if="!classOptions.some((c) => c.value === entry.className)" :value="entry.className">{{ entry.className }}</option>
-                  <option v-for="option in classOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
-                </select>
-              </td>
-              <td>{{ entryCarText(entry) }}</td>
-              <td>
-                <span class="group">
-                  <span
-                    class="dot"
-                    :style="{ background: groupById.get(entry.runGroupId ?? -1)?.color ?? 'transparent' }"
-                    aria-hidden="true"
-                  />
-                  <select
-                    name="group"
-                    :value="entry.runGroupId === null ? '' : String(entry.runGroupId)"
-                    :aria-label="`Run group for car ${entry.carNumber}`"
-                    @change="onGroup(entry, $event)"
-                  >
-                    <option value="">None</option>
-                    <option v-for="group in runGroups" :key="group.id" :value="String(group.id)">{{ group.name }}</option>
-                  </select>
+      <div class="reg-grid">
+        <section class="card find" aria-labelledby="reg-find-title">
+          <h2 id="reg-find-title">Register a driver</h2>
+          <div class="find-row">
+            <SearchField v-model="memberQuery" label="Find a member to register" placeholder="Name or number" large />
+            <button class="btn btn-primary" type="button" @click="startRegister(null)">
+              <UserPlus :size="18" aria-hidden="true" /> New driver
+            </button>
+          </div>
+          <p v-if="searching" class="muted">Searching…</p>
+          <p v-else-if="memberQuery.trim() && memberResults.length === 0" class="muted">
+            No members match. Use <strong>New driver</strong> to register someone new.
+          </p>
+          <ul v-if="memberResults.length > 0" class="results" data-testid="member-results">
+            <li v-for="member in memberResults" :key="member.id">
+              <span>
+                <strong>{{ member.lastName }}, {{ member.firstName }}</strong>
+                <span class="muted">
+                  {{ [member.dedicatedNumber && `#${member.dedicatedNumber}`, member.dedicatedClass || member.lastClass].filter(Boolean).join(' · ') }}
                 </span>
-              </td>
-              <td>
-                <input
-                  type="checkbox"
-                  :checked="entry.paid"
-                  :aria-label="`Paid, car ${entry.carNumber}`"
-                  @change="onPaid(entry, $event)"
-                />
-              </td>
-              <td>{{ entry.checkedIn ? 'Yes' : 'No' }}</td>
-              <td class="actions">
-                <button class="icon-btn" type="button" :aria-label="`Edit car ${entry.carNumber}`" @click="startEdit(entry)">
-                  <Pencil :size="18" aria-hidden="true" />
-                </button>
-                <button class="icon-btn" type="button" :aria-label="`Remove car ${entry.carNumber}`" @click="remove(entry)">
-                  <Trash2 :size="18" aria-hidden="true" />
-                </button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+              </span>
+              <span v-if="registeredMembers.get(member.id)" class="muted">
+                Registered, car {{ registeredMembers.get(member.id)?.carNumber }}
+              </span>
+              <button v-else class="btn" type="button" @click="startRegister(member)">Register</button>
+            </li>
+          </ul>
+          <div v-if="runGroups.length > 0" class="group-counts" data-testid="group-counts">
+            <h3>By run group</h3>
+            <ul>
+              <li v-for="row in groupCounts" :key="row.name">
+                <span class="dot" :style="{ background: row.color }" aria-hidden="true" />
+                <span class="label">{{ row.name }}</span>
+                <strong>{{ row.count }}</strong>
+              </li>
+            </ul>
+          </div>
+        </section>
+
+        <section class="card list" aria-labelledby="reg-list-title">
+          <h2 id="reg-list-title" class="visually-hidden">Entries</h2>
+          <div class="filters">
+            <SearchField v-model="filter.text" label="Filter entries" placeholder="Filter: name, number or class" />
+            <FilterChips v-model="filter.show" label="Show" :options="showOptions" />
+            <label class="visually-hidden" for="group-filter">Run group</label>
+            <select id="group-filter" v-model="filter.runGroupId" class="group-filter">
+              <option v-for="option in groupFilterOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+            </select>
+          </div>
+
+          <EmptyState
+            v-if="items.length === 0"
+            title="No drivers yet"
+            text="Find a member, or register a new driver."
+          />
+          <p v-else-if="shown.length === 0" class="muted">No entries match the filters.</p>
+          <div v-else class="table-scroll">
+            <table class="entries" data-testid="entries">
+              <thead>
+                <tr>
+                  <th scope="col">Car</th>
+                  <th scope="col">Driver and vehicle</th>
+                  <th scope="col">Class</th>
+                  <th scope="col">Run group</th>
+                  <th scope="col">Paid</th>
+                  <th scope="col">Check-in</th>
+                  <th scope="col"><span class="visually-hidden">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="entry in shown" :key="entry.id" :data-car="entry.carNumber" :class="{ unpaid: !entry.paid }">
+                  <td class="number">{{ entry.carNumber }}</td>
+                  <th scope="row" class="driver">
+                    <span class="name">
+                      {{ entry.lastName }}, {{ entry.firstName }}
+                      <span v-if="entry.isRookie" class="tag">Rookie</span>
+                    </span>
+                    <span class="muted small">{{ [entryCarText(entry), entry.workerRole].filter(Boolean).join(' · ') }}</span>
+                  </th>
+                  <td>
+                    <select
+                      name="class"
+                      :value="entry.className"
+                      :aria-label="`Class for car ${entry.carNumber}`"
+                      @change="onClass(entry, $event)"
+                    >
+                      <option v-if="!classOptions.some((c) => c.value === entry.className)" :value="entry.className">{{ entry.className }}</option>
+                      <option v-for="option in classOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+                    </select>
+                  </td>
+                  <td>
+                    <span class="group">
+                      <span
+                        class="dot"
+                        :style="{ background: groupById.get(entry.runGroupId ?? -1)?.color ?? 'transparent' }"
+                        aria-hidden="true"
+                      />
+                      <select
+                        name="group"
+                        :value="entry.runGroupId === null ? '' : String(entry.runGroupId)"
+                        :aria-label="`Run group for car ${entry.carNumber}`"
+                        @change="onGroup(entry, $event)"
+                      >
+                        <option value="">None</option>
+                        <option v-for="group in runGroups" :key="group.id" :value="String(group.id)">{{ group.name }}</option>
+                      </select>
+                    </span>
+                  </td>
+                  <td>
+                    <input
+                      type="checkbox"
+                      :checked="entry.paid"
+                      :aria-label="`Paid, car ${entry.carNumber}`"
+                      @change="onPaid(entry, $event)"
+                    />
+                  </td>
+                  <td>
+                    <span v-if="entry.checkedIn" class="here"><CircleCheck :size="18" aria-hidden="true" /> Here</span>
+                    <span v-else class="muted">Not yet</span>
+                  </td>
+                  <td>
+                    <span class="actions">
+                      <button class="icon-btn" type="button" :aria-label="`Edit car ${entry.carNumber}`" @click="startEdit(entry)">
+                        <Pencil :size="18" aria-hidden="true" />
+                      </button>
+                      <button class="icon-btn" type="button" :aria-label="`Remove car ${entry.carNumber}`" @click="remove(entry)">
+                        <Trash2 :size="18" aria-hidden="true" />
+                      </button>
+                    </span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
       </div>
 
       <AppDialog v-model:open="dialogOpen" :title="dialogTitle">
@@ -492,37 +541,100 @@ const summary = computed(() => {
 </template>
 
 <style scoped>
+.reg {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.reg-grid {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: minmax(0, 1fr);
+}
+.card h2 {
+  font-size: var(--font-size-3);
+}
 .find {
   display: grid;
+  align-content: start;
   gap: var(--space-2);
 }
-.search-field {
-  max-width: 30rem;
-}
 .results {
+  display: grid;
+  gap: var(--space-1);
+  max-height: 40vh;
+  padding: 0;
+  margin: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.results li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-1) 0;
+  border-bottom: var(--border-width) solid var(--color-border-subtle);
+}
+.results li > span:first-child {
+  display: grid;
+}
+.find-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+.find-row .search-field {
+  flex: 1 1 14rem;
+}
+/* Below a laptop the panel is short (search and New driver in one row), so the list keeps the
+   height. */
+.group-counts {
+  display: none;
+}
+.group-counts h3 {
+  margin-bottom: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-1);
+  font-weight: 600;
+}
+.group-counts ul {
   display: grid;
   gap: var(--space-1);
   padding: 0;
   margin: 0;
   list-style: none;
 }
-.results li {
+.group-counts li {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
+  gap: var(--space-2);
   align-items: center;
-  justify-content: space-between;
-  padding: var(--space-1) 0;
-  border-bottom: var(--border-width) solid var(--color-border);
 }
-.results li > span:first-child {
-  display: grid;
+.group-counts .label {
+  flex: 1;
+}
+.group-counts strong {
+  font-variant-numeric: tabular-nums;
+}
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
 }
 .filters {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3);
+  gap: var(--space-2) var(--space-3);
   align-items: center;
+}
+.filters .search-field {
+  flex: 1 1 14rem;
+}
+.group-filter {
+  width: auto;
 }
 .table-scroll {
   /* Positioned, so the visually hidden header text stays inside the scroller instead of widening
@@ -536,18 +648,47 @@ const summary = computed(() => {
 }
 .entries th,
 .entries td {
-  padding: var(--space-1) var(--space-2);
-  border-bottom: var(--border-width) solid var(--color-border);
+  padding: var(--space-1);
+  border-bottom: var(--border-width) solid var(--color-border-subtle);
   text-align: left;
   white-space: nowrap;
+}
+.entries thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-1);
+  font-weight: 600;
+}
+.entries tbody tr:hover {
+  background: var(--color-surface-2);
 }
 .entries .number {
   font-weight: 700;
   font-size: var(--font-size-3);
+  font-variant-numeric: tabular-nums;
+}
+.driver .name {
+  display: block;
+}
+.entries .driver {
+  /* Narrow enough that every column fits a portrait tablet (768 px) in the larger-type themes;
+     long names and cars wrap instead. */
+  min-width: 9rem;
+  white-space: normal;
 }
 .entries input[type='checkbox'] {
   width: var(--check-size-lg);
   height: var(--check-size-lg);
+}
+.here {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  color: var(--color-ok);
+  font-weight: 600;
 }
 .tag {
   margin-left: var(--space-1);
@@ -569,6 +710,7 @@ const summary = computed(() => {
 }
 .dot {
   display: inline-block;
+  flex: none;
   width: 0.8em;
   height: 0.8em;
   border-radius: 50%;
@@ -576,5 +718,44 @@ const summary = computed(() => {
 .actions {
   display: flex;
   gap: var(--space-1);
+}
+/* From a tablet up the page fits the window: the register panel and the filters stay put and only
+   the entries scroll, under a header row that stays in view. */
+@media (min-width: 40rem) {
+  .reg {
+    flex: 1;
+    min-height: 0;
+  }
+  .reg-grid {
+    flex: 1;
+    grid-template-rows: auto minmax(0, 1fr);
+    min-height: 0;
+  }
+  .list {
+    min-height: 0;
+  }
+  .table-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
+}
+/* A laptop: the register panel beside the entries. */
+@media (min-width: 75rem) {
+  .reg-grid {
+    grid-template-columns: minmax(18rem, 24rem) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .find {
+    overflow-y: auto;
+  }
+  .group-counts {
+    display: block;
+    padding-top: var(--space-2);
+    border-top: var(--border-width) solid var(--color-border-subtle);
+  }
+  .results {
+    max-height: none;
+  }
 }
 </style>

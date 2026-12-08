@@ -125,10 +125,15 @@ test('register drivers, edit them inline, and see changes live on a second scree
   await expect(other.getByLabel('Class for car 7')).toHaveValue('STR');
 
   // Filters
-  await page.getByLabel('Unpaid').check();
+  const show = page.getByRole('group', { name: 'Show' });
+  await show.getByRole('button', { name: /Unpaid/ }).click();
+  await expect(show.getByRole('button', { name: /Unpaid/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await expect(page.locator('tr[data-car="7"]')).toHaveCount(0);
   await expect(page.locator('tr[data-car="41"]')).toBeVisible();
-  await page.getByLabel('Unpaid').uncheck();
+  await show.getByRole('button', { name: /All/ }).click();
 
   // Edit through the dialog, then remove.
   await page.getByRole('button', { name: 'Edit car 7' }).click();
@@ -143,6 +148,31 @@ test('register drivers, edit them inline, and see changes live on a second scree
     .click();
   await expect(other.locator('tr[data-car="7"]')).toHaveCount(0);
   await other.close();
+
+  // On a portrait tablet every column fits without scrolling sideways, in the larger-type theme
+  // too; on a laptop the register panel sits beside the entries, and the page fits the window.
+  if (!phone) {
+    const scroller = page.getByTestId('entries').locator('xpath=..');
+    const overflow = () => scroller.evaluate((el) => el.scrollWidth - el.clientWidth);
+    await page.setViewportSize({ width: 768, height: 1024 });
+    expect(await overflow()).toBeLessThanOrEqual(0);
+    await page.evaluate(() => localStorage.setItem('axt-theme', 'sun'));
+    await page.reload();
+    await expect(page.getByTestId('entries')).toBeVisible();
+    expect(await overflow()).toBeLessThanOrEqual(0);
+    await page.evaluate(() => localStorage.removeItem('axt-theme'));
+    await page.reload();
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const find = await page.getByRole('region', { name: 'Register a driver' }).boundingBox();
+    const list = await page.getByTestId('entries').boundingBox();
+    expect(find && list && find.x + find.width <= list.x).toBe(true);
+    await expect(page.getByTestId('group-counts')).toBeVisible();
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollHeight - document.documentElement.clientHeight,
+      ),
+    ).toBeLessThanOrEqual(0);
+  }
 
   // Clean up: entries go with the event, then both members (the new driver became one).
   expect(

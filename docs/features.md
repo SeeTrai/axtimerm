@@ -152,7 +152,7 @@ For the registration table (Registrar, Event Admin, Club Admin, Time Keeper).
 - When a driver's class is chosen, RM picks the run group already assigned to that class (see [Assign Run Groups by Class](#run-groups-by-class)).
 
 **The participant list**
-- Count of registered drivers.
+- How many drivers are paid and checked in, with a progress bar. On a laptop the register panel sits beside the list (with a count per run group) and the page fits the window, with only the list scrolling under a header row that stays in view; on a tablet the panel is one row above the list.
 - **Sort by** car number, name or run group.
 - **Filters:** checked in / not checked in, paid / not paid, teched / not teched, and each run group. Combine filters; clear them with one button.
 - Type-ahead search box.
