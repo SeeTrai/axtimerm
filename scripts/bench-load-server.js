@@ -27,8 +27,10 @@ import { clubsRepo } from '../server/src/db/repos/clubs.js';
 import { eventsRepo } from '../server/src/db/repos/events.js';
 import { participantsRepo } from '../server/src/db/repos/participants.js';
 import { seasonsRepo } from '../server/src/db/repos/seasons.js';
+import { usersRepo } from '../server/src/db/repos/users.js';
 import { workerPinsRepo } from '../server/src/db/repos/workerPins.js';
 import { DB_FILE_NAME, openDatabase } from '../server/src/db/sqlite.js';
+import { createHardwareManager } from '../server/src/hardware/manager.js';
 import { lanUrls, startServer } from '../server/src/index.js';
 import { createTimingService } from '../server/src/services/timing.js';
 
@@ -130,6 +132,7 @@ async function runBenchServer({ drivers, runs, port, host, synchronous }) {
   eventsRepo(running.db).setLive(seeded.eventId);
   if (synchronous !== 'full')
     running.db.raw.exec(`PRAGMA synchronous = ${synchronous.toUpperCase()}`);
+  const simTimer = await startSimTimer(running);
 
   // How long timing saves take. Every timing change is one transaction ending in a COMMIT, which waits
   // for the disk (synchronous = FULL): on an SD card that wait can be long, and node:sqlite is
@@ -232,6 +235,17 @@ async function runBenchServer({ drivers, runs, port, host, synchronous }) {
       if (url.searchParams.get('now') === '1') takeSample();
       return send(200, { samples: samples.filter((s) => s.at >= since) });
     }
+    if (url.pathname === '/timer') {
+      // `bench-load.js --via timer`: one start or finish from the simulated timer.
+      const kind = url.searchParams.get('send');
+      const rawMs = url.searchParams.has('rawMs')
+        ? Number(url.searchParams.get('rawMs'))
+        : undefined;
+      if (kind !== 'start' && kind !== 'finish') return send(400, { error: 'send=start|finish' });
+      if (rawMs !== undefined && !(Number.isInteger(rawMs) && rawMs > 0 && rawMs < 999999))
+        return send(400, { error: 'rawMs must be whole ms under 1000 s' });
+      return send(200, simTimer.send(kind, rawMs));
+    }
     send(404, { error: 'Not found' });
   });
   control.listen(running.port + 1, host);
@@ -246,6 +260,7 @@ async function runBenchServer({ drivers, runs, port, host, synchronous }) {
     stopping = true;
     clearInterval(sampler);
     control.close();
+    await simTimer.stop();
     await running.stop();
     cleanup();
     process.exit(0);
@@ -276,10 +291,14 @@ async function runBenchServer({ drivers, runs, port, host, synchronous }) {
     console.log(`  Announcer     ${page('announcer')}`);
     console.log(`  On course     ${page('on-course')}`);
     console.log(`  Runs          ${page('runs')}`);
-    console.log(`  Worker login  ${page('login')}  PIN ${info.pin}, then:`);
-    console.log(`    Time Keeper   ${page('time-keeper')}  (log in as Time Keeper)`);
-    console.log(`    Cone Counter  ${page('cones')}  (log in as Cone Counter)`);
-    console.log(`    Car Queuer    ${page('queue')}  (log in as Car Queuer)`);
+    // The same one-click links as the PIN cards' QR codes: the PIN after # logs straight in.
+    const as = (/** @type {string} */ role) =>
+      `${page('login')}#${new URLSearchParams({ role, pin: info.pin })}`;
+    console.log(`  Worker screens (PIN ${info.pin}; one browser holds one role at a time):`);
+    console.log(`    Time Keeper   ${as(BENCH_ROLES.timeKeeper)}`);
+    console.log(`    Cone Counter  ${as(BENCH_ROLES.coneCounter)}`);
+    console.log(`    Car Queuer    ${as(BENCH_ROLES.carQueuer)}`);
+    console.log(`  Admin login   ${base}/login  user bench, password ${seeded.adminPassword}`);
     console.log(
       '  Watch only: the client is queuing cars and sending finishes, and anything you change\n' +
         '  on these screens (a car queued, a finish, a cone call) changes what it measures.',
@@ -292,11 +311,95 @@ async function runBenchServer({ drivers, runs, port, host, synchronous }) {
  * Make the bench event: club, season, drivers, one PIN for the three roles, and the runs.
  * @param {{ dataDir: string, drivers: number, runs: number, onProgress: (runs: number) => void }} o
  */
+/**
+ * A simulated JaCircuits Chrono timer for `bench-load.js --via timer`. It is a second hardware
+ * manager (the app's own one stays off and the Hardware page shows that one), connected to a
+ * fake serial port instead of a cable. Starts and finishes go in as the timer's bytes, so they
+ * take the race-day path: framing → parser → timer state machine → manager → timing service.
+ * @param {Awaited<ReturnType<typeof startServer>>} running
+ */
+async function startSimTimer(running) {
+  /** @type {((chunk: Uint8Array) => void)[]} */
+  let listeners = [];
+  /** @type {import('../server/src/hardware/ports.js').PortLike} */
+  const port = {
+    on(event, listener) {
+      if (event === 'data') listeners.push(listener);
+    },
+    close() {
+      listeners = [];
+    },
+  };
+  const events = eventsRepo(running.db);
+  const manager = createHardwareManager({
+    timing: running.timing,
+    getLiveEvent: () => events.getLive(),
+    settings: {
+      get: () => ({
+        enabled: true,
+        port: 'bench-sim',
+        interface: 'jacircuits-chrono',
+        recordRaw: false,
+      }),
+    },
+    log: running.log,
+    openPort: async () => port,
+    listPorts: async () => [],
+  });
+  await manager.start();
+
+  // The timer's clock: ms on 6 digits, wrapping every 1000 s (the timer handles the wrap).
+  const clockAt = (/** @type {number} */ ms) => String(ms % 1e6).padStart(6, '0');
+  /** Clock readings of the cars on course, oldest first, as the timer pairs them. */
+  /** @type {number[]} */
+  const starts = [];
+  // Cleared with the course (the client clears it before play), as the timer's own list is.
+  running.timing.onCourseChange?.((change) => {
+    if (change.kind === 'clear') starts.length = 0;
+  });
+  /** A JaCircuits frame: flag, the clock on 6 digits, CR LF. @param {string} flag @param {number} ms */
+  const frame = (flag, ms) => new TextEncoder().encode(`${flag}${clockAt(ms)}\r\n`);
+
+  return {
+    /**
+     * Sends one start or finish. A finish with `rawMs` is stamped that long after the oldest
+     * start (the bench's fast pace can't wait for real lap times); without it, at the real clock.
+     * @param {'start' | 'finish'} kind
+     * @param {number} [rawMs]
+     */
+    send(kind, rawMs) {
+      const now = Date.now();
+      let ms = now;
+      if (kind === 'start') starts.push(now);
+      else {
+        const start = starts.shift();
+        if (start !== undefined && rawMs !== undefined) ms = start + rawMs;
+      }
+      const bytes = frame(kind === 'start' ? 'A' : 'B', ms);
+      for (const listener of listeners) listener(bytes);
+      const status = manager.status();
+      return { onCourse: status.onCourse, last: status.log.at(-1)?.text ?? null };
+    },
+    stop: () => manager.stop(),
+  };
+}
+
 async function seed({ dataDir, drivers, runs, onProgress }) {
   const db = openDatabase(path.join(dataDir, DB_FILE_NAME));
   try {
     migrate(db);
     const club = clubsRepo(db).create({ name: 'Bench Club', shortName: 'bench' });
+    // An owner account counts as finished first-run setup: without one, every page sends the
+    // browser to the setup wizard. It also lets you look round as an admin while the bench runs.
+    const adminPassword = randomBytes(9).toString('base64url');
+    usersRepo(db).create({
+      clubId: null,
+      username: 'bench',
+      passwordHash: await hashPassword(adminPassword),
+      role: 'owner',
+      displayName: 'Bench owner',
+      email: null,
+    });
     const season = seasonsRepo(db).create({ clubId: club.id, year: new Date().getFullYear() });
     const event = eventsRepo(db).create({
       clubId: club.id,
@@ -347,7 +450,7 @@ async function seed({ dataDir, drivers, runs, onProgress }) {
       if (!done.ok) throw new Error(`Filling runs failed: ${JSON.stringify(done)}`);
       if ((i + 1) % 500 === 0) onProgress(i + 1);
     }
-    return { eventId: event.id, pin, drivers: list };
+    return { eventId: event.id, pin, drivers: list, adminPassword };
   } finally {
     db.close();
   }

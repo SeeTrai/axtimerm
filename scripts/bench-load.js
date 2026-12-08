@@ -41,6 +41,7 @@ const HELP = `Usage: node scripts/bench-load.js [options]
   --duration S         seconds of race-day play after warm-up (default 180)
   --finish-every S     seconds between finishes (default 3; a real day is about 15-40)
   --queue N            cars the Car Queuer keeps queued (default 3)
+  --on-course N        cars on course at once, each started by the Time Keeper (default 3)
   --cone-rate R        share of runs that get a cone call after the finish (default 0.3)
   --time-keepers N     Time Keeper screens (default 2; the first one sends the finishes)
   --cone-counters N    Cone Counter screens (default 2)
@@ -50,6 +51,9 @@ const HELP = `Usage: node scripts/bench-load.js [options]
   --view-every S       average seconds between one phone's HTTP page views (default 20)
   --reconnect-every S  average seconds between one phone's Wi-Fi drop-outs (default 300; 0 = never)
   --late-ms MS         an update slower than this counts as late (default 1000)
+  --via manual|timer   how starts and finishes arrive (default manual): manual = the Time
+                       Keeper's / Manual Timer's POST /start and /finish; timer = a simulated
+                       JaCircuits Chrono timer's bytes through the hardware manager, as on race day
   --json               also print the full report as JSON
   --help`;
 
@@ -90,6 +94,7 @@ async function main() {
       duration: { type: 'string', default: '180' },
       'finish-every': { type: 'string', default: '3' },
       queue: { type: 'string', default: '3' },
+      'on-course': { type: 'string', default: '3' },
       'cone-rate': { type: 'string', default: '0.3' },
       'time-keepers': { type: 'string', default: '2' },
       'cone-counters': { type: 'string', default: '2' },
@@ -98,6 +103,7 @@ async function main() {
       'view-every': { type: 'string', default: '20' },
       'reconnect-every': { type: 'string', default: '300' },
       'late-ms': { type: 'string', default: '1000' },
+      via: { type: 'string', default: 'manual' },
       json: { type: 'boolean', default: false },
       help: { type: 'boolean', default: false },
     },
@@ -120,6 +126,7 @@ async function main() {
     durationS: num('duration', 1),
     finishEveryS: num('finish-every', 0.1),
     queue: num('queue', 1),
+    onCourse: num('on-course', 1),
     coneRate: Math.min(1, num('cone-rate', 0)),
     timeKeepers: num('time-keepers', 1),
     coneCounters: num('cone-counters', 1),
@@ -128,7 +135,12 @@ async function main() {
     viewEveryS: num('view-every', 1),
     reconnectEveryS: num('reconnect-every', 0),
     lateMs: num('late-ms', 1),
+    via: values.via,
   };
+  if (opts.via !== 'manual' && opts.via !== 'timer') {
+    console.error('--via must be manual or timer');
+    process.exit(2);
+  }
 
   const { io } = await import('socket.io-client');
 
@@ -363,6 +375,8 @@ async function main() {
     joinErrors: 0,
     connectErrors: 0,
     standingsWithoutDriver: 0,
+    /** Times the Time Keeper started over from the server after a failed start or finish. */
+    resyncsAfterFailure: 0,
   };
   /** @type {number[]} */
   const joinTimes = [];
@@ -403,7 +417,7 @@ async function main() {
       holds: new Set(),
       seq: new Map(),
       cookie,
-      queue: /** @type {{ id: number }[]} */ ([]),
+      queue: /** @type {{ id: number, participantId: number }[]} */ ([]),
       awaitingStandings: new Set(),
     };
     for (const event of ['queue:init', 'queue:update']) {
@@ -594,7 +608,7 @@ async function main() {
     timers.add(t);
   };
   // finishSkipped: a beat found no car queued, so the server got less load than asked for.
-  const failures = { finish: 0, finishSkipped: 0, cones: 0, queue: 0, pageView: 0 };
+  const failures = { start: 0, finish: 0, finishSkipped: 0, cones: 0, queue: 0, pageView: 0 };
   let carIndex = ready.nextRun;
   let queuerTurn = 0;
   let coneTurn = 0;
@@ -611,7 +625,11 @@ async function main() {
     queued.push({ runId: body.runId, participantId: driver.id });
   }
   try {
-    // Cars an earlier client run left queued would take this run's finishes: take them off.
+    // Cars an earlier client run left on course or queued would take this run's finishes.
+    await http('POST /clear-course', 'POST', `/events/${eventId}/clear-course`, {
+      cookie: timeKeepers[0].cookie,
+      body: {},
+    });
     for (const item of carQueuers[0].queue) {
       await http('DELETE /runs/:id/queue', 'DELETE', `/runs/${item.id}/queue`, {
         cookie: carQueuers[0].cookie,
@@ -645,7 +663,52 @@ async function main() {
   };
   let finishChain = Promise.resolve();
   let finishIndex = 0;
-  async function finishOne() {
+  let needResync = false;
+  /** Started and not yet finished, oldest first: the server pairs a finish with the oldest start. */
+  /** @type {{ runId: number, participantId: number }[]} */
+  const onCourse = [];
+  // Each car spends --on-course beats on course. At a real day's pace that is a real lap, so the
+  // server times it from the start, like a timer would; at a stress pace it would be a few
+  // seconds, so the Time Keeper sends a plausible time instead.
+  const lapS = opts.onCourse * opts.finishEveryS;
+  const serverTimed = lapS >= 30;
+  console.log(
+    `${opts.onCourse} cars on course, about ${Math.round(lapS)} s each: ` +
+      (opts.via === 'timer' ? 'starts and finishes from the simulated timer; ' : '') +
+      (serverTimed
+        ? `times measured by the ${opts.via === 'timer' ? 'timer' : 'server'} from each start.`
+        : 'faster than real laps, so the Time Keeper sends 40–55 s times (the on-course clocks ' +
+          'run short of them). Use --finish-every 20 for race-day laps.'),
+  );
+
+  /**
+   * `--via timer`: the bench server's simulated timer sends a start or finish frame through the
+   * hardware manager. Timed like an HTTP route: the control request returns once the timing
+   * service has saved it.
+   * @param {'start' | 'finish'} kind
+   * @param {number} [rawMs]
+   */
+  async function timerSend(kind, rawMs) {
+    const started = performance.now();
+    const label = `timer ${kind} (frame)`;
+    try {
+      await controlGet(
+        '/timer',
+        rawMs === undefined ? { send: kind } : { send: kind, rawMs: String(rawMs) },
+      );
+      if (measuring) {
+        const list = httpTimes.get(label) ?? [];
+        list.push(performance.now() - started);
+        httpTimes.set(label, list);
+      }
+    } catch (err) {
+      if (measuring) httpErrors.set(label, (httpErrors.get(label) ?? 0) + 1);
+      throw err;
+    }
+  }
+
+  /** The Time Keeper (or the timer) starts the next queued car. */
+  async function startOne() {
     // A refill may still be on its way; wait for it rather than skip the beat.
     if (!queued.length) await queueChain;
     const head = queued.shift();
@@ -653,30 +716,94 @@ async function main() {
       failures.finishSkipped++;
       return;
     }
-    const rawMs = rawMsFor(ready.nextRun + finishIndex++);
+    try {
+      if (opts.via === 'timer') await timerSend('start');
+      else
+        await http('POST /start', 'POST', `/events/${eventId}/start`, {
+          cookie: timeKeepers[0].cookie,
+          body: {},
+        });
+      onCourse.push(head);
+    } catch {
+      // The start may still have been saved (a lost response): resync before the next beat.
+      failures.start++;
+      needResync = true;
+    }
+    topUp();
+  }
+
+  async function finishOne() {
+    const car = onCourse.shift();
+    if (!car) return;
+    const rawMs = serverTimed ? undefined : rawMsFor(ready.nextRun + finishIndex++);
     const op = openOp({
       kind: 'finish',
-      runId: head.runId,
-      participantId: head.participantId,
+      runId: car.runId,
+      participantId: car.participantId,
       t0: performance.now(),
-      matches: (item) => item.status === 'F' && item.rawMs === rawMs,
+      matches: (item) => item.status === 'F' && (rawMs === undefined || item.rawMs === rawMs),
     });
     try {
-      const { body } = await http('POST /finish', 'POST', `/events/${eventId}/finish`, {
-        cookie: timeKeepers[0].cookie,
-        body: { rawMs },
-      });
-      op.httpMs = performance.now() - op.t0;
-      if (body.matchedRunId !== head.runId) failures.finish++;
+      if (opts.via === 'timer') {
+        // The timer doesn't say which car it finished: the runs update shows it.
+        await timerSend('finish', rawMs);
+        op.httpMs = performance.now() - op.t0;
+      } else {
+        const { body } = await http('POST /finish', 'POST', `/events/${eventId}/finish`, {
+          cookie: timeKeepers[0].cookie,
+          body: rawMs === undefined ? {} : { rawMs },
+        });
+        op.httpMs = performance.now() - op.t0;
+        if (body.matchedRunId !== car.runId) failures.finish++;
+      }
     } catch {
+      // Saved or not, this finish can't be measured, and the server's cars on course may no
+      // longer match the local list: resync before the next beat.
       failures.finish++;
+      openOps.delete(op);
+      needResync = true;
       return;
     }
-    // Keep the queue topped up, and call cones on some runs a moment later.
-    topUp();
+    // Call cones on some runs a moment later.
     if (Math.random() < opts.coneRate) {
-      later(() => callCones(head), 300 + Math.random() * opts.finishEveryS * 500);
+      later(() => callCones(car), 300 + Math.random() * opts.finishEveryS * 500);
     }
+  }
+
+  /**
+   * After a failed start or finish the local lists may disagree with the server (the request may
+   * have been saved before the response was lost), and every later finish would be paired with
+   * the wrong car. Start over from the server's state: clear the course and take the queue from
+   * the Car Queuer's live list.
+   */
+  async function resync() {
+    needResync = false;
+    await queueChain;
+    try {
+      await http('POST /clear-course', 'POST', `/events/${eventId}/clear-course`, {
+        cookie: timeKeepers[0].cookie,
+        body: {},
+      });
+    } catch {
+      needResync = true;
+      return;
+    }
+    // Let the queue stream catch up with the last refills.
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    onCourse.length = 0;
+    queued.length = 0;
+    for (const item of carQueuers[0].queue) {
+      queued.push({ runId: item.id, participantId: item.participantId });
+    }
+    counters.resyncsAfterFailure++;
+  }
+
+  /** One beat: the oldest car finishes once the course is full, and the next car starts. */
+  async function beatOnce() {
+    if (needResync) await resync();
+    if (needResync) return;
+    if (onCourse.length >= opts.onCourse) await finishOne();
+    await startOne();
   }
 
   /** @param {{ runId: number, participantId: number }} run */
@@ -702,7 +829,7 @@ async function main() {
 
   // Finishes on a steady beat.
   const beat = setInterval(() => {
-    if (performance.now() < endAt) finishChain = finishChain.then(finishOne);
+    if (performance.now() < endAt) finishChain = finishChain.then(beatOnce);
   }, opts.finishEveryS * 1000);
 
   /** A phone opening a results page: the page, the event, the latest runs, one run's details. */
@@ -967,13 +1094,16 @@ function printReport(r) {
     `Phones: ${r.counters.reconnects} Wi-Fi drop-outs, ${r.counters.snapshots} snapshots sent, ` +
       `${r.counters.resyncs} resyncs, ${r.counters.joinErrors} join errors, ` +
       `${r.counters.connectErrors} connection errors, ${r.counters.standingsWithoutDriver} standings ` +
-      'without the finished driver',
+      'without the finished driver' +
+      (r.counters.resyncsAfterFailure
+        ? `, ${r.counters.resyncsAfterFailure} restarts from the server's queue after a failed start or finish`
+        : ''),
   );
   console.log("Slowest finishes to reach the phones' standings:");
   for (const f of r.slowestFinishes) {
     console.log(
       `  finish ${String(f.finish).padStart(3)} (driver ${f.participantId}${f.coneCall ? ', cones called' : ''}): ` +
-        `POST ${ms(f.postMs)} ms, phones p50 ${ms(f.p50)}  p95 ${ms(f.p95)}  max ${ms(f.max)} ms (${f.n})`,
+        `${r.options.via === 'timer' ? 'timer frame' : 'POST'} ${ms(f.postMs)} ms, phones p50 ${ms(f.p50)}  p95 ${ms(f.p95)}  max ${ms(f.max)} ms (${f.n})`,
     );
   }
   if (r.loadGeneratorLoopP99Ms > 50) {

@@ -3,7 +3,7 @@
 How well does the server keep up with a busy event day: cars finishing, cone calls, the Time Keeper, Cone Counter and Car Queuer screens, and a crowd of participants watching results on their phones? The load test answers that with two scripts:
 
 - `scripts/bench-load-server.js` runs on the machine under test (the Pi). It makes a throwaway event in a temporary data folder (never your real data), fills it with 300 drivers and 3,000 runs through the timing service, and starts the real AXti.me RM server on port 5190. Beside it, on port 5191, a small control service gives the client the event and a worker PIN and reports the server's CPU, memory and event loop delay. It needs the key printed at start-up.
-- `scripts/bench-load.js` is the client. It logs in the worker screens with the PIN, connects the phones, and plays the day: the Car Queuer keeps three cars queued, the Time Keeper sends a finish every few seconds, a Cone Counter calls cones on some of those runs, and every phone holds the live runs and results, opens results pages over HTTP now and then, and drops off the Wi-Fi and comes back.
+- `scripts/bench-load.js` is the client. It logs in the worker screens with the PIN, connects the phones, and plays the day: the Car Queuer keeps three cars queued, the Time Keeper starts a car and sends a finish every few seconds (or a simulated timer does, with `--via timer`), a Cone Counter calls cones on some of those runs, and every phone holds the live runs and results, opens results pages over HTTP now and then, and drops off the Wi-Fi and comes back.
 
 Latency is measured on the client's own clock, from sending a finish or cone call to each simulated phone receiving the update, so the two machines' clocks don't need to agree.
 
@@ -47,7 +47,13 @@ node scripts/bench-load.js --bench "…" --spectators 150
 
 ### Watching it in your own browser
 
-The bench server also prints links to the bench event's pages on the Pi's network address: results, announcer, on course and runs (public), and the worker login with the bench PIN, which works for the Time Keeper, Cone Counter and Car Queuer screens. Open them on a laptop or phone on the same network while the client runs to see the day from the screens' side. Watch only: the client is queueing cars and sending finishes, and anything you change on these screens changes what it measures. Each open page is one more connection, so a few make no difference to the numbers.
+The bench server also prints links to the bench event's pages on the Pi's network address: results, announcer, on course and runs (public), one-click links that log in as the Time Keeper, Cone Counter or Car Queuer (the bench PIN is in the link, as on a PIN card's QR code; one browser holds one role at a time), and an admin login (user `bench` with a random password, made fresh each start) to look round the rest of the app. Open them on a laptop or phone on the same network while the client runs to see the day from the screens' side. For screens that look like race day, run the client at a real pace, for example `--finish-every 20` (three cars on course, about a minute each): laps of 30 s or more are timed by the server from each start, as the timer would, so the on-course clocks and the posted times agree. At the default stress pace a lap would last a few seconds, so the Time Keeper sends plausible 40–55 s times instead and the clocks run short of them. Watch only: the client is queueing cars and sending finishes, and anything you change on these screens changes what it measures. Each open page is one more connection, so a few make no difference to the numbers.
+
+### What it drives, and the timer path
+
+Everything goes through the app's real code: the HTTP API with the same requests the screens send (queueing, `POST /start` and `/finish` as the Time Keeper and Manual Timer send them, cone calls), the timing service, the database and the live streams the pages listen to. What's simulated is the people and devices: the client sends what the screens would send, without opening the screens.
+
+By default (`--via manual`) starts and finishes arrive the way the Time Keeper or Manual Timer sends them. With `--via timer`, they come from a simulated JaCircuits Chrono timer instead: the bench server feeds the timer's bytes (a start or finish frame with the timer's clock reading) through the same hardware path a USB timer takes on race day, framing, parser, timer state machine and hardware manager, into the timing service. The timer pairs each finish with the oldest start and works out the time from its own clock. Run both and compare: the two paths should cost about the same, and the timer path has no HTTP request or login in front of it. The simulated timer is a second hardware manager on a fake port, so the Hardware page and the Time Keeper's timer badge still show the app's own (switched off) timer.
 
 ### Is it the SD card?
 
@@ -67,13 +73,15 @@ Things to know:
 | `--bench URL` | none: local mode | the URL `bench-load-server.js` printed |
 | `--duration S` | 180 | seconds of play |
 | `--finish-every S` | 3 | seconds between finishes |
-| `--queue N` | 3 | cars kept queued |
+| `--queue N` | 3 | cars kept queued at the start line |
+| `--on-course N` | 3 | cars on course at once; the Time Keeper starts each one and the oldest finishes on every beat |
 | `--cone-rate R` | 0.3 | share of runs that get a cone call after the finish |
 | `--time-keepers N` / `--cone-counters N` / `--car-queuers N` | 2 / 2 / 1 | worker screens; the first Time Keeper sends the finishes |
 | `--spectators N` | 50 | phones on the results pages (150 for a stress run) |
 | `--view-every S` | 20 | average seconds between one phone's page views |
 | `--reconnect-every S` | 300 | average seconds between one phone's Wi-Fi drop-outs (0 = never) |
 | `--late-ms MS` | 1000 | an update slower than this counts as late |
+| `--via manual\|timer` | manual | starts and finishes from the Time Keeper / Manual Timer requests, or from a simulated serial timer through the hardware manager |
 | `--json` | off | also print the whole report as JSON |
 | `--drivers N` / `--runs N` | 300 / 3000 | local mode only; for a remote server pass them to `bench-load-server.js` |
 
