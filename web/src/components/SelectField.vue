@@ -45,15 +45,6 @@ label {
 }
 select {
   min-width: 0;
-  min-height: var(--tap-target);
-  padding: var(--space-2) var(--space-3);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-1);
-  background: var(--color-surface);
-  color: var(--color-text);
-}
-.field-invalid select {
-  border-color: var(--color-danger);
 }
 .field-error {
   color: var(--color-danger);
