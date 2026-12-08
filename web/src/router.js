@@ -127,6 +127,24 @@ export const routes = [
     meta: { layout: 'public', title: 'Announcer' },
   },
   {
+    path: '/c/:clubShort/events/:id(\\d+)/on-course',
+    name: 'event-on-course',
+    component: () => import('./views/club/OnCourseView.vue'),
+    meta: { layout: 'public', title: 'On course' },
+  },
+  {
+    path: '/c/:clubShort/events/:id(\\d+)/chrono',
+    name: 'event-chrono',
+    component: () => import('./views/club/ChronoView.vue'),
+    meta: { layout: 'public', title: 'Chrono' },
+  },
+  {
+    path: '/c/:clubShort/events/:id(\\d+)/timer-display',
+    name: 'event-timer-display',
+    component: () => import('./views/club/TimerDisplayView.vue'),
+    meta: { layout: 'public', title: 'Timer display' },
+  },
+  {
     path: '/c/:clubShort/events/:id(\\d+)/runs/:runId(\\d+)',
     name: 'event-run',
     component: () => import('./views/club/RunView.vue'),

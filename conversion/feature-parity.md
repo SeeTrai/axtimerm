@@ -157,9 +157,9 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 | PR-07 | Run count and last-updated time | `liveresults.jade` | P6.2 | Done |
 | PR-08 | Driver detail: runs by session, splits, cones by station, best/DNF/rerun marked | `participant.jade`, `liveresults.js` | P6.2 | Partial: runs in the opened row, each linking to its run page (splits, cones by station); a driver page is P6.3 |
 | PR-09 | All runs list (public) | `runs.jade` | P4B.8 | Done |
-| PR-10 | On course: running clock, splits, cones; recent finishes; at the start line | `event_oncourse.jade` | P6.4 | Planned |
-| PR-11 | Chrono display: 4 timer boxes + recent runs | `event_chrono.jade` | P6.4 | Planned |
-| PR-12 | Timer display with dark/light theme | `event_timerdisplay.jade` | P6.4 + app-wide themes (UI-01) | Planned (added 2026-12-06) |
+| PR-10 | On course: running clock, splits, cones; recent finishes; at the start line | `event_oncourse.jade` | P6.4 | Done (P6.4; splits show with the finish) |
+| PR-11 | Chrono display: 4 timer boxes + recent runs | `event_chrono.jade` | P6.4 | Done (P6.4) |
+| PR-12 | Timer display with dark/light theme | `event_timerdisplay.jade` | P6.4 + app-wide themes (UI-01) | Done (P6.4, theme from the shared menu) |
 | PR-13 | Event leaderboard: class and PAX standings as of event, prev rank, total, with drops; switch events | `event_leaderboard.jade` | P6.5, P7.3 | Planned |
 | PR-14 | Leaderboard export: HTML, CSV, TSV | `/event/leaderboard/:id/export/:board/:type` | P7.3 | Partial: CSV and printable planned; TSV not |
 | PR-15 | Course map viewer | `event_home.jade` | P6.5 | Planned |

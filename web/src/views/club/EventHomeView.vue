@@ -3,14 +3,17 @@
      event-day screen. Screens that later phases build show when they arrive. -->
 <script setup>
 import {
+  Car,
   ClipboardCheck,
   ClipboardList,
   Clock,
   Flag,
+  Gauge,
   KeyRound,
   ListOrdered,
   Map as MapIcon,
   Megaphone,
+  Monitor,
   Printer,
   Radio,
   ScrollText,
@@ -283,6 +286,21 @@ async function toggleLive() {
           <Megaphone :size="22" aria-hidden="true" />
           <h3><RouterLink :to="`${base}/announcer`">Announcer</RouterLink></h3>
           <p class="muted">Every finish with places gained and gaps, plus who is on course and up next.</p>
+        </li>
+        <li class="card section">
+          <Car :size="22" aria-hidden="true" />
+          <h3><RouterLink :to="`${base}/on-course`">On course</RouterLink></h3>
+          <p class="muted">Cars on course with running clocks, the newest finishes and who is at the start line.</p>
+        </li>
+        <li class="card section">
+          <Gauge :size="22" aria-hidden="true" />
+          <h3><RouterLink :to="`${base}/chrono`">Chrono</RouterLink></h3>
+          <p class="muted">Timer boxes for each car on course and every run with its splits, for the timing crew.</p>
+        </li>
+        <li class="card section">
+          <Monitor :size="22" aria-hidden="true" />
+          <h3><RouterLink :to="`${base}/timer-display`">Timer display</RouterLink></h3>
+          <p class="muted">The last finish in huge type for a TV, with who is on course and up next.</p>
         </li>
       </ul>
     </template>
