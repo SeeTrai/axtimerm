@@ -2,17 +2,19 @@
 
 // Quick node:sqlite speed check for the Phase 0 spike (P0.3 / P0.7). Run it on the target machine:
 //   node scripts/bench-sqlite.js
-// It uses a throwaway database in the OS temp folder with the app's real pragmas. This is a
+// It uses a throwaway database with the app's real pragmas (WAL, synchronous=FULL) in the current
+// folder: run it on the disk the real data lives on. Not the OS temp folder, which is often in
+// memory (tmpfs) and makes every fsync free, so writes look far faster than they are. This is a
 // measuring tool, not app code, so its SQL lives here rather than in a repo.
 import { mkdtempSync, rmSync } from 'node:fs';
-import { arch, cpus, platform, tmpdir, totalmem } from 'node:os';
+import { arch, cpus, platform, totalmem } from 'node:os';
 import path from 'node:path';
 import { openDatabase } from '../server/src/db/sqlite.js';
 
 const ROWS = 10_000;
 const READS = 200;
 
-const dir = mkdtempSync(path.join(tmpdir(), 'axtime-bench-'));
+const dir = mkdtempSync(path.join(process.cwd(), '.axtime-bench-'));
 const db = openDatabase(path.join(dir, 'bench.db'));
 try {
   db.exec(`CREATE TABLE runs (
@@ -47,6 +49,7 @@ try {
   console.log(
     `node ${process.version} on ${platform()} ${arch()}, ${cpus()[0]?.model ?? '?'}, ${Math.round(totalmem() / 2 ** 30)} GB`,
   );
+  console.log(`database in ${dir}`);
   console.log(`insert ${ROWS} rows in one transaction: ${insertMs.toFixed(1)} ms`);
   console.log(`select 1000 rows (avg of ${READS}): ${selectMs.toFixed(2)} ms`);
   console.log(`single-row write transaction (avg of 1000): ${singleMs.toFixed(3)} ms`);
