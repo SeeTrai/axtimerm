@@ -511,11 +511,6 @@ function onKeyClick(e, fn) {
   gap: var(--space-2);
   align-items: center;
 }
-.check {
-  display: flex;
-  gap: var(--space-1);
-  align-items: center;
-}
 .log li {
   padding: var(--space-1) var(--space-2);
   border-left: calc(var(--border-width) * 3) solid var(--color-border);

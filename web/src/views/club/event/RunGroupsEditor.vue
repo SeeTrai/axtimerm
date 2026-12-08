@@ -69,14 +69,6 @@ function move(index, by) {
   gap: var(--space-2);
   align-items: center;
 }
-.groups input:not(.swatch) {
-  min-height: var(--tap-target);
-  padding: var(--space-1) var(--space-2);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-1);
-  background: var(--color-surface);
-  color: var(--color-text);
-}
 .name {
   flex: 1 1 8rem;
   min-width: 0;

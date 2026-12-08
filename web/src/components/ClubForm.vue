@@ -36,7 +36,7 @@ const model = defineModel({
       :error="fields.defaultConePenaltyMs"
       required
     />
-    <label class="check">
+    <label class="check check-top">
       <input v-model="model.uniqueNumberPerClass" type="checkbox" />
       <span>
         Car numbers only need to be unique within a class
@@ -51,12 +51,4 @@ const model = defineModel({
 </template>
 
 <style scoped>
-.check {
-  display: flex;
-  gap: var(--space-2);
-  align-items: flex-start;
-}
-.check input {
-  margin-top: var(--space-1);
-}
 </style>

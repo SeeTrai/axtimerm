@@ -3,13 +3,14 @@
      tick it when it passes, and optionally note what the inspector saw. Saves at once and shows
      other inspectors' ticks live. -->
 <script setup>
-import { NotebookPen, Search } from '@lucide/vue';
+import { NotebookPen } from '@lucide/vue';
 import { computed, reactive, ref } from 'vue';
 import * as participantsApi from '../../api/participants.js';
 import AppDialog from '../../components/AppDialog.vue';
 import EmptyState from '../../components/EmptyState.vue';
 import FormField from '../../components/FormField.vue';
 import PageHeader from '../../components/PageHeader.vue';
+import SearchField from '../../components/SearchField.vue';
 import { useEventEntries } from '../../composables/useEventEntries.js';
 import { entryCarText, searchEntries } from '../../registration.js';
 import { useToastsStore } from '../../stores/toasts.js';
@@ -95,11 +96,7 @@ async function saveNote(passed) {
       <PageHeader title="Tech inspection" :description="summary" />
 
       <div class="filters">
-        <label class="search">
-          <Search :size="20" aria-hidden="true" />
-          <span class="visually-hidden">Find a car</span>
-          <input v-model="filter.text" type="search" placeholder="Car number or name" autocomplete="off" inputmode="search" />
-        </label>
+        <SearchField v-model="filter.text" label="Find a car" placeholder="Car number or name" large />
         <label class="check"><input v-model="filter.notTeched" type="checkbox" /> Not teched yet</label>
       </div>
 
@@ -148,32 +145,9 @@ async function saveNote(passed) {
   gap: var(--space-3);
   align-items: center;
 }
-.search {
-  display: flex;
+.search-field {
   flex: 1 1 16rem;
-  gap: var(--space-2);
-  align-items: center;
   max-width: 30rem;
-  padding: 0 var(--space-3);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-1);
-  background: var(--color-surface);
-}
-.search input {
-  flex: 1;
-  min-width: 0;
-  min-height: var(--tap-target);
-  border: 0;
-  background: transparent;
-  color: var(--color-text);
-  font: inherit;
-  font-size: var(--font-size-3);
-}
-.check {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-  min-height: var(--tap-target);
 }
 .cars {
   display: grid;
@@ -204,8 +178,8 @@ async function saveNote(passed) {
   cursor: pointer;
 }
 .tick input {
-  width: 1.8rem;
-  height: 1.8rem;
+  width: var(--check-size-lg);
+  height: var(--check-size-lg);
 }
 .number {
   min-width: 3ch;
