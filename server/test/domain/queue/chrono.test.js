@@ -60,3 +60,17 @@ test('the fold does not change its input', () => {
   applyTimerEvent(s, ev('start', 2));
   assert.deepEqual(s, copy);
 });
+
+test('remove start takes out the named start only, and a restart fold does the same', () => {
+  const events = [
+    { kind: 'start', at: 1, id: 1 },
+    { kind: 'start', at: 2, id: 2 },
+    { kind: 'start', at: 3, id: 3 },
+    { kind: 'remove_start', at: 4, startId: 2 },
+  ];
+  const s = chronoFrom(events);
+  assert.deepEqual(starts(s), [1, 3]);
+  assert.deepEqual(s.finished, [], 'reset finish cannot bring a car that left back');
+  assert.deepEqual(starts(applyTimerEvent(s, { kind: 'remove_start', at: 5, startId: 9 })), [1, 3]);
+  assert.deepEqual(starts(applyTimerEvent(s, ev('finish', 6))), [3]);
+});
