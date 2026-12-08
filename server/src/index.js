@@ -7,7 +7,11 @@ import { createApp } from './app.js';
 import { sessionStore } from './auth/sessions.js';
 import { ConfigError, loadConfig } from './config.js';
 import { MigrationError, migrate } from './db/migrate.js';
+import { eventsRepo } from './db/repos/events.js';
+import { settingsRepo } from './db/repos/settings.js';
 import { DB_FILE_NAME, openDatabase } from './db/sqlite.js';
+import { createHardwareManager } from './hardware/manager.js';
+import { createRecorder } from './hardware/recorder.js';
 import { createLogger } from './log.js';
 import { createHub } from './realtime/hub.js';
 import { attachRealtime } from './realtime/index.js';
@@ -20,6 +24,7 @@ import { VERSION } from './version.js';
  * @property {import('./log.js').Logger} log
  * @property {import('./db/sqlite.js').Db} db
  * @property {ReturnType<typeof createTimingService>} timing The one timing service (P4B.2).
+ * @property {ReturnType<typeof createHardwareManager>} hardware Timing hardware (P5.4).
  * @property {http.Server} server
  * @property {import('socket.io').Server} io
  * @property {number} port The port actually bound (useful when the config asks for 0).
@@ -101,11 +106,25 @@ export async function startServer({ env = process.env, cwd = process.cwd(), stdo
   }
   const address = /** @type {import('node:net').AddressInfo} */ (server.address());
 
+  // Last in the boot order: the app works without hardware, so a timer problem only shows up on
+  // the Hardware page and in the log.
+  const events = eventsRepo(openDb);
+  const hardware = createHardwareManager({
+    timing,
+    getLiveEvent: () => events.getLive(),
+    settings: settingsRepo(openDb),
+    log,
+    createRecorder: ({ device, splits }) =>
+      createRecorder({ dir: path.join(config.dataDir, 'captures'), device, splits }),
+  });
+  await hardware.start();
+
   let stopping;
   async function stop() {
     stopping ??= (async () => {
       log.info('Shutting down');
       clearInterval(purge);
+      await hardware.stop();
       const closed = once(server, 'close');
       // Closes every socket.io connection, then the HTTP server.
       io.close();
@@ -122,7 +141,7 @@ export async function startServer({ env = process.env, cwd = process.cwd(), stdo
     return stopping;
   }
 
-  return { config, log, db: openDb, timing, server, io, port: address.port, stop };
+  return { config, log, db: openDb, timing, hardware, server, io, port: address.port, stop };
 }
 
 /**
