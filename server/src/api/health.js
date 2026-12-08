@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { Router } from 'express';
+import { BUILD } from '../version.js';
 
 /**
  * @typedef {object} DbInfo
@@ -25,6 +26,8 @@ export function healthRouter({ version, clock, startedAt, getDbInfo }) {
       status: 'ok',
       version,
       node: process.version,
+      // The commit and target of a single-executable build (P8.1); null when run from source.
+      build: BUILD,
       uptimeSec: Math.floor((clock() - startedAt) / 1000),
       db: getDbInfo(),
     });

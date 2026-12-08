@@ -16,7 +16,7 @@ import { createLogger } from './log.js';
 import { createHub } from './realtime/hub.js';
 import { attachRealtime } from './realtime/index.js';
 import { createTimingService } from './services/timing.js';
-import { VERSION } from './version.js';
+import { BUILD, VERSION } from './version.js';
 
 /**
  * @typedef {object} RunningServer
@@ -50,6 +50,7 @@ export async function startServer({ env = process.env, cwd = process.cwd(), stdo
   });
   log.info(`AXti.me RM ${VERSION} starting on Node ${process.version}`, {
     dataDir: config.dataDir,
+    ...(BUILD ? { commit: BUILD.commit, target: BUILD.target } : {}),
   });
 
   const dbPath = path.join(config.dataDir, DB_FILE_NAME);
@@ -167,7 +168,8 @@ export function lanUrls(host, port, interfaces = networkInterfaces()) {
   return urls;
 }
 
-async function main() {
+/** Starts the server for `npm start` and the single executable, reporting startup problems. */
+export async function main() {
   let running;
   try {
     running = await startServer();

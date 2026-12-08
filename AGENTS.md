@@ -70,6 +70,7 @@ web/test/e2e/  Playwright
 | Everything CI runs | `npm run check` |
 | Build web app | `npm run build` |
 | Offline check of the build | `node scripts/check-offline.js` |
+| Single executable for this machine (needs Node 26 and `npm run build` first) | `node scripts/build-sea.js`, then `node scripts/smoke-sea.js dist/release/axtime-*` |
 | Add a demo club with a finished event (after the setup wizard) | `npm run demo` |
 | Dependency licenses / SPDX headers (both part of `check`) | `npm run check:licenses` / `npm run check:spdx` |
 | Styles use design tokens only (part of `check`) | `npm run check:tokens` |
