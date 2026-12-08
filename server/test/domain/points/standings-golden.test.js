@@ -31,7 +31,11 @@ const prior = (/** @type {number | null} */ v) => (v == null || v <= 0 ? null : 
 function classify(fx, board) {
   // rm passed eventsToQualify along and never used it (rm-findings §2), so its boards rank
   // everyone together; compare with the same, and rm's tie rule.
-  const season = { ...fx.season, eventsToQualify: 0, standingsTieRule: /** @type {const} */ ('rm') };
+  const season = {
+    ...fx.season,
+    eventsToQualify: 0,
+    standingsTieRule: /** @type {const} */ ('rm'),
+  };
   const standings = computeStandings({ events: fx.events, rows: fx.rows, season });
   const groupOf = (/** @type {any} */ r) => (board === 'class' ? classGroupOf(r) : '');
 
@@ -68,8 +72,8 @@ function classify(fx, board) {
     found[category].push(key);
   };
   const changedGroups = new Set(
-    [...duplicates, ...[...expected].filter(([k, x]) => stale(k, x)).map(([k]) => k)].map(
-      (k) => k.slice(k.indexOf('|') + 1),
+    [...duplicates, ...[...expected].filter(([k, x]) => stale(k, x)).map(([k]) => k)].map((k) =>
+      k.slice(k.indexOf('|') + 1),
     ),
   );
   for (const [key, x] of expected) {

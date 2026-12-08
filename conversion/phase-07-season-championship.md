@@ -31,7 +31,7 @@
 
 ### P7.1 — Standings domain logic
 `standings.js` and tests: drops (fewer events than N, exactly N, more than N), qualification, dense ranking and tie rules, class key changes mid-season, prior rank and rank change, a driver missing events in the middle.
-**Golden test:** reproduce a full past season's standings from Chris's rm data (same approach as P4A.5). As built: `scripts/rm-golden-standings.js` makes an anonymized season fixture from an rm backup (`--list`, then `--out <dir> --season 2015=rm-season-01`), refusing to write if any personal data is left. The fixture and its golden test follow once the script has run on Chris's backup.
+**Golden test:** reproduce a full past season's standings from Chris's rm data (same approach as P4A.5). As built: `scripts/rm-golden-standings.js` makes an anonymized season fixture from an rm backup (`--list`, then `--out <dir> --season 2015=rm-season-01`), refusing to write if any personal data is left. Fixtures `server/test/fixtures/golden/standings/rm-season-01..03` are the club's full 2015, 2016 and 2017 seasons from a 2018 backup (`--allow-class SSM`: that class name equals something personal in the backup, checked by hand). `standings-golden.test.js` matches rm on every driver apart from the categories in `KNOWN_DIFFERENCES.md`, which the test works out from the fixture's own rows.
 
 ### P7.2 — Points storage and recalculation
 - Migration `010_season_points.sql`.
@@ -53,7 +53,7 @@
 ---
 
 ## Done when
-- [ ] A past season's standings match rm's (golden test), with differences documented.
+- [x] A past season's standings match rm's (golden test), with differences documented.
 - [ ] Standings update automatically after events and stay fast during a live event on a Pi.
 - [ ] Feature inventory rows for leaderboards and recalc ticked.
 
