@@ -123,7 +123,8 @@ export const runs = [
   run(22, { rawMs: 47_000, penalty: 'dnf', totalMs: 0, paxMs: 0 }),
   run(11, { driverRunNumber: 2, rawMs: 46_000, totalMs: 46_000, paxMs: 37_950 }),
   run(33, {
-    driverRunNumber: 0,
+    // Scoring gives a rerun the number of the run that replaces it.
+    driverRunNumber: 2,
     rawMs: 0,
     cones: 1,
     penalty: 'rerun',
