@@ -210,6 +210,7 @@ All of these are open to anyone on the Wi-Fi, no login needed. They update live.
 - Shows run count and last update time. Updates automatically.
 - Tap a driver to see all their runs, grouped by session.
 - After the event, the same page shows final results.
+- *RM 3:* tabs **Class** (default), **PAX**, **Overall** and **Run group**; one search box; tap a driver to open their runs (each links to its run page). Star your car to keep it at the top and highlighted on this phone. No login needed.
 
 ### All Runs
 

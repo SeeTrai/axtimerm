@@ -273,10 +273,10 @@ async function toggleLive() {
 
       <h2>Results</h2>
       <ul class="sections">
-        <li class="card section soon">
+        <li class="card section">
           <Trophy :size="22" aria-hidden="true" />
-          <h3>Live results</h3>
-          <p class="phase">Coming in Phase 6</p>
+          <h3><RouterLink :to="`${base}/results`">Live results</RouterLink></h3>
+          <p class="muted">Class, PAX and overall results, live on any phone. No login needed.</p>
         </li>
       </ul>
     </template>

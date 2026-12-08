@@ -170,7 +170,7 @@ test('stat cards look up drivers and leave out empty categories', () => {
       womens: { participantId: null, ms: 0 },
       fun: { participantId: 99, ms: 50000 },
       coneKiller: { participantId: 2, count: 3 },
-      mostDnfs: { participantId: null, count: 0 },
+      mostDnfs: { participantId: 1, count: 1 },
       mostReruns: { participantId: null, count: 0 },
     },
     list,
@@ -182,6 +182,7 @@ test('stat cards look up drivers and leave out empty categories', () => {
       ['pax', 2, '38.000'],
       ['mens', 1, '45.123'],
       ['coneKiller', 2, '3 cones'],
+      ['mostDnfs', 1, '1 DNF'],
     ],
   );
   assert.deepEqual(statCards(null, list), []);
@@ -213,4 +214,17 @@ test('starred cars are kept on the device and survive bad stored values', () => 
     },
   };
   assert.deepEqual([...toggleStarred(new Set(), '3', failing)], ['3']);
+});
+
+test('the results tab comes from the address, class by default', async () => {
+  const { tabOf, updatedText } = await import('../../../web/src/results.js');
+  assert.equal(tabOf('pax'), 'pax');
+  assert.equal(tabOf(['group']), 'group');
+  assert.equal(tabOf('nonsense'), 'class');
+  assert.equal(tabOf(undefined), 'class');
+  assert.equal(updatedText(null, 0), 'Waiting for results…');
+  assert.equal(updatedText(10_000, 12_000), 'Updated just now');
+  assert.equal(updatedText(10_000, 23_000), 'Updated 13 s ago');
+  assert.equal(updatedText(0, 125_000), 'Updated 2 min ago');
+  assert.equal(updatedText(0, 4_000_000), 'Updated over an hour ago');
 });

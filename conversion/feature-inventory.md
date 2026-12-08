@@ -146,7 +146,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/event/exports/:id` | GET | P6 | ☐ |
 | `/event/leaderboard/:id` | GET | P6.5 event / P7 season | ☐ |
 | `/event/leaderboard/:id/export/:board/:type` | GET | P6.5 event / P7 season | ☐ |
-| `/event/liveresults/:id` | GET | P6 | ☐ |
+| `/event/liveresults/:id` | GET | P6 | ☑ P6.2 (`/c/:club/events/:id/results`) |
 | `/event/login/:id` | GET/POST | P3.7 (worker PINs) | ☑ P3.7 (`/c/:club/events/:id/login`, `POST /events/:id/worker-login`) |
 | `/event/manualtimer/:id` | GET | P4B | ☑ P4B.7 (`/c/:club/events/:id/manual-timer`) |
 | `/event/oncourse/:id` | GET | P6 | ☐ |
@@ -156,7 +156,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/event/registration2/:id` | GET | P3 (registration) | ☑ P3.3 |
 | `/event/registrationimport/:id` | GET/POST | P3 (registration) | ☑ P3.4 |
 | `/event/reports/audit/:id` | GET | P4B | ☑ P4B.8 (run report on the audit page) |
-| `/event/results/:id` | GET | P6 | ☐ |
+| `/event/results/:id` | GET | P6 | ☑ P6.2 (same live results page; it shows final results after the event) |
 | `/event/runs/:eventid` | GET | P4B | ☑ P4B.8 (`/c/:club/events/:id/runs`) |
 | `/event/techinspector/:id` | GET | P3 (registration) | ☑ P3.6 |
 | `/event/times/:eventid` | GET | P4B | ☑ P4B.8 (`/c/:club/events/:id/raw-times`) |
