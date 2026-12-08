@@ -72,3 +72,26 @@ export const hitsText = (hits) =>
     .filter((h) => h.cones > 0)
     .map((h) => `${stationLabel(h.station)}: ${h.cones}`)
     .join(' · ');
+
+/** @typedef {'done' | 'course' | 'next' | 'queued'} BoxState */
+
+/**
+ * Where each car is (UI redesign, step 3): finished, on course, next to start or waiting. Cars on
+ * course are the first ones in the queue (the Time Keeper finishes them in that order), so the
+ * chrono stream's on-course count is enough; a manual-timing event has no starts, and then the
+ * first queued car is simply next.
+ * @param {readonly { id: number, status: 'Q' | 'F' }[]} boxes
+ * @param {readonly { id: number }[]} queue Queued runs in queue order.
+ * @param {number} onCourseCount
+ * @returns {Map<number, BoxState>}
+ */
+export function boxStates(boxes, queue, onCourseCount) {
+  /** @type {Map<number, BoxState>} */
+  const byQueue = new Map();
+  queue.forEach((r, i) => {
+    byQueue.set(r.id, i < onCourseCount ? 'course' : i === onCourseCount ? 'next' : 'queued');
+  });
+  return new Map(
+    boxes.map((r) => [r.id, r.status === 'F' ? 'done' : (byQueue.get(r.id) ?? 'queued')]),
+  );
+}

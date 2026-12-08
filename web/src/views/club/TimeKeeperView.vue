@@ -14,6 +14,7 @@ import * as timingApi from '../../api/timing.js';
 import { matchesFor, moveInQueue, moveToIndex, QUEUE_MESSAGES } from '../../carQueuer.js';
 import AppDialog from '../../components/AppDialog.vue';
 import EmptyState from '../../components/EmptyState.vue';
+import RunningClock from '../../components/RunningClock.vue';
 import SearchField from '../../components/SearchField.vue';
 import SelectField from '../../components/SelectField.vue';
 import { useEventEntries } from '../../composables/useEventEntries.js';
@@ -50,7 +51,6 @@ import {
   sortRuns,
   upsertRuns,
 } from '../../timeKeeper.js';
-import RunningClock from './time-keeper/RunningClock.vue';
 
 /** @typedef {import('../../carQueuer.js').QueueItem} QueueItem */
 /** @typedef {import('../../timeKeeper.js').RunItem} RunItem */

@@ -123,6 +123,7 @@ A phone screen for the person taking cone calls from course workers.
   - **Save** (to record cones at several stations, save each station separately).
 - Each cone hit is stored with its station, so the announcer and driver pages can show where cones were hit.
 - Works alongside the Time Keeper and other cone counters at the same time.
+- **RM 3 console layout:** the screen fills the window (a phone, a tablet, or half a laptop beside the Time Keeper) with a grid of car tiles: car number and cones in big type, the driver, and where the car is (finished with its time, on course with a running clock, next, queued). Cars on course have an accent border. Pick **Your station** once in the toolbar and every tap starts there (kept on that device). A **By station / Basic +1** switch changes the counting mode on this screen for this event until the tab closes; the event's setting stays the default.
 - A link to the **older cone counter layout**: queue and recent-runs lists side by side, with the same station / cones / result dialog. It also has a basic mode with a +1 button per run and no stations, which RM 2.3 no longer offers when creating an event (new events always use stations and penalties).
 
 ### Manual Timer

@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { coneBoxes, hitsText, stationCones, stationLabel } from '../../../web/src/coneCounter.js';
+import {
+  boxStates,
+  coneBoxes,
+  hitsText,
+  stationCones,
+  stationLabel,
+} from '../../../web/src/coneCounter.js';
 
 /** @typedef {import('../../../web/src/coneCounter.js').ConeRun} ConeRun */
 
@@ -67,4 +73,26 @@ test('coneBoxes keeps the last cars to finish, even out of turn, all in run orde
     coneBoxes([done(1, 100), done(3, 200)], [run(2, 'Q'), run(4, 'Q')]).map((r) => r.id),
     [1, 2, 3, 4],
   );
+});
+
+test('boxStates: finished, on course (front of the queue), next, then queued', () => {
+  const boxes = [
+    { id: 1, status: /** @type {const} */ ('F') },
+    { id: 2, status: /** @type {const} */ ('Q') },
+    { id: 3, status: /** @type {const} */ ('Q') },
+    { id: 4, status: /** @type {const} */ ('Q') },
+  ];
+  // Queue order differs from run order: 3 was moved to the front.
+  const queue = [{ id: 3 }, { id: 2 }, { id: 4 }];
+  assert.deepEqual(
+    [...boxStates(boxes, queue, 1)],
+    [
+      [1, 'done'],
+      [2, 'next'],
+      [3, 'course'],
+      [4, 'queued'],
+    ],
+  );
+  assert.equal(boxStates(boxes, queue, 0).get(3), 'next');
+  assert.equal(boxStates(boxes, queue, 5).get(4), 'course');
 });
