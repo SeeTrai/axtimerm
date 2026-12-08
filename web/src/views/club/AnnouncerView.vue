@@ -197,7 +197,7 @@ watch(() => route.params.id, load);
               </div>
               <p v-if="!item.run.penalty && item.run.rankClass > 0" class="facts">
                 <span>
-                  {{ item.run.rankClass === 1 ? 'Leads' : `P${item.run.rankClass} in` }} {{ item.driver?.className }}<template v-if="item.usesPax"> (PAX)</template>
+                  {{ item.run.rankClass === 1 ? 'Leads' : `P${item.run.rankClass} in` }} {{ item.group }}<template v-if="item.usesPax"> (PAX)</template>
                   <span v-if="moveText(item.run.rankClassChange)" class="move" :aria-label="moveLabel(item.run.rankClassChange)">{{ moveText(item.run.rankClassChange) }}</span>
                 </span>
                 <span v-if="timeOffText(item.run.timeOffBestMs)">{{ timeOffText(item.run.timeOffBestMs) }}</span>
