@@ -138,6 +138,9 @@ test('windows registers a boot task as SYSTEM with no time limit, on battery too
   assert.match(task, /<UserId>S-1-5-18<\/UserId>/);
   assert.match(task, /<ExecutionTimeLimit>PT0S<\/ExecutionTimeLimit>/);
   assert.match(task, /<StopIfGoingOnBatteries>false<\/StopIfGoingOnBatteries>/);
+  // Restarts after a crash: a trigger every minute, ignored while it is running.
+  assert.match(task, /<Repetition>\s*<Interval>PT1M<\/Interval>/);
+  assert.match(task, /<MultipleInstancesPolicy>IgnoreNew<\/MultipleInstancesPolicy>/);
   assert.match(task, /<Arguments>start --data-dir &quot;C:\\Data Dir&quot;<\/Arguments>/);
   const uninstall = commands(planUninstall(win, exe));
   assert.deepEqual(uninstall, [

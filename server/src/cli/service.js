@@ -163,7 +163,9 @@ ${args}
 
 /**
  * The Task Scheduler task (ADR 004). The settings that matter at an event: no time limit (the
- * default stops a task after 72 hours), keep running on battery, and restart after a failure.
+ * default stops a task after 72 hours) and keep running on battery. Task Scheduler's own "restart
+ * on failure" doesn't restart a program that crashed (CI showed it), so a second trigger fires
+ * every minute: while AXti.me runs it is ignored (IgnoreNew); after a crash it starts it again.
  * @param {{ command: string[], dataDir: string }} input
  */
 export function windowsTask({ command, dataDir }) {
@@ -177,6 +179,14 @@ export function windowsTask({ command, dataDir }) {
     <BootTrigger>
       <Enabled>true</Enabled>
     </BootTrigger>
+    <TimeTrigger>
+      <StartBoundary>2000-01-01T00:00:00</StartBoundary>
+      <Enabled>true</Enabled>
+      <Repetition>
+        <Interval>PT1M</Interval>
+        <StopAtDurationEnd>false</StopAtDurationEnd>
+      </Repetition>
+    </TimeTrigger>
   </Triggers>
   <Principals>
     <Principal id="Author">

@@ -77,7 +77,7 @@ Implement `scripts/build-sea.js` per ADR 001/002. Assets served from SEA (`sea.g
 - Uninstall reverses each step and never deletes data.
 
 **As built** ([ADR 004](adr/004-windows-service.md)):
-- **Windows** is a Task Scheduler task, not a service: a plain Node program can't answer the Service Control Manager, and a scheduled task needs no wrapper to ship. It runs as SYSTEM at boot with no time limit, on battery too, restarts after a failure, and adds a firewall rule for phones.
+- **Windows** is a Task Scheduler task, not a service: a plain Node program can't answer the Service Control Manager, and a scheduled task needs no wrapper to ship. It runs as SYSTEM at boot with no time limit, on battery too, and adds a firewall rule for phones. A second trigger fires every minute and is ignored while AXti.me runs, so it comes back within a minute after a crash (Task Scheduler's "restart on failure" didn't, in CI).
 - The executable is copied to a fixed place (`/usr/local/bin/axtime`, `%ProgramFiles%\AXtime\axtime.exe`, `~/Applications/AXtime/axtime`) so the download can be moved or deleted. A source checkout is run where it is (Node plus `server/src/cli.js`).
 - Linux needs sudo, Windows an administrator; macOS refuses sudo, since the agent belongs to the signed-in user (data in its usual `~/Library/Application Support/AXtime`).
 - Each install is a list of steps planned by pure functions from a probe of the machine (`server/src/cli/service.js`), so unit tests check the plans; `scripts/smoke-service.js` installs, kills and uninstalls the real executable on every CI runner.

@@ -17,7 +17,8 @@ A Windows service must answer the Service Control Manager. The single executable
 ## Decision
 On Windows, `install-service` registers a **Task Scheduler task** ("AXti.me RM") instead of a Windows service:
 - Runs as SYSTEM at boot, before anyone signs in; data in `%ProgramData%\AXtime`.
-- No time limit (the default stops a task after 72 hours), keeps running on battery, restarts after a failure (every minute, up to 999 times).
+- No time limit (the default stops a task after 72 hours) and keeps running on battery.
+- **Restart after a crash:** Task Scheduler's "restart on failure" setting did not restart a killed `axtime.exe` in CI (only a task that fails to start counts). So the task also has a trigger that fires every minute; with "do not start a new instance" it does nothing while AXti.me runs, and starts it again within a minute after a crash. systemd and launchd restart within about 5 and 10 seconds.
 - `axtime.exe` is copied to `%ProgramFiles%\AXtime`, so moving or deleting the download doesn't break it.
 - A Windows Firewall rule lets phones in: a task running as SYSTEM never shows the "allow access" prompt.
 
@@ -27,11 +28,10 @@ Linux uses a systemd unit (`/etc/systemd/system/axtime.service`, user `axtime` i
 - Nothing new to download, check or license; the same `axtime.exe` is the whole install.
 - It isn't listed in `services.msc`; it is in Task Scheduler. `axtime uninstall-service` removes it, and the docs (P8.6) say where to look.
 - Stopping it by hand is `schtasks /End /TN "AXti.me RM"` rather than `sc stop`.
-- If the restart after a crash proves unreliable, WinSW stays the fallback, behind the same `install-service` command.
+- A crash on Windows costs up to a minute before AXti.me is back, against seconds on Linux and macOS. If that proves too slow at events, WinSW stays the fallback, behind the same `install-service` command.
 
 ## Checked in CI
-`scripts/smoke-service.js` runs in the Executables workflow on every target: install, health answers, kill the process and wait for it to come back, uninstall, and check it stopped. On Windows a missing restart is reported but doesn't fail the job until it is understood.
+`scripts/smoke-service.js` runs in the Executables workflow on every target: install, health answers, kill the process and wait for it to come back, uninstall, and check it stopped. First run (December 2026): answered after 0.55 s (Linux x64 and arm64), 1.1 s (macOS) and 1.6 s (Windows); came back after a kill in 5.5–6 s (Linux) and 9 s (macOS); Windows did not come back with "restart on failure" alone, which led to the every-minute trigger.
 
 ## Still to check on real machines
 - The service comes back after a reboot on Windows, a Pi and a Mac (phase 8 "Done when").
-- Windows: the task restarts after a crash (CI reports it).

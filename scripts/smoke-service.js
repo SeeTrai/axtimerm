@@ -72,15 +72,9 @@ try {
 
   kill();
   await waitFor(false, 15);
-  try {
-    // systemd waits 5 s, launchd up to 10 s, Task Scheduler 1 minute (ADR 004).
-    const back = await waitFor(true, win ? 150 : 45);
-    console.log(`OK  restarted ${back.ms} ms after being killed`);
-  } catch (err) {
-    // Windows' restart after a kill is unproven (ADR 004), so it is reported, not failed on.
-    if (!win) throw err;
-    console.log(`NOTE ${err instanceof Error ? err.message : err} after being killed (Windows)`);
-  }
+  // systemd waits 5 s, launchd up to 10 s, the Windows task's every-minute trigger up to 60 s.
+  const back = await waitFor(true, win ? 150 : 45);
+  console.log(`OK  restarted ${back.ms} ms after being killed`);
 } catch (err) {
   failed = true;
   console.error(`FAIL ${err instanceof Error ? err.message : err}`);
