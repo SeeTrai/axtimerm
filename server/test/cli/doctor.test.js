@@ -1,11 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { createServer as createHttpServer } from 'node:http';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
-import { formatReport, runDoctor } from '../../src/cli/doctor.js';
+import {
+  formatReport,
+  isLoopbackHost,
+  isLoopbackUrl,
+  probeHost,
+  runDoctor,
+} from '../../src/cli/doctor.js';
 import { migrate } from '../../src/db/migrate.js';
 import { DB_FILE_NAME, openDatabase } from '../../src/db/sqlite.js';
 import { aUser } from '../builders.js';
@@ -96,4 +104,96 @@ test('a set-up database, a port in use and a user outside dialout', async (t) =>
   if (process.platform === 'linux') assert.equal(c['Serial access'].status, 'warn');
   // Nothing personal: no usernames in the report.
   assert.equal(formatReport(checks).includes('owner'), false);
+});
+
+test('the doctor changes nothing: no data folder, config file, WAL switch or migrations table', async (t) => {
+  const parent = tempDir(t);
+  const missing = path.join(parent, 'not-yet');
+  const fresh = await runDoctor(
+    { env: { AXTIME_DATA_DIR: missing, AXTIME_PORT: '0', AXTIME_HOST: '127.0.0.1' }, cwd: parent },
+    { listPorts: noPorts, groups: () => ['dialout'] },
+  );
+  assert.equal(existsSync(missing), false);
+  const c = byLabel(fresh.checks);
+  assert.equal(c['Data folder writable'].status, 'warn');
+  assert.equal(c.Database.status, 'warn');
+
+  // An existing database that was never set up stays exactly as it was.
+  const dir = tempDir(t);
+  const file = path.join(dir, DB_FILE_NAME);
+  const plain = new DatabaseSync(file);
+  plain.exec('CREATE TABLE note (id INTEGER)');
+  plain.close();
+  const { checks } = await runDoctor(
+    { env: { AXTIME_DATA_DIR: dir, AXTIME_PORT: '0', AXTIME_HOST: '127.0.0.1' }, cwd: dir },
+    { listPorts: noPorts, groups: () => ['dialout'] },
+  );
+  assert.match(byLabel(checks).Database.detail, /^schema 0 /);
+  assert.deepEqual(readdirSync(dir), [DB_FILE_NAME]);
+  // Closed here, not in t.after: after hooks run in the order added, so the temp folder would
+  // be deleted first while this connection still holds the file (EPERM on Windows).
+  const after = new DatabaseSync(file, { readOnly: true });
+  try {
+    assert.equal(after.prepare('PRAGMA journal_mode').get()?.journal_mode, 'delete');
+    assert.deepEqual(
+      after
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
+        .all()
+        .map((r) => r.name),
+      ['note'],
+    );
+  } finally {
+    after.close();
+  }
+});
+
+test('a loopback bind gives phones no address and says how to fix it', async (t) => {
+  const dir = tempDir(t);
+  for (const host of ['127.0.0.1', '::1']) {
+    const { checks } = await runDoctor(
+      { env: { AXTIME_DATA_DIR: dir, AXTIME_PORT: '0', AXTIME_HOST: host }, cwd: dir },
+      { listPorts: noPorts, groups: () => ['dialout'] },
+    );
+    const phones = byLabel(checks)['Phones connect to'];
+    assert.equal(phones.status, 'warn');
+    assert.match(phones.detail, /only listens on .*"0\.0\.0\.0"/);
+  }
+});
+
+test('loopback and probe addresses', () => {
+  assert.equal(probeHost('0.0.0.0'), '127.0.0.1');
+  assert.equal(probeHost('::'), '[::1]');
+  assert.equal(probeHost('::1'), '[::1]');
+  assert.equal(probeHost('192.168.4.2'), '192.168.4.2');
+  for (const host of ['localhost', '127.0.0.1', '127.1.2.3', '::1', '[::1]']) {
+    assert.equal(isLoopbackHost(host), true, host);
+  }
+  assert.equal(isLoopbackHost('192.168.4.2'), false);
+  assert.equal(isLoopbackUrl('http://[::1]:5181'), true);
+  assert.equal(isLoopbackUrl('http://127.0.0.1:5181'), true);
+  assert.equal(isLoopbackUrl('http://10.0.0.5:5181'), false);
+});
+
+test('a running AXti.me bound to one address is found there, not on 127.0.0.1', async (t) => {
+  const dir = tempDir(t);
+  const server = createHttpServer((_req, res) => {
+    res.setHeader('content-type', 'application/json');
+    res.end(JSON.stringify({ status: 'ok', version: '3.0.0' }));
+  });
+  try {
+    await new Promise((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(0, '::1', () => resolve(undefined));
+    });
+  } catch {
+    t.skip('no IPv6 loopback here');
+    return;
+  }
+  t.after(() => server.close());
+  const port = /** @type {import('node:net').AddressInfo} */ (server.address()).port;
+  const { checks } = await runDoctor(
+    { env: { AXTIME_DATA_DIR: dir, AXTIME_PORT: String(port), AXTIME_HOST: '::1' }, cwd: dir },
+    { listPorts: noPorts, groups: () => ['dialout'] },
+  );
+  assert.match(byLabel(checks).Port.detail, /AXti\.me is already running there/);
 });
