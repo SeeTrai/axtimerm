@@ -13,7 +13,7 @@ npm ci
 npm run build
 ```
 
-You need the Node.js version in `.node-version` or newer. Work on the disk the real data folder will live on (SD card or SSD): disk speed shows in the numbers.
+You need the Node.js version in `.node-version` or newer. Run the scripts from a folder on the disk the real data folder will live on (SD card or SSD): the benches keep their throwaway database in the current folder, because the OS temp folder is often in memory (tmpfs) and would hide the cost of saving to disk.
 
 ## Speed benches
 
@@ -21,7 +21,7 @@ You need the Node.js version in `.node-version` or newer. Work on the disk the r
 |---|---|---|---|
 | Scoring: rescore after one finish (`rescoreDrivers`) and full rescore (`scoreEvent`), 300 drivers and 3,000 runs | `node scripts/bench-scoring.js [drivers] [runs]` | under 10 ms per finish; under 50 ms for a full rescore | [master plan §8](../conversion/00-master-plan.md#8-to-do-on-real-hardware), Pi table |
 | One finish through the whole timing service (transaction, rescore, save, live messages) | `node scripts/bench-timing.js [drivers] [runs]` | median under 50 ms | master plan §8, Pi table; [phase 4B, P4B.2](../conversion/phase-04b-run-queue-timing.md) |
-| SQLite: 10,000 inserts in one transaction, select 1,000 rows | `node scripts/bench-sqlite.js` | close to the runner numbers in ADR 001 | [ADR 001](../conversion/adr/001-packaging.md) results table, as a Pi column |
+| SQLite: 10,000 inserts in one transaction, select 1,000 rows | `node scripts/bench-sqlite.js` | for reference (no hard target); run it from the data disk | [ADR 001](../conversion/adr/001-packaging.md) "Raspberry Pi 4" |
 | Password hashing (scrypt): the cost of each login | `node scripts/bench-scrypt.js` | login under 250 ms | [phase 1, P1.1](../conversion/phase-01-auth-clubs.md) "As built" |
 
 The scoring and timing benches build the same event from a fixed seed on every machine, so numbers from different machines compare directly. If `bench-timing.js` misses its target, profile it with `node --cpu-prof scripts/bench-timing.js` and open the `.cpuprofile` in Chrome DevTools.

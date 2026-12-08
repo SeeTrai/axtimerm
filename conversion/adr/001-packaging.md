@@ -44,6 +44,17 @@ For comparison, the same server under plain `node server/src/index.js` on linux-
 - **Memory is close to budget.** Idle RSS on linux-arm64 runners is about 110 MB against a 120 MB budget, and macOS is at 120 MB. Phase 8 should measure whether bundling the server code (less VFS module loading) or `--max-semi-space-size` lowers it, and Phase 6 must watch RSS as features land. 30 sockets add only about 1 MB, so the 200 MB event budget looks safe.
 - `useVfs` is new in Node 26. If it changes in a later Node line, the fallback is the documented `sea.getAsset()` approach or the source archive.
 
+## Raspberry Pi 4 (Chris, 8 December 2026)
+A 2018 Raspberry Pi 4 Model B (Cortex-A72, 2 GB) on a plain SD card, Node 26.14.0, `node scripts/bench-sqlite.js`:
+
+| | Pi 4 |
+|---|---|
+| SQLite: 10k inserts in one transaction | 77.6 ms |
+| SQLite: select 1000 rows | 6.11 ms |
+| Single-row write transaction | 0.065 ms, not valid: that run kept its database in the OS temp folder, which on current Raspberry Pi OS is in memory (tmpfs), so the flush each commit makes (`synchronous = FULL`) cost nothing. The script now uses the current folder; rerun it from the SD card. |
+
+About 6–7 times slower than the cloud runners, as expected, and fine for an event: `bench-timing.js` (on the SD card, with the real flush) puts a whole finish at 21 ms.
+
 ## Still to check on real hardware
 Chris, on a Raspberry Pi 5 with Raspberry Pi OS 64-bit, download the `axtimerm-spike-linux-arm64` artifact from the latest **Spike SEA** workflow run, then:
 ```sh
