@@ -108,6 +108,15 @@ export function sessionsRepo(db) {
       );
     },
 
+    /**
+     * End every session in a club, user and worker sessions alike (the club was removed).
+     * @param {number} clubId
+     * @returns {number} Sessions removed.
+     */
+    removeForClub(clubId) {
+      return Number(db.prepare('DELETE FROM sessions WHERE club_id = ?').run(clubId).changes);
+    },
+
     /** @param {number} now @returns {number} Sessions removed. */
     removeExpired(now) {
       return Number(db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(now).changes);

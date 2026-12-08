@@ -38,13 +38,13 @@ export default defineConfig({
     },
     {
       name: 'desktop',
-      testIgnore: /(setup|clubs)\.spec\.js$/,
+      testIgnore: /(setup|clubs|demo)\.spec\.js$/,
       dependencies: ['setup'],
       use: { ...devices['Desktop Chrome'], launchOptions: { executablePath } },
     },
     {
       name: 'phone',
-      testIgnore: /(setup|clubs)\.spec\.js$/,
+      testIgnore: /(setup|clubs|demo)\.spec\.js$/,
       dependencies: ['setup'],
       use: { ...devices['Pixel 7'], launchOptions: { executablePath } },
     },
@@ -54,6 +54,14 @@ export default defineConfig({
       name: 'clubs',
       testMatch: /clubs\.spec\.js$/,
       dependencies: ['desktop', 'phone'],
+      use: { ...devices['Desktop Chrome'], launchOptions: { executablePath } },
+    },
+    // Adds and removes the demo club (another club, and a few seconds of work), so it runs on
+    // its own at the end.
+    {
+      name: 'demo',
+      testMatch: /demo\.spec\.js$/,
+      dependencies: ['clubs'],
       use: { ...devices['Desktop Chrome'], launchOptions: { executablePath } },
     },
   ],

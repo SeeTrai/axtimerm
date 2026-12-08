@@ -87,6 +87,16 @@ export function clubsRepo(db) {
       return this.getById(id);
     },
 
+    /**
+     * Delete a club and, through the foreign keys, everything in it: users, members, seasons,
+     * events, entries and runs. Only the demo club is ever removed this way.
+     * @param {number} id
+     * @returns {boolean} Whether a club was removed.
+     */
+    remove(id) {
+      return Number(db.prepare('DELETE FROM clubs WHERE id = ?').run(id).changes) > 0;
+    },
+
     /** @returns {number} */
     count() {
       return Number(db.prepare('SELECT COUNT(*) AS n FROM clubs').get()?.n ?? 0);

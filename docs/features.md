@@ -365,6 +365,10 @@ For Club Admins.
 - **Restore** from a local backup or from a cloud backup.
 - *RM 3:* the **Backups** page (install owner only, since a backup holds every club's data): **Make a backup now**, a list of backups with **Download**, and **Restore** from the list or from a `.axtbak` file, after typing RESTORE. AXti.me also makes one each day, before every upgrade and before every restore, keeping the last 14 of those. A restore keeps what was there as a backup first, and upgrades a backup from an older version. The same from the command line: `axtime backup [--out file]`, `axtime restore <file>`. No labels: backups are named by date and kind.
 
+### Demo club
+
+- *RM 3:* a made-up **demo club** beside your own, to try every screen, train volunteers or take screenshots: about 150 members, a season of seven finished events with standings, and today's event part way through with cars queued, workers at stations, a login per role and a PIN per event-day role. A banner on every demo page says it's made up. The **demo timer** runs today's event by itself (queue, starts, finishes, cones, next heat) at 1×, 2× or 5×, while people work the screens alongside. The install owner adds and removes it in one click from the **Demo club** page (also offered at the end of setup), or with `axtime demo` / `axtime demo remove`. Removing it never touches other clubs. See [the demo club](demo.md). (rm had an online demo banner and a virtual timer on its demo site.)
+
 ### System configuration
 
 - Database name and web port.

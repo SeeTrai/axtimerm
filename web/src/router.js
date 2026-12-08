@@ -43,6 +43,12 @@ export const routes = [
     meta: { layout: 'admin', title: 'Backups', permission: 'backups.manage' },
   },
   {
+    path: '/demo',
+    name: 'demo',
+    component: () => import('./views/DemoView.vue'),
+    meta: { layout: 'public', title: 'Demo club' },
+  },
+  {
     path: '/c/:clubShort',
     name: 'club-home',
     component: () => import('./views/club/ClubHomeView.vue'),

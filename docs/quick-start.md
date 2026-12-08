@@ -41,6 +41,8 @@ Open AXti.me RM at:
 ## 3. Set it up
 Open `http://localhost:5181` on the same computer. The first time, a setup wizard asks for your club's name and the owner's username and password. Write the password down: `axtime reset-password <username>` is the only way back in without it.
 
+To look around before your first event, choose **Try the demo club** on the last setup screen: a made-up club with a season of results and a live event you can run with the demo timer. It sits beside your club and is removed in one click. See [the demo club](demo.md).
+
 ## 4. Phones
 Phones join the same Wi-Fi as the laptop or Pi (see [Event-day network](event-network.md)), then open the address with the `192.168…` number, or scan the QR code on the event's page. Most iPhones, Macs and Windows laptops also open `http://axtime.local:5181`.
 

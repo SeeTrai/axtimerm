@@ -228,7 +228,7 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 | CA-29 | System upgrade and database upgrade | `admin/upgrade.jade`, `admin_dbupgrade.jade` | P8, P0.3 | Dropped (notify only; migrations) |
 | CA-30 | System config: database name, HTTP port | `settings.jade` | P8.2 | Changed: CLI/config file, data dir |
 | CA-31 | Upload to AutocrossResults.com | `uploadtoaxr.jade` | — | Dropped: "coming soon" page in rm, never built |
-| CA-32 | Online demo banner and virtual timer | `club_home.jade` | P6.8 demo, P4B.7 | Planned |
+| CA-32 | Online demo banner and virtual timer | `club_home.jade` | P6.8 demo, P4B.7 | Done: demo club with a banner on its pages and a demo timer (`docs/demo.md`) |
 | CA-33 | Windows service install | `setup.js` | P8.3 | Planned |
 
 ## Timing hardware

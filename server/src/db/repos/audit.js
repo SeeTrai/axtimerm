@@ -61,6 +61,15 @@ export function auditRepo(db) {
         .get(eventId);
       return { items: rows.map(toEntry), total: Number(count?.n ?? 0) };
     },
+
+    /**
+     * Drop a club's entries (only the demo club, which is removed whole with its history).
+     * @param {number} clubId
+     * @returns {number} Entries removed.
+     */
+    removeForClub(clubId) {
+      return Number(db.prepare('DELETE FROM audit_log WHERE club_id = ?').run(clubId).changes);
+    },
   };
 }
 

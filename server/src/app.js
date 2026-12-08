@@ -9,6 +9,7 @@ import { authRouter } from './api/auth.js';
 import { backupsRouter } from './api/backups.js';
 import { classRunGroupsRouter } from './api/classRunGroups.js';
 import { clubsRouter } from './api/clubs.js';
+import { demoRouter } from './api/demo.js';
 import { errorBody, HttpError } from './api/errors.js';
 import { eventsRouter } from './api/events.js';
 import { exportsRouter } from './api/exports.js';
@@ -27,6 +28,8 @@ import { workersRouter } from './api/workers.js';
 import { loadSession } from './auth/middleware.js';
 import { createLoginThrottle } from './auth/throttle.js';
 import { createHub } from './realtime/hub.js';
+import { createDemoService } from './services/demo.js';
+import { createDemoTimer } from './services/demoTimer.js';
 import { createTimingService } from './services/timing.js';
 
 // The restore requests themselves: the restore waits for every other request.
@@ -69,6 +72,9 @@ const CONTENT_SECURITY_POLICY = [
  * @param {string} [deps.capturesDir] Hardware recordings and files to replay.
  * @param {ReturnType<typeof import('./services/backup.js').createBackupService>} [deps.backups]
  *   Backups (P8.5); the backup API is only mounted with it.
+ * @param {ReturnType<typeof createDemoService>} [deps.demo] The demo club; made here when not given.
+ * @param {ReturnType<typeof createDemoTimer>} [deps.demoTimer] The demo timer; made here when not
+ *   given.
  * @param {(api: import('express').Router) => void} [deps.mountApi] Hook for later chunks and tests
  *   to add routes under `/api/v1`.
  * @returns {import('express').Express}
@@ -88,6 +94,10 @@ export function createApp({
   hardware,
   capturesDir = path.join(tmpdir(), 'axtime-captures'),
   backups,
+  demo = db && timing ? createDemoService({ db, timing, clock, uploadsDir }) : undefined,
+  demoTimer = db && timing && demo
+    ? createDemoTimer({ db, timing, demoClubId: () => demo.status()?.clubId ?? null, log })
+    : undefined,
   mountApi,
 }) {
   const startedAt = clock();
@@ -144,6 +154,16 @@ export function createApp({
     if (timing) api.use(timingRouter({ db, timing }));
     if (hardware) api.use(hardwareRouter({ db, hardware, capturesDir }));
     if (backups) api.use(backupsRouter({ db, backups }));
+    if (demo && demoTimer) {
+      api.use(
+        demoRouter({
+          demo,
+          demoTimer,
+          clock,
+          hold: backups ? () => backups.holdRequest() : undefined,
+        }),
+      );
+    }
   }
   mountApi?.(api);
   app.use('/api/v1', api);

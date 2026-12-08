@@ -24,7 +24,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | Windows service install | `setup.js`, `SETUP.bat` | P8.3 | ☐ |
 | Auto-upgrade from live.axti.me | `lib/upgrade.js` | Dropped (notify-only, P8) | ☐ |
 | Database upgrades between rm versions | `lib/dbupgrade.js` | Replaced by migrations (P0.3) | ☐ |
-| Demo data | `lib/dummy.js`, `dummydata.json` | P6.8 | ☐ |
+| Demo data | `lib/dummy.js`, `dummydata.json` | P6.8 | ☑ |
 
 ## Routes
 | rm route | Methods | Replaced in | Status |

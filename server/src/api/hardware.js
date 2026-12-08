@@ -8,6 +8,7 @@ import { eventsRepo } from '../db/repos/events.js';
 import { settingsRepo } from '../db/repos/settings.js';
 import { parseCapture } from '../hardware/capture.js';
 import { SETTINGS_KEY } from '../hardware/manager.js';
+import { DEMO_SETTINGS_KEY } from '../services/demo.js';
 import { HttpError } from './errors.js';
 import { CAPTURE_NAME, HardwareSettingsSchema, ReplaySchema } from './schemas/hardware.js';
 import { NoBodySchema } from './schemas/timing.js';
@@ -33,7 +34,11 @@ export function hardwareRouter({ db, hardware, capturesDir }) {
   const manage = requirePermission('timing.manage', {
     resolve: () => {
       const live = events.getLive();
-      return live ? { clubId: live.clubId, eventId: live.id } : { clubId: null };
+      // The demo club's logins are public (docs/demo.md), so while its event is live the
+      // install's real timer stays with the owner.
+      const demo = /** @type {{ clubId?: number } | undefined} */ (settings.get(DEMO_SETTINGS_KEY));
+      if (!live || live.clubId === demo?.clubId) return { clubId: null };
+      return { clubId: live.clubId, eventId: live.id };
     },
   });
 

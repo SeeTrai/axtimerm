@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { Cable, House, ListOrdered, Settings, UserCog, Users } from '@lucide/vue';
+import { Cable, FlaskConical, House, ListOrdered, Settings, UserCog, Users } from '@lucide/vue';
 
 // The club navigation, in one place. Later phases add their sections here (Members, Seasons,
 // Events, and the event-day screens) with the permission each needs.
@@ -27,6 +27,8 @@ export function clubNav(club, can) {
     { label: 'Users', to: `${base}/admin/users`, icon: UserCog, permission: 'club.manage' },
     { label: 'Hardware', to: `${base}/admin/hardware`, icon: Cable, permission: 'timing.manage' },
     { label: 'Settings', to: `${base}/admin/settings`, icon: Settings, permission: 'club.manage' },
+    // The install owner adds and removes the demo club from any club.
+    { label: 'Demo club', to: '/demo', icon: FlaskConical, permission: 'clubs.create' },
   ];
   return items.filter((item) => !item.permission || can(item.permission, { clubId: club.id }));
 }
