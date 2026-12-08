@@ -14,6 +14,7 @@ const PRAGMAS = [
   'PRAGMA foreign_keys = ON',
   'PRAGMA busy_timeout = 5000',
 ];
+const READ_ONLY_PRAGMAS = ['PRAGMA foreign_keys = ON', 'PRAGMA busy_timeout = 5000'];
 
 /**
  * @typedef {object} Db
@@ -38,12 +39,14 @@ const PRAGMAS = [
  * @param {string} file Database file path, or ':memory:'.
  * @param {object} [options]
  * @param {() => number} [options.clock]
+ * @param {boolean} [options.readOnly] Opens without write access and leaves the journal mode
+ *   alone (`axtime doctor` must not change the file).
  * @returns {Db}
  */
-export function openDatabase(file, { clock = Date.now } = {}) {
-  const raw = new DatabaseSync(file);
+export function openDatabase(file, { clock = Date.now, readOnly = false } = {}) {
+  const raw = new DatabaseSync(file, { readOnly });
   try {
-    for (const pragma of PRAGMAS) raw.exec(pragma);
+    for (const pragma of readOnly ? READ_ONLY_PRAGMAS : PRAGMAS) raw.exec(pragma);
   } catch (err) {
     // The caller never gets a handle to close, so close it here (for example when the file
     // can't be switched to WAL).
