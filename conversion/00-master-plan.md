@@ -215,11 +215,11 @@ Checks that need hardware nobody on the project has yet. The work goes ahead wit
 
 **Pi 4 results so far** (Chris, 7 December 2026; Raspberry Pi 4, Cortex-A72, 2 GB, Node 26.14.0, linux arm64):
 
-| Bench | Before the speed work | After (PR "Faster finishes") |
-|---|---|---|
-| `node scripts/bench-scoring.js`, full `scoreEvent` (startup and Recalculate), 300 drivers / 3,000 runs | median 13.05 ms (fastest 10.47, slowest 32.58), over the 10 ms target | median 15.13 ms (fastest 11.37, slowest 25.05), under its new 50 ms target |
-| `node scripts/bench-scoring.js`, per-finish `rescoreDrivers`, 300 drivers / 3,000 runs | (did not exist) | median 3.89 ms (fastest 3.81, slowest 6.36), under the 10 ms target |
-| `node scripts/bench-timing.js`, one finish through the timing service | median 94.6 ms, p95 97.0 ms, over the 50 ms target | median 22.1 ms, p95 25.2 ms, under the 50 ms target |
+| Bench | Before the speed work | After (PR "Faster finishes") | Recheck after Phase 8 (main, 8 December 2026) |
+|---|---|---|---|
+| `node scripts/bench-scoring.js`, full `scoreEvent` (startup and Recalculate), 300 drivers / 3,000 runs | median 13.05 ms (fastest 10.47, slowest 32.58), over the 10 ms target | median 15.13 ms (fastest 11.37, slowest 25.05), under its new 50 ms target | median 15.35 ms (fastest 11.25, slowest 26.03), under 50 ms |
+| `node scripts/bench-scoring.js`, per-finish `rescoreDrivers`, 300 drivers / 3,000 runs | (did not exist) | median 3.89 ms (fastest 3.81, slowest 6.36), under the 10 ms target | median 3.88 ms (fastest 3.74, slowest 6.53), under 10 ms |
+| `node scripts/bench-timing.js`, one finish through the timing service | median 94.6 ms, p95 97.0 ms, over the 50 ms target | median 22.1 ms, p95 25.2 ms, under the 50 ms target | (pending) |
 
 The "after" column was measured by Chris on 8 December 2026 on the same Pi 4 (after PR 59).
 
