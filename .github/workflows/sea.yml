@@ -14,6 +14,10 @@ on:
       - scripts/smoke-sea.js
       - scripts/lib/stage-lock.js
       - scripts/sea-entry.js
+      - scripts/smoke-service.js
+      - server/src/cli.js
+      - server/src/cli/**
+      - server/src/dataDir.js
       - server/package.json
       - package-lock.json
       - server/src/index.js
@@ -50,6 +54,11 @@ jobs:
       - name: Smoke test
         shell: bash
         run: node scripts/smoke-sea.js dist/release/axtime-*-${{ matrix.target }}${{ runner.os == 'Windows' && '.exe' || '' }}
+      # Installs it as a service on the runner (systemd, launchd agent, scheduled task), checks
+      # it answers, comes back after a kill, and stops after uninstall (P8.3).
+      - name: Service smoke test
+        shell: bash
+        run: node scripts/smoke-service.js dist/release/axtime-*-${{ matrix.target }}${{ runner.os == 'Windows' && '.exe' || '' }}
       - uses: actions/upload-artifact@v5
         with:
           name: axtime-${{ matrix.target }}
