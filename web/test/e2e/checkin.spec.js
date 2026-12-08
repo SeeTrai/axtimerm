@@ -107,6 +107,15 @@ test('check drivers in on one phone, pass tech on another, live', async ({
   await expect(avery.getByRole('button', { name: 'Paid' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByText('1 of 2 checked in')).toBeVisible();
 
+  // The filter chips narrow the list to who is left, then back to everyone.
+  await page.getByLabel('Find a driver').fill('');
+  const show = page.getByRole('group', { name: 'Show' });
+  await show.getByRole('button', { name: /To do/ }).click();
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toHaveAttribute('data-car', '17');
+  await show.getByRole('button', { name: /All/ }).click();
+  await expect(rows).toHaveCount(2);
+
   // The sheet: the driver brought the other saved car and a new number.
   await page.getByLabel('Find a driver').fill('');
   await page.getByRole('button', { name: 'Open check-in sheet for car 17' }).click();

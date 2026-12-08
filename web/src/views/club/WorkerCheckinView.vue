@@ -7,8 +7,8 @@ import { Plus, Trash2 } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import * as workersApi from '../../api/workers.js';
 import AppDialog from '../../components/AppDialog.vue';
+import DeskHeader from '../../components/DeskHeader.vue';
 import EmptyState from '../../components/EmptyState.vue';
-import PageHeader from '../../components/PageHeader.vue';
 import SearchField from '../../components/SearchField.vue';
 import SelectField from '../../components/SelectField.vue';
 import { useEventEntries } from '../../composables/useEventEntries.js';
@@ -21,7 +21,7 @@ import { stationBoard } from '../../workers.js';
 
 const confirm = useConfirmStore();
 const toasts = useToastsStore();
-const { club, event, items, workers, stations, loading, error, applyWorkerResult } =
+const { event, items, workers, stations, loading, error, applyWorkerResult } =
   useEventEntries({ withWorkers: true });
 
 // The session and run group being checked in; they start at what is on course now.
@@ -51,11 +51,8 @@ const groupOptions = computed(() => [
 ]);
 
 const board = computed(() => stationBoard(stations.value, workers.value, Number(session.value)));
-const summary = computed(() => {
-  const inSession = workers.value.filter((w) => w.session === Number(session.value));
-  const here = inSession.filter((w) => w.checkedIn).length;
-  return `${here} checked in · ${inSession.length - here} assigned, session ${session.value}`;
-});
+const inSession = computed(() => workers.value.filter((w) => w.session === Number(session.value)));
+const hereCount = computed(() => inSession.value.filter((w) => w.checkedIn).length);
 
 // Adding a worker to a station
 const pickOpen = ref(false);
@@ -133,18 +130,25 @@ async function remove(worker) {
 
 <template>
   <section class="stack">
-    <p v-if="club && event"><RouterLink :to="`/c/${club.shortName}/events/${event.id}`">← {{ event.name }}</RouterLink></p>
     <p v-if="error" class="alert" role="alert">{{ error }}</p>
     <p v-if="loading" class="muted">Loading…</p>
     <EmptyState v-else-if="!event" title="No event here" text="This event doesn’t exist or was deleted." />
 
     <template v-else>
-      <PageHeader title="Worker check-in" :description="summary" />
-
-      <div class="pickers">
-        <SelectField v-model="session" label="Session" :options="sessionOptions" />
-        <SelectField v-model="runGroupId" label="Run group" :options="groupOptions" />
-      </div>
+      <DeskHeader
+        title="Worker check-in"
+        :done="hereCount"
+        :total="inSession.length"
+        label="here"
+        :extra="`session ${session}`"
+      >
+        <template #actions>
+          <div class="pickers">
+            <SelectField v-model="session" label="Session" :options="sessionOptions" />
+            <SelectField v-model="runGroupId" label="Run group" :options="groupOptions" />
+          </div>
+        </template>
+      </DeskHeader>
 
       <ul class="board" data-testid="stations">
         <li v-for="row in board" :key="row.station" class="station" :data-station="row.station">
@@ -220,17 +224,19 @@ async function remove(worker) {
 .board {
   display: grid;
   gap: var(--space-2);
-  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr));
+  align-items: start;
   padding: 0;
   margin: 0;
   list-style: none;
 }
 .station {
-  padding: var(--space-2);
+  padding: var(--space-3);
   border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-2);
+  border-radius: var(--radius-3);
   background: var(--color-surface);
 }
+
 .station-head {
   display: flex;
   align-items: center;
@@ -251,6 +257,8 @@ async function remove(worker) {
   display: flex;
   gap: var(--space-2);
   align-items: center;
+  padding: var(--space-1);
+  border-radius: var(--radius-1);
 }
 .workers .name {
   flex: 1;
@@ -258,6 +266,9 @@ async function remove(worker) {
 .group-name {
   display: block;
   font-weight: 400;
+}
+.workers li.here {
+  background: var(--color-surface-2);
 }
 .workers li.here .name {
   font-weight: 600;
