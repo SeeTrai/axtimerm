@@ -127,20 +127,25 @@ export function rulesText(season, board) {
 
 /**
  * A driver's season place for their row on the results and announcer pages:
- * "Season: P2 in SS (19 pts) · P5 PAX (40 pts) · P1 Ladies", or '' when they aren't on a board.
+ * "Season: P2 in SS (19 pts) · P5 PAX (40 pts) · P1 Ladies", or '' when they aren't on a board. A
+ * board the driver hasn't qualified on says so in its own brackets.
  * @param {SeasonRank | undefined} rank
  */
 export function seasonRankText(rank) {
   if (!rank) return '';
+  /** @param {number} e3 @param {boolean} qualified */
+  const pts = (e3, qualified) => `(${pointsText(e3)} pts${qualified ? '' : ', not yet qualified'})`;
   const parts = [];
   if (rank.classRank !== null) {
-    parts.push(`P${rank.classRank} in ${rank.classKey} (${pointsText(rank.classTotalE3)} pts)`);
+    parts.push(
+      `P${rank.classRank} in ${rank.classKey} ${pts(rank.classTotalE3, rank.classQualified)}`,
+    );
   }
   if (rank.paxRank !== null) {
-    parts.push(`P${rank.paxRank} PAX (${pointsText(rank.paxTotalE3)} pts)`);
+    parts.push(`P${rank.paxRank} PAX ${pts(rank.paxTotalE3, rank.paxQualified)}`);
   }
   if (rank.ladiesRank) parts.push(`P${rank.ladiesRank} Ladies`);
   if (rank.rookieRank) parts.push(`P${rank.rookieRank} Rookies`);
   if (parts.length === 0) return '';
-  return `Season: ${parts.join(' · ')}${rank.qualified ? '' : ' · not yet qualified'}`;
+  return `Season: ${parts.join(' · ')}`;
 }

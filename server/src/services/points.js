@@ -34,7 +34,9 @@ function eventsUpTo(events, asOf) {
  * @property {number} paxTotalE3
  * @property {number | null} ladiesRank
  * @property {number | null} rookieRank
- * @property {boolean} qualified
+ * @property {boolean} classQualified Qualification can differ by board (a class change
+ *   mid-season splits the class entries but not the PAX one).
+ * @property {boolean} paxQualified
  */
 
 /**
@@ -107,7 +109,8 @@ export function createPointsService({ db }) {
             paxTotalE3: inPax?.totalWithDropsE3 ?? 0,
             ladiesRank: p.isFun ? null : (ladiesBy.get(p.memberId) ?? null),
             rookieRank: p.isFun ? null : (rookieBy.get(p.memberId) ?? null),
-            qualified: (inClass ?? inPax)?.qualified ?? false,
+            classQualified: inClass?.qualified ?? false,
+            paxQualified: inPax?.qualified ?? false,
           },
         ];
       });

@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { eventsRepo } from '../../src/db/repos/events.js';
 import { membersRepo } from '../../src/db/repos/members.js';
 import { pointsTablesRepo } from '../../src/db/repos/pointsTables.js';
+import { seasonsRepo } from '../../src/db/repos/seasons.js';
 import { createHub } from '../../src/realtime/hub.js';
 import { createPointsService } from '../../src/services/points.js';
 import { createTimingService } from '../../src/services/timing.js';
@@ -204,4 +205,22 @@ test('ladies and rookie boards read the entry flags and place drivers with the P
       [null, 1],
     ],
   );
+});
+
+test('event ranks say per board whether the driver has qualified', (t) => {
+  const { db, club, season, ada, points, timing, who } = setup(t);
+  seasonsRepo(db).update(season.id, { eventsToQualify: 2 });
+  /** One event where Ada runs once in the given class. */
+  const run = (/** @type {string} */ date, /** @type {string} */ className) => {
+    const event = anEvent(db, { clubId: club.id, seasonId: season.id }, { date });
+    aParticipant(db, event.id, { carNumber: '1', memberId: ada.id, className });
+    timing.apply(event.id, 'queueAdd', { carNumber: '1', session: 1 }, who);
+    timing.apply(event.id, 'finishNext', { rawMs: 45_000 }, who);
+    return event;
+  };
+  run('2026-04-01', 'SS');
+  const second = run('2026-05-01', 'STR');
+  // Two events on PAX, but one in each class.
+  const [rank] = points.eventRanks({ ...second, seasonId: season.id });
+  assert.deepEqual([rank.classKey, rank.classQualified, rank.paxQualified], ['STR', false, true]);
 });

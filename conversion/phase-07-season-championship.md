@@ -55,6 +55,7 @@
 - The page is `/c/:club/seasons/:year/standings` (public), linked from the club home page (which loses its "Coming in Phase 7" card), the event leaderboard and the admin season page. The printable version is the same page: Print hides the controls and lets the event columns run full width, so there is no second route.
 - The CSV has a Dropped column naming the dropped events, so every per-event cell stays a number (docs/exports.md).
 - The admin season page gets a Standings card with **Recalculate standings** (the P7.2 route) and a link to the page.
+- The page reads the board again every minute while it is in view (and when it comes back into view), so totals follow scoring and recalculations; a failed board load clears the table instead of leaving the previous board under the new selection.
 - No cache: one standings read is a few ms; a Pi measurement during a live event is still to do (Done when, second box).
 
 ### P7.4 — Ladies and rookie boards
