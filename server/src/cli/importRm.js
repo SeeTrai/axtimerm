@@ -14,7 +14,12 @@ import { REASONS } from '../domain/importers/rm/diff.js';
 import { createLogger } from '../log.js';
 import { createHub } from '../realtime/hub.js';
 import { createBackupService } from '../services/backup.js';
-import { previewRmImport, readRmBackupFrom, runRmImport } from '../services/rmImport.js';
+import {
+  previewRmImport,
+  readRmBackupFrom,
+  runRmImport,
+  targetProblem,
+} from '../services/rmImport.js';
 import { createTimingService } from '../services/timing.js';
 import { VERSION } from '../version.js';
 import { portState } from './doctor.js';
@@ -71,6 +76,8 @@ export async function importRm({
       const target = clubsRepo(db).getByShortName(club.toLowerCase());
       if (!target) return { ok: false, message: `No club with the short name "${club}".` };
       targets[preview.clubs[0].rmId] = target.id;
+      const problem = targetProblem(db, read.model, targets);
+      if (problem) return { ok: false, message: problem.message };
     }
     if (dryRun) return { ok: true, message: 'Dry run: nothing was imported.' };
 

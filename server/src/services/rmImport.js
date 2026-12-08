@@ -148,6 +148,47 @@ export function readRmBackupFrom(source) {
  */
 
 /**
+ * Why these targets can't be used, or null. A club holds one rm club's history (its `legacy_id`
+ * is that rm club's id), so two rm clubs can't share a target, a target can't already hold
+ * another rm club, and a club imported before goes back where it went.
+ * @param {import('../db/sqlite.js').Db} db
+ * @param {import('../domain/importers/rm/read.js').RmModel} model
+ * @param {ClubTargets} targets
+ * @param {string[] | null} [only]
+ * @returns {{ rmId: string, message: string } | null}
+ */
+export function targetProblem(db, model, targets, only = null) {
+  const byRmId = legacyRepo(db).idMap('clubs');
+  const clubs = clubsRepo(db);
+  /** @type {Map<number, string>} */
+  const taken = new Map([...byRmId].map(([rmId, clubId]) => [clubId, rmId]));
+  /** @type {Set<number>} */
+  const chosen = new Set();
+  for (const rmClub of model.clubs) {
+    if (only && !only.includes(rmClub.id)) continue;
+    const target = targets[rmClub.id];
+    if (typeof target !== 'number') continue;
+    const before = byRmId.get(rmClub.id);
+    if (before !== undefined && before !== target) {
+      const name = clubs.getById(before)?.name ?? 'another club';
+      return {
+        rmId: rmClub.id,
+        message: `${rmClub.name} was imported into ${name} before; import it there again.`,
+      };
+    }
+    const holder = taken.get(target);
+    if (holder !== undefined && holder !== rmClub.id) {
+      return { rmId: rmClub.id, message: 'That club already holds another RM 2 club.' };
+    }
+    if (chosen.has(target)) {
+      return { rmId: rmClub.id, message: 'Two clubs from the backup cannot go into one club.' };
+    }
+    chosen.add(target);
+  }
+  return null;
+}
+
+/**
  * @typedef {object} ImportedClub
  * @property {string} rmId
  * @property {number} clubId
@@ -194,6 +235,9 @@ export function importRmModel(
     w.count += 1;
     if (example !== undefined && w.examples.length < 5) w.examples.push(example);
   };
+
+  const problem = targetProblem(db, model, targets, only);
+  if (problem) throw new TypeError(problem.message);
 
   /** @type {ImportedClub[]} */
   const clubs = [];
@@ -325,36 +369,33 @@ function importClub(db, model, rmClub, target, { warn, actor, conePenalty }) {
         String(year),
       );
     }
-    let seasonId = rmSeason ? seasonIds.get(rmSeason.id) : undefined;
+    // A season imported before (by rm id) or one the club already has for the year.
+    let seasonId =
+      (rmSeason ? seasonIds.get(rmSeason.id) : undefined) ?? seasons.getByYear(clubId, year)?.id;
     let seasonCreated = false;
-    if (seasonId === undefined) {
-      const existing = seasons.getByYear(clubId, year);
-      if (existing) {
-        seasonId = existing.id;
-        const imported = new Set(legacy.idMap('events', clubId).values());
-        const ownEvents = events
-          .listByClub(clubId, { seasonId })
-          .filter((e) => !imported.has(e.id));
-        if (ownEvents.length > 0) {
-          // A season the club already runs in RM 3: keep its settings, add rm's missing classes.
-          warn(
-            'season_kept',
-            'Seasons that already had events in RM 3 kept their settings; only missing classes were added.',
-            String(year),
-          );
-          const current = seasonClasses.list(seasonId);
-          const names = new Set(current.map((c) => c.name.toUpperCase()));
-          const added = plan.classes.filter((c) => !names.has(c.name.toUpperCase()));
-          if (added.length > 0) seasonClasses.replaceAll(seasonId, [...current, ...added]);
-          seasonByYear.set(year, seasonId);
-          if (rmSeason) legacy.setLegacyId('seasons', seasonId, rmSeason.id);
-          count('seasons', false);
-          continue;
-        }
-      } else {
-        seasonId = seasons.create({ clubId, year, ...plan.settings }).id;
-        seasonCreated = true;
+    if (seasonId !== undefined) {
+      const imported = new Set(legacy.idMap('events', clubId).values());
+      const ownEvents = events.listByClub(clubId, { seasonId }).filter((e) => !imported.has(e.id));
+      if (ownEvents.length > 0) {
+        // A season the club already runs in RM 3: keep its settings, add rm's missing classes.
+        // Checked on every import, so a re-import doesn't overwrite them either.
+        warn(
+          'season_kept',
+          'Seasons that already had events in RM 3 kept their settings; only missing classes were added.',
+          String(year),
+        );
+        const current = seasonClasses.list(seasonId);
+        const names = new Set(current.map((c) => c.name.toUpperCase()));
+        const added = plan.classes.filter((c) => !names.has(c.name.toUpperCase()));
+        if (added.length > 0) seasonClasses.replaceAll(seasonId, [...current, ...added]);
+        seasonByYear.set(year, seasonId);
+        if (rmSeason) legacy.setLegacyId('seasons', seasonId, rmSeason.id);
+        count('seasons', false);
+        continue;
       }
+    } else {
+      seasonId = seasons.create({ clubId, year, ...plan.settings }).id;
+      seasonCreated = true;
     }
     seasons.update(seasonId, plan.settings);
     seasonClasses.replaceAll(seasonId, plan.classes);
@@ -425,6 +466,9 @@ function importClub(db, model, rmClub, target, { warn, actor, conePenalty }) {
       }),
     );
 
+    // Runs added in RM 3 since the last import belong to the club, and deleting an entry would
+    // take its runs with it: such an event keeps its entries and runs (checked before any write).
+    const ownRuns = legacy.countOwnRuns(eventId) > 0;
     const partIds = legacy.idMap('participants', eventId);
     /** @type {Set<number>} */
     const kept = new Set();
@@ -445,14 +489,14 @@ function importClub(db, model, rmClub, target, { warn, actor, conePenalty }) {
       kept.add(id);
       count('participants', isNew);
     }
-    legacy.removeImportedParticipantsExcept(eventId, kept);
+    if (!ownRuns) legacy.removeImportedParticipantsExcept(eventId, kept);
 
     // Runs are written again whole: the import owns an event's runs unless runs were added in
     // RM 3 since, which would clash with rm's run numbers.
-    if (legacy.countOwnRuns(eventId) > 0) {
+    if (ownRuns) {
       warn(
         'runs_added_since',
-        "Events with runs added in RM 3 after the last import kept their runs; the backup's runs were not imported again.",
+        "Events with runs added in RM 3 after the last import kept their entries and runs; the backup's runs were not imported again.",
         e.name,
       );
     } else {
@@ -537,6 +581,9 @@ export function rescoreImport({ db, timing }, result, { actor = null } = {}) {
   const points = createPointsService({ db });
   for (const club of result.clubs) {
     for (const seasonId of club.seasonIds) points.recalcSeason(seasonId, { timing, actor });
+    // Entries were written straight to the database (renamed, added or removed on a re-import),
+    // which the rescore's incremental updates don't carry: open results pages get a fresh list.
+    for (const e of club.events) timing.publishResults(e.eventId);
   }
 }
 

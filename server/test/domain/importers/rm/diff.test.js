@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  csvCell,
   diffStandings,
   impliedConePenaltyMs,
   storedStandings,
@@ -40,6 +41,17 @@ test('the cone penalty rm scored with comes from runs with cones; float noise is
   assert.equal(impliedConePenaltyMs([run(50, 0, 50)]), null); // nothing to go by
   // A DNF's total says nothing about the penalty.
   assert.equal(impliedConePenaltyMs([run(50, 1, 0, { isDnf: true })]), null);
+  // A missing or damaged stored total (read as 0) is not a negative penalty.
+  assert.equal(impliedConePenaltyMs([run(50, 1, 0)]), null);
+  assert.equal(impliedConePenaltyMs([run(50, 1, 0), run(48, 1, 50)]), null);
+});
+
+test('CSV cells that a spreadsheet would run as a formula are guarded; plain numbers are not', () => {
+  assert.equal(csvCell('-0.25'), '-0.25');
+  assert.equal(csvCell('12'), '12');
+  assert.equal(csvCell('-1+2'), "'-1+2");
+  assert.equal(csvCell('=SUM(1)'), "'=SUM(1)");
+  assert.equal(csvCell('+44 7700'), "'+44 7700");
 });
 
 test('standings: rm boards are read leniently; place and points differences are listed', () => {

@@ -108,6 +108,9 @@ export function impliedConePenaltyMs(runs) {
   for (const r of runs) {
     if (r.status !== 'F' || r.cones <= 0 || r.getsRerun || r.isDnf || r.isOff) continue;
     const perCone = Math.round((toMs(r.stored.totalTime) - toMs(r.rawTime)) / r.cones);
+    // A total below the raw time is a damaged or missing stored total (the reader defaults it to
+    // 0), not a penalty: then the runs don't say, and the setting stands.
+    if (perCone < 0) return null;
     // Float noise in rm's stored totals is under a millisecond per run.
     if (found === null) found = perCone;
     else if (Math.abs(found - perCone) > 1) return null;
@@ -346,11 +349,16 @@ function show(field, value) {
   return String(value);
 }
 
-/** @param {unknown} value */
-function csvCell(value) {
+/**
+ * One CSV cell, quoted when needed and guarded against spreadsheet formulas.
+ * @param {unknown} value
+ * @returns {string}
+ */
+export function csvCell(value) {
   const s = String(value ?? '');
   // A leading = + - @ would run as a formula in a spreadsheet.
-  const safe = /^[=+\-@\t\r]/.test(s) && !/^-?\d/.test(s) ? `'${s}` : s;
+  // Plain numbers such as -0.25 stay numbers; anything else that starts like one is guarded.
+  const safe = /^[=+\-@\t\r]/.test(s) && !/^-?\d+(?:\.\d+)?$/.test(s) ? `'${s}` : s;
   return /[",\n\r]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
 }
 

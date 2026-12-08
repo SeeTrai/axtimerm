@@ -22,6 +22,7 @@ import {
   readRmBackupFrom,
   rescoreImport,
   rmBackupFilesFromZip,
+  targetProblem,
 } from '../../src/services/rmImport.js';
 import { createTimingService } from '../../src/services/timing.js';
 import { testDb } from '../helpers/db.js';
@@ -246,6 +247,57 @@ test('importing the same backup again updates rows instead of adding copies', (t
   );
 });
 
+test('an event with runs added in RM 3 keeps its entries and runs when a newer backup drops a driver', (t) => {
+  const { db, timing } = setup(t);
+  const b = aSmallRmBackup();
+  rescoreImport({ db, timing }, importRmModel(db, modelOf(b)));
+  // Stands for a run entered in RM 3 after the import: it has no rm id.
+  const first = b.docs.participants[0];
+  const [own] = rows(
+    db,
+    'SELECT r.id FROM runs r JOIN participants p ON p.id = r.participant_id WHERE p.legacy_id = ?',
+    first._id,
+  );
+  db.prepare('UPDATE runs SET legacy_id = NULL WHERE id = ?').run(own.id);
+
+  b.docs.participants.shift();
+  b.docs.runs = b.docs.runs.filter((r) => r.participantId !== first._id);
+  const again = importRmModel(db, modelOf(b));
+  assert.equal(again.warnings.find((w) => w.code === 'runs_added_since')?.count, 1);
+  assert.equal(rows(db, 'SELECT id FROM runs WHERE id = ?', own.id).length, 1);
+  assert.equal(rows(db, 'SELECT id FROM participants WHERE legacy_id = ?', first._id).length, 1);
+});
+
+test('a club holds one rm club: conflicting targets are refused before anything is written', (t) => {
+  const { db } = setup(t);
+  const own = clubsRepo(db).create({ name: 'My Club', shortName: 'mine' });
+  const other = clubsRepo(db).create({ name: 'Other Club', shortName: 'other' });
+  const b = aSmallRmBackup();
+  const second = b.club({ name: 'Second Club', shortName: 'SC' });
+  const rmId = b.docs.clubs[0]._id;
+  const model = modelOf(b);
+
+  // Two rm clubs into one club.
+  assert.equal(
+    targetProblem(db, model, { [rmId]: own.id, [second._id]: own.id })?.rmId,
+    second._id,
+  );
+  assert.throws(
+    () => importRmModel(db, model, { targets: { [rmId]: own.id, [second._id]: own.id } }),
+    /cannot go into one club/,
+  );
+  assert.equal(countOf(db, 'events'), 0);
+
+  importRmModel(db, model, { targets: { [rmId]: own.id }, only: [rmId] });
+  // A club that holds another rm club, and an rm club sent somewhere else than before.
+  assert.match(
+    targetProblem(db, model, { [second._id]: own.id }, [second._id])?.message ?? '',
+    /already holds another/,
+  );
+  assert.match(targetProblem(db, model, { [rmId]: other.id })?.message ?? '', /before/);
+  assert.equal(targetProblem(db, model, { [rmId]: own.id }), null);
+});
+
 test('imports into a club made by the setup wizard and keeps its name and URL', (t) => {
   const { db } = setup(t);
   const own = clubsRepo(db).create({ name: 'My Club', shortName: 'mine' });
@@ -304,6 +356,11 @@ test('a season already used in RM 3 keeps its settings; only missing classes are
     ],
   );
   assert.equal(result.warnings.find((w) => w.code === 'season_kept')?.count, 1);
+
+  // Importing again finds the season by its rm id now, and still keeps its settings.
+  importRmModel(db, modelOf(b));
+  assert.equal(seasonsRepo(db).getById(season.id)?.conePenaltyMs, 1000);
+  assert.equal(seasonClassesRepo(db).list(season.id)[0].paxIndexE4, 8200);
 });
 
 test('a year with events but no season settings gets a season with the classes driven', (t) => {

@@ -11,6 +11,7 @@ import {
   REPORT_FILE,
   rmBackupFilesFromZip,
   runRmImport,
+  targetProblem,
 } from '../services/rmImport.js';
 import { HttpError } from './errors.js';
 import { ApplyRmImportSchema } from './schemas/rmImport.js';
@@ -107,13 +108,20 @@ export function rmImportRouter({ db, timing, importsDir, backups, clock = Date.n
       }
       targets[c.rmId] = c.target;
     }
+    const only = body.clubs.map((c) => c.rmId);
+    const problem = targetProblem(db, read.model, targets, only);
+    if (problem) {
+      throw new HttpError('validation', problem.message, {
+        fields: { [`clubs.${only.indexOf(problem.rmId)}.target`]: problem.message },
+      });
+    }
 
     const release = backups?.holdRequest();
     try {
       const before = backups?.create('before-import');
       const done = runRmImport({ db, timing, importsDir, clock }, read.model, {
         targets,
-        only: body.clubs.map((c) => c.rmId),
+        only,
         conePenalty: body.conePenalty,
         actor: authOf(req)?.user?.username ?? null,
       });
