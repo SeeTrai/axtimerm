@@ -363,6 +363,7 @@ For Club Admins.
 - **Backup** all data to a file on the computer, with a label. Recommended after every event.
 - **Cloud backup** to AXti.me servers with the club's key.
 - **Restore** from a local backup or from a cloud backup.
+- *RM 3:* the **Backups** page (install owner only, since a backup holds every club's data): **Make a backup now**, a list of backups with **Download**, and **Restore** from the list or from a `.axtbak` file, after typing RESTORE. AXti.me also makes one each day, before every upgrade and before every restore, keeping the last 14 of those. A restore keeps what was there as a backup first, and upgrades a backup from an older version. The same from the command line: `axtime backup [--out file]`, `axtime restore <file>`. No labels: backups are named by date and kind.
 
 ### System configuration
 

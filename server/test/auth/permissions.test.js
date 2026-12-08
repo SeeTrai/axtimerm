@@ -19,6 +19,7 @@ const MATRIX = {
   'results.publish': '1 1 1 0 0 0 0 0',
   'audit.view': '1 1 0 0 0 0 0 0',
   'clubs.create': '0 0 0 0 0 0 0 0',
+  'backups.manage': '0 0 0 0 0 0 0 0',
 };
 const COLUMNS = [
   'club_admin',

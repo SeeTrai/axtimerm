@@ -1,0 +1,217 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- Backups (phase-08 P8.5): make one, download it, restore one. Only the install owner, since a
+     backup holds every club's data. A restore replaces everything, so it asks for a typed word. -->
+<script setup>
+import { Download, FileUp, HardDriveDownload, RotateCcw } from '@lucide/vue';
+import { computed, onMounted, ref } from 'vue';
+import * as backupsApi from '../api/backups.js';
+import { ApiError } from '../api/client.js';
+import { CONFIRM_WORD, confirmed, KIND_LABELS, sizeText } from '../backups.js';
+import EmptyState from '../components/EmptyState.vue';
+import FormField from '../components/FormField.vue';
+import PageHeader from '../components/PageHeader.vue';
+import { useToastsStore } from '../stores/toasts.js';
+
+const toasts = useToastsStore();
+
+/** @type {import('vue').Ref<import('../api/backups.js').Backup[]>} */
+const items = ref([]);
+const dir = ref('');
+const loading = ref(true);
+const error = ref('');
+const busy = ref(false);
+
+/** What will be restored: a listed backup or a chosen file. */
+/** @type {import('vue').Ref<{ name: string, file: File | null } | null>} */
+const pending = ref(null);
+const typed = ref('');
+const restoreError = ref('');
+/** @type {import('vue').Ref<import('../api/backups.js').Restored | null>} */
+const done = ref(null);
+const canRestore = computed(() => confirmed(typed.value) && !busy.value);
+
+const when = (/** @type {number} */ ms) =>
+  new Date(ms).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
+async function load() {
+  loading.value = true;
+  error.value = '';
+  try {
+    const res = await backupsApi.listBackups();
+    items.value = res.items;
+    dir.value = res.dir;
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : String(err);
+  } finally {
+    loading.value = false;
+  }
+}
+onMounted(load);
+
+async function makeOne() {
+  busy.value = true;
+  try {
+    const { item } = await backupsApi.createBackup();
+    toasts.success(`Backup made: ${item.name}`);
+    await load();
+  } catch (err) {
+    toasts.error(err instanceof Error ? err.message : String(err));
+  } finally {
+    busy.value = false;
+  }
+}
+
+/** @param {string} name @param {File | null} [file] */
+function choose(name, file = null) {
+  pending.value = { name, file };
+  typed.value = '';
+  restoreError.value = '';
+  done.value = null;
+}
+
+/** @param {Event} e */
+function chooseFile(e) {
+  const input = /** @type {HTMLInputElement} */ (e.target);
+  const file = input.files?.[0];
+  input.value = '';
+  if (file) choose(file.name, file);
+}
+
+async function restore() {
+  const target = pending.value;
+  if (!target || !canRestore.value) return;
+  busy.value = true;
+  restoreError.value = '';
+  try {
+    done.value = target.file
+      ? await backupsApi.restoreUpload(target.file)
+      : await backupsApi.restoreBackup(target.name);
+    pending.value = null;
+    await load().catch(() => {});
+  } catch (err) {
+    restoreError.value =
+      err instanceof ApiError && err.fields?.file
+        ? err.fields.file
+        : String(err instanceof Error ? err.message : err);
+  } finally {
+    busy.value = false;
+  }
+}
+</script>
+
+<template>
+  <section class="stack">
+    <PageHeader title="Backups" />
+    <p class="muted">
+      A backup holds every club's events, results, members and course maps. AXti.me makes one each
+      day and before every upgrade or restore, and keeps the last 14 of those; the ones you make
+      are kept until you delete them from the folder.
+    </p>
+    <p v-if="error" class="alert" role="alert">{{ error }}</p>
+
+    <div class="row">
+      <button class="btn btn-primary" type="button" :disabled="busy" @click="makeOne">
+        <HardDriveDownload :size="18" aria-hidden="true" /> Make a backup now
+      </button>
+      <label class="btn file-btn">
+        <FileUp :size="18" aria-hidden="true" /> Restore from a file…
+        <input class="visually-hidden" type="file" accept=".axtbak" :disabled="busy" @change="chooseFile" />
+      </label>
+    </div>
+
+    <div v-if="done" class="card stack" role="status" data-testid="restore-done">
+      <h2>Restored</h2>
+      <p>
+        The backup made {{ new Date(done.restored.createdAt).toLocaleString() }} by AXti.me
+        {{ done.restored.app }} is back
+        <span v-if="done.restored.clubs.length">({{ done.restored.clubs.map((c) => c.name).join(', ') }})</span>.
+      </p>
+      <p class="muted">
+        What was here before is kept as {{ done.before }}. If the backup's accounts differ from
+        today's, sign in again with one of them.
+      </p>
+      <p><a class="btn" href="/">Open AXti.me</a></p>
+    </div>
+
+    <form v-if="pending" class="card stack restore" @submit.prevent="restore">
+      <h2>Restore {{ pending.name }}?</h2>
+      <p>
+        This replaces <strong>everything</strong> on this computer (every club, event, result and
+        member) with what is in the backup. What is here now is saved as a backup first.
+      </p>
+      <FormField v-model="typed" :label="`Type ${CONFIRM_WORD} to confirm`" autocomplete="off" />
+      <p v-if="restoreError" class="alert" role="alert">{{ restoreError }}</p>
+      <div class="row">
+        <button class="btn btn-danger" type="submit" :disabled="!canRestore">
+          <RotateCcw :size="18" aria-hidden="true" /> Restore
+        </button>
+        <button class="btn" type="button" :disabled="busy" @click="pending = null">Cancel</button>
+      </div>
+    </form>
+
+    <p v-if="loading" class="muted">Loading…</p>
+    <EmptyState v-else-if="items.length === 0 && !error" title="No backups yet" />
+    <table v-else-if="items.length > 0" class="list" data-testid="backups">
+      <caption class="visually-hidden">Backups on this computer</caption>
+      <thead>
+        <tr>
+          <th scope="col">Made</th>
+          <th scope="col">Kind</th>
+          <th scope="col">Size</th>
+          <th scope="col"><span class="visually-hidden">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="b in items" :key="b.name">
+          <td>{{ when(b.createdAt) }}</td>
+          <td>{{ KIND_LABELS[b.kind] }}</td>
+          <td>{{ sizeText(b.bytes) }}</td>
+          <td class="actions">
+            <a class="btn" :href="backupsApi.backupUrl(b.name)" :download="b.name">
+              <Download :size="16" aria-hidden="true" /> Download<span class="visually-hidden"> {{ b.name }}</span>
+            </a>
+            <button class="btn" type="button" :disabled="busy" @click="choose(b.name)">
+              Restore<span class="visually-hidden"> {{ b.name }}</span>
+            </button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <p v-if="dir" class="muted small">Kept in {{ dir }}. Copy them to a USB stick now and then.</p>
+  </section>
+</template>
+
+<style scoped>
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.file-btn {
+  cursor: pointer;
+}
+.restore {
+  max-width: 40rem;
+  border-color: var(--color-danger);
+}
+.list {
+  width: 100%;
+  border-collapse: collapse;
+}
+.list th,
+.list td {
+  padding: var(--space-1) var(--space-2);
+  border-bottom: var(--border-width) solid var(--color-border);
+  text-align: left;
+  vertical-align: middle;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  justify-content: flex-end;
+}
+.small {
+  font-size: var(--font-size-1);
+}
+</style>

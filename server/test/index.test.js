@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { copyFileSync, existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { listMigrations, MigrationError, migrate } from '../src/db/migrate.js';
@@ -26,6 +26,26 @@ test('startServer boots, answers health checks and stops cleanly', async (t) => 
   await running.stop();
   assert.equal(running.server.listening, false);
   assert.equal(running.db.raw.isOpen, false);
+});
+
+test('startServer backs up an older database before upgrading it', async (t) => {
+  const dataDir = tempDir(t);
+  const oldMigrations = tempDir(t);
+  for (const m of listMigrations().slice(0, 3)) {
+    copyFileSync(m.file, path.join(oldMigrations, path.basename(m.file)));
+  }
+  const db = openDatabase(path.join(dataDir, 'axtime.db'));
+  migrate(db, { dir: oldMigrations });
+  db.close();
+  const running = await startServer({
+    env: { AXTIME_DATA_DIR: dataDir, AXTIME_PORT: '0', AXTIME_HOST: '127.0.0.1' },
+    stdout: null,
+  });
+  await running.stop();
+  assert.deepEqual(
+    readdirSync(path.join(dataDir, 'backups')).map((name) => name.replace(/\d{8}-\d{6}/, 'T')),
+    ['axtime-T-before-upgrade.axtbak'],
+  );
 });
 
 test('startServer refuses a database from a newer version', async (t) => {

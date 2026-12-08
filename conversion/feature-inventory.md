@@ -18,7 +18,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | Season leaderboards with drops | `lib/leaderboard2.js` | P7 | ☑ `computeStandings` (P7.1), `/c/:club/seasons/:year/standings` (P7.3) |
 | Member totals (events, runs) | `engine.updateMemberTotals` | P7.2 | ☐ |
 | CSV / AXware importers | `lib/importer.js` | P2.6, P3.4 | ☑ CSV (AXware on hold) |
-| Backup / restore (local) | `lib/backupRestore.js` | P8.5 | ☐ |
+| Backup / restore (local) | `lib/backupRestore.js` | P8.5 | ☑ |
 | Live results upload | `lib/olr.js` | P10 | ☐ |
 | MotorsportReg client | `lib/msr.js` | P11 | ☐ |
 | Windows service install | `setup.js`, `SETUP.bat` | P8.3 | ☐ |
@@ -39,7 +39,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/api/:clubname/members` | GET | P2.4 | ☑ |
 | `/api/:clubname/members/export` | GET | P2.4 | ☑ |
 | `/api/:clubname/members/numexists` | GET | P2.4 | ☑ |
-| `/api/:clubname/restore` | POST | P8.5 | ☐ |
+| `/api/:clubname/restore` | POST | P8.5 | ☑ |
 | `/api/:clubname/settings` | POST | P1.4 | ☑ |
 | `/api/announcer/:runid` | GET | P6 | ☑ P6.3 (the run's snapshot fields arrive on the public runs stream; no separate route) |
 | `/api/checkLatestVersion` | GET | Drop (auto-upgrade); notify-only in P8 | ☐ |
@@ -94,7 +94,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/audit` | GET | P4B | ☑ P4B.8 (per event: `/c/:club/events/:id/audit`) |
 | `/club/:clubname` | GET | P3.2 | ☑ |
 | `/club/:clubname/admin/changepassword` | GET/POST | P1.2 | ☑ |
-| `/club/:clubname/backup` | GET/POST | P8.5 | ☐ |
+| `/club/:clubname/backup` | GET/POST | P8.5 | ☑ |
 | `/club/:clubname/classimport_axware` | GET/POST | P2.3 (on hold: AXware on the back burner) | ☐ |
 | `/club/:clubname/copyseason` | GET/POST | P2.2 | ☑ |
 | `/club/:clubname/datawipe` | GET | P8.5 (admin data wipe, behind typed confirmation) | ☐ |
@@ -113,11 +113,11 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/club/:clubname/newevent` | GET | P3.2 | ☑ |
 | `/club/:clubname/newmember` | GET | P2.5 | ☑ |
 | `/club/:clubname/newseason` | GET | P2.2 | ☑ |
-| `/club/:clubname/restore` | GET | P8.5 | ☐ |
+| `/club/:clubname/restore` | GET | P8.5 | ☑ |
 | `/club/:clubname/restore/cloud` | GET | Drop (cloud backup) | ☐ |
 | `/club/:clubname/restore/cloud/:clubkey/:filename` | GET | Drop (cloud backup) | ☐ |
-| `/club/:clubname/restore/local` | GET/POST | P8.5 | ☐ |
-| `/club/:clubname/restore/local/:filename` | GET | P8.5 | ☐ |
+| `/club/:clubname/restore/local` | GET/POST | P8.5 | ☑ |
+| `/club/:clubname/restore/local/:filename` | GET | P8.5 | ☑ |
 | `/club/:clubname/season/:year` | GET | P2.2 | ☑ |
 | `/club/:clubname/settings` | GET/POST | P1.4 | ☑ |
 | `/club/:clubname/upload` | GET | P9.5 (import past events: AXware/CSV), confirm need | ☐ |

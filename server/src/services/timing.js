@@ -763,6 +763,15 @@ export function createTimingService({ db, hub, clock = Date.now }) {
       });
     },
 
+    /**
+     * Drops everything kept in memory, so the next operation reads the database again: after a
+     * backup was restored underneath (P8.5), event data counters can repeat with other data.
+     */
+    forgetAll() {
+      loaded.clear();
+      chrono.forgetAll();
+    },
+
     /** Snapshots for the streams' init messages. */
     snapshots: {
       /** @param {number} eventId */

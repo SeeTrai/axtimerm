@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -8,6 +8,7 @@ import { verifyPassword } from '../src/auth/password.js';
 import { resetPassword } from '../src/cli/resetPassword.js';
 import { HELP, runCli } from '../src/cli.js';
 import { migrate } from '../src/db/migrate.js';
+import { clubsRepo } from '../src/db/repos/clubs.js';
 import { sessionsRepo } from '../src/db/repos/sessions.js';
 import { usersRepo } from '../src/db/repos/users.js';
 import { DB_FILE_NAME, openDatabase } from '../src/db/sqlite.js';
@@ -153,3 +154,35 @@ async function passwordHashOf(dir, id) {
   });
   return hash;
 }
+
+test('backup and restore from the command line', async (t) => {
+  const dir = tempDir(t);
+  // Port 0: the "is AXti.me running?" check finds it free whatever runs on this machine.
+  writeFileSync(path.join(dir, 'axtime.config.json'), JSON.stringify({ port: 0 }));
+  assert.match((await run(['backup'], dir)).err, /No database/);
+  withDb(dir, (db) => {
+    aClub(db, { shortName: 'home' });
+  });
+  const out = path.join(tempDir(t), 'copy.axtbak');
+  const made = await run(['backup', '--out', out], dir);
+  assert.equal(made.code, 0, made.err);
+  assert.match(made.out, /Backup written to .*copy\.axtbak/);
+  assert.ok(existsSync(out));
+
+  withDb(dir, (db) => {
+    aClub(db, { shortName: 'later' });
+  });
+  const restored = await run(['restore', out], dir);
+  assert.equal(restored.code, 0, restored.err);
+  assert.match(restored.out, /Restored the backup made .* by AXti\.me/);
+  withDb(dir, (db) => {
+    assert.deepEqual(
+      clubsRepo(db)
+        .list()
+        .map((c) => c.shortName),
+      ['home'],
+    );
+  });
+  assert.equal((await run(['restore'], dir)).code, 2);
+  assert.match((await run(['restore', 'nope.axtbak'], dir)).err, /No such file/);
+});

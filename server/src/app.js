@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import compression from 'compression';
 import express from 'express';
 import { authRouter } from './api/auth.js';
+import { backupsRouter } from './api/backups.js';
 import { classRunGroupsRouter } from './api/classRunGroups.js';
 import { clubsRouter } from './api/clubs.js';
 import { errorBody, HttpError } from './api/errors.js';
@@ -64,6 +65,8 @@ const CONTENT_SECURITY_POLICY = [
  * @param {ReturnType<typeof import('./hardware/manager.js').createHardwareManager>} [deps.hardware]
  *   Timing hardware (P5.4); the hardware API is only mounted with it.
  * @param {string} [deps.capturesDir] Hardware recordings and files to replay.
+ * @param {ReturnType<typeof import('./services/backup.js').createBackupService>} [deps.backups]
+ *   Backups (P8.5); the backup API is only mounted with it.
  * @param {(api: import('express').Router) => void} [deps.mountApi] Hook for later chunks and tests
  *   to add routes under `/api/v1`.
  * @returns {import('express').Express}
@@ -82,6 +85,7 @@ export function createApp({
   timing = db ? createTimingService({ db, hub, clock }) : undefined,
   hardware,
   capturesDir = path.join(tmpdir(), 'axtime-captures'),
+  backups,
   mountApi,
 }) {
   const startedAt = clock();
@@ -105,6 +109,15 @@ export function createApp({
   api.use(requireJsonWrites);
   api.use(healthRouter({ version, clock, startedAt, getDbInfo }));
   api.use(lanRouter({ getLanUrls, getMdnsUrl }));
+  // While a restore swaps the database, everything else waits (health still answers).
+  api.use((_req, _res, next) => {
+    if (backups?.restoring) {
+      throw new HttpError('conflict', 'A backup is being restored. Try again in a moment.', {
+        status: 503,
+      });
+    }
+    next();
+  });
   if (db) {
     api.use(loadSession(db));
     api.use(setupRouter({ db, getLanUrls }));
@@ -121,6 +134,7 @@ export function createApp({
     api.use(workersRouter({ db, hub, throttle: createLoginThrottle({ clock }), log, getLanUrls }));
     if (timing) api.use(timingRouter({ db, timing }));
     if (hardware) api.use(hardwareRouter({ db, hardware, capturesDir }));
+    if (backups) api.use(backupsRouter({ db, backups }));
   }
   mountApi?.(api);
   app.use('/api/v1', api);
