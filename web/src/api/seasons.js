@@ -15,6 +15,7 @@ import { del, get, patch, post, put } from './client.js';
  * @property {'best' | 'sum_best_per_session' | 'sum_all'} timeCalcMethod
  * @property {number} minClassPoints
  * @property {number} minPaxPoints
+ * @property {'rm' | 'finishes'} standingsTieRule
  */
 
 /**
