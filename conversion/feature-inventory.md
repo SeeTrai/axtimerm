@@ -137,7 +137,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/event/carqueuer/:id` | GET | P4B | ☑ P4B.4 (one screen at `/c/:club/events/:id/queue`) |
 | `/event/carqueuer1/:id` | GET | P4B | ☑ P4B.4 (one screen at `/c/:club/events/:id/queue`) |
 | `/event/carqueuer2/:id` | GET | P4B | ☑ P4B.4 (one screen at `/c/:club/events/:id/queue`) |
-| `/event/chrono/:id` | GET | P6 | ☐ |
+| `/event/chrono/:id` | GET | P6 | ☑ P6.4 (`/c/:club/events/:id/chrono` and `/timer-display`) |
 | `/event/conecounter-old/:id` | GET | P4B | ☑ P4B.6 (one screen at `/c/:club/events/:id/cones`) |
 | `/event/conecounter/:id` | GET | P4B | ☑ P4B.6 (one screen at `/c/:club/events/:id/cones`) |
 | `/event/coursemap/:id` | GET/POST | P3.2 | ☑ |
@@ -149,7 +149,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/event/liveresults/:id` | GET | P6 | ☑ P6.2 (`/c/:club/events/:id/results`) |
 | `/event/login/:id` | GET/POST | P3.7 (worker PINs) | ☑ P3.7 (`/c/:club/events/:id/login`, `POST /events/:id/worker-login`) |
 | `/event/manualtimer/:id` | GET | P4B | ☑ P4B.7 (`/c/:club/events/:id/manual-timer`) |
-| `/event/oncourse/:id` | GET | P6 | ☐ |
+| `/event/oncourse/:id` | GET | P6 | ☑ P6.4 (`/c/:club/events/:id/on-course`) |
 | `/event/printables/:id` | GET | P6 (exports) | ☐ (rm's "printables" is a CSV export of results, so it moves to P6) |
 | `/event/queue/:id` | GET | P4B | ☑ P4B.5 (Time Keeper console at `/c/:club/events/:id/time-keeper`) |
 | `/event/registration/:id` | GET | P3 (registration) | ☑ P3.3 |

@@ -229,11 +229,13 @@ All of these are open to anyone on the Wi-Fi, no login needed. They update live.
 - **On Course:** cars currently on course with a running clock, split times and cones as they're called in.
 - **Most Recent Finishes:** time, splits, cones and penalty for the last few runs.
 - **At the Start Line:** the next cars in the queue.
+- *RM 3:* at `/c/:club/events/:id/on-course`. Running clocks count from the server's start time, so every phone shows the same clock. Split times arrive with the finish (the timers send them then), so they show under Most Recent Finishes, not on the running car.
 
 ### Chrono display
 
 - A big-screen layout for a TV or projector: up to four timer boxes showing cars on course with a running time, split, cones and penalty, plus a list of recent runs.
 - A second layout (timer display) with a **Change Theme** button (dark or light).
+- *RM 3:* two screens. **Chrono** (`/chrono`) has the four timer boxes and a runs table with splits and totals. **Timer display** (`/timer-display`) shows the last finish in huge type (car, driver, time, total with cones, class place) with who is on course and up next, sized for a 1080p TV, with a Full screen button; light or dark comes from the theme menu every screen has.
 
 ### Event leaderboard
 
