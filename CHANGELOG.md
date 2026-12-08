@@ -3,6 +3,9 @@
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+### Security
+- `ws` pinned to 8.23.1 or later through an npm override (GHSA-37g9-w4hg-h9qr, memory exhaustion from unbounded pong replies). `engine.io-client` 6.6.8, the latest, still asks for `ws` ~8.21; only the server's tests use it (the browser uses its own WebSocket), and the server already had 8.23.1. Remove the override once `engine.io-client` moves on.
+
 ### Changed
 - Default port is now 5181 instead of 3000, to stay clear of common dev-server ports. Existing `axtime.config.json` files keep their port.
 - The AXti.me logo is back in the header (the orange mark alone on phones when a club name is shown), with the favicon and Apple touch icon from RM 2, replacing the placeholder cone icon.
