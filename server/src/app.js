@@ -108,7 +108,7 @@ export function createApp({
     api.use(usersRouter({ db }));
     api.use(seasonsRouter({ db }));
     api.use(membersRouter({ db }));
-    api.use(eventsRouter({ db, uploadsDir }));
+    api.use(eventsRouter({ db, uploadsDir, timing }));
     api.use(exportsRouter({ db, clock }));
     api.use(participantsRouter({ db, hub, timing }));
     api.use(classRunGroupsRouter({ db, hub, timing }));

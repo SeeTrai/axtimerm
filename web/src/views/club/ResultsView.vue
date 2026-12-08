@@ -28,6 +28,7 @@ import {
   runGroupGroups,
   runsByDriver,
   searchResults,
+  starredTables,
   statCards,
   tabOf,
   toggleStarred,
@@ -50,7 +51,9 @@ let loadCount = 0;
 const showError = (code) => {
   error.value = code === 'forbidden' ? 'You can’t see this event’s results.' : code;
 };
-const { items, stats, loaded, updatedAt } = useEventResults(eventId, { onError: showError });
+const { items, stats, loaded, updatedAt, snapshotAt } = useEventResults(eventId, {
+  onError: showError,
+});
 const { canInstall, install } = useInstallPrompt();
 const { runs } = useAllRuns(eventId, { onError: showError });
 const { status } = useConnectionStatus();
@@ -82,9 +85,7 @@ const groups = computed(() => {
   }
 });
 const flat = computed(() => (tab.value === 'pax' ? paxOrder(found.value) : overallOrder(found.value)));
-const starredDrivers = computed(() =>
-  overallOrder(items.value.filter((p) => starred.value.has(p.carNumber))),
-);
+const starredLists = computed(() => starredTables(items.value, starred.value, tab.value));
 
 // "Updated 3 s ago", ticking.
 const now = ref(Date.now());
@@ -123,6 +124,34 @@ async function load() {
   }
 }
 
+/**
+ * Run groups come with the event, not the results stream, so fetch them again quietly whenever a
+ * fresh results snapshot arrives (a reconnect, or a registration change that may have moved
+ * drivers into a new group) and when a driver shows up in a group this page doesn't know.
+ */
+async function refreshRunGroups() {
+  const id = eventId.value;
+  if (id === null) return;
+  const mine = loadCount;
+  try {
+    const { event: got } = await eventsApi.getEvent(id);
+    if (mine === loadCount && event.value?.id === got.id) {
+      event.value = { ...event.value, runGroups: got.runGroups };
+    }
+  } catch {
+    // Keep the groups we have; the next snapshot tries again.
+  }
+}
+watch(snapshotAt, (at, before) => {
+  if (at !== null && before !== null) refreshRunGroups();
+});
+watch(
+  () => items.value.some((p) => p.runGroupId !== null && !runGroups.value.has(p.runGroupId)),
+  (unknown) => {
+    if (unknown && event.value) refreshRunGroups();
+  },
+);
+
 /** @type {ReturnType<typeof setInterval> | null} */
 let ticker = null;
 onMounted(() => {
@@ -160,11 +189,13 @@ watch(() => route.params.id, load);
         <TtodCard v-for="card in cards" :key="card.key" :card="card" />
       </div>
 
-      <section v-if="starredDrivers.length > 0" class="card" aria-labelledby="starred-title" data-testid="starred">
+      <section v-if="starredLists.length > 0" class="card" aria-labelledby="starred-title" data-testid="starred">
         <h2 id="starred-title" class="small-heading">Starred <span class="muted small">· {{ RESULT_TABS.find((t) => t.key === tab)?.label }} places</span></h2>
         <ResultsTable
-          :drivers="starredDrivers"
-          :rank="tab === 'pax' ? 'pax' : tab === 'class' ? 'class' : 'overall'"
+          v-for="list in starredLists"
+          :key="list.key"
+          :drivers="list.drivers"
+          :rank="list.rank"
           :runs="driverRuns"
           :run-groups="runGroups"
           :starred="starred"
