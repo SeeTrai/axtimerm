@@ -190,6 +190,7 @@ export async function startServer({
     getLanUrls: () => lanUrls(config.host, address.port),
     getMdnsUrl: () => currentMdnsUrl(),
     uploadsDir: path.join(config.dataDir, 'uploads'),
+    importsDir: path.join(config.dataDir, 'imports'),
     backups,
   });
   const server = http.createServer(app);

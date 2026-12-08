@@ -60,7 +60,7 @@ export const getRun = (runId) => get(`/runs/${runId}`);
 /**
  * @typedef {object} TimerEvent
  * @property {number} id
- * @property {'hardware' | 'manual' | 'replay' | 'keeper'} source
+ * @property {'hardware' | 'manual' | 'replay' | 'keeper' | 'import'} source
  * @property {'start' | 'finish' | 'split' | 'reset_start' | 'reset_finish' | 'remove_start' | 'clear'} kind
  * @property {number | null} rawMs
  * @property {string | null} stamp

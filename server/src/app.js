@@ -18,6 +18,7 @@ import { healthRouter } from './api/health.js';
 import { lanRouter } from './api/lan.js';
 import { membersRouter } from './api/members.js';
 import { participantsRouter } from './api/participants.js';
+import { rmImportRouter } from './api/rmImport.js';
 import { seasonsRouter } from './api/seasons.js';
 import { setupRouter } from './api/setup.js';
 import { standingsRouter } from './api/standings.js';
@@ -70,6 +71,7 @@ const CONTENT_SECURITY_POLICY = [
  * @param {ReturnType<typeof import('./hardware/manager.js').createHardwareManager>} [deps.hardware]
  *   Timing hardware (P5.4); the hardware API is only mounted with it.
  * @param {string} [deps.capturesDir] Hardware recordings and files to replay.
+ * @param {string} [deps.importsDir] RM 2 backups waiting to be imported, and import reports (P9.4).
  * @param {ReturnType<typeof import('./services/backup.js').createBackupService>} [deps.backups]
  *   Backups (P8.5); the backup API is only mounted with it.
  * @param {ReturnType<typeof createDemoService>} [deps.demo] The demo club; made here when not given.
@@ -93,6 +95,7 @@ export function createApp({
   timing = db ? createTimingService({ db, hub, clock }) : undefined,
   hardware,
   capturesDir = path.join(tmpdir(), 'axtime-captures'),
+  importsDir = path.join(tmpdir(), 'axtime-imports'),
   backups,
   demo = db && timing ? createDemoService({ db, timing, clock, uploadsDir }) : undefined,
   demoTimer = db && timing && demo
@@ -154,6 +157,7 @@ export function createApp({
     if (timing) api.use(timingRouter({ db, timing }));
     if (hardware) api.use(hardwareRouter({ db, hardware, capturesDir }));
     if (backups) api.use(backupsRouter({ db, backups }));
+    if (timing) api.use(rmImportRouter({ db, timing, importsDir, backups, clock }));
     if (demo && demoTimer) {
       api.use(
         demoRouter({

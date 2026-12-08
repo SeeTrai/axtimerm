@@ -4,7 +4,7 @@
 // and reset events the chrono service replays after a restart (phase-04b P4B.2).
 
 /**
- * @typedef {'hardware' | 'manual' | 'replay' | 'keeper'} TimerSource
+ * @typedef {'hardware' | 'manual' | 'replay' | 'keeper' | 'import'} TimerSource
  * @typedef {'start' | 'finish' | 'split' | 'reset_start' | 'reset_finish' | 'remove_start' | 'clear'} TimerKind
  * @typedef {object} TimerEvent
  * @property {number} id

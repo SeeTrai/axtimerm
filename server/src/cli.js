@@ -9,6 +9,7 @@
 //   axtime reset-password <user> [--club <short name>]
 //   axtime demo [remove]                   add (or remove) the demo club
 //   axtime backup [--out <file>] | restore <file>   (P8.5)
+//   axtime import-rm <backup> [--club <short name>] [--dry-run] [--cone-penalty scored|setting]  (P9.4)
 //   axtime install-service | uninstall-service   start with the computer (P8.3, ADR 004)
 //   axtime --version | --help
 //
@@ -37,6 +38,12 @@ Commands:
   backup [--out <file>]    Make a backup now (kept in the data folder's backups folder).
   restore <file>           Restore a backup (.axtbak). Stop AXti.me first; what is there now
                            is kept as a backup.
+  import-rm <backup>       Bring a club's history over from an RM 2.x backup (the zip, or the
+                           unzipped folder): members, seasons, events, runs and results.
+                           --club <short name> imports into a club you already made;
+                           --dry-run only shows what is in the backup. Stop AXti.me first.
+                           --cone-penalty setting rescores events whose results used
+                           another cone penalty than their setting (default: keep them).
   install-service          Start AXti.me whenever the computer starts (and after a crash).
                            Linux: run with sudo. Windows: run as administrator.
   uninstall-service        Stop that again. Your data stays where it is.
@@ -77,6 +84,8 @@ export async function runCli(argv, io) {
         club: { type: 'string' },
         owner: { type: 'boolean', default: false },
         out: { type: 'string' },
+        'dry-run': { type: 'boolean', default: false },
+        'cone-penalty': { type: 'string' },
         version: { type: 'boolean', short: 'v', default: false },
         help: { type: 'boolean', short: 'h', default: false },
       },
@@ -164,6 +173,21 @@ export async function runCli(argv, io) {
       if (rest.length !== 1) return usage(io, 'restore needs one backup file');
       const { restoreFile } = await import('./cli/backup.js');
       const done = await restoreFile({ env, cwd: io.cwd, file: rest[0] });
+      (done.ok ? io.out : io.err)(done.message);
+      return done.ok ? 0 : 1;
+    }
+    case 'import-rm': {
+      if (rest.length !== 1) return usage(io, 'import-rm needs one backup zip or folder');
+      const { importRm } = await import('./cli/importRm.js');
+      const done = await importRm({
+        env,
+        cwd: io.cwd,
+        file: rest[0],
+        club: values.club,
+        dryRun: values['dry-run'],
+        conePenalty: values['cone-penalty'],
+        out: io.out,
+      });
       (done.ok ? io.out : io.err)(done.message);
       return done.ok ? 0 : 1;
     }
