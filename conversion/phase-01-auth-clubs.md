@@ -64,7 +64,7 @@ Club pages live under `/c/:clubShort/...` in the SPA, and the API under `/api/v1
 - Repos: `clubs.js`, `users.js`.
 - Throttle module.
 
-*As built:* roles are stored as keys (`owner`, `club_admin`, `event_admin`, `time_keeper`, `registrar`, `car_queuer`, `cone_counter`, `tech_inspector`, `worker_checkin`) with display names in `ROLES`. A `clubs.create` permission exists for the owner only. Session ids in the database are SHA-256 hashes of the cookie token. Auth middleware lives in `server/src/auth/middleware.js` and puts `req.auth` behind `authOf(req)`. scrypt verify takes about 83 ms on a cloud x64 core (`node scripts/bench-scrypt.js`; Pi number pending).
+*As built:* roles are stored as keys (`owner`, `club_admin`, `event_admin`, `time_keeper`, `registrar`, `car_queuer`, `cone_counter`, `tech_inspector`, `worker_checkin`) with display names in `ROLES`. A `clubs.create` permission exists for the owner only. Session ids in the database are SHA-256 hashes of the cookie token. Auth middleware lives in `server/src/auth/middleware.js` and puts `req.auth` behind `authOf(req)`. scrypt verify takes about 83 ms on a cloud x64 core and 213 ms on a 2018 Raspberry Pi 4 Model B (Chris, 8 December 2026, Node 26.14.0; `node scripts/bench-scrypt.js`), inside the 250 ms login budget, so N stays at 2^15. It runs through the async `crypto.scrypt` on libuv's thread pool, so a login (or a worker PIN sign-in) doesn't block the event loop or delay timing while it hashes.
 
 **Tests:** hash/verify round trip and wrong password; rehash detection; session expiry and sliding; permission matrix table-driven test covering every role × permission; club and event scoping; throttling lockout and reset.
 
