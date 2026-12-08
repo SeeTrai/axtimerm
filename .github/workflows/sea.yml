@@ -12,6 +12,7 @@ on:
     paths:
       - scripts/build-sea.js
       - scripts/smoke-sea.js
+      - scripts/lib/stage-lock.js
       - scripts/sea-entry.js
       - scripts/smoke-service.js
       - server/src/cli.js
