@@ -22,9 +22,11 @@ const VALIDATION = 'Please check the highlighted fields';
  * @param {object} deps
  * @param {import('../db/sqlite.js').Db} deps.db
  * @param {import('../realtime/hub.js').Hub} deps.hub
+ * @param {{ publishResults: (eventId: number) => void }} [deps.timing] Refreshes public results
+ *   viewers after a change to who is entered (names, numbers, classes, run groups).
  * @returns {import('express').Router}
  */
-export function classRunGroupsRouter({ db, hub }) {
+export function classRunGroupsRouter({ db, hub, timing }) {
   const router = Router();
   const events = eventsRepo(db);
   const participants = participantsRepo(db);
@@ -148,6 +150,7 @@ export function classRunGroupsRouter({ db, hub }) {
     // One fresh snapshot instead of an upsert per entry, as the registration import does.
     if (changed > 0) {
       hub.publish(event.id, STREAMS.REG, EVENTS.REG_INIT, regSnapshot(event.id));
+      timing?.publishResults(event.id);
     }
     res.json({ changed, ...state(event) });
   });
