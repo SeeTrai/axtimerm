@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 // How long one finish takes through the whole timing service (phase-04b P4B.2): the transaction,
-// loading the event, the full rescore, writing what changed and building the live messages. This
+// checking the event in memory is current, rescoring the touched driver and placing everyone,
+// writing what changed and building the live messages. This
 // is the server's share of "finish line to screen"; the Wi-Fi hop to phones comes on top.
 // Run it on the target machine:
 //   node scripts/bench-timing.js [drivers] [runs]
 import { mkdtempSync, rmSync } from 'node:fs';
-import { arch, cpus, platform, tmpdir } from 'node:os';
+import { arch, cpus, platform } from 'node:os';
 import path from 'node:path';
 import { migrate } from '../server/src/db/migrate.js';
 import { clubsRepo } from '../server/src/db/repos/clubs.js';
@@ -23,7 +24,10 @@ const SAMPLES = 50;
 const TARGET_MS = 50;
 const CLASSES = ['SS', 'AS', 'BS', 'CS', 'DS', 'ES', 'GS', 'STR', 'STU', 'STX', 'CSP', 'FUN'];
 
-const dir = mkdtempSync(path.join(tmpdir(), 'axtime-bench-'));
+// In the current folder, not the system temp folder: that can be a RAM disk (tmpfs), where the
+// flush each commit makes (synchronous = FULL) costs nothing. Run it from the disk the data
+// folder will be on (SD card or SSD) to measure that flush too.
+const dir = mkdtempSync(path.join(process.cwd(), '.axtime-bench-'));
 const db = openDatabase(path.join(dir, 'axtime.db'));
 try {
   migrate(db);

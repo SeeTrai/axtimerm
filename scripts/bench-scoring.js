@@ -1,17 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-// How long a whole-event rescore takes (phase-04a P4A.5). The timing service rescores the whole
-// event on every change, so this must stay well under the 10 ms target on a Raspberry Pi 5 for a
-// big event. Run it on the target machine:
+// How long scoring takes for a big event (phase-04a P4A.5). Since the speed work after the Pi 4
+// bench, the timing service only reworks the drivers a change touched (`rescoreDrivers`) and then
+// places everyone again: that is what every finish and cone call costs, and it must stay under
+// the 10 ms target on a Raspberry Pi. A full `scoreEvent` now runs only when the service first
+// reads an event and on Recalculate, so it gets a looser target. Run it on the target machine:
 //   node scripts/bench-scoring.js [drivers] [runs]
 // The event is generated from a fixed seed, so every machine scores the same event.
 import { arch, cpus, platform, totalmem } from 'node:os';
-import { scoreEvent } from '../server/src/domain/scoring/event.js';
+import { rescoreDrivers, scoreEvent } from '../server/src/domain/scoring/event.js';
 
 const DRIVERS = Number(process.argv[2] ?? 300);
 const RUNS = Number(process.argv[3] ?? 3000);
 const REPEATS = 50;
 const TARGET_MS = 10;
+const FULL_TARGET_MS = 50;
 
 /** A small seeded generator (mulberry32), so the event is the same everywhere. */
 function random(seed) {
@@ -63,23 +66,49 @@ const input = {
   },
 };
 
-for (let i = 0; i < 5; i++) scoreEvent(input); // warm up
-const times = [];
-for (let i = 0; i < REPEATS; i++) {
-  const start = performance.now();
-  scoreEvent(input);
-  times.push(performance.now() - start);
+/**
+ * Median, fastest and slowest of REPEATS calls, after a warm-up.
+ * @param {(i: number) => unknown} fn
+ */
+function measure(fn) {
+  for (let i = 0; i < 5; i++) fn(i);
+  const times = [];
+  for (let i = 0; i < REPEATS; i++) {
+    const start = performance.now();
+    fn(i);
+    times.push(performance.now() - start);
+  }
+  times.sort((a, b) => a - b);
+  return { median: times[Math.floor(REPEATS / 2)], fastest: times[0], slowest: times.at(-1) ?? 0 };
 }
-times.sort((a, b) => a - b);
-const median = times[Math.floor(REPEATS / 2)];
+
+/** @param {string} what @param {ReturnType<typeof measure>} t @param {number} target */
+function report(what, t, target) {
+  console.log(
+    `${what}, ${DRIVERS} drivers and ${RUNS} runs: median ${t.median.toFixed(2)} ms, ` +
+      `fastest ${t.fastest.toFixed(2)} ms, slowest ${t.slowest.toFixed(2)} ms (${REPEATS} runs) ` +
+      (t.median < target ? `under the ${target} ms target` : `OVER the ${target} ms target`),
+  );
+  return t.median < target;
+}
 
 console.log(
   `node ${process.version} on ${platform()} ${arch()}, ${cpus()[0]?.model ?? '?'}, ${Math.round(totalmem() / 2 ** 30)} GB`,
 );
-console.log(
-  `scoreEvent, ${DRIVERS} drivers and ${RUNS} runs: median ${median.toFixed(2)} ms, ` +
-    `fastest ${times[0].toFixed(2)} ms, slowest ${times.at(-1)?.toFixed(2)} ms (${REPEATS} runs)`,
-);
-console.log(
-  median < TARGET_MS ? `under the ${TARGET_MS} ms target` : `OVER the ${TARGET_MS} ms target`,
-);
+const full = measure(() => scoreEvent(input));
+
+// One finish: a different driver's run gets a new time each round.
+const previous = scoreEvent(input);
+const oneFinish = measure((i) => {
+  const run = runs[(i * 37) % RUNS];
+  const changed = runs.map((r) => (r === run ? { ...r, rawMs: r.rawMs - 500 } : r));
+  return rescoreDrivers({
+    ...input,
+    runs: changed,
+    previous,
+    touched: new Set([run.participantId]),
+  });
+});
+const fastOk = report('Rescore after one finish (rescoreDrivers)', oneFinish, TARGET_MS);
+const fullOk = report('Full rescore (scoreEvent, startup and Recalculate)', full, FULL_TARGET_MS);
+if (!fastOk || !fullOk) process.exitCode = 1;

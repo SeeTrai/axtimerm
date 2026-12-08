@@ -96,6 +96,17 @@ export function eventsRepo(db) {
     },
 
     /**
+     * The event's data counter: triggers raise it whenever its drivers or runs change
+     * (migration 007). The timing service compares it to know its in-memory copy is current.
+     * @param {number} id
+     * @returns {number | null} Null when there is no such event.
+     */
+    dataRev(id) {
+      const row = db.prepare('SELECT data_rev FROM events WHERE id = ?').get(id);
+      return row ? Number(row.data_rev) : null;
+    },
+
+    /**
      * A club's events, newest first.
      * @param {number} clubId
      * @param {{ seasonId?: number }} [filter]

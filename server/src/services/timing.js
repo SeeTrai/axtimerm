@@ -14,7 +14,7 @@ import { runsRepo } from '../db/repos/runs.js';
 import { seasonsRepo } from '../db/repos/seasons.js';
 import * as queue from '../domain/queue/index.js';
 import { refuse } from '../domain/queue/state.js';
-import { PARTICIPANT_RESULT_FIELDS, runSnapshot, scoreEvent } from '../domain/scoring/index.js';
+import { PARTICIPANT_RESULT_FIELDS, rescoreDrivers, runSnapshot } from '../domain/scoring/index.js';
 import { EVENTS, STREAMS } from '../realtime/events.js';
 import { createChrono } from './chrono.js';
 
@@ -25,6 +25,32 @@ import { createChrono } from './chrono.js';
 /** @typedef {import('../domain/queue/state.js').Refusal} Refusal */
 /** @typedef {import('../domain/scoring/types.js').ParticipantResults} ParticipantResults */
 /** @typedef {import('../db/repos/timerEvents.js').TimerSource} TimerSource */
+/** @typedef {import('../domain/scoring/stats.js').EventStats} EventStats */
+
+/**
+ * An event as the service keeps it in memory between operations (see `load`).
+ * @typedef {object} LoadedEvent
+ * @property {number} rev The event's data counter when this was read or written.
+ * @property {Participant[]} participants
+ * @property {Map<number, ParticipantResults>} results Cached results by participant id.
+ * @property {Run[]} runs In run order, as runs.listByEvent returns them.
+ * @property {EventStats | null} stats
+ * @property {Map<number, Run>} runById
+ * @property {ReturnType<typeof toQueueParticipant>[]} queueParticipants What the queue operations see.
+ * @property {QueueRun[]} queueRuns What the queue operations see, one per run in `runs`. The
+ *   operations hand back unchanged runs as the same objects, which is how the service tells which
+ *   drivers an operation touched.
+ * @property {Map<number, QueueRun>} queueRunById
+ * @property {Summaries | null} summaries Each driver's totals from the last scoring, so the next
+ *   one only reworks the drivers that changed. Null right after reading from the database: the
+ *   stored totals may predate a registration edit, so the first operation scores everyone.
+ * @property {{ conePenaltyMs: number, maxRuns: number }} eventRules The rules `summaries` used.
+ */
+
+/** @typedef {ReadonlyMap<number, import('../domain/scoring/types.js').ParticipantSummary>} Summaries */
+
+/** How many events stay in memory. Only the live event is busy; a second covers a switch. */
+const LOADED_EVENTS = 2;
 
 /**
  * The operations, by name. Each gets the event's state, the arguments and `{ now }`.
@@ -136,6 +162,33 @@ const driverOf = (p) => ({
   runGroupId: p.runGroupId,
 });
 
+/**
+ * Cone hits as the database gives them back: stations with cones, by station. Keeps the copy in
+ * memory equal to a fresh read.
+ * @param {Run} r
+ * @returns {Run}
+ */
+const asStored = (r) => ({
+  ...r,
+  coneHits: r.coneHits.filter((h) => h.cones > 0).sort((a, b) => a.station - b.station),
+});
+
+/**
+ * Builds the in-memory event, with the queue views and lookups it needs.
+ * @param {Omit<LoadedEvent, 'runById' | 'queueParticipants' | 'queueRuns' | 'queueRunById'> & { queueRuns?: QueueRun[], queueParticipants?: LoadedEvent['queueParticipants'] }} parts
+ * @returns {LoadedEvent}
+ */
+function loadedEvent(parts) {
+  const queueRuns = parts.queueRuns ?? parts.runs.map(toQueueRun);
+  return {
+    ...parts,
+    runById: new Map(parts.runs.map((r) => [r.id, r])),
+    queueParticipants: parts.queueParticipants ?? parts.participants.map(toQueueParticipant),
+    queueRuns,
+    queueRunById: new Map(queueRuns.map((r) => [r.id, r])),
+  };
+}
+
 /** @param {Run} r */
 const runItem = (r) => {
   const { eventId, ...rest } = r;
@@ -157,6 +210,46 @@ export function createTimingService({ db, hub, clock = Date.now }) {
   const stats = eventStatsRepo(db);
   const audit = auditRepo(db);
   const chrono = createChrono({ db });
+
+  // Reading the whole event was most of an operation's cost (63% of a finish with 300 drivers
+  // and 3,000 runs), so the service keeps the events it works on in memory. It writes every
+  // change through to SQLite, and the event's data counter (migration 007, raised by triggers)
+  // tells it when anything else changed the drivers or runs, for example registration.
+  /** @type {Map<number, LoadedEvent>} */
+  const loaded = new Map();
+
+  /**
+   * The event's drivers, results, runs and stats: from memory when nothing changed them since.
+   * `fresh` reads the database whatever is in memory, and leaves no totals to reuse, so the
+   * operation scores every driver (Recalculate).
+   * @param {number} eventId
+   * @param {{ fresh?: boolean }} [options]
+   * @returns {LoadedEvent}
+   */
+  function load(eventId, { fresh = false } = {}) {
+    const rev = /** @type {number} */ (events.dataRev(eventId));
+    const hit = loaded.get(eventId);
+    if (hit && hit.rev === rev && !fresh) return hit;
+    return loadedEvent({
+      rev,
+      participants: participants.listByEvent(eventId),
+      results: participants.resultsByEvent(eventId),
+      runs: runs.listByEvent(eventId),
+      stats: stats.get(eventId),
+      summaries: null,
+      eventRules: { conePenaltyMs: 0, maxRuns: 0 },
+    });
+  }
+
+  /** @param {number} eventId @param {LoadedEvent} entry */
+  function remember(eventId, entry) {
+    loaded.delete(eventId);
+    loaded.set(eventId, entry);
+    for (const id of loaded.keys()) {
+      if (loaded.size <= LOADED_EVENTS) break;
+      loaded.delete(id);
+    }
+  }
 
   /** @param {number} seasonId */
   function seasonRulesOf(seasonId) {
@@ -228,13 +321,12 @@ export function createTimingService({ db, hub, clock = Date.now }) {
     const event = events.getById(eventId);
     if (!event) return { refusal: refuse('not_found', 'No such event.') };
 
-    const storedParticipants = participants.listByEvent(eventId);
-    const resultsBefore = participants.resultsByEvent(eventId);
-    const storedRuns = runs.listByEvent(eventId);
-    const before = {
-      participants: storedParticipants.map(toQueueParticipant),
-      runs: storedRuns.map(toQueueRun),
-    };
+    // Recalculate is the way to rebuild everything from what is stored, so it never trusts memory.
+    const current = load(eventId, { fresh: name === 'recalc' });
+    const storedParticipants = current.participants;
+    const resultsBefore = current.results;
+    const storedById = current.runById;
+    const before = { participants: current.queueParticipants, runs: current.queueRuns };
 
     // A finish with no time from the timer takes it from the oldest car on course.
     let opArgs = args;
@@ -265,28 +357,50 @@ export function createTimingService({ db, hub, clock = Date.now }) {
         }),
       );
     }
-    // Reading is most of an operation's cost, so the event is loaded once (again only when a
-    // placeholder driver was added).
+    // Reading is most of an operation's cost, so the event is read again only when a placeholder
+    // driver was added.
     const allParticipants =
       participantIds.size > 0 ? participants.listByEvent(eventId) : storedParticipants;
     const byId = new Map(allParticipants.map((p) => [p.id, p]));
-    const afterRuns = after.runs.map((r) =>
-      r.participantId < 0
-        ? { ...r, participantId: /** @type {number} */ (participantIds.get(r.participantId)) }
-        : r,
-    );
+    const realParticipant = (/** @type {number} */ id) => participantIds.get(id) ?? id;
+    const afterRuns =
+      participantIds.size > 0
+        ? after.runs.map((r) =>
+            r.participantId < 0 ? { ...r, participantId: realParticipant(r.participantId) } : r,
+          )
+        : after.runs;
 
-    const scored = scoreEvent({
+    // Which runs the operation changed, added or removed: it hands back the others untouched.
+    // Their drivers are the only ones whose runs and totals are worked out again.
+    const changedRuns = afterRuns.filter((r) => current.queueRunById.get(r.id) !== r);
+    const added = changedRuns.filter((r) => r.id < 0).length;
+    const afterIds =
+      before.runs.length > afterRuns.length - added ? new Set(afterRuns.map((r) => r.id)) : null;
+    const deletedRuns = afterIds ? before.runs.filter((r) => !afterIds.has(r.id)) : [];
+    /** @type {Set<number>} */
+    const touched = new Set();
+    for (const r of [...changedRuns, ...deletedRuns]) {
+      touched.add(r.participantId);
+      const old = storedById.get(r.id);
+      if (old) touched.add(old.participantId);
+    }
+
+    const eventRules = { conePenaltyMs: event.conePenaltyMs, maxRuns: event.maxRunsPerDriver };
+    const sameRules =
+      current.eventRules.conePenaltyMs === eventRules.conePenaltyMs &&
+      current.eventRules.maxRuns === eventRules.maxRuns;
+    const scored = rescoreDrivers({
       participants: allParticipants,
       runs: afterRuns,
-      eventRules: { conePenaltyMs: event.conePenaltyMs, maxRuns: event.maxRunsPerDriver },
+      eventRules,
       seasonRules: seasonRulesOf(event.seasonId),
+      previous: current.summaries && sameRules ? { summaries: current.summaries } : null,
+      touched,
     });
     const resultsAfter = new Map(scored.participants.map((p) => [p.id, p]));
 
     // A run that just finished keeps a snapshot of what it did for its driver (announcer).
-    const storedById = new Map(storedRuns.map((r) => [r.id, r]));
-    /** @type {Run[]} */
+    /** @type {Run[]} The rescored runs: the touched drivers' (or all, after a fresh read). */
     const finalRuns = scored.runs.map((r) => {
       const old = storedById.get(r.id);
       const justFinished = r.status === 'F' && old?.status !== 'F';
@@ -310,14 +424,13 @@ export function createTimingService({ db, hub, clock = Date.now }) {
       return { ...r, eventId, ...snapshot };
     });
 
-    const keptIds = new Set(finalRuns.map((r) => r.id));
     const changes = {
       inserted: finalRuns.filter((r) => r.id < 0),
       updated: finalRuns.filter((r) => {
         const old = storedById.get(r.id);
         return r.id > 0 && old !== undefined && !sameRun(old, r);
       }),
-      deleted: storedRuns.filter((r) => !keptIds.has(r.id)).map((r) => r.id),
+      deleted: deletedRuns.map((r) => r.id),
     };
     const runIds = runs.saveChanges(eventId, changes);
     const realId = (/** @type {number} */ id) => runIds.get(id) ?? id;
@@ -343,7 +456,7 @@ export function createTimingService({ db, hub, clock = Date.now }) {
         /** @type {ParticipantResults} */ (/** @type {unknown} */ (p)),
       );
     }
-    const oldStats = stats.get(eventId);
+    const oldStats = current.stats;
     const statsChanged = JSON.stringify(oldStats) !== JSON.stringify(scored.stats);
     if (statsChanged) stats.save(eventId, scored.stats);
 
@@ -393,16 +506,49 @@ export function createTimingService({ db, hub, clock = Date.now }) {
       changes.inserted.some(wasQueued) ||
       changes.updated.some((r) => wasQueued(r) || storedById.get(r.id)?.status === 'Q') ||
       changes.deleted.some((id) => storedById.get(id)?.status === 'Q');
+    // The event as it is now, for the next operation. Runs the scoring didn't touch are the same
+    // rows as before; the touched ones are kept as a fresh read would return them.
+    /** @type {Map<number, Run>} */
+    const rescored = new Map(finalRuns.map((r) => [r.id, asStored({ ...r, id: realId(r.id) })]));
+    /** @type {Run[]} */
+    const nextRuns = [];
+    /** @type {QueueRun[]} */
+    const nextQueueRuns = [];
+    for (const r of afterRuns) {
+      const fresh = rescored.get(r.id);
+      if (fresh) {
+        nextRuns.push(fresh);
+        nextQueueRuns.push(toQueueRun(fresh));
+      } else {
+        nextRuns.push(/** @type {Run} */ (storedById.get(r.id)));
+        nextQueueRuns.push(/** @type {QueueRun} */ (current.queueRunById.get(r.id)));
+      }
+    }
+    nextRuns.sort((a, b) => a.runNumber - b.runNumber);
+    nextQueueRuns.sort((a, b) => a.runNumber - b.runNumber);
+    const next = loadedEvent({
+      rev: /** @type {number} */ (events.dataRev(eventId)),
+      participants: allParticipants,
+      // The scored drivers carry every result field (and a few more, which nothing reads).
+      results: /** @type {Map<number, ParticipantResults>} */ (
+        /** @type {unknown} */ (resultsAfter)
+      ),
+      runs: nextRuns,
+      stats: statsChanged ? scored.stats : oldStats,
+      summaries: scored.summaries,
+      eventRules,
+      queueRuns: nextQueueRuns,
+      queueParticipants:
+        participantIds.size > 0
+          ? allParticipants.map(toQueueParticipant)
+          : current.queueParticipants,
+    });
     return {
       result: { ok: true, ...extras },
+      next,
       broadcast: {
         eventId,
-        queue: queueChanged
-          ? queueOf(
-              finalRuns.map((r) => ({ ...r, id: realId(r.id) })),
-              byId,
-            )
-          : null,
+        queue: queueChanged ? queueOf(nextRuns, byId) : null,
         upserted: savedRuns.filter((r) => r.status === 'F').map(runItem),
         removed: [
           ...changes.deleted.filter((id) => storedById.get(id)?.status === 'F'),
@@ -474,8 +620,10 @@ export function createTimingService({ db, hub, clock = Date.now }) {
       } catch (err) {
         chrono.forget(eventId);
         if (err instanceof Refused) return err.refusal;
+        loaded.delete(eventId);
         throw err;
       }
+      if (outcome.next) remember(eventId, outcome.next);
       if (outcome.broadcast) publish(outcome.broadcast);
       return /** @type {{ ok: true } & Record<string, unknown>} */ (outcome.result);
     },
