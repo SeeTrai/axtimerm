@@ -8,6 +8,7 @@
 //   axtime doctor                          check this machine; paste the output when asking for help
 //   axtime reset-password <user> [--club <short name>]
 //   axtime demo                            add a demo club with a finished event
+//   axtime install-service | uninstall-service   start with the computer (P8.3, ADR 004)
 //   axtime --version | --help
 //
 // Options for every command: --data-dir <folder> (or AXTIME_DATA_DIR), and --service, which the
@@ -15,6 +16,7 @@
 
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { defaultDataDir } from './dataDir.js';
 import { BUILD, VERSION } from './version.js';
@@ -29,10 +31,14 @@ Commands:
   reset-password <user>    Give a user a temporary password (add --club <short name> when
                            two clubs have a user with that name).
   demo                     Add a demo club with a finished event, to try things out.
+  install-service          Start AXti.me whenever the computer starts (and after a crash).
+                           Linux: run with sudo. Windows: run as administrator.
+  uninstall-service        Stop that again. Your data stays where it is.
 
 Options:
   --data-dir <folder>      Where the database, settings, logs and uploads live
                            (or set AXTIME_DATA_DIR).
+  --service                Use the data folder of the installed service.
   --version                Print the version.
   --help                   Print this help.
 
@@ -94,7 +100,9 @@ export async function runCli(argv, io) {
         home: os.homedir(),
         cwd: io.cwd,
         packaged: BUILD !== null,
-        service: values.service,
+        // An installed service uses the machine-wide folder, except on macOS, where it is a
+        // launchd agent of the signed-in user.
+        service: values.service || (command === 'install-service' && process.platform !== 'darwin'),
       }),
   );
   const env = { ...io.env, AXTIME_DATA_DIR: dataDir };
@@ -124,6 +132,37 @@ export async function runCli(argv, io) {
       const done = addDemo(dataDir);
       (done.ok ? io.out : io.err)(done.message);
       return done.ok ? 0 : 1;
+    }
+    case 'install-service':
+    case 'uninstall-service': {
+      if (rest.length > 0) return usage(io, `${command} takes no arguments`);
+      const service = await import('./cli/service.js');
+      const machine = service.probeMachine({ env: io.env, home: os.homedir() });
+      const refused = service.refusal(machine);
+      if (refused) {
+        io.err(refused);
+        return 1;
+      }
+      const program = {
+        packaged: BUILD !== null,
+        path: process.execPath,
+        args: BUILD !== null ? [] : [fileURLToPath(import.meta.url)],
+      };
+      const steps =
+        command === 'install-service'
+          ? service.planInstall(machine, program, dataDir)
+          : service.planUninstall(machine, program);
+      const done = service.runSteps(steps, { out: io.out });
+      if ('message' in done) {
+        io.err(done.message);
+        return 1;
+      }
+      io.out(
+        command === 'install-service'
+          ? `AXti.me is installed and running. Data folder: ${dataDir}\nCheck it with: axtime doctor${machine.platform === 'darwin' ? '' : ' --service'}`
+          : 'AXti.me no longer starts by itself. Your data folder was left as it was.',
+      );
+      return 0;
     }
     default:
       return usage(io, `Unknown command "${command}".`);
