@@ -39,25 +39,28 @@ function classify(fx, board) {
   const standings = computeStandings({ events: fx.events, rows: fx.rows, season });
   const groupOf = (/** @type {any} */ r) => (board === 'class' ? classGroupOf(r) : '');
 
-  /** Entries with two rows in one event, and each entry's points per event from the rows. */
-  const duplicates = new Set();
-  /** @type {Map<string, Record<string, number>>} */
+  /** Each entry's rows: best points per event (ours), the sum and every value (what rm used). */
+  /**
+   * @type {Map<string, { best: Record<string, number>, sum: Record<string, number>,
+   *   values: Record<string, number[]>, rows: number }>}
+   */
   const rowPoints = new Map();
   for (const r of fx.rows) {
     if (r.memberId === null || r.isFun) continue;
     const key = keyOf(r.memberId, groupOf(r));
-    const points = rowPoints.get(key) ?? {};
+    const p = rowPoints.get(key) ?? { best: {}, sum: {}, values: {}, rows: 0 };
     const value = board === 'class' ? r.classPointsE3 : r.paxPointsE3;
-    if (r.eventId in points) duplicates.add(key);
-    points[r.eventId] = Math.max(points[r.eventId] ?? 0, value);
-    rowPoints.set(key, points);
+    p.best[r.eventId] = Math.max(p.best[r.eventId] ?? 0, value);
+    p.sum[r.eventId] = (p.sum[r.eventId] ?? 0) + value;
+    p.values[r.eventId] = [...(p.values[r.eventId] ?? []), value];
+    p.rows += 1;
+    rowPoints.set(key, p);
   }
-  /** rm's per-event points disagree with the points on the participants: stored before a change. */
-  const stale = (/** @type {string} */ key, /** @type {any} */ x) => {
-    const points = rowPoints.get(key) ?? {};
-    const events = new Set([...Object.keys(points), ...Object.keys(x.perEventE3)]);
-    return [...events].some((e) => points[e] !== x.perEventE3[e]);
-  };
+  /** @param {Record<string, number>} a @param {Record<string, number>} b */
+  const sameMap = (a, b) =>
+    [...new Set([...Object.keys(a), ...Object.keys(b)])].every((e) => a[e] === b[e]);
+  /** @param {Record<string, number>} m */
+  const sumOf = (m) => Object.values(m).reduce((t, v) => t + v, 0);
 
   const got = new Map(standings[board].map((e) => [keyOf(e.memberId, e.classKey), e]));
   const expected = new Map(
@@ -71,29 +74,103 @@ function classify(fx, board) {
     found[category] ??= [];
     found[category].push(key);
   };
-  const changedGroups = new Set(
-    [...duplicates, ...[...expected].filter(([k, x]) => stale(k, x)).map(([k]) => k)].map((k) =>
-      k.slice(k.indexOf('|') + 1),
-    ),
-  );
+  const same = (/** @type {any} */ g, /** @type {any} */ x, /** @type {string} */ f) =>
+    JSON.stringify(g[f]) === JSON.stringify(x[f]);
+
+  // Totals: each difference must be exactly what its cause predicts.
+  /** Keys whose totals rm stored differently for a known reason: ranked below with rm's numbers. */
+  const known = new Set();
   for (const [key, x] of expected) {
     const g = got.get(key);
     if (!g) {
       add('unexplained', `${key} missing`);
       continue;
     }
-    const same = (/** @type {string} */ f) => JSON.stringify(g[f]) === JSON.stringify(x[f]);
-    const totals = ['totalE3', 'totalWithDropsE3', 'eventCount', 'perEventE3'].every(same);
-    if (totals && g.rank === x.rank && prior(g.priorRank) === prior(x.priorRank)) continue;
-    if (duplicates.has(key)) add('rm-duplicate-entry', key);
-    else if (stale(key, x)) add('rm-stale-board', key);
-    else if (totals && changedGroups.has(x.classKey)) add('rm-rank-shift', key);
-    else add('unexplained', key);
+    const totals = ['totalE3', 'totalWithDropsE3', 'eventCount', 'perEventE3'].every((f) =>
+      same(g, x, f),
+    );
+    if (totals) continue;
+    const p = rowPoints.get(key) ?? { best: {}, sum: {}, values: {}, rows: 0 };
+    const extraEvents = p.rows - Object.keys(p.best).length;
+    if (
+      extraEvents > 0 &&
+      x.eventCount === g.eventCount + extraEvents &&
+      x.totalE3 === sumOf(p.sum) &&
+      Object.entries(x.perEventE3).every(([e, v]) => (p.values[e] ?? []).includes(v))
+    ) {
+      // Two cars in one event: rm added both rows' points to the total, counted the event
+      // twice, and showed one of the rows for that event.
+      add('rm-duplicate-entry', key);
+      known.add(key);
+    } else if (sumOf(x.perEventE3) === x.totalE3 && !sameMap(x.perEventE3, p.best)) {
+      // rm's own per-event points add up to its total but aren't the participants' points:
+      // stored before a change.
+      add('rm-stale-board', key);
+      known.add(key);
+    } else add('unexplained', `${key} totals`);
   }
+
   // Drivers rm's board names by a member id no participant has any more (member merged or
-  // relinked after the board was stored): rm's entry has no member here, ours is extra.
+  // relinked after the board was stored): each extra entry of ours must have an rm entry
+  // without a member in the same group with the same total, one to one.
   const unlinked = fx.expected[board].filter((/** @type {any} */ x) => x.memberId === null);
-  for (const key of got.keys()) if (!expected.has(key)) add('rm-relinked-member', key);
+  const unused = [...unlinked];
+  for (const [key, g] of got) {
+    if (expected.has(key)) continue;
+    const i = unused.findIndex(
+      (x) => x.classKey === g.classKey && x.totalWithDropsE3 === g.totalWithDropsE3,
+    );
+    if (i >= 0) {
+      unused.splice(i, 1);
+      add('rm-relinked-member', key);
+    } else add('unexplained', `${key} extra`);
+  }
+  // Places: rank every group again by our rule, with rm's totals for the known entries. That
+  // must give rm's place for every driver, so a place only differs because of a known entry.
+  /** @type {Map<string, { key: string, total: number, events: number }[]>} */
+  const groups = new Map();
+  for (const [key, g] of got) {
+    const x = expected.get(key);
+    const useRm = known.has(key) && x;
+    const entry = {
+      key,
+      total: useRm ? x.totalWithDropsE3 : g.totalWithDropsE3,
+      events: useRm ? x.eventCount : g.eventCount,
+    };
+    const list = groups.get(g.classKey) ?? [];
+    list.push(entry);
+    groups.set(g.classKey, list);
+  }
+  // rm's entries without a member that no entry of ours stands for (a member merged into
+  // another one of ours) still took a place on rm's board.
+  for (const x of unused) {
+    const list = groups.get(x.classKey) ?? [];
+    list.push({
+      key: `rm-unlinked|${x.classKey}`,
+      total: x.totalWithDropsE3,
+      events: x.eventCount,
+    });
+    groups.set(x.classKey, list);
+  }
+  for (const list of groups.values()) {
+    // Dense places by total; rm's class rule lists fewer events first but shares the place.
+    const totals = [...new Set(list.map((e) => e.total))].sort((a, b) => b - a);
+    for (const e of list) {
+      const x = expected.get(e.key);
+      const g = got.get(e.key);
+      if (!x || !g) continue;
+      const place = totals.indexOf(e.total) + 1;
+      if (place !== x.rank) add('unexplained', `${e.key} place ${place} rm ${x.rank}`);
+      else if (g.rank !== x.rank && !known.has(e.key)) add('rm-rank-shift', e.key);
+      else if (prior(g.priorRank) !== prior(x.priorRank) && !known.has(e.key)) {
+        // rm's prior place came from its own board after the event before; only allowed where
+        // a known entry sits in the same group (rm's earlier totals for it aren't stored).
+        if (list.some((o) => known.has(o.key))) add('rm-rank-shift', e.key);
+        else add('unexplained', `${e.key} prior`);
+      }
+    }
+  }
+
   return { found, unlinked: unlinked.length };
 }
 

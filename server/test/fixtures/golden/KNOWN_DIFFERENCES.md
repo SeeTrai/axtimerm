@@ -58,15 +58,15 @@ The rankings test ranks on rm's stored best times, so the four `rm-real-01` driv
 `computeStandings` is checked against the class and PAX standings rm stored on the last event of three full club seasons (`standings/rm-season-01` to `-03`, 19, 16 and 15 events; `server/test/domain/points/standings-golden.test.js`). They come from a 2018 backup taken after the club's corrections, so rm's stored standings are current. The comparison ranks everyone together (rm never used events to qualify, rm-findings §2) with rm's tie rule. Every entry must match rm's per-event points, totals, event count, place and prior place, or fall in one of the categories below. The test works out each category from the fixture's own rows, so the lists in [`standings/known-differences.json`](standings/known-differences.json) can't hide another kind of difference. Regenerate them with `UPDATE_GOLDEN=1` only after explaining the change here.
 
 ### `rm-duplicate-entry`: one member, two cars in one event
-The member has two rows in the same event and class group (or two on the PAX board). rm added both, counting the event twice and summing the points; the new code counts the event once with the better result (rm-findings §2). The event count, and sometimes the total, differ by the second entry.
+The member has two rows in the same event and class group (or two on the PAX board). rm added both rows' points to the total, counted the event twice and showed one of the two rows for that event; the new code counts the event once with the better result (rm-findings §2). The test checks exactly that: rm's event count is ours plus the extra rows, rm's total is the sum of every row, and each of rm's per-event points is one of that event's rows.
 
 ### `rm-stale-board`: participant points changed after rm stored the standings
-rm's per-event points for the driver disagree with the points on the driver's participants (a corrected or deleted entry, or a member merge), so rm's board was stored before the change. 2 entries per board in 2015 and 2016.
+rm's per-event points for the driver disagree with the points on the driver's participants (a corrected or deleted entry, or a member merge), so rm's board was stored before the change. The test checks that rm's own per-event points add up to rm's total. 2 entries per board in 2015 and 2016.
 
 ### `rm-rank-shift`: same totals, place moved by one of the above
-The driver's points match rm exactly, but a driver above or below them in the same group is a duplicate entry or a stale entry, so the place differs.
+The driver's points match rm exactly, but the place differs. The test ranks every group again with rm's totals for the duplicate and stale entries (and rm's entries without a member) and requires rm's place for every driver, so a place may only differ because of those entries. A prior place may differ only in a group that has one of them, since rm's totals after the earlier event aren't stored.
 
 ### `rm-relinked-member`: rm's board names a member id no participant has any more
-After a member merge or relink, rm's stored entry points at a member that no longer has entries (it shows as "no member" in the fixture), and the new code lists the driver under the member their entries now belong to. Not pinned by id: the test checks there is never more than one such entry per rm entry without a member.
+After a member merge or relink, rm's stored entry points at a member that no longer has entries (it shows as "no member" in the fixture), and the new code lists the driver under the member their entries now belong to. Not pinned by id: each such entry of ours must pair one to one with an rm entry without a member in the same group and with the same total.
 
 The two 2015 seasons from the earlier 2015 backup were not used: that backup's boards were stored before the last event had results, and many stored entries had gone stale.
