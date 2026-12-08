@@ -102,7 +102,9 @@ test('a driver row’s season line names both boards and says when not yet quali
     paxRank: 5,
     paxTotalE3: 40_500,
     ladiesRank: null,
+    ladiesQualified: false,
     rookieRank: null,
+    rookieQualified: false,
     classQualified: true,
     paxQualified: true,
   };
@@ -119,8 +121,8 @@ test('a driver row’s season line names both boards and says when not yet quali
   assert.equal(seasonRankText({ ...rank, classRank: null, paxRank: null }), '');
   assert.equal(seasonRankText(undefined), '');
   assert.equal(
-    seasonRankText({ ...rank, ladiesRank: 1, rookieRank: 3 }),
-    'Season: P2 in SS (19 pts) · P5 PAX (40.5 pts) · P1 Ladies · P3 Rookies',
+    seasonRankText({ ...rank, ladiesRank: 1, ladiesQualified: true, rookieRank: 3 }),
+    'Season: P2 in SS (19 pts) · P5 PAX (40.5 pts) · P1 Ladies · P3 Rookies (not yet qualified)',
   );
 });
 

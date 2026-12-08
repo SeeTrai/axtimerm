@@ -205,6 +205,17 @@ test('ladies and rookie boards read the entry flags and place drivers with the P
       [null, 1],
     ],
   );
+  // Qualification is per board: with two events to qualify, one rookie event isn't enough.
+  seasonsRepo(db).update(season.id, { eventsToQualify: 2 });
+  const later = anEvent(db, { clubId: club.id, seasonId: season.id }, { date: '2026-05-01' });
+  aParticipant(db, later.id, { carNumber: '3', memberId: cal.id });
+  timing.apply(later.id, 'queueAdd', { carNumber: '3', session: 1 }, who);
+  timing.apply(later.id, 'finishNext', { rawMs: 44_000 }, who);
+  const [calRank] = points.eventRanks({ ...later, seasonId: season.id });
+  assert.deepEqual(
+    [calRank.paxQualified, calRank.rookieRank, calRank.rookieQualified],
+    [true, 1, false],
+  );
 });
 
 test('event ranks say per board whether the driver has qualified', (t) => {

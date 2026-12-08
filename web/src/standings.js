@@ -144,8 +144,10 @@ export function seasonRankText(rank) {
   if (rank.paxRank !== null) {
     parts.push(`P${rank.paxRank} PAX ${pts(rank.paxTotalE3, rank.paxQualified)}`);
   }
-  if (rank.ladiesRank) parts.push(`P${rank.ladiesRank} Ladies`);
-  if (rank.rookieRank) parts.push(`P${rank.rookieRank} Rookies`);
+  const unqualified = (/** @type {boolean} */ q) => (q ? '' : ' (not yet qualified)');
+  if (rank.ladiesRank) parts.push(`P${rank.ladiesRank} Ladies${unqualified(rank.ladiesQualified)}`);
+  if (rank.rookieRank)
+    parts.push(`P${rank.rookieRank} Rookies${unqualified(rank.rookieQualified)}`);
   if (parts.length === 0) return '';
   return `Season: ${parts.join(' · ')}`;
 }
