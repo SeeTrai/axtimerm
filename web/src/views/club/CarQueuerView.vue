@@ -32,9 +32,11 @@ import {
   textAfterAdd,
 } from '../../carQueuer.js';
 import EmptyState from '../../components/EmptyState.vue';
+import OutOfGroupTag from '../../components/OutOfGroupTag.vue';
 import RunningClock from '../../components/RunningClock.vue';
 import { EVENTS, useConnectionStatus } from '../../realtime/socket.js';
 import { joinStream } from '../../realtime/stream.js';
+import { isOutOfGroup } from '../../runGroupCheck.js';
 import { useClubsStore } from '../../stores/clubs.js';
 import { useConfirmStore } from '../../stores/confirm.js';
 import { useToastsStore } from '../../stores/toasts.js';
@@ -112,6 +114,23 @@ const markerAfter = computed(() => (currentInsert.value === null ? -1 : currentI
 
 /** @param {number | null} id */
 const groupOf = (id) => (id == null ? undefined : groupById.value.get(id));
+/**
+ * A driver's run group when it isn't the one on course (a forgotten run group change, or a
+ * driver in the wrong line); otherwise undefined.
+ * @param {number | null} id
+ */
+const outOfGroupOf = (id) =>
+  isOutOfGroup(id, event.value?.currentRunGroupId) ? groupOf(id) : undefined;
+const entryById = computed(() => new Map(entries.value.map((e) => [e.id, e])));
+/**
+ * A queued car's driver's run group as last read: registration may have moved the driver since
+ * the car was queued.
+ * @param {QueueItem} item
+ */
+const queuedGroupId = (item) => {
+  const e = entryById.value.get(item.participantId);
+  return e ? e.runGroupId : item.driver.runGroupId;
+};
 /** @param {QueuerEntry} e */
 const carOf = (e) => [e.carColor, e.carMake, e.carModel].filter(Boolean).join(' ');
 
@@ -284,7 +303,10 @@ async function add(entry) {
     }
     insertAt.value = insertionAfterAdd(at, result.runId);
     const label = entry ? `#${entry.carNumber} ${entry.firstName} ${entry.lastName}` : 'Unknown car';
-    toasts.push(`${label} queued`, {
+    // Queued all the same (the line keeps moving); the Time Keeper decides what it means.
+    const other = entry && outOfGroupOf(entry.runGroupId);
+    const note = other ? `. ${other.name} group, but ${runningGroup.value?.name} is running` : '';
+    toasts.push(`${label} queued${note}`, {
       kind: 'success',
       timeoutMs: 6000,
       action: { label: 'Undo', run: () => undo(result.runId) },
@@ -522,10 +544,10 @@ const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
                   :aria-label="`Drag #${item.driver.carNumber} to reorder`"
                   @pointerdown="dragStart($event, item, index)"
                 ><GripVertical :size="18" aria-hidden="true" /></span>
-                <span class="stripe" :style="{ background: groupOf(item.driver.runGroupId)?.color ?? 'transparent' }" aria-hidden="true" />
+                <span class="stripe" :style="{ background: groupOf(queuedGroupId(item))?.color ?? 'transparent' }" aria-hidden="true" />
                 <strong class="num">{{ item.driver.carNumber }}</strong>
                 <span class="who">
-                  {{ item.driver.firstName }} {{ item.driver.lastName }}
+                  <span>{{ item.driver.firstName }} {{ item.driver.lastName }} <OutOfGroupTag v-if="outOfGroupOf(queuedGroupId(item))" :group="outOfGroupOf(queuedGroupId(item))" :running="runningGroup" /></span>
                   <span class="muted small">
                     <template v-if="index < onCourse.length">On course <RunningClock :start="onCourse[index]" :offset="clockOffset" /> · </template>
                     <template v-else-if="index === onCourse.length"><strong class="next-tag">Next</strong> · </template>{{ item.driver.className }}<template v-if="item.driverRunNumber"> · run {{ item.driverRunNumber }}</template>

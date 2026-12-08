@@ -10,10 +10,12 @@ import { CircleHelp, Ellipsis, Flag, GripVertical, Keyboard, UserRoundPlus } fro
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import * as eventsApi from '../../api/events.js';
 import { getHardware } from '../../api/hardware.js';
+import * as participantsApi from '../../api/participants.js';
 import * as timingApi from '../../api/timing.js';
 import { matchesFor, moveInQueue, moveToIndex, QUEUE_MESSAGES } from '../../carQueuer.js';
 import AppDialog from '../../components/AppDialog.vue';
 import EmptyState from '../../components/EmptyState.vue';
+import OutOfGroupTag from '../../components/OutOfGroupTag.vue';
 import RunningClock from '../../components/RunningClock.vue';
 import SearchField from '../../components/SearchField.vue';
 import SelectField from '../../components/SelectField.vue';
@@ -22,6 +24,13 @@ import { stateLabel } from '../../hardware.js';
 import { EVENTS, useConnectionStatus } from '../../realtime/socket.js';
 import { joinStream } from '../../realtime/stream.js';
 import { entryCarText, searchEntries } from '../../registration.js';
+import {
+  ignoreStorageKey,
+  isOutOfGroup,
+  parseGroupCheck,
+  suggestedSession,
+  switchSuggestion,
+} from '../../runGroupCheck.js';
 import {
   clashingKeys,
   defaultShortcuts,
@@ -334,6 +343,86 @@ async function saveSession() {
     if (event.value?.id === res.event.id) event.value = { ...event.value, ...res.event };
   }, 'Now running updated');
   if (ok) sessionOpen.value = false;
+}
+
+// --- Noticing a forgotten run group change ------------------------------------------------
+// A queued car from another run group is flagged in its row. Two in a row at the back of the line
+// from the same other group suggest that group's heat is lining up: the banner offers the switch.
+// "Ignore" (per driver) and "Not yet" are kept on this computer, per event.
+
+const groupCheck = ref(parseGroupCheck(null));
+watch(
+  () => event.value?.id,
+  (eventId) => {
+    groupCheck.value = parseGroupCheck(
+      eventId ? storage()?.getItem(ignoreStorageKey(eventId)) : null,
+    );
+  },
+  { immediate: true },
+);
+const ignoredDrivers = computed(() => new Set(groupCheck.value.ignored));
+/** @param {typeof groupCheck.value} next */
+function saveGroupCheck(next) {
+  groupCheck.value = next;
+  if (event.value) storage()?.setItem(ignoreStorageKey(event.value.id), JSON.stringify(next));
+}
+/**
+ * A queued car's driver's run group as it is now: registration may have moved the driver since
+ * the car was queued (the queue stream keeps the older copy).
+ * @param {QueueItem} item
+ */
+function driverGroupId(item) {
+  const p = driverOf(item.participantId);
+  return p ? p.runGroupId : item.driver.runGroupId;
+}
+/** @param {QueueItem} item */
+const outOfGroup = (item) =>
+  !ignoredDrivers.value.has(item.participantId) &&
+  isOutOfGroup(driverGroupId(item), event.value?.currentRunGroupId);
+const groupSuggestion = computed(() => {
+  const s = switchSuggestion(queue.value, event.value?.currentRunGroupId, driverGroupId, {
+    ignored: ignoredDrivers.value,
+    notYet: groupCheck.value.notYet,
+  });
+  const group = s ? groupOf(s.groupId) : undefined;
+  return s && group ? { ...s, group } : null;
+});
+function switchToSuggested() {
+  const s = groupSuggestion.value;
+  if (!s || !event.value) return;
+  openSession();
+  sessionForm.session = String(suggestedSession(event.value));
+  sessionForm.runGroupId = String(s.groupId);
+}
+function notYet() {
+  const s = groupSuggestion.value;
+  if (s) saveGroupCheck({ ...groupCheck.value, notYet: { groupId: s.groupId, lastRunId: s.lastRunId } });
+}
+/** @param {QueueItem} item */
+async function moveToRunningGroup(item) {
+  const group = runningGroup.value;
+  if (!group) return;
+  await run(
+    () => participantsApi.updateParticipant(item.participantId, { runGroupId: group.id }),
+    `#${item.driver.carNumber} moved to ${group.name}`,
+  );
+}
+/**
+ * Closes the row menu a choice was made in: the row changes, so the menu has done its job.
+ * @param {Event} e
+ */
+function closeMenu(e) {
+  const menu = /** @type {HTMLElement | null} */ (e.currentTarget)?.closest('details');
+  if (menu) menu.open = false;
+}
+/** @param {QueueItem} item */
+function ignoreGroup(item) {
+  if (ignoredDrivers.value.has(item.participantId)) return;
+  saveGroupCheck({
+    ...groupCheck.value,
+    ignored: [...groupCheck.value.ignored, item.participantId],
+  });
+  toasts.push(`#${item.driver.carNumber}’s run group won’t be flagged again at this event`);
 }
 
 // --- Adding to the queue (TK-05) ------------------------------------------------------------
@@ -814,6 +903,17 @@ function saveKeys() {
             <h2 id="queue-title">Queue <span class="count">{{ queue.length }}</span></h2>
             <span v-if="queue.length > 1" class="hint">Drag a car by its grip to reorder</span>
           </header>
+          <div v-if="groupSuggestion" class="group-switch" role="status" data-testid="group-switch">
+            <span class="dot" :style="{ background: groupSuggestion.group.color }" aria-hidden="true" />
+            <span class="group-switch-text">
+              <strong>{{ groupSuggestion.count }} {{ groupSuggestion.group.name }} cars queued.</strong>
+              Did {{ groupSuggestion.group.name }} go out?
+            </span>
+            <span class="group-switch-actions">
+              <button class="btn btn-small btn-primary" type="button" :disabled="offline" @click="switchToSuggested">Switch to {{ groupSuggestion.group.name }}</button>
+              <button class="btn btn-small btn-quiet" type="button" @click="notYet">Not yet</button>
+            </span>
+          </div>
           <ol class="queue-list" data-testid="tk-queue">
             <li
               v-for="(item, index) in queue"
@@ -833,10 +933,10 @@ function saveKeys() {
                 @pointerup="dragEnd"
                 @pointercancel="dragCancel"
               ><GripVertical :size="16" aria-hidden="true" /></span>
-              <span class="stripe" :style="{ background: groupOf(item.driver.runGroupId)?.color ?? 'transparent' }" aria-hidden="true" />
+              <span class="stripe" :style="{ background: groupOf(driverGroupId(item))?.color ?? 'transparent' }" aria-hidden="true" />
               <strong class="num">{{ item.driver.carNumber }}</strong>
               <span class="who">
-                <span class="name">{{ item.driver.firstName }} {{ item.driver.lastName }}</span>
+                <span class="name">{{ item.driver.firstName }} {{ item.driver.lastName }} <OutOfGroupTag v-if="outOfGroup(item) && groupOf(driverGroupId(item))" :group="groupOf(driverGroupId(item))" :running="runningGroup" /></span>
                 <span class="meta">
                   <template v-if="index < onCourse.length">On course <RunningClock :start="onCourse[index]" :offset="clockOffset" /> · </template>{{ item.driver.className }}<template v-if="carText(item.participantId)"> · {{ carText(item.participantId) }}</template> · run {{ item.driverRunNumber }}
                 </span>
@@ -852,6 +952,10 @@ function saveKeys() {
                   <button v-if="index > 0" class="btn" type="button" :disabled="busy || offline" :aria-label="`Finish #${item.driver.carNumber} now`" @click="openFinish(item)">Finish now (out of turn)</button>
                   <button class="btn" type="button" :disabled="index === 0 || busy || offline" :aria-label="`Move #${item.driver.carNumber} up`" @click="move(item, -1)">Move up</button>
                   <button class="btn" type="button" :disabled="index === queue.length - 1 || busy || offline" :aria-label="`Move #${item.driver.carNumber} down`" @click="move(item, 1)">Move down</button>
+                  <template v-if="outOfGroup(item) && runningGroup">
+                    <button class="btn" type="button" :disabled="busy || offline" data-testid="move-to-running-group" @click="closeMenu($event); moveToRunningGroup(item)">Move #{{ item.driver.carNumber }} to {{ runningGroup.name }}</button>
+                    <button class="btn" type="button" data-testid="ignore-group" @click="closeMenu($event); ignoreGroup(item)">Ignore wrong run group</button>
+                  </template>
                   <button class="btn btn-danger" type="button" :disabled="busy || offline" :aria-label="`Take #${item.driver.carNumber} out of the queue`" @click="unqueue(item)">Take out of queue</button>
                 </div>
                 </details>
@@ -1263,6 +1367,30 @@ function saveKeys() {
 }
 .empty {
   padding: var(--space-2);
+}
+
+/* A run group change the Time Keeper may have missed. */
+.group-switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border-radius: var(--radius-3);
+  background: var(--color-warn-soft);
+}
+.group-switch .dot {
+  width: var(--space-3);
+  height: var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-pill);
+}
+.group-switch-text {
+  flex: 1 1 12rem;
+}
+.group-switch-actions {
+  display: flex;
+  gap: var(--space-1);
 }
 
 /* Queue */
