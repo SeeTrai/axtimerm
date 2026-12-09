@@ -11,6 +11,7 @@ import { ApiError } from '../../api/client.js';
 import * as eventsApi from '../../api/events.js';
 import * as msrApi from '../../api/msr.js';
 import * as participantsApi from '../../api/participants.js';
+import FileDrop from '../../components/FileDrop.vue';
 import MsrEventPicker from '../../components/MsrEventPicker.vue';
 import PageHeader from '../../components/PageHeader.vue';
 import { useToastsStore } from '../../stores/toasts.js';
@@ -105,9 +106,8 @@ async function runPreview(withMapping) {
   }
 }
 
-/** @param {Event} event */
-async function chooseFile(event) {
-  const file = /** @type {HTMLInputElement} */ (event.target).files?.[0];
+/** @param {File} file */
+async function chooseFile(file) {
   const gen = ++generation;
   preview.value = null;
   previewFresh.value = false;
@@ -211,17 +211,22 @@ function outcome(item) {
       description="From a registration export saved as CSV (comma, semicolon or tab separated). Drivers are matched to members by MotorsportReg ID, member number, then name."
     />
 
-    <label class="file">
-      <span>Registration file</span>
-      <input type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" @change="chooseFile" />
-    </label>
-    <MsrEventPicker
-      v-if="msrOn || msrPaused"
-      :event-id="eventId"
-      :fetching="msrFetching"
-      :paused="msrPaused"
-      @pick="useMsrEvent"
-    />
+    <div class="sources">
+      <FileDrop
+        label="Registration file"
+        title="From a registration export"
+        hint="A CSV file, comma, semicolon or tab separated, up to 1 MB. You check the columns and drivers before anything is saved."
+        accept=".csv,.tsv,.txt,text/csv,text/plain"
+        @file="chooseFile"
+      />
+      <MsrEventPicker
+        v-if="msrOn || msrPaused"
+        :event-id="eventId"
+        :fetching="msrFetching"
+        :paused="msrPaused"
+        @pick="useMsrEvent"
+      />
+    </div>
     <p v-if="error" class="alert" role="alert">{{ error }}</p>
 
     <template v-if="preview">
@@ -320,15 +325,16 @@ function outcome(item) {
 </template>
 
 <style scoped>
-.file {
+/* UI redesign step 16: the file and MotorsportReg side by side from a laptop. */
+.sources {
   display: grid;
-  gap: var(--space-1);
-  font-weight: 600;
-  justify-items: start;
+  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr);
 }
-.file input {
-  font-weight: normal;
-  max-width: 100%;
+@media (min-width: 60rem) {
+  .sources:has(> :nth-child(2)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 /* Positioned, so hidden labels inside can't widen the page on phones. */
 .table-scroll {

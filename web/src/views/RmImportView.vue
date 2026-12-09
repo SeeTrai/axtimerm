@@ -3,10 +3,11 @@
      each club goes, import, then see how RM 3's results compare with RM 2's. Owner only: it adds
      clubs and users and reads every member's contact details. -->
 <script setup>
-import { CircleCheck, Download, FileUp, Import } from '@lucide/vue';
+import { CircleCheck, Download, Import } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import { ApiError } from '../api/client.js';
 import * as rmImportApi from '../api/rmImport.js';
+import FileDrop from '../components/FileDrop.vue';
 import PageHeader from '../components/PageHeader.vue';
 import SelectField from '../components/SelectField.vue';
 import { countOf, plural, reasonLabel, seconds, targetOptions } from '../rmImport.js';
@@ -38,12 +39,8 @@ const coneOptions = [
   { value: 'setting', label: "Use the event's setting (results are rescored)" },
 ];
 
-/** @param {Event} e */
-async function chooseFile(e) {
-  const input = /** @type {HTMLInputElement} */ (e.target);
-  const file = input.files?.[0];
-  input.value = '';
-  if (!file) return;
+/** @param {File} file */
+async function chooseFile(file) {
   busy.value = true;
   error.value = '';
   preview.value = null;
@@ -106,12 +103,15 @@ function cancel() {
     </p>
     <p v-if="error" class="alert" role="alert">{{ error }}</p>
 
-    <div class="row">
-      <label class="btn btn-primary file-btn">
-        <FileUp :size="18" aria-hidden="true" /> Choose an RM 2 backup (.zip)…
-        <input class="visually-hidden" type="file" accept=".zip,application/zip" :disabled="busy" @change="chooseFile" />
-      </label>
-    </div>
+    <FileDrop
+      label="Choose an RM 2 backup (.zip)…"
+      button="Choose an RM 2 backup (.zip)…"
+      title="RM 2 backup"
+      hint="The zip of an RM 2 backup folder. Nothing is imported until you've checked what's in it."
+      accept=".zip,application/zip"
+      :disabled="busy"
+      @file="chooseFile"
+    />
     <p v-if="busy" class="muted" role="status">{{ preview ? 'Importing…' : `Reading ${fileName}…` }}</p>
 
     <form v-if="preview" class="card stack" data-testid="rm-preview" @submit.prevent="runImport">
@@ -253,9 +253,6 @@ function cancel() {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
-}
-.file-btn {
-  cursor: pointer;
 }
 .warnings {
   padding: var(--space-3);
