@@ -147,52 +147,126 @@ const rankText = (rank) => (rank > 0 ? String(rank) : '—');
 
       <p v-if="run.status === 'Q'" class="alert" role="status">This car is back in the queue; its run has no time yet.</p>
 
-      <dl class="facts" data-testid="run-detail">
-        <dt>Driver</dt>
-        <dd>#{{ entry?.carNumber ?? '?' }} {{ entry?.firstName }} {{ entry?.lastName }}</dd>
-        <dt>Class</dt>
-        <dd>{{ entry?.className }}</dd>
-        <template v-if="entry && entryCarText(entry)">
-          <dt>Car</dt>
-          <dd>{{ entryCarText(entry) }}</dd>
-        </template>
-        <dt>Driver’s run</dt>
-        <dd>{{ run.driverRunNumber }}</dd>
-        <template v-if="group">
-          <dt>Run group</dt>
-          <dd><span class="dot" :style="{ background: group.color }" aria-hidden="true" />{{ group.name }}</dd>
-        </template>
-        <dt>Raw time</dt>
-        <dd class="time">{{ formatMs(run.rawMs) }}</dd>
-        <template v-if="run.splits.length > 0">
-          <dt>Splits</dt>
-          <dd>{{ run.splits.map(formatMs).join(' · ') }}</dd>
-        </template>
-        <dt>Cones</dt>
-        <dd>
-          {{ run.cones }}
-          <span v-if="run.coneHits.length > 0" class="muted">({{ run.coneHits.map((h) => `${stationLabel(h.station)}: ${h.cones}`).join(', ') }})</span>
-        </dd>
-        <dt>Result</dt>
-        <dd :class="{ penalty: run.penalty !== '' }">{{ run.penalty ? resultText(run) : 'No penalty' }}</dd>
-        <dt>Total time</dt>
-        <dd class="time">{{ run.penalty ? '—' : formatMs(run.totalMs) }}</dd>
-        <dt>PAX time</dt>
-        <dd class="time">{{ run.penalty ? '—' : formatMs(run.paxMs) }}</dd>
-        <dt>Place after this run</dt>
-        <dd>Class {{ rankText(run.rankClass) }} · PAX {{ rankText(run.rankPax) }} · Overall {{ rankText(run.rankOverall) }}</dd>
-        <template v-if="run.finishedAt">
-          <dt>Finished at</dt>
-          <dd>{{ new Date(run.finishedAt).toLocaleTimeString() }}</dd>
-        </template>
-      </dl>
+      <div class="run-grid" data-testid="run-detail">
+        <div class="card run-hero">
+          <p class="who">
+            <strong class="car">#{{ entry?.carNumber ?? '?' }}</strong>
+            {{ entry?.firstName }} {{ entry?.lastName }}
+            <span class="muted">{{ entry?.className }}</span>
+          </p>
+          <!-- A car back in the queue has zeros for times: show none rather than 0.000. -->
+          <p v-if="run.status === 'Q'" class="big muted">No time yet</p>
+          <p v-else-if="run.penalty" class="big penalty">{{ resultText(run) }}</p>
+          <p v-else class="big time">{{ formatMs(run.totalMs) }}</p>
+          <ul class="stats">
+            <li><span class="label">Raw</span><strong class="time">{{ run.status === 'Q' ? '—' : formatMs(run.rawMs) }}</strong></li>
+            <li><span class="label">Cones</span><strong>{{ run.cones }}</strong></li>
+            <li><span class="label">PAX</span><strong class="time">{{ run.penalty || run.status === 'Q' ? '—' : formatMs(run.paxMs) }}</strong></li>
+            <li><span class="label">Class place</span><strong>{{ rankText(run.rankClass) }}</strong></li>
+          </ul>
+        </div>
+
+        <dl class="card facts">
+          <dt>Driver</dt>
+          <dd>#{{ entry?.carNumber ?? '?' }} {{ entry?.firstName }} {{ entry?.lastName }}</dd>
+          <dt>Class</dt>
+          <dd>{{ entry?.className }}</dd>
+          <template v-if="entry && entryCarText(entry)">
+            <dt>Car</dt>
+            <dd>{{ entryCarText(entry) }}</dd>
+          </template>
+          <dt>Driver’s run</dt>
+          <dd>{{ run.driverRunNumber }}</dd>
+          <template v-if="group">
+            <dt>Run group</dt>
+            <dd><span class="dot" :style="{ background: group.color }" aria-hidden="true" />{{ group.name }}</dd>
+          </template>
+          <dt>Raw time</dt>
+          <dd class="time">{{ run.status === 'Q' ? '—' : formatMs(run.rawMs) }}</dd>
+          <template v-if="run.splits.length > 0">
+            <dt>Splits</dt>
+            <dd>{{ run.splits.map(formatMs).join(' · ') }}</dd>
+          </template>
+          <dt>Cones</dt>
+          <dd>
+            {{ run.cones }}
+            <span v-if="run.coneHits.length > 0" class="muted">({{ run.coneHits.map((h) => `${stationLabel(h.station)}: ${h.cones}`).join(', ') }})</span>
+          </dd>
+          <dt>Result</dt>
+          <dd :class="{ penalty: run.penalty !== '' }">{{ run.penalty ? resultText(run) : 'No penalty' }}</dd>
+          <dt>Total time</dt>
+          <dd class="time">{{ run.penalty || run.status === 'Q' ? '—' : formatMs(run.totalMs) }}</dd>
+          <dt>PAX time</dt>
+          <dd class="time">{{ run.penalty || run.status === 'Q' ? '—' : formatMs(run.paxMs) }}</dd>
+          <dt>Place after this run</dt>
+          <dd>Class {{ rankText(run.rankClass) }} · PAX {{ rankText(run.rankPax) }} · Overall {{ rankText(run.rankOverall) }}</dd>
+          <template v-if="run.finishedAt">
+            <dt>Finished at</dt>
+            <dd>{{ new Date(run.finishedAt).toLocaleTimeString() }}</dd>
+          </template>
+        </dl>
+      </div>
     </template>
   </section>
 </template>
 
 <style scoped>
+/* UI redesign step 18: the run's result first in big type, with the numbers a driver asks about
+   under it, and every detail in a card beside it on a laptop. */
 .detail {
-  max-width: 40rem;
+  max-width: 64rem;
+}
+.run-grid {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+@media (min-width: 60rem) {
+  .run-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+.run-hero {
+  display: grid;
+  gap: var(--space-3);
+}
+.run-hero p {
+  margin: 0;
+}
+.who {
+  font-size: var(--font-size-3);
+}
+.car {
+  margin-right: var(--space-1);
+}
+.big {
+  font-size: var(--font-size-6);
+  line-height: 1.1;
+}
+.stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+@media (min-width: 30rem) {
+  .stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.stats li {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-2);
+  background: var(--color-surface-2);
+}
+.stats .label {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-1);
 }
 .facts {
   display: grid;
