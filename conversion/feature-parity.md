@@ -224,7 +224,7 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 | CA-25 | Import past event from CSV | `club_importeventcsv.jade` | P9.5 | Planned (only if needed) |
 | CA-26 | Import past event from AXware `.rgg` | `club_importaxwareevent.jade` | P9.5 | Planned (only if needed); note it was disabled in rm 2.3.7 |
 | CA-27 | Local backup with label, restore from list | `backup.jade`, `restores.jade`, `restore.jade` | P8.5 | Done (Backups page and `axtime backup`/`restore`; adds daily and before-upgrade/restore backups and a typed confirmation, rm restored without confirming; install owner only, since a backup holds every club; no labels, named by date and kind) |
-| CA-28 | Cloud backup and restore | `backup.jade`, `restores.jade` | — | Dropped |
+| CA-28 | Cloud backup and restore | `backup.jade`, `restores.jade` | P10.6 | Done (Backups page: send a backup to live.axti.me with a label, list, download, restore with the RESTORE confirmation, delete; RM 2.3 cloud backups download for Import from RM 2; only from a computer holding just that club) |
 | CA-29 | System upgrade and database upgrade | `admin/upgrade.jade`, `admin_dbupgrade.jade` | P8, P0.3 | Dropped (notify only; migrations) |
 | CA-30 | System config: database name, HTTP port | `settings.jade` | P8.2 | Changed: CLI/config file, data dir |
 | CA-31 | Upload to AutocrossResults.com | `uploadtoaxr.jade` | — | Dropped: "coming soon" page in rm, never built |

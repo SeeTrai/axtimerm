@@ -34,7 +34,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/admin/:clubname/settings` | GET | P1.4 | ☑ |
 | `/admin/:clubname/upgrade` | GET | Drop (auto-upgrade); notify-only in P8 | ☐ |
 | `/admin/hardware` | GET | P5.5 | ☑ |
-| `/api/:clubname/backup/cloud/:cloudKey` | GET | Drop (cloud backup) | ☐ |
+| `/api/:clubname/backup/cloud/:cloudKey` | GET | P10.6 (cloud backup returned, data only: `POST /clubs/:clubId/cloud-backups`) | ☑ |
 | `/api/:clubname/liveevent/login/:role` | POST | P10 (live.axti.me); interim HTML export P6.6 | ☐ |
 | `/api/:clubname/members` | GET | P2.4 | ☑ |
 | `/api/:clubname/members/export` | GET | P2.4 | ☑ |
@@ -114,8 +114,8 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/club/:clubname/newmember` | GET | P2.5 | ☑ |
 | `/club/:clubname/newseason` | GET | P2.2 | ☑ |
 | `/club/:clubname/restore` | GET | P8.5 | ☑ |
-| `/club/:clubname/restore/cloud` | GET | Drop (cloud backup) | ☐ |
-| `/club/:clubname/restore/cloud/:clubkey/:filename` | GET | Drop (cloud backup) | ☐ |
+| `/club/:clubname/restore/cloud` | GET | P10.6 (Backups page, Cloud backups) | ☑ |
+| `/club/:clubname/restore/cloud/:clubkey/:filename` | GET | P10.6 (`POST /clubs/:clubId/cloud-backups/:id/restore`) | ☑ |
 | `/club/:clubname/restore/local` | GET/POST | P8.5 | ☑ |
 | `/club/:clubname/restore/local/:filename` | GET | P8.5 | ☑ |
 | `/club/:clubname/season/:year` | GET | P2.2 | ☑ |

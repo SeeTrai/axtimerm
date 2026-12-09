@@ -379,6 +379,7 @@ For Club Admins.
 - **Cloud backup** to AXti.me servers with the club's key.
 - **Restore** from a local backup or from a cloud backup.
 - *RM 3:* the **Backups** page (install owner only, since a backup holds every club's data): **Make a backup now**, a list of backups with **Download**, and **Restore** from the list or from a `.axtbak` file, after typing RESTORE. AXti.me also makes one each day, before every upgrade and before every restore, keeping the last 14 of those. A restore keeps what was there as a backup first, and upgrades a backup from an older version. The same from the command line: `axtime backup [--out file]`, `axtime restore <file>`. No labels: backups are named by date and kind.
+- *RM 3 (cloud backups):* with the club key saved, the Backups page's **Cloud backups on live.axti.me** sends a backup up (with an optional label), lists the club's cloud backups, downloads one, restores one after typing RESTORE (checked against its size and fingerprint first, so a cut-off download changes nothing) and deletes one. Old RM 2.3 cloud backups moved to the new site show too; download one and bring it in on **Import from RM 2**. A backup holds every club on the computer, so cloud backups only go up from a computer that holds just that club (the demo club aside).
 
 ### Demo club
 
@@ -443,7 +444,7 @@ RM 3 is a rebuild of RM on current technology. It aims to keep every feature abo
 - **Passwords are stored as one-way hashes.** After moving from RM 2.3, users set a new password.
 - **No automatic upgrades.** RM 3 tells you when a new version is out; you install it yourself.
 - **Moving from RM 2.3.** The install owner imports an RM 2.x backup (clubs, users, members, seasons, events, runs) on the **Import from RM 2** page or with `axtime import-rm`, sees what is in it first, and gets a report of every result RM 3 scores differently and why. See [Moving from RM 2.x](moving-from-rm2.md).
-- **Cloud backup is gone.** Backups are local files (with automatic daily backups), which you can copy anywhere.
+- **Cloud backup is back, data only.** Backups are local files (with automatic daily backups), which you can copy anywhere, and a club with its key saved can also keep them on live.axti.me and restore one inside RM. No program files go up or come down.
 - **Results keep working on weak Wi-Fi.** A results page that's open keeps the last results it saw when the event Wi-Fi drops, and catches up when it's back. Installing RM as an app and reopening it with no Wi-Fi need a secure address (https, or the server's own computer); phones on the event Wi-Fi reach RM over plain http, where browsers don't allow either, so they get the first part only.
 - **Online results are opt-in per event.** With the club key saved, an event someone publishes streams its results to the new live.axti.me, and keeps working when the internet comes and goes; nothing is sent otherwise. RM 3 can also export a single self-contained HTML results page to email or put on your website.
 - **Themes for outdoor use.** Every screen can switch between themes, including a high-contrast one for phones, tablets and laptops in direct sun. The switch is one tap away on every screen and each device remembers its choice. (RM 2.3 only had a dark/light switch on the timer display.)
