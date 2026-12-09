@@ -14,7 +14,8 @@ const props = defineProps({
   club: { type: Object, required: true },
   busy: { type: Boolean, default: false },
 });
-const emit = defineEmits(['restore']);
+// `sent`: a send was tried; it makes a local backup first, so the page's own list changes too.
+const emit = defineEmits(['restore', 'sent']);
 
 const toasts = useToastsStore();
 const confirm = useConfirmStore();
@@ -59,6 +60,7 @@ async function send() {
     toasts.error(err instanceof Error ? err.message : String(err));
   } finally {
     sending.value = false;
+    emit('sent');
   }
 }
 

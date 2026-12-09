@@ -33,6 +33,8 @@ const typed = ref('');
 const restoreError = ref('');
 /** @type {import('vue').Ref<import('../api/backups.js').Restored | null>} */
 const done = ref(null);
+/** Raised after a restore, so the cloud cards load again. */
+const cloudGen = ref(0);
 const canRestore = computed(() => confirmed(typed.value) && !busy.value);
 
 const when = (/** @type {number} */ ms) =>
@@ -81,8 +83,15 @@ function chooseCloud({ clubId, item }) {
     clubId,
     id: item.id,
   });
-  // The confirm form is at the top of the page, far above the cloud list.
-  nextTick(() => document.querySelector('form.restore')?.scrollIntoView({ block: 'center' }));
+  // The confirm form is at the top of the page, far above the cloud list: take the eyes and the
+  // keyboard (and a screen reader) there.
+  nextTick(() => {
+    const form = document.querySelector('form.restore');
+    form?.scrollIntoView({ block: 'center' });
+    /** @type {HTMLInputElement | null | undefined} */ (form?.querySelector('input'))?.focus({
+      preventScroll: true,
+    });
+  });
 }
 
 /** @param {Event} e */
@@ -106,6 +115,9 @@ async function restore() {
         : await backupsApi.restoreBackup(target.name);
     pending.value = null;
     await load().catch(() => {});
+    // The restored install may hold other clubs, and the cloud cards depend on which.
+    await clubs.load({ force: true }).catch(() => {});
+    cloudGen.value += 1;
   } catch (err) {
     restoreError.value =
       err instanceof ApiError && err.fields?.file
@@ -204,7 +216,14 @@ async function restore() {
         onto a new laptop. Only the data goes up, never the program.
       </p>
       <div class="cloud-grid">
-        <CloudBackupsCard v-for="c in clubs.items" :key="c.id" :club="c" :busy="busy" @restore="chooseCloud" />
+        <CloudBackupsCard
+          v-for="c in clubs.items"
+          :key="`${c.id}-${cloudGen}`"
+          :club="c"
+          :busy="busy"
+          @restore="chooseCloud"
+          @sent="load"
+        />
       </div>
     </section>
   </section>

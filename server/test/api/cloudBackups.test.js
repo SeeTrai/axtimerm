@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { RESTORE_ROUTE } from '../../src/app.js';
 import { hashPassword } from '../../src/auth/password.js';
 import { membersRepo } from '../../src/db/repos/members.js';
 import { syncRepo } from '../../src/db/repos/sync.js';
@@ -129,4 +130,19 @@ test('another club’s backup is refused, and an RM 2.3 one goes to the importer
   assert.match(res.headers.get('content-disposition') ?? '', /rm2-cloud-backup-.*\.zip/);
   assert.equal((await owner.del(`${base}/${old.id}`)).status, 200);
   assert.equal(live.state.backups.get('home')?.length, 0);
+});
+
+test('restore requests are known the way the router knows them', () => {
+  for (const path of [
+    '/backups/restore',
+    '/backups/axtime-2026.axtbak/restore',
+    '/clubs/1/cloud-backups/abc/restore',
+    '/clubs/1/cloud-backups/abc/restore/',
+    '/Clubs/1/Cloud-Backups/abc/RESTORE',
+  ]) {
+    assert.ok(RESTORE_ROUTE.test(path), path);
+  }
+  for (const path of ['/clubs/1/cloud-backups', '/clubs/1/cloud-backups/abc/restore/x']) {
+    assert.ok(!RESTORE_ROUTE.test(path), path);
+  }
 });

@@ -40,8 +40,10 @@ import { createSyncSender, liveClient } from './services/syncSender.js';
 import { createTimingService } from './services/timing.js';
 
 // The restore requests themselves (local and cloud, P10.6): the restore waits for every other
-// request.
-const RESTORE_ROUTE = /^\/(?:backups\/(?:[^/]+\/)?|clubs\/\d+\/cloud-backups\/[^/]+\/)restore$/;
+// request. Matched the way the router matches (any case, an optional trailing slash), or a
+// restore would wait for itself.
+export const RESTORE_ROUTE =
+  /^\/(?:backups\/(?:[^/]+\/)?|clubs\/\d+\/cloud-backups\/[^/]+\/)restore\/?$/i;
 /** Where `npm run build` puts the web app. */
 export const DEFAULT_WEB_DIST = fileURLToPath(new URL('../../web/dist', import.meta.url));
 
