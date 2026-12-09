@@ -181,7 +181,8 @@ export function createDemoService({
           status: null,
         };
       }
-      const run = build(today);
+      // Thousands of small commits: skip the per-commit flush while they run (db/sqlite.js).
+      const run = db.withFastWrites(() => build(today));
       adding = run;
       try {
         const summary = await run;

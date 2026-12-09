@@ -24,6 +24,8 @@ const READ_ONLY_PRAGMAS = ['PRAGMA foreign_keys = ON', 'PRAGMA busy_timeout = 50
  * @property {(sql: string) => import('node:sqlite').StatementSync} prepare Cached prepared statement.
  * @property {(sql: string) => void} exec Run one or more statements with no parameters.
  * @property {<T>(fn: () => T) => T} transaction Run `fn` in a transaction (see `openDatabase`).
+ * @property {<T>(fn: () => Promise<T>) => Promise<T>} withFastWrites Run `fn` with
+ *   `synchronous = NORMAL` instead of FULL (see `openDatabase`).
  * @property {() => void} close
  */
 
@@ -35,6 +37,12 @@ const READ_ONLY_PRAGMAS = ['PRAGMA foreign_keys = ON', 'PRAGMA busy_timeout = 50
  * Nested calls use savepoints, so an inner failure undoes only the inner work if the caller
  * catches it. `fn` must be synchronous: `node:sqlite` is synchronous, and awaiting inside a
  * transaction would let other requests' writes interleave with it.
+ *
+ * `withFastWrites(fn)` is for bulk work that makes thousands of small commits, such as adding
+ * the demo club: one flush per commit costs about a millisecond on Linux but far more on
+ * Windows (the demo took minutes there). While `fn` runs, commits skip that flush; a power cut
+ * could lose the last few, never corrupt the file (WAL). FULL comes back when the last caller
+ * finishes, whether `fn` resolved or threw.
  *
  * @param {string} file Database file path, or ':memory:'.
  * @param {object} [options]
@@ -121,6 +129,21 @@ export function openDatabase(file, { clock = Date.now, readOnly = false } = {}) 
     }
   }
 
+  let fastWriters = 0;
+  /**
+   * @template T
+   * @param {() => Promise<T>} fn
+   * @returns {Promise<T>}
+   */
+  async function withFastWrites(fn) {
+    if (fastWriters++ === 0) raw.exec('PRAGMA synchronous = NORMAL');
+    try {
+      return await fn();
+    } finally {
+      if (--fastWriters === 0) raw.exec('PRAGMA synchronous = FULL');
+    }
+  }
+
   return {
     raw,
     path: file,
@@ -128,6 +151,7 @@ export function openDatabase(file, { clock = Date.now, readOnly = false } = {}) 
     prepare,
     exec: (sql) => raw.exec(sql),
     transaction,
+    withFastWrites,
     close() {
       statements.clear();
       if (raw.isOpen) raw.close();
