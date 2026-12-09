@@ -12,12 +12,13 @@ How RM sends results to the live server and keeps cloud backups there (Phase 10)
 `GET /api/v1/hello` → `{ protocol: 1, club: { name, slug, url } }`. RM's settings use it to test a key and show which club it belongs to.
 
 ## Ingest
-`POST /api/v1/ingest`, JSON, gzip-compressed (`Content-Encoding: gzip`), at most 5 MB compressed.
+`POST /api/v1/ingest`, JSON, gzip-compressed (`Content-Encoding: gzip`), at most 5 MB compressed. RM sends each whole event in a request of its own and at most 2,000 single changes in one request, which keeps requests far below that.
 
 ```json
 {
   "protocol": 1,
   "rmVersion": "3.0.0",
+  "epoch": "b7e2…",
   "events": [
     {
       "liveId": "3f1c…",
@@ -32,9 +33,10 @@ How RM sends results to the live server and keeps cloud backups there (Phase 10)
 ```
 
 - **liveId:** a UUID RM makes once, when an event is first published, and keeps (it is in the database, so it survives a backup and restore). The server keys events by (club, liveId).
-- **id (change id):** increases across the install. The server applies a change only if its id is higher than the last one it applied to that row (kind + rowId), so retries, duplicates and batches that arrive out of order are harmless.
-- **full: true:** the complete event. The server replaces the event with it (rows not in it are removed) and resets its per-row marks to the snapshot's change id, which every row of a full event carries. RM sends an event whole when it is first published, after it was paused and turned back on, after a restore, after the club key changes, and when the server asks.
-- **deleted: true:** the row is gone (`data` is null). `kind: "event"` with `deleted: true` removes the whole event.
+- **epoch:** a UUID per install, renewed each time RM restores a backup. A restore can take the change ids back to numbers the server has already seen, so ids only compare within one epoch. The server keeps the epoch it last saw per event.
+- **id (change id):** increases across the install, within an epoch. The server applies a change only if its id is higher than the last one it applied to that row (kind + rowId), so retries, duplicates and batches that arrive out of order are harmless. A removal leaves its mark too (the row is gone, its mark stays), so an older update that arrives late can't bring the row back.
+- **full: true:** the complete event, every row carrying the same change id (the snapshot's). Within the event's epoch, the server applies it only if that id is at least the highest mark it holds for the event; otherwise it is an old snapshot that arrived late and is ignored (`resync` is not needed: newer changes already came). It then applies each row in it, and marks rows that are not in it as removed at the snapshot's id. From a new epoch, a full send is always applied: the server drops the event's rows and marks, keeps the new epoch, and ignores any delta (`full: false`) that still carries an older epoch. A delta for an event whose epoch the server doesn't know yet (no full send from that epoch) is ignored and answered with `resync: true`. RM sends an event whole when it is first published, after it was paused and turned back on, after a restore, after the club key changes, and when the server asks.
+- **deleted: true:** the row is gone (`data` is null). `kind: "event"` with `deleted: true` removes the whole event; the server keeps its mark, so an older change that arrives later doesn't bring it back (a full send from a new epoch does).
 - **rowId:** RM's row id; `0` for `event` and `stats`.
 
 ### What each kind carries
@@ -64,5 +66,5 @@ An RM 3 backup holds every club on the install, but a key covers one club, so RM
 - Migration `010_live_sync.sql`: `sync_clubs` (key per club), `sync_state` (one row per published event: liveId, on or paused, whole event needed, public URL, last send and error) and `sync_outbox`.
 - Triggers note each change to a published event in `sync_outbox`, in the same transaction as the change, so a rollback leaves nothing and every writer is caught (timing, registration, points, imports, cascades). An event that isn't published fires none of them.
 - One outbox row per (event, kind, row): a newer change replaces the older row with a new, higher id. The row's data is read when the batch is built, so it is always the latest. A sent row is removed by its id, so a change that came in while a batch was on its way stays for the next.
-- `server/src/services/sync.js` builds the batches (one per club) and clears what the server took; `server/src/domain/sync/wire.js` picks the fields above.
-- `server/src/services/syncSender.js` sends them: every 2 s while changes wait, waits growing from 2 s to a minute after failures, `Retry-After` honoured. `server/test/helpers/fakeLive.js` is a small stand-in for the live server that follows this contract, for tests on both sides.
+- `server/src/services/sync.js` builds the batches (per club: one per whole event, then one with the club's waiting changes, read per club so one club whose key is refused can't hold up another) and clears what the server took. The epoch lives in `settings` (`sync.epoch`); `server/src/domain/sync/wire.js` picks the fields above.
+- `server/src/services/syncSender.js` sends them: every 2 s while changes wait, waits growing from 2 s to a minute after failures, `Retry-After` honoured. After a refused request it skips the rest of that club's requests for the pass. During a restore it stops and finishes the request under way first. `server/test/helpers/fakeLive.js` is a small stand-in for the live server that follows this contract (epochs and marks included), for tests on both sides.

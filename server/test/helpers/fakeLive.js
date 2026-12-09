@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 // A stand-in for the live results server (phase 10), on a random localhost port. It follows
-// conversion/sync-protocol.md: a change is applied only when its id is higher than the last one
-// applied to that row, and a whole event replaces what it held. Tests can make it go away, fail
-// with a status, or take a batch and then drop the connection before answering.
+// conversion/sync-protocol.md: change ids compare only within an epoch; a change is applied only
+// when its id is higher than the row's mark (removals keep theirs); a whole event applies only if
+// it is at least as new as everything the event holds, and marks the rows it leaves out as
+// removed; a whole event from a new epoch starts the event over, and deltas from another epoch
+// are ignored (with a resync asked). Tests can make it go away, fail with a status, or take a
+// batch and then drop the connection before answering.
 
 import { once } from 'node:events';
 import http from 'node:http';
@@ -11,7 +14,7 @@ import { gunzipSync } from 'node:zlib';
 
 /**
  * @typedef {{ id: number, data: unknown }} StoredRow
- * @typedef {{ rows: Map<string, StoredRow>, removedAt: number }} StoredEvent
+ * @typedef {{ epoch: string | null, rows: Map<string, StoredRow>, removedAt: number }} StoredEvent
  */
 
 /**
@@ -33,25 +36,49 @@ export async function startFakeLive(t, { keys = { 'test-club-key-0001': 'club' }
     requests: /** @type {{ path: string, key: string | null, body: any }[]} */ ([]),
   };
 
-  /** @param {any} body */
+  /**
+   * Applies a request; returns the liveIds to ask a whole send for.
+   * @param {any} body
+   * @returns {Set<string>}
+   */
   function apply(body) {
+    /** @type {Set<string>} */
+    const resync = new Set();
     for (const ev of body.events) {
       let stored = events.get(ev.liveId);
       if (!stored) {
-        stored = { rows: new Map(), removedAt: 0 };
+        stored = { epoch: null, rows: new Map(), removedAt: 0 };
         events.set(ev.liveId, stored);
       }
       if (ev.full) {
         const id = ev.changes[0]?.id ?? 0;
-        // A late copy of an older whole send must not undo newer changes.
-        const newest = Math.max(0, ...[...stored.rows.values()].map((r) => r.id));
-        if (id < newest) continue;
-        stored.rows = new Map(
-          ev.changes.map((c) => [`${c.kind}:${c.rowId}`, { id, data: c.data }]),
-        );
+        if (stored.epoch !== body.epoch) {
+          // A restore on the RM side: ids from before mean nothing now.
+          stored.epoch = body.epoch;
+          stored.rows = new Map();
+          stored.removedAt = 0;
+        } else {
+          // A late copy of an older whole send must not undo newer changes.
+          const newest = Math.max(stored.removedAt, ...[...stored.rows.values()].map((r) => r.id));
+          if (id < newest) continue;
+        }
+        const keep = new Set();
+        for (const c of ev.changes) {
+          const k = `${c.kind}:${c.rowId}`;
+          keep.add(k);
+          stored.rows.set(k, { id, data: c.data });
+        }
+        for (const k of stored.rows.keys()) {
+          if (!keep.has(k)) stored.rows.set(k, { id, data: null });
+        }
+        continue;
+      }
+      if (stored.epoch !== body.epoch) {
+        resync.add(ev.liveId);
         continue;
       }
       for (const c of ev.changes) {
+        if (c.id <= stored.removedAt) continue;
         const k = `${c.kind}:${c.rowId}`;
         const old = stored.rows.get(k);
         if (old && old.id >= c.id) continue;
@@ -63,6 +90,7 @@ export async function startFakeLive(t, { keys = { 'test-club-key-0001': 'club' }
         }
       }
     }
+    return resync;
   }
 
   const server = http.createServer(async (req, res) => {
@@ -102,7 +130,7 @@ export async function startFakeLive(t, { keys = { 'test-club-key-0001': 'club' }
       send(fail.status, { error: { code: 'internal', message: 'Failing on purpose' } }, headers);
       return;
     }
-    apply(body);
+    const asked = apply(body);
     if (state.dropReplies > 0) {
       state.dropReplies -= 1;
       req.socket.destroy();
@@ -111,7 +139,7 @@ export async function startFakeLive(t, { keys = { 'test-club-key-0001': 'club' }
     send(200, {
       ok: true,
       events: body.events.map((/** @type {any} */ e) => {
-        const resync = state.askResync.delete(e.liveId);
+        const resync = state.askResync.delete(e.liveId) || asked.has(e.liveId);
         return { liveId: e.liveId, url: `https://${keys[key]}.test/e/${e.liveId}`, resync };
       }),
     });

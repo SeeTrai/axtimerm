@@ -32,6 +32,7 @@ CREATE TABLE sync_state (
   live_url      TEXT,                        -- the event's public page, as the live server last said
   last_sent_at  INTEGER,                     -- last time the server took changes for this event
   last_error    TEXT,
+  last_error_offline INTEGER NOT NULL DEFAULT 0,  -- 1: the server could not be reached at all
   created_at    INTEGER NOT NULL,
   updated_at    INTEGER NOT NULL
 );

@@ -23,10 +23,9 @@ import { parseBody } from './validate.js';
  *   state: import('../db/repos/sync.js').SyncState | null,
  *   pending: number,
  *   hasKey: boolean,
- *   sender: import('../services/syncSender.js').SenderStatus,
  * }} input
  */
-export function syncStatusOf({ state, pending, hasKey, sender }) {
+export function syncStatusOf({ state, pending, hasKey }) {
   const base = {
     published: state !== null,
     enabled: state?.enabled ?? false,
@@ -41,7 +40,8 @@ export function syncStatusOf({ state, pending, hasKey, sender }) {
   if (!hasKey) return { status: 'no_key', ...base };
   const waiting = pending > 0 || state.needsFull;
   if (!waiting) return { status: 'up_to_date', ...base, error: null };
-  if (state.lastError) return { status: sender.state === 'offline' ? 'offline' : 'error', ...base };
+  // This event's own last failure: another club's trouble doesn't show here.
+  if (state.lastError) return { status: state.lastErrorOffline ? 'offline' : 'error', ...base };
   return { status: 'waiting', ...base };
 }
 
@@ -93,7 +93,6 @@ export function syncRouter({ db, sync, sender, client, liveUrl }) {
       state: sync.state(event.id),
       pending: sync.pendingCounts().get(event.id) ?? 0,
       hasKey: sync.clubKey(event.clubId) !== null,
-      sender: sender.status(),
     });
 
   router.get('/events/:id/sync', onEvent, (req, res) => {

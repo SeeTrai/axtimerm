@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 // Sends the sync outbox to the live server (phase-10 P10.3): every couple of seconds while there
-// is something to send, one gzip'd request per club, and waits longer after each failure (2 s up
+// is something to send, gzip'd requests per club, and waits longer after each failure (2 s up
 // to a minute) so a dead hotspot costs nothing. Nothing here can slow timing down: the requests
 // run outside any transaction, and a failure only leaves the changes waiting for the next try.
 // See conversion/sync-protocol.md.
@@ -34,6 +34,8 @@ export const MAX_BACKOFF_MS = 60_000;
 export const MAX_SERVER_WAIT_MS = 10 * 60_000;
 /** A request that takes longer than this is given up (and tried again later). */
 export const REQUEST_TIMEOUT_MS = 30_000;
+/** The fewest single changes per request after the server said a request was too large. */
+export const MIN_CHANGES = 50;
 
 /** An answer from the live server that isn't a success. */
 class LiveError extends Error {
@@ -148,6 +150,10 @@ export function createSyncSender({
   let backoffMs = 0;
   /** How long the server asked us to wait (429 Retry-After), for the next schedule only. */
   let serverWaitMs = 0;
+  /** Single changes per request: halved each time the server says a request is too large. */
+  let maxChanges = /** @type {number | undefined} */ (undefined);
+  /** Paused for a restore while it was running: start again afterwards. */
+  let resumeAfterPause = false;
   let running = false;
   /** @type {Promise<boolean> | null} */
   let busy = null;
@@ -155,15 +161,18 @@ export function createSyncSender({
   let timer = null;
 
   /**
-   * Sends everything waiting, one request per club. True when every request went through.
+   * Sends everything waiting, club by club. True when every request went through.
    * @returns {Promise<boolean>}
    */
   async function sendPass() {
-    const batches = sync.takeBatches();
+    const batches = sync.takeBatches({ maxChanges });
     if (batches.length === 0) return true;
     /** @type {Pick<SenderStatus, 'state' | 'message'> | null} */
     let failure = null;
+    /** Clubs the server refused this pass: their other requests wait for the next. */
+    const refused = new Set();
     for (const batch of batches) {
+      if (refused.has(batch.clubId)) continue;
       try {
         const reply = await client.ingest(batch);
         sync.ack(batch, reply ?? {});
@@ -171,12 +180,19 @@ export function createSyncSender({
       } catch (err) {
         const e = err instanceof LiveError ? err : null;
         const message = e?.message ?? 'Sending to the live server failed.';
-        sync.failed(batch, message);
-        failure = { state: e?.offline ? 'offline' : 'error', message };
+        const offline = e?.offline ?? false;
+        sync.failed(batch, message, { offline });
+        failure = { state: offline ? 'offline' : 'error', message };
         if (e?.retryAfterMs) serverWaitMs = Math.max(serverWaitMs, e.retryAfterMs);
+        // Too large: send fewer single changes at a time from now on. (A whole event goes in a
+        // request of its own and can't be split; that one keeps failing with this message.)
+        if (e?.status === 413 && !batch.full.length) {
+          maxChanges = Math.max(MIN_CHANGES, Math.floor(batch.outboxIds.length / 2));
+        }
         if (!e) log?.warn('Live sync failed', { err });
         // Offline means every club fails the same way: stop for now.
-        if (e?.offline) break;
+        if (offline) break;
+        refused.add(batch.clubId);
       }
     }
     // One club's trouble shows even when another club's changes went through.
@@ -219,20 +235,36 @@ export function createSyncSender({
     schedule(wait);
   }
 
+  /** Starts sending in the background. */
+  function start() {
+    if (running) return;
+    running = true;
+    schedule(0);
+  }
+
+  /** Stops after the request under way, if any. */
+  async function stop() {
+    running = false;
+    if (timer) timers.clearTimeout(timer);
+    timer = null;
+    await busy?.catch(() => {});
+  }
+
   return {
-    /** Starts sending in the background. */
-    start() {
-      if (running) return;
-      running = true;
-      schedule(0);
+    start,
+    stop,
+
+    /** Stops for a restore, finishing the request under way; `resume` starts it again. */
+    async pause() {
+      resumeAfterPause ||= running;
+      await stop();
     },
 
-    /** Stops after the request under way, if any. */
-    async stop() {
-      running = false;
-      if (timer) timers.clearTimeout(timer);
-      timer = null;
-      await busy?.catch(() => {});
+    /** After a restore (done or rolled back): runs again if it ran before `pause`. */
+    resume() {
+      if (!resumeAfterPause) return;
+      resumeAfterPause = false;
+      start();
     },
 
     /** Try now, without waiting out a backoff (a person pressed Resync or saved a key). */
