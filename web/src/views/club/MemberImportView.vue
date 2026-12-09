@@ -9,6 +9,7 @@ import { ApiError } from '../../api/client.js';
 import * as membersApi from '../../api/members.js';
 import * as msrApi from '../../api/msr.js';
 import EmptyState from '../../components/EmptyState.vue';
+import FileDrop from '../../components/FileDrop.vue';
 import PageHeader from '../../components/PageHeader.vue';
 import { useClubsStore } from '../../stores/clubs.js';
 import { useToastsStore } from '../../stores/toasts.js';
@@ -129,10 +130,9 @@ async function runPreview(withMapping, gen) {
   }
 }
 
-/** @param {Event} event */
-async function chooseFile(event) {
+/** @param {File} file */
+async function chooseFile(file) {
   const gen = ++generation;
-  const file = /** @type {HTMLInputElement} */ (event.target).files?.[0];
   preview.value = null;
   previewFresh.value = false;
   error.value = '';
@@ -211,30 +211,31 @@ function outcome(item) {
 
     <EmptyState v-if="clubs.items.length > 0 && !club" title="No club here" text="There is no club with this address." />
     <template v-else>
-      <label class="file">
-        <span>Spreadsheet file</span>
-        <input
-          type="file"
+      <div class="sources">
+        <FileDrop
+          label="Spreadsheet file"
+          title="From a spreadsheet"
+          hint="A CSV file, comma, semicolon or tab separated, up to 1 MB. You check the columns before anything is saved."
           accept=".csv,.tsv,.txt,text/csv,text/plain"
           :disabled="busy"
-          @change="chooseFile"
+          @file="chooseFile"
         />
-      </label>
-      <div
-        v-if="msrOn || msrPaused"
-        class="card msr-members"
-        :class="{ 'msr-paused': msrPaused }"
-        data-testid="msr-members"
-      >
-        <h2>From MotorsportReg</h2>
-        <p v-if="msrPaused" class="msr-note" role="note" data-testid="msr-paused">
-          Not available yet. The MotorsportReg integration is pending verification against
-          MotorsportReg's current API, so it is turned off for now. Use a CSV file exported from
-          MotorsportReg instead.
-        </p>
-        <p class="muted">Bring in the club's members straight from MotorsportReg (needs the internet). Members are matched by MotorsportReg ID first.</p>
-        <div class="form-actions">
-          <button class="btn" type="button" :disabled="busy || msrPaused" @click="fromMsr">Get MotorsportReg members</button>
+        <div
+          v-if="msrOn || msrPaused"
+          class="card msr-members"
+          :class="{ 'msr-paused': msrPaused }"
+          data-testid="msr-members"
+        >
+          <h2>From MotorsportReg</h2>
+          <p v-if="msrPaused" class="msr-note" role="note" data-testid="msr-paused">
+            Not available yet. The MotorsportReg integration is pending verification against
+            MotorsportReg's current API, so it is turned off for now. Use a CSV file exported from
+            MotorsportReg instead.
+          </p>
+          <p class="muted">Bring in the club's members straight from MotorsportReg (needs the internet). Members are matched by MotorsportReg ID first.</p>
+          <div class="form-actions">
+            <button class="btn" type="button" :disabled="busy || msrPaused" @click="fromMsr">Get MotorsportReg members</button>
+          </div>
         </div>
       </div>
       <p v-if="error" class="alert" role="alert">{{ error }}</p>
@@ -327,15 +328,19 @@ function outcome(item) {
   border-radius: var(--radius-2);
   background: var(--color-surface-2);
 }
-.file {
+/* UI redesign step 16: the file and MotorsportReg side by side from a laptop. */
+.sources {
   display: grid;
-  gap: var(--space-1);
-  font-weight: 600;
-  justify-items: start;
+  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr);
 }
-.file input {
-  font-weight: normal;
-  max-width: 100%;
+@media (min-width: 60rem) {
+  .sources:has(> :nth-child(2)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.msr-members {
+  align-content: start;
 }
 .table-scroll {
   overflow-x: auto;
