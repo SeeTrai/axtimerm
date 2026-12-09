@@ -58,6 +58,7 @@ The master screen, normally on the timing laptop. A **Help** popup explains the 
 
 **Session and run group**
 - Shows the current session and current run group (with the run group's color and label).
+- **Forgotten run group change (RM 3):** a queued car whose driver is in another run group carries a warning tag with that group's name. When the two cars at the back of the line are from the same other group, a banner asks "Did Blue go out?" with **Switch to Blue** (opens Now running with that group and the next session) and **Not yet** (hidden until another car of that group is queued). A flagged car's menu offers **Move to** the running group (changes the driver's run group) and **Ignore wrong run group** (stops flagging that driver at this event, on this computer).
 - **Start Session or Run Group** opens a picker to switch to another session number or run group. New cars added to the queue take the current session.
 
 **Queue and runs, side by side**
@@ -107,6 +108,7 @@ A phone screen for the volunteer at the start line. Built for big thumbs and qui
   - **Add Unknown / Missing Driver** when nobody matches: queues a placeholder ("UNKNOWN DRIVER") that the Time Keeper fixes later with Swap Driver.
 - **Where the car goes:** choose **START LINE – insert here**, **LAST IN LINE – insert here**, or any point between two cars. Arrow keys move the insertion point.
 - **The queue** shows each car with run group color, car number, class, driver, car and run number, and **up**, **down** and **remove** buttons (remove asks for confirmation).
+- **Out of run group (RM 3):** a car whose driver is in another run group than the one on course is still queued, but its note says so ("Blue group, but Red is running") and its row carries a warning tag, so the Time Keeper can switch the run group or send the driver back.
 - **Keyboard support** for a laptop at the start: type numbers, Backspace/Delete to edit, Enter to add, Esc to close, arrow keys to move the insertion point.
 - **Reconnect** prompt if the phone loses its connection.
 - Help text: queue at most 3 cars from the start line, so cars that pull out of line (tires, bathroom, mechanical) don't cause out-of-order runs.
