@@ -215,7 +215,8 @@ async function remove() {
         </template>
       </PageHeader>
 
-      <form class="form wide" novalidate @submit.prevent="saveSettings">
+      <div class="setup-grid">
+      <form class="form card settings" novalidate @submit.prevent="saveSettings">
         <p v-if="formError" class="alert" role="alert">{{ formError }}</p>
         <EventFields :form="form" :fields="fields" :seasons="seasons" />
         <div class="form-actions">
@@ -223,7 +224,8 @@ async function remove() {
         </div>
       </form>
 
-      <section class="stack wide">
+      <div class="setup-side">
+      <section class="stack card">
         <h2>Run groups</h2>
         <p class="muted">Groups of drivers that run together. Drivers in a removed group are left without one.</p>
         <RunGroupsEditor v-model="runGroups" :fields="fields" />
@@ -235,7 +237,7 @@ async function remove() {
         </div>
       </section>
 
-      <section class="stack wide">
+      <section class="stack card">
         <h2>Course map</h2>
         <p v-if="event.hasCourseMap">
           <a :href="eventsApi.courseMapUrl(event.id)" target="_blank" rel="noopener">Open the course map</a>
@@ -257,6 +259,8 @@ async function remove() {
           <button v-if="event.hasCourseMap" class="btn" type="button" @click="removeMap">Remove</button>
         </div>
       </section>
+      </div>
+      </div>
 
       <AppDialog v-model:open="deleting" :title="`Delete ${event.name}?`">
         <form class="form" novalidate @submit.prevent="remove">
@@ -276,9 +280,28 @@ async function remove() {
 </template>
 
 <style scoped>
-.form.wide,
-.wide {
-  max-width: 48rem;
+/* UI redesign step 9: the settings in one card, run groups and the course map beside it on a
+   laptop (under it on a tablet or phone). */
+.setup-grid {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+.settings {
+  max-width: none;
+}
+.setup-side {
+  display: grid;
+  gap: var(--space-4);
+}
+.setup-side h2 {
+  font-size: var(--font-size-3);
+}
+@media (min-width: 75rem) {
+  .setup-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(22rem, 30rem);
+  }
 }
 .file-btn {
   cursor: pointer;
