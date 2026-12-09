@@ -8,16 +8,11 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
-import {
-  courseView,
-  feedItems,
-  leaderGapText,
-  moveLabel,
-  moveText,
-  timeOffText,
-} from '../../announcer.js';
+import { courseView, feedItems } from '../../announcer.js';
 import * as eventsApi from '../../api/events.js';
 import { QUEUE_MESSAGES } from '../../carQueuer.js';
+import AnnouncerDriver from '../../components/AnnouncerDriver.vue';
+import AnnouncerFacts from '../../components/AnnouncerFacts.vue';
 import AppDialog from '../../components/AppDialog.vue';
 import EmptyState from '../../components/EmptyState.vue';
 import PageHeader from '../../components/PageHeader.vue';
@@ -96,6 +91,22 @@ watch(
 );
 
 const feed = computed(() => feedItems(/** @type {AnnouncedRun[]} */ (/** @type {unknown} */ (runs.value)), results.value));
+// The last finish is what the announcer talks about: it stays in its own card above the feed,
+// with that driver's whole event (UI redesign step 19). The feed below lists the ones before it.
+const last = computed(() => feed.value[0] ?? null);
+const earlier = computed(() => feed.value.slice(1));
+const lastRuns = computed(
+  () => /** @type {AnnouncedRun[]} */ (driverRuns.value.get(last.value?.run.participantId ?? -1) ?? []),
+);
+const lastSeason = computed(() =>
+  seasonRankText(seasonRanks.value.get(last.value?.run.participantId ?? -1)),
+);
+watch(
+  () => last.value?.run.participantId ?? null,
+  (id) => {
+    if (id !== null) refreshSeasonRanks();
+  },
+);
 const course = computed(() => courseView(queue.value, onCourseCount.value));
 const runGroups = computed(() => new Map((event.value?.runGroups ?? []).map((g) => [g.id, g])));
 const driverRuns = computed(() => runsByDriver(/** @type {any} */ (runs.value)));
@@ -143,7 +154,6 @@ const shownSeason = computed(() => seasonRankText(seasonRanks.value.get(shownId.
 watch(shownId, (id) => {
   if (id !== null) refreshSeasonRanks();
 });
-const shownBest = computed(() => (shown.value ? bestRunId(shownRuns.value, shown.value.bestMs) : null));
 const dialogOpen = computed({
   get: () => shownId.value !== null,
   set: (open) => {
@@ -193,10 +203,22 @@ watch(() => route.params.id, load);
       </div>
 
       <div class="columns">
-        <section class="column feed-column" aria-labelledby="feed-title">
-          <h2 id="feed-title">Finishes</h2>
+        <section class="column feed-column" aria-label="Finishes">
+          <section v-if="last" class="card last" aria-labelledby="last-title" data-testid="announcer-last">
+            <h2 id="last-title" class="last-title">Last finish</h2>
+            <div class="headline">
+              <button class="btn btn-link who" type="button" @click="shownId = last.run.participantId">
+                <strong>#{{ last.driver?.carNumber ?? '?' }}</strong> {{ last.driver?.firstName }} {{ last.driver?.lastName }}
+              </button>
+              <span class="muted">{{ last.driver?.className }} · run {{ last.run.driverRunNumber || '–' }}</span>
+              <TimeCell class="last-time" :run="last.run" />
+            </div>
+            <AnnouncerFacts :item="last" />
+            <AnnouncerDriver v-if="last.driver" :driver="last.driver" :runs="lastRuns" :season="lastSeason" :latest-run-id="last.run.id" />
+          </section>
+          <h2 id="feed-title" class="feed-title">Earlier finishes</h2>
           <ol class="feed" data-testid="announcer-feed">
-            <li v-for="item in feed" :key="item.run.id" class="card finish" :data-run="item.run.runNumber">
+            <li v-for="item in earlier" :key="item.run.id" class="card finish" :data-run="item.run.runNumber">
               <div class="headline">
                 <button class="btn btn-link who" type="button" @click="shownId = item.run.participantId">
                   <strong>#{{ item.driver?.carNumber ?? '?' }}</strong> {{ item.driver?.firstName }} {{ item.driver?.lastName }}
@@ -204,18 +226,11 @@ watch(() => route.params.id, load);
                 <span class="muted">{{ item.driver?.className }} · run {{ item.run.driverRunNumber || '–' }}</span>
                 <TimeCell class="big-time" :run="item.run" />
               </div>
-              <p v-if="!item.run.penalty && item.run.rankClass > 0" class="facts">
-                <span>
-                  {{ item.run.rankClass === 1 ? 'Leads' : `P${item.run.rankClass} in` }} {{ item.group }}<template v-if="item.usesPax"> (PAX)</template>
-                  <span v-if="moveText(item.run.rankClassChange)" class="move" :aria-label="moveLabel(item.run.rankClassChange)">{{ moveText(item.run.rankClassChange) }}</span>
-                </span>
-                <span v-if="timeOffText(item.run.timeOffBestMs)">{{ timeOffText(item.run.timeOffBestMs) }}</span>
-                <span v-if="leaderGapText(item)" class="muted">{{ leaderGapText(item) }}</span>
-                <span class="muted">Overall P{{ item.run.rankOverall }}<template v-if="item.run.rankPax"> · PAX P{{ item.run.rankPax }}</template></span>
-              </p>
+              <AnnouncerFacts :item="item" />
             </li>
           </ol>
           <p v-if="feed.length === 0" class="muted">No finishes yet.</p>
+          <p v-else-if="earlier.length === 0" class="muted">No earlier finishes.</p>
         </section>
 
         <aside class="column" aria-labelledby="course-title">
@@ -282,22 +297,9 @@ watch(() => route.params.id, load);
         </div>
       </AppDialog>
 
-      <AppDialog v-model:open="dialogOpen" :title="who(shown)">
+      <AppDialog v-model:open="dialogOpen" :title="shown ? `${who(shown)} · ${shown.className}` : who(shown)">
         <div v-if="shown" class="stack" data-testid="announcer-driver">
-          <p>
-            {{ shown.className }} · best {{ bestText(shown.bestMs) }}
-            <template v-if="shown.rankClass"> · P{{ shown.rankClass }} in class</template>
-            <template v-if="shown.rankOverall"> · P{{ shown.rankOverall }} overall</template>
-            <template v-if="shown.rankPax"> · P{{ shown.rankPax }} PAX</template>
-          </p>
-          <ol class="list">
-            <li v-for="r in shownRuns" :key="r.id">
-              <span class="muted small">Run {{ r.driverRunNumber || '–' }}</span>
-              <TimeCell :run="r" :best="r.id === shownBest" />
-              <span v-if="!r.penalty && r.rankClass" class="muted small"> · P{{ r.rankClass }} in class after it</span>
-            </li>
-          </ol>
-          <p v-if="shownSeason" data-testid="announcer-season">{{ shownSeason }}</p>
+          <AnnouncerDriver :driver="shown" :runs="shownRuns" :season="shownSeason" />
           <div class="form-actions">
             <button class="btn" type="button" @click="dialogOpen = false">Close</button>
           </div>
@@ -375,23 +377,40 @@ watch(() => route.params.id, load);
   margin-left: auto;
   font-size: var(--font-size-4);
 }
-.facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-3);
-  margin: var(--space-1) 0 0;
+/* The last finish: the card the announcer talks from, marked with the accent colour. */
+.last {
+  display: grid;
+  gap: var(--space-2);
+  border-color: var(--color-accent);
+  box-shadow: inset var(--space-1) 0 0 var(--color-accent);
 }
-.move {
-  margin-left: var(--space-1);
-  font-weight: bold;
+.last-title,
+.feed-title {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-1);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.feed-title {
+  margin-top: var(--space-4);
+  margin-bottom: var(--space-2);
+}
+.last .who {
+  font-size: var(--font-size-4);
+}
+.last-time {
+  margin-left: auto;
+  font-size: var(--font-size-5);
 }
 .ttod {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
   gap: var(--space-2);
 }
-/* Phones: the top times are one strip to swipe, so the cars on course are in the first screen. */
-@media (max-width: 39.99rem) {
+/* Phones and tablets: the top times are one strip to swipe, so the last finish and the cars on
+   course are in the first screen. */
+@media (max-width: 74.99rem) {
   .ttod {
     grid-template-columns: none;
     grid-auto-flow: column;
