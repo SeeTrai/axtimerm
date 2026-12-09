@@ -175,6 +175,23 @@ export function createSync({ db, clock = Date.now, newId = randomUUID, newEpoch 
     },
 
     /**
+     * The event as a whole send would carry it, by `kind:rowId` (what the live server should
+     * show once it is up to date).
+     * @param {number} eventId
+     * @returns {Record<string, unknown>}
+     */
+    snapshot(eventId) {
+      return Object.fromEntries(
+        fullChanges(eventId, 0).map((c) => [`${c.kind}:${c.rowId}`, c.data]),
+      );
+    },
+
+    /** Sends an event whole next time (the Resync button). @param {number} eventId */
+    resync(eventId) {
+      sync.needFull(eventId);
+    },
+
+    /**
      * After a restore: change ids may have gone back, so every published event goes whole.
      */
     afterRestore() {

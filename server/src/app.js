@@ -22,15 +22,19 @@ import { rmImportRouter } from './api/rmImport.js';
 import { seasonsRouter } from './api/seasons.js';
 import { setupRouter } from './api/setup.js';
 import { standingsRouter } from './api/standings.js';
+import { syncRouter } from './api/sync.js';
 import { timingRouter } from './api/timing.js';
 import { usersRouter } from './api/users.js';
 import { requireJsonWrites } from './api/validate.js';
 import { workersRouter } from './api/workers.js';
 import { loadSession } from './auth/middleware.js';
 import { createLoginThrottle } from './auth/throttle.js';
+import { DEFAULT_LIVE_URL } from './config.js';
 import { createHub } from './realtime/hub.js';
 import { createDemoService } from './services/demo.js';
 import { createDemoTimer } from './services/demoTimer.js';
+import { createSync } from './services/sync.js';
+import { createSyncSender, liveClient } from './services/syncSender.js';
 import { createTimingService } from './services/timing.js';
 
 // The restore requests themselves: the restore waits for every other request.
@@ -77,6 +81,11 @@ const CONTENT_SECURITY_POLICY = [
  * @param {ReturnType<typeof createDemoService>} [deps.demo] The demo club; made here when not given.
  * @param {ReturnType<typeof createDemoTimer>} [deps.demoTimer] The demo timer; made here when not
  *   given.
+ * @param {string} [deps.liveUrl] The live results server (phase 10).
+ * @param {ReturnType<typeof createSync>} [deps.sync] Live sync (P10.1); made here when not given.
+ * @param {ReturnType<typeof liveClient>} [deps.liveClient] Talks to the live server.
+ * @param {ReturnType<typeof createSyncSender>} [deps.syncSender] Sends to it; `index.js` starts
+ *   it. Made here (not started) when not given.
  * @param {(api: import('express').Router) => void} [deps.mountApi] Hook for later chunks and tests
  *   to add routes under `/api/v1`.
  * @returns {import('express').Express}
@@ -101,6 +110,10 @@ export function createApp({
   demoTimer = db && timing && demo
     ? createDemoTimer({ db, timing, demoClubId: () => demo.status()?.clubId ?? null, log })
     : undefined,
+  liveUrl = DEFAULT_LIVE_URL,
+  sync = db ? createSync({ db, clock }) : undefined,
+  liveClient: live = liveClient({ baseUrl: liveUrl, clock }),
+  syncSender = sync ? createSyncSender({ sync, client: live, clock, log }) : undefined,
   mountApi,
 }) {
   const startedAt = clock();
@@ -157,6 +170,9 @@ export function createApp({
     if (timing) api.use(timingRouter({ db, timing }));
     if (hardware) api.use(hardwareRouter({ db, hardware, capturesDir }));
     if (backups) api.use(backupsRouter({ db, backups }));
+    if (sync && syncSender) {
+      api.use(syncRouter({ db, sync, sender: syncSender, client: live, liveUrl }));
+    }
     if (timing) api.use(rmImportRouter({ db, timing, importsDir, backups, clock }));
     if (demo && demoTimer) {
       api.use(

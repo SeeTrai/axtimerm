@@ -56,7 +56,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/api/event/:eid/reports/full` | GET | P6 | ☑ P6.6 (`/c/:club/events/:id/results/print`) |
 | `/api/event/:eid/reports/uploadtocloud` | GET | P10 (live.axti.me); interim HTML export P6.6 | ☐ |
 | `/api/event/:eid/reports/uploadtocloud/:cloudKey` | GET | P10 (live.axti.me); interim HTML export P6.6 | ☐ |
-| `/api/event/:eid/rmlive/sync` | POST | P10 (live.axti.me); interim HTML export P6.6 | ☐ |
+| `/api/event/:eid/rmlive/sync` | POST | P10 (live.axti.me): P10.3 `POST /events/:id/sync` (publish, pause, resync) and the background sender | ☑ |
 | `/api/event/:eid/run/:id` | DELETE | P4B | ☑ `DELETE /runs/:id` (P4B.3) |
 | `/api/event/:eventId/checkcarnumber` | POST | P3 (registration) | ☑ P3.3 |
 | `/api/event/:id/assignrungroups` | POST | P3 (registration) | ☑ P3.5 (`PUT /events/:id/class-run-groups`, `POST …/apply`) |
