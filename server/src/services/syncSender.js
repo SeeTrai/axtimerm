@@ -34,9 +34,16 @@ export const MAX_BACKOFF_MS = 60_000;
 export const MAX_SERVER_WAIT_MS = 10 * 60_000;
 /** A request that takes longer than this is given up (and tried again later). */
 export const REQUEST_TIMEOUT_MS = 30_000;
+/** Backups are bigger, and a club's hotspot can be slow. */
+export const BACKUP_TIMEOUT_MS = 15 * 60_000;
+
+/**
+ * A backup kept on the live server (P10.6). `rm2` ones came from RM 2.3's old cloud.
+ * @typedef {{ id: string, label: string, format: 'axtbak' | 'rm2', createdAt: string, size: number, sha256: string }} CloudBackup
+ */
 
 /** An answer from the live server that isn't a success. */
-class LiveError extends Error {
+export class LiveError extends Error {
   /** @param {string} message @param {{ status?: number, offline?: boolean, retryAfterMs?: number | null }} info */
   constructor(message, { status = 0, offline = false, retryAfterMs = null }) {
     super(message);
@@ -52,7 +59,8 @@ function messageFor(status) {
     return 'The live server did not accept the club key. Check it in the club settings.';
   }
   if (status === 400) return 'The live server refused the data. Updating AXti.me RM may help.';
-  if (status === 413) return 'The live server said the changes were too large.';
+  if (status === 404) return 'The live server has no such backup for this club.';
+  if (status === 413) return 'The live server said that was too large.';
   if (status === 429) return 'The live server asked to slow down.';
   return `The live server had a problem (HTTP ${status}).`;
 }
@@ -79,16 +87,17 @@ export function liveClient({ baseUrl, fetch: doFetch = globalThis.fetch, clock =
    * @param {string} path
    * @param {string} key
    * @param {RequestInit} [init]
+   * @param {{ timeoutMs?: number, raw?: boolean }} [options] `raw` returns the body's bytes.
    * @returns {Promise<any>}
    */
-  async function call(path, key, init = {}) {
+  async function call(path, key, init = {}, { timeoutMs = REQUEST_TIMEOUT_MS, raw = false } = {}) {
     /** @type {Response} */
     let res;
     try {
       res = await doFetch(`${base}${path}`, {
         ...init,
         headers: { authorization: `Bearer ${key}`, ...init.headers },
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        signal: AbortSignal.timeout(timeoutMs),
       });
     } catch {
       throw new LiveError('The live server could not be reached.', { offline: true });
@@ -102,10 +111,12 @@ export function liveClient({ baseUrl, fetch: doFetch = globalThis.fetch, clock =
       });
     }
     try {
-      return await res.json();
+      return raw ? new Uint8Array(await res.arrayBuffer()) : await res.json();
     } catch {
-      throw new LiveError('The live server sent an answer RM could not read.', {
+      // A body cut off halfway (the connection dropped) ends up here too.
+      throw new LiveError('The answer from the live server was cut off or unreadable.', {
         status: res.status,
+        offline: raw,
       });
     }
   }
@@ -125,6 +136,52 @@ export function liveClient({ baseUrl, fetch: doFetch = globalThis.fetch, clock =
      * @returns {Promise<{ protocol: number, club: { name: string, slug: string, url: string } }>}
      */
     hello: (key) => call('/api/v1/hello', key),
+
+    /**
+     * The club's cloud backups (P10.6).
+     * @param {string} key
+     * @returns {Promise<{ items: CloudBackup[] }>}
+     */
+    listBackups: (key) => call('/api/v1/backups', key),
+
+    /**
+     * @param {string} key
+     * @param {Uint8Array} bytes An `.axtbak` file.
+     * @param {string} label
+     * @returns {Promise<{ item: CloudBackup }>}
+     */
+    uploadBackup: (key, bytes, label) =>
+      call(
+        '/api/v1/backups',
+        key,
+        {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/octet-stream',
+            // Header values must be plain ASCII.
+            'x-backup-label': encodeURIComponent(label),
+            'x-backup-format': 'axtbak',
+          },
+          body: bytes,
+        },
+        { timeoutMs: BACKUP_TIMEOUT_MS },
+      ),
+
+    /** @param {string} key @param {string} id @returns {Promise<Uint8Array>} */
+    downloadBackup: (key, id) =>
+      call(
+        `/api/v1/backups/${encodeURIComponent(id)}`,
+        key,
+        {},
+        {
+          timeoutMs: BACKUP_TIMEOUT_MS,
+          raw: true,
+        },
+      ),
+
+    /** @param {string} key @param {string} id */
+    deleteBackup: (key, id) =>
+      call(`/api/v1/backups/${encodeURIComponent(id)}`, key, { method: 'DELETE' }),
   };
 }
 

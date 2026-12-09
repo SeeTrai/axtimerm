@@ -5,6 +5,7 @@
 // applied to that row, and a whole event replaces what it held. Tests can make it go away, fail
 // with a status, or take a batch and then drop the connection before answering.
 
+import { createHash, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import http from 'node:http';
 import { gunzipSync } from 'node:zlib';
@@ -31,7 +32,38 @@ export async function startFakeLive(t, { keys = { 'test-club-key-0001': 'club' }
     /** liveIds to ask a whole send for, once each. */
     askResync: /** @type {Set<string>} */ (new Set()),
     requests: /** @type {{ path: string, key: string | null, body: any }[]} */ ([]),
+    /** Cloud backups by club slug (P10.6). */
+    backups:
+      /** @type {Map<string, { id: string, label: string, format: string, createdAt: string, size: number, sha256: string, bytes: Buffer }[]>} */ (
+        new Map()
+      ),
+    /** The next download sends changed bytes (`corrupt`) or stops halfway (`cut`). */
+    spoilDownload: /** @type {'corrupt' | 'cut' | null} */ (null),
   };
+  let backupCount = 0;
+
+  /** Adds a backup as if a club had sent it (or the old RM 2.3 cloud had). */
+  function addBackup(
+    /** @type {string} */ slug,
+    /** @type {Buffer} */ bytes,
+    /** @type {{ label?: string, format?: string }} */ { label = '', format = 'axtbak' } = {},
+  ) {
+    const item = {
+      id: randomUUID(),
+      label,
+      format,
+      createdAt: new Date(Date.UTC(2026, 0, 1, 0, 0, ++backupCount)).toISOString(),
+      size: bytes.length,
+      sha256: createHash('sha256').update(bytes).digest('hex'),
+      bytes,
+    };
+    const list = state.backups.get(slug) ?? [];
+    list.push(item);
+    state.backups.set(slug, list);
+    return item;
+  }
+  /** @param {any} item */
+  const listed = ({ bytes, ...rest }) => rest;
 
   /** @param {any} body */
   function apply(body) {
@@ -81,10 +113,60 @@ export async function startFakeLive(t, { keys = { 'test-club-key-0001': 'club' }
     for await (const chunk of req) chunks.push(chunk);
     let raw = Buffer.concat(chunks);
     if (req.headers['content-encoding'] === 'gzip') raw = gunzipSync(raw);
-    const body = raw.length > 0 ? JSON.parse(raw.toString('utf8')) : null;
+    const isJson = String(req.headers['content-type'] ?? '').startsWith('application/json');
+    const body = raw.length > 0 && isJson ? JSON.parse(raw.toString('utf8')) : null;
     state.requests.push({ path: String(req.url), key, body });
     if (!key || !keys[key]) {
       send(401, { error: { code: 'unauthorized', message: 'Unknown key' } });
+      return;
+    }
+    const slug = keys[key];
+    const backupPath = /^\/api\/v1\/backups(?:\/([^/]+))?$/.exec(String(req.url));
+    if (backupPath) {
+      const mine = state.backups.get(slug) ?? [];
+      const id = backupPath[1] ? decodeURIComponent(backupPath[1]) : null;
+      if (!id && req.method === 'POST') {
+        const label = decodeURIComponent(String(req.headers['x-backup-label'] ?? ''));
+        const format = String(req.headers['x-backup-format'] ?? '');
+        if (format !== 'axtbak' || raw.length === 0) {
+          send(400, { error: { code: 'validation', message: 'Bad backup' } });
+          return;
+        }
+        send(201, { item: listed(addBackup(slug, raw, { label, format })) });
+        return;
+      }
+      if (!id) {
+        send(200, { items: mine.map(listed) });
+        return;
+      }
+      // Only the key's own club's backups exist for it.
+      const item = mine.find((b) => b.id === id);
+      if (!item) {
+        send(404, { error: { code: 'not_found', message: 'No such backup' } });
+        return;
+      }
+      if (req.method === 'DELETE') {
+        state.backups.set(
+          slug,
+          mine.filter((b) => b !== item),
+        );
+        send(200, { ok: true });
+        return;
+      }
+      const spoil = state.spoilDownload;
+      state.spoilDownload = null;
+      res.writeHead(200, {
+        'content-type': 'application/octet-stream',
+        'content-length': String(item.bytes.length),
+      });
+      if (spoil === 'cut') {
+        res.write(item.bytes.subarray(0, Math.floor(item.bytes.length / 2)));
+        req.socket.destroy();
+        return;
+      }
+      const out = Buffer.from(item.bytes);
+      if (spoil === 'corrupt') out[out.length - 1] ^= 0xff;
+      res.end(out);
       return;
     }
     if (req.url === '/api/v1/hello') {
@@ -127,6 +209,7 @@ export async function startFakeLive(t, { keys = { 'test-club-key-0001': 'club' }
   return {
     url: `http://127.0.0.1:${port}`,
     state,
+    addBackup,
     /**
      * What the server shows for an event: rows by `kind:rowId` with their data (removed rows
      * left out), or null when it never heard of it.

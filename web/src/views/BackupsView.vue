@@ -3,16 +3,21 @@
      backup holds every club's data. A restore replaces everything, so it asks for a typed word. -->
 <script setup>
 import { Download, FileUp, HardDriveDownload, RotateCcw } from '@lucide/vue';
-import { computed, onMounted, ref } from 'vue';
+import { computed, nextTick, onMounted, ref } from 'vue';
 import * as backupsApi from '../api/backups.js';
 import { ApiError } from '../api/client.js';
+import * as cloudApi from '../api/cloudBackups.js';
 import { CONFIRM_WORD, confirmed, KIND_LABELS, sizeText } from '../backups.js';
+import CloudBackupsCard from '../components/CloudBackupsCard.vue';
 import EmptyState from '../components/EmptyState.vue';
 import FormField from '../components/FormField.vue';
 import PageHeader from '../components/PageHeader.vue';
+import { useClubsStore } from '../stores/clubs.js';
 import { useToastsStore } from '../stores/toasts.js';
 
 const toasts = useToastsStore();
+const clubs = useClubsStore();
+onMounted(() => clubs.load().catch(() => {}));
 
 /** @type {import('vue').Ref<import('../api/backups.js').Backup[]>} */
 const items = ref([]);
@@ -21,8 +26,8 @@ const loading = ref(true);
 const error = ref('');
 const busy = ref(false);
 
-/** What will be restored: a listed backup or a chosen file. */
-/** @type {import('vue').Ref<{ name: string, file: File | null } | null>} */
+/** What will be restored: a listed backup, a chosen file or a cloud backup (P10.6). */
+/** @type {import('vue').Ref<{ name: string, file: File | null, cloud?: { clubId: number, id: string } } | null>} */
 const pending = ref(null);
 const typed = ref('');
 const restoreError = ref('');
@@ -61,12 +66,23 @@ async function makeOne() {
   }
 }
 
-/** @param {string} name @param {File | null} [file] */
-function choose(name, file = null) {
-  pending.value = { name, file };
+/** @param {string} name @param {File | null} [file] @param {{ clubId: number, id: string }} [cloud] */
+function choose(name, file = null, cloud = undefined) {
+  pending.value = { name, file, cloud };
   typed.value = '';
   restoreError.value = '';
   done.value = null;
+}
+
+/** @param {{ clubId: number, item: import('../api/cloudBackups.js').CloudBackup }} target */
+function chooseCloud({ clubId, item }) {
+  const made = new Date(item.createdAt).toLocaleString();
+  choose(`the cloud backup ${item.label ? `“${item.label}” ` : ''}from ${made}`, null, {
+    clubId,
+    id: item.id,
+  });
+  // The confirm form is at the top of the page, far above the cloud list.
+  nextTick(() => document.querySelector('form.restore')?.scrollIntoView({ block: 'center' }));
 }
 
 /** @param {Event} e */
@@ -83,9 +99,11 @@ async function restore() {
   busy.value = true;
   restoreError.value = '';
   try {
-    done.value = target.file
-      ? await backupsApi.restoreUpload(target.file)
-      : await backupsApi.restoreBackup(target.name);
+    done.value = target.cloud
+      ? await cloudApi.restoreCloudBackup(target.cloud.clubId, target.cloud.id)
+      : target.file
+        ? await backupsApi.restoreUpload(target.file)
+        : await backupsApi.restoreBackup(target.name);
     pending.value = null;
     await load().catch(() => {});
   } catch (err) {
@@ -178,6 +196,17 @@ async function restore() {
       </tbody>
     </table>
     <p v-if="dir" class="muted small">Kept in {{ dir }}. Copy them to a USB stick now and then.</p>
+
+    <section class="stack" aria-labelledby="cloud-title">
+      <h2 id="cloud-title">Cloud backups on live.axti.me</h2>
+      <p class="muted">
+        A club with its key saved can keep backups online too, and restore one here, for example
+        onto a new laptop. Only the data goes up, never the program.
+      </p>
+      <div class="cloud-grid">
+        <CloudBackupsCard v-for="c in clubs.items" :key="c.id" :club="c" :busy="busy" @restore="chooseCloud" />
+      </div>
+    </section>
   </section>
 </template>
 
@@ -213,5 +242,10 @@ async function restore() {
 }
 .small {
   font-size: var(--font-size-1);
+}
+.cloud-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
+  gap: var(--space-3);
 }
 </style>

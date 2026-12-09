@@ -8,6 +8,7 @@ import express from 'express';
 import { authRouter } from './api/auth.js';
 import { backupsRouter } from './api/backups.js';
 import { classRunGroupsRouter } from './api/classRunGroups.js';
+import { cloudBackupsRouter } from './api/cloudBackups.js';
 import { clubsRouter } from './api/clubs.js';
 import { demoRouter } from './api/demo.js';
 import { errorBody, HttpError } from './api/errors.js';
@@ -31,14 +32,16 @@ import { loadSession } from './auth/middleware.js';
 import { createLoginThrottle } from './auth/throttle.js';
 import { DEFAULT_LIVE_URL } from './config.js';
 import { createHub } from './realtime/hub.js';
+import { createCloudBackups } from './services/cloudBackup.js';
 import { createDemoService } from './services/demo.js';
 import { createDemoTimer } from './services/demoTimer.js';
 import { createSync } from './services/sync.js';
 import { createSyncSender, liveClient } from './services/syncSender.js';
 import { createTimingService } from './services/timing.js';
 
-// The restore requests themselves: the restore waits for every other request.
-const RESTORE_ROUTE = /^\/backups\/(?:[^/]+\/)?restore$/;
+// The restore requests themselves (local and cloud, P10.6): the restore waits for every other
+// request.
+const RESTORE_ROUTE = /^\/(?:backups\/(?:[^/]+\/)?|clubs\/\d+\/cloud-backups\/[^/]+\/)restore$/;
 /** Where `npm run build` puts the web app. */
 export const DEFAULT_WEB_DIST = fileURLToPath(new URL('../../web/dist', import.meta.url));
 
@@ -172,6 +175,16 @@ export function createApp({
     if (backups) api.use(backupsRouter({ db, backups }));
     if (sync && syncSender) {
       api.use(syncRouter({ db, sync, sender: syncSender, client: live, liveUrl }));
+    }
+    if (backups && sync) {
+      const cloud = createCloudBackups({
+        db,
+        backups,
+        sync,
+        client: live,
+        demoClubId: () => demo?.status()?.clubId ?? null,
+      });
+      api.use(cloudBackupsRouter({ db, cloud }));
     }
     if (timing) api.use(rmImportRouter({ db, timing, importsDir, backups, clock }));
     if (demo && demoTimer) {
