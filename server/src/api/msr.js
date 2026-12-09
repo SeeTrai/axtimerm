@@ -2,25 +2,44 @@
 
 // MotorsportReg integration (phase-11 P11.1): a club admin turns it on with the club's MSR login,
 // checks it, and turns it off. The password is only ever written, never sent back.
+//
+// Paused (Chris, 2026-12-09): nobody has tried it against a real MSR account, and MSR's API may
+// have changed since rm was written, so every MSR route answers 503 unless `msrEnabled` is set.
+// Only the status reads stay open, so club settings and the registration import can show the
+// MSR cards greyed out.
 
 import { Router } from 'express';
 import { authOf, requirePermission } from '../auth/middleware.js';
 import { auditRepo } from '../db/repos/audit.js';
 import { clubsRepo } from '../db/repos/clubs.js';
+import { eventsRepo } from '../db/repos/events.js';
 import { MsrError } from '../integrations/msr/client.js';
 import { HttpError } from './errors.js';
-import { MsrLoginSchema } from './schemas/msr.js';
+import { MsrEntriesSchema, MsrLoginSchema } from './schemas/msr.js';
 import { NoBodySchema } from './schemas/timing.js';
 import { parseBody } from './validate.js';
+
+export const MSR_PAUSED_MESSAGE =
+  'MotorsportReg import is turned off until it has been checked against the current MotorsportReg API.';
 
 /**
  * @param {object} deps
  * @param {import('../db/sqlite.js').Db} deps.db
  * @param {import('../integrations/msr/index.js').MsrIntegration} deps.msr
+ * @param {boolean} [deps.enabled] False (the default) blocks every MSR route but the status reads.
  */
-export function msrRouter({ db, msr }) {
+export function msrRouter({ db, msr, enabled = false }) {
   const router = Router();
+  /** @param {boolean} statusReadOpen @returns {import('express').RequestHandler} */
+  const paused = (statusReadOpen) => (req, _res, next) => {
+    if (enabled || (statusReadOpen && req.method === 'GET' && req.path === '/')) return next();
+    throw new HttpError('conflict', MSR_PAUSED_MESSAGE, { status: 503 });
+  };
+  // Every MSR path, including the event and member imports, so none can be reached by API.
+  router.use('/clubs/:clubId/msr', paused(true));
+  router.use('/events/:eventId/msr', paused(true));
   const clubs = clubsRepo(db);
+  const events = eventsRepo(db);
   const audit = auditRepo(db);
 
   /** @param {import('express').Request} req */
@@ -36,7 +55,7 @@ export function msrRouter({ db, msr }) {
   const actorOf = (req) => authOf(req)?.user?.username ?? 'unknown';
 
   router.get('/clubs/:clubId/msr', onClub, (req, res) => {
-    res.json({ msr: msr.status(clubOf(req).id) });
+    res.json({ msr: msr.status(clubOf(req).id), enabled });
   });
 
   router.put('/clubs/:clubId/msr', onClub, (req, res) => {
@@ -86,6 +105,57 @@ export function msrRouter({ db, msr }) {
     } catch (err) {
       if (!(err instanceof MsrError)) throw err;
       res.json({ ok: false, message: err.message });
+    }
+  });
+
+  // Importing an event's registrations (P11.2): for whoever may import registrations.
+  /** @param {import('express').Request} req */
+  function eventOf(req) {
+    const event = events.getById(Number(req.params.id));
+    if (!event) throw new HttpError('not_found', 'Event not found');
+    return event;
+  }
+  const onEvent = requirePermission('registration.manage', {
+    resolve: (req) => {
+      const event = eventOf(req);
+      return { clubId: event.clubId, eventId: event.id };
+    },
+  });
+  /** @param {unknown} err */
+  function msrFailed(err) {
+    if (!(err instanceof MsrError)) return err;
+    return new HttpError('conflict', err.message, { status: 502 });
+  }
+  /** @param {number} clubId */
+  function requireOn(clubId) {
+    if (!msr.status(clubId).on) {
+      throw new HttpError('conflict', 'MotorsportReg is not turned on for this club.');
+    }
+  }
+
+  // Whether the registration import offers MotorsportReg at all.
+  router.get('/events/:id/msr', onEvent, (req, res) => {
+    res.json({ on: msr.status(eventOf(req).clubId).on, enabled });
+  });
+
+  router.get('/events/:id/msr/events', onEvent, async (req, res) => {
+    const event = eventOf(req);
+    requireOn(event.clubId);
+    try {
+      res.json({ events: await msr.listEvents(event.clubId) });
+    } catch (err) {
+      throw msrFailed(err);
+    }
+  });
+
+  router.post('/events/:id/msr/entries', onEvent, async (req, res) => {
+    const { msrEventId } = parseBody(MsrEntriesSchema, req.body);
+    const event = eventOf(req);
+    requireOn(event.clubId);
+    try {
+      res.json(await msr.fetchEntries(event.clubId, msrEventId));
+    } catch (err) {
+      throw msrFailed(err);
     }
   });
 

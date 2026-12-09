@@ -1,0 +1,58 @@
+{
+  "response": {
+    "assignments": [
+      {
+        "id": "A0000001",
+        "firstName": "Testa",
+        "lastName": "Driverson",
+        "memberId": "1001",
+        "memberuri": "/members/P0000000-0000-0000-0000000000000001",
+        "vehicleNumber": "12",
+        "class": "STR",
+        "year": "2019",
+        "make": "Testmake",
+        "model": "Roadster",
+        "color": "Red"
+      },
+      {
+        "id": "A0000002",
+        "firstName": "Sample",
+        "lastName": "Racer",
+        "memberId": "",
+        "memberuri": "/members/P0000000-0000-0000-0000000000000002",
+        "vehicleNumber": "7",
+        "class": "XSTR",
+        "year": "2008",
+        "make": "Examplecar",
+        "model": "Coupe",
+        "color": ""
+      },
+      {
+        "id": "A0000003",
+        "firstName": "Cancel",
+        "lastName": "Ledger",
+        "memberId": "1003",
+        "memberuri": "/members/P0000000-0000-0000-0000000000000003",
+        "vehicleNumber": "33",
+        "class": "STR",
+        "year": "2015",
+        "make": "Testmake",
+        "model": "Hatch",
+        "color": "Blue"
+      },
+      {
+        "id": "A0000004",
+        "firstName": "Newby",
+        "lastName": "Novice",
+        "memberId": "",
+        "memberuri": "/members/P0000000-0000-0000-0000000000000004",
+        "vehicleNumber": "99",
+        "class": "Unknown Class",
+        "year": "2021",
+        "make": "Examplecar",
+        "model": "Sedan",
+        "color": "White"
+      }
+    ]
+  }
+}

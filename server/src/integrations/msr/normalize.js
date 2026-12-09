@@ -73,3 +73,93 @@ export function toMsrEvents(raw, today) {
   past.sort((a, b) => b.start.localeCompare(a.start) || a.name.localeCompare(b.name));
   return [...upcoming, ...past];
 }
+
+/**
+ * One MSR entry in the registration import's terms (P11.2).
+ * @typedef {object} MsrEntry
+ * @property {string} firstName
+ * @property {string} lastName
+ * @property {string} carNumber
+ * @property {string} className As MSR has it; the import matches it to a season class.
+ * @property {string} clubMemberNo
+ * @property {string} msrId The driver's MSR profile id.
+ * @property {string} carYear
+ * @property {string} carMake
+ * @property {string} carModel
+ * @property {string} carColor
+ */
+
+/**
+ * Registration statuses that are not a driver coming to the event. rm left out only `Deleted`;
+ * a cancelled or waitlisted registration doesn't belong on the grid either.
+ */
+const NOT_COMING = /^(deleted|cancell?ed|withdrawn|wait ?list(ed)?|no ?show)$/i;
+
+/**
+ * The driver's MSR profile id from `memberuri` (`/members/<id>`), or '' when there is none.
+ * @param {unknown} uri
+ */
+export function msrIdOf(uri) {
+  const match = /\/members\/([^/?#]+)/.exec(text(uri));
+  return match ? decodeURIComponent(match[1]) : '';
+}
+
+/**
+ * An MSR event's entries: one per assignment (a driver with a car, number and class), skipping
+ * those whose assignment or registration (attendee) says cancelled, waitlisted and so on.
+ * Attendees are joined in by profile only for their status, as rm did; an assignment with no
+ * attendee counts as coming.
+ * @param {readonly unknown[]} assignments
+ * @param {readonly unknown[]} attendees
+ * @returns {{ entries: MsrEntry[], notComing: number }}
+ */
+export function toMsrEntries(assignments, attendees) {
+  /** @type {Map<string, string>} profile id → status */
+  const statusOf = new Map();
+  for (const item of attendees) {
+    const a = obj(item);
+    const id = msrIdOf(a.memberuri);
+    if (id) statusOf.set(id, text(a.status));
+  }
+  /** @type {MsrEntry[]} */
+  const entries = [];
+  let notComing = 0;
+  for (const item of assignments) {
+    if (!item || typeof item !== 'object') continue;
+    const a = obj(item);
+    const msrId = msrIdOf(a.memberuri);
+    // Either status can say the driver isn't coming: an assignment marked Confirmed whose
+    // registration was cancelled must not be imported.
+    if (NOT_COMING.test(text(a.status)) || NOT_COMING.test(statusOf.get(msrId) ?? '')) {
+      notComing += 1;
+      continue;
+    }
+    entries.push({
+      firstName: text(a.firstName),
+      lastName: text(a.lastName),
+      carNumber: text(a.vehicleNumber) || text(a.number),
+      className: text(a.class) || text(a.classShort),
+      clubMemberNo: text(a.memberId),
+      msrId,
+      carYear: text(a.year),
+      carMake: text(a.make),
+      carModel: text(a.model),
+      carColor: text(a.color),
+    });
+  }
+  return { entries, notComing };
+}
+
+/** The registration import's column headers for each MsrEntry field (see registrationCsv.js). */
+export const ENTRY_COLUMNS = /** @type {const} */ ([
+  ['firstName', 'First name'],
+  ['lastName', 'Last name'],
+  ['carNumber', 'Car number'],
+  ['className', 'Class'],
+  ['clubMemberNo', 'Member number'],
+  ['msrId', 'MSR ID'],
+  ['carYear', 'Car year'],
+  ['carMake', 'Car make'],
+  ['carModel', 'Car model'],
+  ['carColor', 'Car color'],
+]);

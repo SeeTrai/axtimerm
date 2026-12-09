@@ -4,25 +4,44 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { hashPassword } from '../../src/auth/password.js';
-import { aClub, aUser, TEST_HASH_PARAMS } from '../builders.js';
+import {
+  aClub,
+  aMember,
+  anEvent,
+  aSeason,
+  aUser,
+  someClasses,
+  TEST_HASH_PARAMS,
+} from '../builders.js';
 import { apiClient } from '../helpers/client.js';
-import { MSR_ORG, MSR_PASSWORD, MSR_USER, startFakeMsr } from '../helpers/fakeMsr.js';
+import { MSR_ORG, MSR_PASSWORD, MSR_USER, msrFixture, startFakeMsr } from '../helpers/fakeMsr.js';
 import { startTestServer } from '../helpers/server.js';
 
 const PASSWORD = 'a long test password';
 const LOGIN = { username: MSR_USER, password: MSR_PASSWORD, organizationId: MSR_ORG };
 
-/** @param {import('node:test').TestContext} t */
-async function setup(t) {
+/**
+ * @param {import('node:test').TestContext} t
+ * @param {{ enabled?: boolean }} [options] MSR is paused by default; these tests turn it on.
+ */
+async function setup(t, { enabled = true } = {}) {
   const fake = await startFakeMsr(t);
-  const { url, running, dataDir } = await startTestServer(t, { env: { AXTIME_MSR_URL: fake.url } });
+  const env = { AXTIME_MSR_URL: fake.url, ...(enabled ? { AXTIME_MSR_ENABLED: '1' } : {}) };
+  const { url, running, dataDir } = await startTestServer(t, { env });
   const { db } = running;
   const club = aClub(db, { shortName: 'home' });
   const other = aClub(db, { shortName: 'away' });
+  const season = aSeason(db, club.id);
+  someClasses(db, season.id, [
+    ['STR', 8300, { paxClass: 'X' }],
+    ['SS', 8570],
+  ]);
+  const event = anEvent(db, { clubId: club.id, seasonId: season.id });
   const passwordHash = await hashPassword(PASSWORD, TEST_HASH_PARAMS);
   for (const [username, role, clubId] of /** @type {const} */ ([
     ['admin', 'club_admin', club.id],
     ['reg', 'registrar', club.id],
+    ['queuer', 'car_queuer', club.id],
     ['away', 'club_admin', other.id],
   ])) {
     aUser(db, { clubId, username, role, passwordHash });
@@ -33,8 +52,36 @@ async function setup(t) {
     assert.equal((await api.post('/auth/login', { username, password: PASSWORD })).status, 200);
     return api;
   };
-  return { url, db, dataDir, club, fake, loginAs };
+  return { url, db, dataDir, club, event, fake, loginAs };
 }
+
+test('MotorsportReg is paused unless turned on in the config: only the status reads answer', async (t) => {
+  const { club, event, fake, loginAs } = await setup(t, { enabled: false });
+  const admin = await loginAs('admin');
+  const status = await admin.get(`/clubs/${club.id}/msr`);
+  assert.equal(status.status, 200);
+  assert.equal(status.body.enabled, false);
+  assert.equal(status.body.msr.on, false);
+  assert.equal((await (await loginAs('reg')).get(`/clubs/${club.id}/msr`)).status, 403);
+  const eventStatus = await admin.get(`/events/${event.id}/msr`);
+  assert.equal(eventStatus.status, 200);
+  assert.deepEqual(eventStatus.body, { on: false, enabled: false });
+  for (const res of [
+    await admin.put(`/clubs/${club.id}/msr`, LOGIN),
+    await admin.del(`/clubs/${club.id}/msr`),
+    await admin.post(`/clubs/${club.id}/msr/test`),
+    await admin.get(`/clubs/${club.id}/msr/available`),
+    await admin.post(`/clubs/${club.id}/msr/members`, {}),
+    await admin.get(`/events/${event.id}/msr/events`),
+    await admin.post(`/events/${event.id}/msr/entries`, {}),
+  ]) {
+    assert.equal(res.status, 503);
+    assert.equal(res.body.error.code, 'conflict');
+    assert.match(res.body.error.message, /turned off until it has been checked/);
+  }
+  assert.equal((await admin.get(`/clubs/${club.id}/msr`)).body.msr.on, false, 'nothing saved');
+  assert.equal(fake.state.requests.length, 0, 'nothing was sent to MotorsportReg');
+});
 
 test('only a club admin of that club sees or changes the MotorsportReg login', async (t) => {
   const { url, club, loginAs } = await setup(t);
@@ -174,4 +221,98 @@ test('a password sealed on another computer must be entered again', async (t) =>
     400,
   );
   assert.equal((await admin.put(`/clubs/${club.id}/msr`, LOGIN)).body.msr.passwordReadable, true);
+});
+
+const MSR_EVENT = 'E0000000-0000-0000-0000000000000001';
+
+/** @param {Awaited<ReturnType<typeof startFakeMsr>>} fake */
+function withEntries(fake) {
+  fake.state.answers[`/events/${MSR_EVENT}/assignments`] = msrFixture('assignments.json');
+  fake.state.answers[`/events/${MSR_EVENT}/attendees`] = msrFixture('attendees.json');
+}
+
+test('who may import registrations sees MSR events and entries; others get 403', async (t) => {
+  const { url, event, loginAs } = await setup(t);
+  assert.equal((await apiClient(url).get(`/events/${event.id}/msr`)).status, 401);
+  for (const who of ['queuer', 'away']) {
+    const api = await loginAs(who);
+    assert.equal((await api.get(`/events/${event.id}/msr`)).status, 403);
+    assert.equal((await api.get(`/events/${event.id}/msr/events`)).status, 403);
+    const body = { msrEventId: MSR_EVENT };
+    assert.equal((await api.post(`/events/${event.id}/msr/entries`, body)).status, 403);
+  }
+  const reg = await loginAs('reg');
+  assert.equal((await reg.get('/events/9999/msr')).status, 404);
+  assert.deepEqual((await reg.get(`/events/${event.id}/msr`)).body, { on: false, enabled: true });
+  assert.equal((await reg.get(`/events/${event.id}/msr/events`)).status, 409, 'off');
+  for (const body of [{}, { msrEventId: '' }, { msrEventId: '../members' }, { msrEventId: 1 }]) {
+    const res = await reg.post(`/events/${event.id}/msr/entries`, body);
+    assert.equal(res.status, 400, JSON.stringify(body));
+    assert.ok(res.body.error.fields.msrEventId);
+  }
+  assert.equal(
+    (await reg.post(`/events/${event.id}/msr/entries`, { msrEventId: MSR_EVENT })).status,
+    409,
+    'off',
+  );
+});
+
+test("an MSR event's entries go through the registration import, matched by MSR ID", async (t) => {
+  const { db, club, event, fake, loginAs } = await setup(t);
+  withEntries(fake);
+  const admin = await loginAs('admin');
+  await admin.put(`/clubs/${club.id}/msr`, LOGIN);
+  const known = aMember(db, club.id, {
+    firstName: 'Testa',
+    lastName: 'Driverson',
+    msrId: 'P0000000-0000-0000-0000000000000001',
+  });
+  const reg = await loginAs('reg');
+  assert.deepEqual((await reg.get(`/events/${event.id}/msr`)).body, { on: true, enabled: true });
+  const listed = await reg.get(`/events/${event.id}/msr/events`);
+  assert.equal(listed.status, 200);
+  assert.equal(listed.body.events.length, 3);
+  const fetched = await reg.post(`/events/${event.id}/msr/entries`, { msrEventId: MSR_EVENT });
+  assert.equal(fetched.status, 200);
+  assert.equal(fetched.body.entries, 3);
+  assert.equal(fetched.body.notComing, 1);
+  assert.ok(!fetched.body.csv.includes('Ledger'), 'the cancelled registration is left out');
+
+  const preview = await reg.post(`/events/${event.id}/participants/import?mode=preview`, {
+    csv: fetched.body.csv,
+  });
+  assert.equal(preview.status, 200);
+  assert.equal(preview.body.mappingProblem, undefined);
+  assert.deepEqual(
+    preview.body.items.map((/** @type {any} */ i) => [i.name, i.action, i.className, i.memberId]),
+    [
+      ['Testa Driverson', 'register', 'STR', known.id],
+      ['Sample Racer', 'register', 'STR', null],
+      ['Newby Novice', 'skip', 'Unknown Class', null],
+    ],
+  );
+  const applied = await reg.post(`/events/${event.id}/participants/import?mode=apply`, {
+    csv: fetched.body.csv,
+  });
+  assert.equal(applied.body.counts.registered, 2);
+  const created = db.prepare("SELECT msr_id FROM members WHERE first_name = 'Sample'").get();
+  assert.equal(
+    created?.msr_id,
+    'P0000000-0000-0000-0000000000000002',
+    'new member keeps the MSR ID',
+  );
+});
+
+test('MSR trouble while importing is a 502 with words to act on', async (t) => {
+  const { club, event, fake, loginAs } = await setup(t);
+  const admin = await loginAs('admin');
+  await admin.put(`/clubs/${club.id}/msr`, LOGIN);
+  const reg = await loginAs('reg');
+  const missing = await reg.post(`/events/${event.id}/msr/entries`, { msrEventId: MSR_EVENT });
+  assert.equal(missing.status, 502);
+  assert.match(missing.body.error.message, /does not know that organization or event/);
+  fake.state.down = true;
+  const offline = await reg.get(`/events/${event.id}/msr/events`);
+  assert.equal(offline.status, 502);
+  assert.match(offline.body.error.message, /could not be reached/);
 });

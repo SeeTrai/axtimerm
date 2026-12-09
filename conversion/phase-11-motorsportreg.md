@@ -18,6 +18,7 @@
 - Credentials stored in the club's settings, encrypted at rest with a key kept in the data dir (`secret.key`, created on first run with restrictive file permissions). This is the one place reversible encryption is appropriate, because the app has to send the password to MSR. Uses AES-256-GCM via `node:crypto`.
 - MSR entries are converted to the same row format as the CSV import (P3.4), so validation, member matching, preview and apply are reused entirely. Members are matched by `msr_id` first.
 - Network errors and offline state are handled with clear messages. Nothing else in the app waits on MSR.
+- **Paused (Chris, 2026-12-09):** until the integration is checked against a real MSR account and MSR's current API, it is off behind the `msrEnabled` config flag (`AXTIME_MSR_ENABLED`, default false). `api/msr.js` answers 503 on every MSR path (`/clubs/:clubId/msr…` and `/events/:eventId/msr…`, so P11.2 and P11.3 routes are covered too) except `GET /clubs/:clubId/msr`, which adds `enabled` so the UI greys out the MSR controls with a note. Tests and e2e turn the flag on. Turn it on by default once the done-when boxes below that need a real MSR account are ticked.
 
 ---
 
@@ -30,6 +31,8 @@ Settings UI (enable, username, password, organization id, "test connection"), en
 
 ### P11.2 — Event registration import
 "Import from MotorsportReg" on the registration page: list the organization's upcoming MSR events → pick one → map MSR class names to season classes (remembered per club) → the P3.4 preview/apply flow.
+
+*As built:* `GET /events/:id/msr` (is it on), `GET /events/:id/msr/events` and `POST /events/:id/msr/entries` (`registration.manage`, so event PIN registrars can use it; MSR failures are 502 with MSR's problem in words). `normalize.js` `toMsrEntries` makes one entry per assignment (profile id from `memberuri`, number from `vehicleNumber`, class from `class`), joins attendees for their status and leaves out deleted, cancelled, withdrawn and waitlisted ones. The entries come back as a CSV in the registration import's own headers, so the web page feeds them to the unchanged P3.4 preview and apply (members matched by MSR ID first; new members keep it). *Not built:* a remembered MSR-class → season-class map. Classes match like a file's (exact, or PAX class glued on), and a class the season lacks is skipped with the reason; add the map if clubs' MSR class names turn out not to match their season classes.
 
 ### P11.3 — Member sync
 Club-level member import from MSR with the P2.6 preview/apply flow, setting `msr_id`.

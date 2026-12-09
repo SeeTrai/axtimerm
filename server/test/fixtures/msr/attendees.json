@@ -1,0 +1,34 @@
+{
+  "response": {
+    "attendees": [
+      {
+        "id": "T0000001",
+        "firstName": "Testa",
+        "lastName": "Driverson",
+        "memberuri": "/members/P0000000-0000-0000-0000000000000001",
+        "status": "Confirmed"
+      },
+      {
+        "id": "T0000002",
+        "firstName": "Sample",
+        "lastName": "Racer",
+        "memberuri": "/members/P0000000-0000-0000-0000000000000002",
+        "status": "Confirmed"
+      },
+      {
+        "id": "T0000003",
+        "firstName": "Cancel",
+        "lastName": "Ledger",
+        "memberuri": "/members/P0000000-0000-0000-0000000000000003",
+        "status": "Cancelled"
+      },
+      {
+        "id": "T0000004",
+        "firstName": "Newby",
+        "lastName": "Novice",
+        "memberuri": "/members/P0000000-0000-0000-0000000000000004",
+        "status": "Pending"
+      }
+    ]
+  }
+}

@@ -18,6 +18,9 @@ export const LOG_LEVELS = /** @type {const} */ (['debug', 'info', 'warn', 'error
  *   club enters its key and publishes an event.
  * @property {string} msrUrl MotorsportReg's API (phase 11). Nothing is sent to it until a club
  *   turns the integration on.
+ * @property {boolean} msrEnabled Whether the MotorsportReg integration can be used at all. Off by
+ *   default until it has been checked against MSR's current API; `AXTIME_MSR_ENABLED=1` or
+ *   `"msrEnabled": true` turns it on for testing.
  */
 
 /** The live results server, unless the config file or `AXTIME_LIVE_URL` names another (a test one). */
@@ -73,6 +76,7 @@ const FileSchema = v.object({
       ),
     ),
   ),
+  msrEnabled: v.optional(v.boolean('must be true or false')),
 });
 
 /** Thrown for any config problem; the message is written for the person running the server. */
@@ -125,6 +129,11 @@ export function loadConfig({ env = process.env, cwd = process.cwd(), write = tru
   if (env.AXTIME_LOG_LEVEL) fromEnv.logLevel = env.AXTIME_LOG_LEVEL;
   if (env.AXTIME_LIVE_URL) fromEnv.liveUrl = env.AXTIME_LIVE_URL;
   if (env.AXTIME_MSR_URL) fromEnv.msrUrl = env.AXTIME_MSR_URL;
+  if (env.AXTIME_MSR_ENABLED) {
+    const flag = env.AXTIME_MSR_ENABLED.toLowerCase();
+    fromEnv.msrEnabled =
+      flag === '1' || flag === 'true' ? true : flag === '0' || flag === 'false' ? false : flag;
+  }
   const parsedEnv = v.safeParse(FileSchema, fromEnv);
   if (!parsedEnv.success) {
     const issues = describeIssues(parsedEnv.issues, {
@@ -133,6 +142,7 @@ export function loadConfig({ env = process.env, cwd = process.cwd(), write = tru
       logLevel: 'AXTIME_LOG_LEVEL',
       liveUrl: 'AXTIME_LIVE_URL',
       msrUrl: 'AXTIME_MSR_URL',
+      msrEnabled: 'AXTIME_MSR_ENABLED',
     });
     throw new ConfigError(`Invalid environment variables:\n${issues}`);
   }
@@ -141,6 +151,7 @@ export function loadConfig({ env = process.env, cwd = process.cwd(), write = tru
     ...DEFAULTS,
     liveUrl: DEFAULT_LIVE_URL,
     msrUrl: DEFAULT_MSR_URL,
+    msrEnabled: false,
     ...parsedFile.output,
     ...parsedEnv.output,
     dataDir,

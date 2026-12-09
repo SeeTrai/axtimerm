@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { toMsrEvents } from '../../../src/integrations/msr/normalize.js';
+import { msrIdOf, toMsrEntries, toMsrEvents } from '../../../src/integrations/msr/normalize.js';
 import { msrFixture } from '../../helpers/fakeMsr.js';
 
 test('events: upcoming soonest first, then past newest first, without id-less entries', () => {
@@ -45,4 +45,52 @@ test('events: an event ending today is still upcoming; odd values become empty',
       ['past', 'Past', '2027-01-09', ''],
     ],
   );
+});
+
+test('entries: one per assignment, cancelled ones left out, profile id from memberuri', () => {
+  const { entries, notComing } = toMsrEntries(
+    msrFixture('assignments.json').response.assignments,
+    msrFixture('attendees.json').response.attendees,
+  );
+  assert.equal(notComing, 1);
+  assert.deepEqual(
+    entries.map((e) => `${e.carNumber} ${e.className} ${e.firstName}`),
+    ['12 STR Testa', '7 XSTR Sample', '99 Unknown Class Newby'],
+  );
+  assert.deepEqual(entries[0], {
+    firstName: 'Testa',
+    lastName: 'Driverson',
+    carNumber: '12',
+    className: 'STR',
+    clubMemberNo: '1001',
+    msrId: 'P0000000-0000-0000-0000000000000001',
+    carYear: '2019',
+    carMake: 'Testmake',
+    carModel: 'Roadster',
+    carColor: 'Red',
+  });
+});
+
+test('entries: odd values and statuses on the assignment itself', () => {
+  const { entries, notComing } = toMsrEntries(
+    [
+      { firstName: 'A', lastName: 'B', number: 5, classShort: 'SS', status: 'Waitlisted' },
+      { firstName: 'C', lastName: 'D', number: 6, classShort: 'SS', memberuri: 42 },
+      // Confirmed on the assignment, but the registration was cancelled.
+      { firstName: 'E', lastName: 'F', status: 'Confirmed', memberuri: '/members/gone' },
+      null,
+    ],
+    [
+      'nope',
+      { memberuri: '/members/x', status: 'Deleted' },
+      { memberuri: '/members/gone', status: 'Cancelled' },
+    ],
+  );
+  assert.equal(notComing, 2);
+  assert.deepEqual(
+    entries.map((e) => [e.firstName, e.carNumber, e.className, e.msrId]),
+    [['C', '6', 'SS', '']],
+  );
+  assert.equal(msrIdOf('/members/a%20b?x=1'), 'a b');
+  assert.equal(msrIdOf(undefined), '');
 });

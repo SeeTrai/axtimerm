@@ -1,7 +1,9 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- MotorsportReg (phase-11 P11.1): off until a club admin turns it on with the club's MSR admin
      login and organization id. The password is only ever sent to RM, never shown again. Turning
-     it off forgets the login, and nothing about MSR shows anywhere else. -->
+     it off forgets the login, and nothing about MSR shows anywhere else.
+     Paused (2026-12-09): until it is checked against MSR's current API the server says
+     `enabled: false`, and the card shows greyed out with a note. -->
 <script setup>
 import { computed, onMounted, ref } from 'vue';
 import { ApiError } from '../api/client.js';
@@ -17,6 +19,8 @@ const props = defineProps({
 const toasts = useToastsStore();
 /** @type {import('vue').Ref<import('../api/msr.js').MsrStatus | null>} */
 const status = ref(null);
+// Paused unless the server says otherwise (msrEnabled in its config).
+const enabled = ref(false);
 const editing = ref(false);
 const username = ref('');
 const password = ref('');
@@ -33,7 +37,9 @@ const canKeepPassword = computed(() => on.value && status.value?.passwordReadabl
 
 onMounted(async () => {
   try {
-    status.value = (await msrApi.getMsr(props.clubId)).msr;
+    const res = await msrApi.getMsr(props.clubId);
+    status.value = res.msr;
+    enabled.value = res.enabled === true;
   } catch (err) {
     error.value = err instanceof Error ? err.message : String(err);
   }
@@ -111,8 +117,19 @@ async function turnOff() {
 </script>
 
 <template>
-  <form class="form card" novalidate data-testid="msr" @submit.prevent="save">
+  <form
+    class="form card"
+    :class="{ 'msr-paused': status && !enabled }"
+    novalidate
+    data-testid="msr"
+    @submit.prevent="save"
+  >
     <h2>MotorsportReg</h2>
+    <p v-if="status && !enabled" class="msr-note" role="note" data-testid="msr-paused">
+      Not available yet. The MotorsportReg integration is pending verification against
+      MotorsportReg's current API, so it is turned off for now. Import registrations and members
+      from a CSV file instead.
+    </p>
     <p class="muted">
       If the club takes registrations on MotorsportReg, RM can bring them in over the internet
       instead of a CSV file. It needs a MotorsportReg admin login for the club's organization. Off
@@ -136,11 +153,11 @@ async function turnOff() {
       </template>
       <p v-if="result" role="status" data-testid="msr-result">{{ result }}</p>
       <div class="form-actions">
-        <button v-if="!on" class="btn btn-primary" type="button" :disabled="busy" @click="edit">Turn on</button>
+        <button v-if="!on" class="btn btn-primary" type="button" :disabled="busy || !enabled" @click="edit">Turn on</button>
         <template v-else>
-          <button class="btn" type="button" :disabled="busy" @click="edit">Change login</button>
-          <button class="btn" type="button" :disabled="busy || !status.passwordReadable" @click="test">Check the login</button>
-          <button class="btn" type="button" :disabled="busy" @click="turnOff">Turn off</button>
+          <button class="btn" type="button" :disabled="busy || !enabled" @click="edit">Change login</button>
+          <button class="btn" type="button" :disabled="busy || !enabled || !status.passwordReadable" @click="test">Check the login</button>
+          <button class="btn" type="button" :disabled="busy || !enabled" @click="turnOff">Turn off</button>
         </template>
       </div>
     </template>
@@ -170,6 +187,15 @@ async function turnOff() {
 </template>
 
 <style scoped>
+.msr-paused > :not(h2, .msr-note) {
+  opacity: 0.55;
+}
+.msr-note {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-2);
+  background: var(--color-surface-2);
+}
 .msr-login {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);

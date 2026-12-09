@@ -112,7 +112,10 @@ export function liveClient({ baseUrl, fetch: doFetch = globalThis.fetch, clock =
     }
     if (!res.ok) {
       // The error body is the server's to word; RM shows its own message.
-      await res.body?.cancel();
+      // Read the short error body to the end rather than cancelling it: cancelling tears down the
+      // keep-alive connection while the pool may still hand it to the next request, which then
+      // fails as "could not be reached" (seen on Windows CI, PR 113).
+      await res.arrayBuffer().catch(() => {});
       throw new LiveError(messageFor(res.status), {
         status: res.status,
         retryAfterMs: retryAfterMs(res.headers.get('retry-after'), clock()),
