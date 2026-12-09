@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- One club's backups on live.axti.me (phase-10 P10.6): send one up, download, restore or delete.
      A restore is confirmed on the Backups page itself, like a local one. -->
 <script setup>

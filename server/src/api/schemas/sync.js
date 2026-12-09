@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 import * as v from 'valibot';
 
 /** What a person can do with an event's live sync (phase-10 P10.3). */

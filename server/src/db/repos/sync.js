@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Live results sync (phase-10 P10.1): the club keys, which events are published, and the outbox
 // that migration 010's triggers fill. See conversion/sync-protocol.md.

@@ -1,4 +1,4 @@
--- SPDX-License-Identifier: GPL-3.0-only
+-- SPDX-License-Identifier: AGPL-3.0-only
 -- Live results sync outbox (phase-10 P10.1). See conversion/sync-protocol.md.
 --
 -- An event is synced once someone publishes it to the live server: it then has a sync_state row

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Live results sync (phase-10 P10.3): publish, pause or resend an event, see how its sync is
 // doing, and set a club's key. The key is a secret: it is only ever written, never sent back.

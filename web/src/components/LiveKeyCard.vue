@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- The club's key for live.axti.me (phase-10 P10.3). The key is only ever sent to RM, never
      shown again: the card says whether one is saved, and can check which club it belongs to. -->
 <script setup>
