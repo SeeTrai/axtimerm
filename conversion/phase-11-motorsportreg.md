@@ -18,6 +18,7 @@
 - Credentials stored in the club's settings, encrypted at rest with a key kept in the data dir (`secret.key`, created on first run with restrictive file permissions). This is the one place reversible encryption is appropriate, because the app has to send the password to MSR. Uses AES-256-GCM via `node:crypto`.
 - MSR entries are converted to the same row format as the CSV import (P3.4), so validation, member matching, preview and apply are reused entirely. Members are matched by `msr_id` first.
 - Network errors and offline state are handled with clear messages. Nothing else in the app waits on MSR.
+- **Paused (Chris, 2026-12-09):** until the integration is checked against a real MSR account and MSR's current API, it is off behind the `msrEnabled` config flag (`AXTIME_MSR_ENABLED`, default false). `api/msr.js` answers 503 on every MSR path (`/clubs/:clubId/msr…` and `/events/:eventId/msr…`, so P11.2 and P11.3 routes are covered too) except `GET /clubs/:clubId/msr`, which adds `enabled` so the UI greys out the MSR controls with a note. Tests and e2e turn the flag on. Turn it on by default once the done-when boxes below that need a real MSR account are ticked.
 
 ---
 

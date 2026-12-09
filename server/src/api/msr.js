@@ -2,6 +2,10 @@
 
 // MotorsportReg integration (phase-11 P11.1): a club admin turns it on with the club's MSR login,
 // checks it, and turns it off. The password is only ever written, never sent back.
+//
+// Paused (Chris, 2026-12-09): nobody has tried it against a real MSR account, and MSR's API may
+// have changed since rm was written, so every MSR route answers 503 unless `msrEnabled` is set.
+// Only the status read stays open, so club settings can show the card greyed out.
 
 import { Router } from 'express';
 import { authOf, requirePermission } from '../auth/middleware.js';
@@ -13,13 +17,25 @@ import { MsrLoginSchema } from './schemas/msr.js';
 import { NoBodySchema } from './schemas/timing.js';
 import { parseBody } from './validate.js';
 
+export const MSR_PAUSED_MESSAGE =
+  'MotorsportReg import is turned off until it has been checked against the current MotorsportReg API.';
+
 /**
  * @param {object} deps
  * @param {import('../db/sqlite.js').Db} deps.db
  * @param {import('../integrations/msr/index.js').MsrIntegration} deps.msr
+ * @param {boolean} [deps.enabled] False (the default) blocks every MSR route but the status read.
  */
-export function msrRouter({ db, msr }) {
+export function msrRouter({ db, msr, enabled = false }) {
   const router = Router();
+  /** @param {boolean} statusReadOpen @returns {import('express').RequestHandler} */
+  const paused = (statusReadOpen) => (req, _res, next) => {
+    if (enabled || (statusReadOpen && req.method === 'GET' && req.path === '/')) return next();
+    throw new HttpError('conflict', MSR_PAUSED_MESSAGE, { status: 503 });
+  };
+  // Every MSR path, including the event and member imports, so none can be reached by API.
+  router.use('/clubs/:clubId/msr', paused(true));
+  router.use('/events/:eventId/msr', paused(false));
   const clubs = clubsRepo(db);
   const audit = auditRepo(db);
 
@@ -36,7 +52,7 @@ export function msrRouter({ db, msr }) {
   const actorOf = (req) => authOf(req)?.user?.username ?? 'unknown';
 
   router.get('/clubs/:clubId/msr', onClub, (req, res) => {
-    res.json({ msr: msr.status(clubOf(req).id) });
+    res.json({ msr: msr.status(clubOf(req).id), enabled });
   });
 
   router.put('/clubs/:clubId/msr', onClub, (req, res) => {

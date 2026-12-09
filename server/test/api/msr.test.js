@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { hashPassword } from '../../src/auth/password.js';
-import { aClub, aUser, TEST_HASH_PARAMS } from '../builders.js';
+import { aClub, anEvent, aSeason, aUser, TEST_HASH_PARAMS } from '../builders.js';
 import { apiClient } from '../helpers/client.js';
 import { MSR_ORG, MSR_PASSWORD, MSR_USER, startFakeMsr } from '../helpers/fakeMsr.js';
 import { startTestServer } from '../helpers/server.js';
@@ -12,10 +12,14 @@ import { startTestServer } from '../helpers/server.js';
 const PASSWORD = 'a long test password';
 const LOGIN = { username: MSR_USER, password: MSR_PASSWORD, organizationId: MSR_ORG };
 
-/** @param {import('node:test').TestContext} t */
-async function setup(t) {
+/**
+ * @param {import('node:test').TestContext} t
+ * @param {{ enabled?: boolean }} [options] MSR is paused by default; these tests turn it on.
+ */
+async function setup(t, { enabled = true } = {}) {
   const fake = await startFakeMsr(t);
-  const { url, running, dataDir } = await startTestServer(t, { env: { AXTIME_MSR_URL: fake.url } });
+  const env = { AXTIME_MSR_URL: fake.url, ...(enabled ? { AXTIME_MSR_ENABLED: '1' } : {}) };
+  const { url, running, dataDir } = await startTestServer(t, { env });
   const { db } = running;
   const club = aClub(db, { shortName: 'home' });
   const other = aClub(db, { shortName: 'away' });
@@ -35,6 +39,33 @@ async function setup(t) {
   };
   return { url, db, dataDir, club, fake, loginAs };
 }
+
+test('MotorsportReg is paused unless turned on in the config: only the status read answers', async (t) => {
+  const { db, club, fake, loginAs } = await setup(t, { enabled: false });
+  const admin = await loginAs('admin');
+  const status = await admin.get(`/clubs/${club.id}/msr`);
+  assert.equal(status.status, 200);
+  assert.equal(status.body.enabled, false);
+  assert.equal(status.body.msr.on, false);
+  assert.equal((await (await loginAs('reg')).get(`/clubs/${club.id}/msr`)).status, 403);
+  const event = anEvent(db, { clubId: club.id, seasonId: aSeason(db, club.id).id });
+  for (const res of [
+    await admin.put(`/clubs/${club.id}/msr`, LOGIN),
+    await admin.del(`/clubs/${club.id}/msr`),
+    await admin.post(`/clubs/${club.id}/msr/test`),
+    await admin.get(`/clubs/${club.id}/msr/available`),
+    await admin.post(`/clubs/${club.id}/msr/members`, {}),
+    await admin.get(`/events/${event.id}/msr`),
+    await admin.get(`/events/${event.id}/msr/events`),
+    await admin.post(`/events/${event.id}/msr/entries`, {}),
+  ]) {
+    assert.equal(res.status, 503);
+    assert.equal(res.body.error.code, 'conflict');
+    assert.match(res.body.error.message, /turned off until it has been checked/);
+  }
+  assert.equal((await admin.get(`/clubs/${club.id}/msr`)).body.msr.on, false, 'nothing saved');
+  assert.equal(fake.state.requests.length, 0, 'nothing was sent to MotorsportReg');
+});
 
 test('only a club admin of that club sees or changes the MotorsportReg login', async (t) => {
   const { url, club, loginAs } = await setup(t);

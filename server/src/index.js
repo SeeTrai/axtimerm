@@ -220,6 +220,7 @@ export async function startServer({
     liveClient: live,
     syncSender,
     msrUrl: config.msrUrl,
+    msrEnabled: config.msrEnabled,
     msr,
   });
   const server = http.createServer(app);

@@ -22,7 +22,12 @@ import { del, get, post, put } from './client.js';
  * @property {boolean} upcoming
  */
 
-/** @param {number} clubId @returns {Promise<{ msr: MsrStatus }>} */
+/**
+ * `enabled` is false while the integration is paused (until it is checked against MSR's current
+ * API); then every other MSR call answers 503.
+ * @param {number} clubId
+ * @returns {Promise<{ msr: MsrStatus, enabled: boolean }>}
+ */
 export const getMsr = (clubId) => get(`/clubs/${clubId}/msr`);
 
 /**

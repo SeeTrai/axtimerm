@@ -79,6 +79,26 @@ test('MotorsportReg is off until turned on, and off again forgets the login', as
   expect(outsideRequests).toEqual([]);
 });
 
+test('while MotorsportReg is paused the card is greyed out with a note', async ({
+  page,
+  outsideRequests,
+}) => {
+  // The e2e server has MSR turned on; answer the status read as a default install would.
+  await page.route('**/api/v1/clubs/*/msr', async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    const res = await route.fetch();
+    await route.fulfill({ response: res, json: { ...(await res.json()), enabled: false } });
+  });
+  await logInAsAdmin(page);
+  await page.goto(`/c/${CLUB.shortName}/admin/settings`);
+  const card = page.getByTestId('msr');
+  await expect(card.getByTestId('msr-paused')).toContainText(
+    "pending verification against MotorsportReg's current API",
+  );
+  await expect(card.getByRole('button', { name: 'Turn on' })).toBeDisabled();
+  expect(outsideRequests).toEqual([]);
+});
+
 test('a club key for live results, and an event published while offline', async ({
   page,
   outsideRequests,
