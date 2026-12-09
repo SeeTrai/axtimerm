@@ -41,6 +41,8 @@ import { applyMessage, createTimer } from './timer.js';
  * @property {number} onCourse cars on course as the timer sees them
  * @property {{ name: string, speed: import('./replay.js').ReplaySpeed } | null} replay
  * @property {LogLine[]} log newest last
+ * @property {boolean} garbled the timer keeps sending what this interface can't read (see
+ *   GARBLED_AFTER): the wrong interface chosen, a timer set to another speed, or a bad cable
  */
 
 export const SETTINGS_KEY = 'hardware';
@@ -49,6 +51,17 @@ export const DEFAULT_SETTINGS = { enabled: false, port: '', interface: '', recor
 export const LOG_SIZE = 50;
 /** Reconnect waits, in ms; the last one repeats. */
 export const BACKOFF_MS = [1000, 2000, 5000, 10000, 30000];
+/**
+ * Unreadable messages in a row (malformed or unknown frames, or JaCircuits' disconnect byte) after
+ * which the Hardware page says the data looks garbled. Read at the wrong speed, or with the wrong
+ * interface chosen, a timer's bytes come out as exactly that, and never as a start or finish
+ * (P5.8, server/test/hardware/wrongBaud.test.js), so without this hint nothing would say why no
+ * times arrive. One unplug sends a single disconnect byte, so it stays under the limit.
+ */
+export const GARBLED_AFTER = 3;
+export const GARBLED_HELP =
+  "The timer is sending data that can't be read. Check that the interface chosen here matches the timer, that the timer is set to 9600 baud, and the cable.";
+const UNREADABLE = new Set(['malformed', 'unknown', 'disconnected']);
 
 /**
  * @param {object} deps
@@ -109,6 +122,9 @@ export function createHardwareManager({
   let timer = null;
   /** @type {{ write: (bytes: Uint8Array) => void } | null} */
   let recorder = null;
+  /** Unreadable messages since the last readable one, and whether that passed GARBLED_AFTER. */
+  let unreadable = 0;
+  let garbled = false;
 
   function readSettings() {
     const stored = /** @type {Partial<HardwareSettings>} */ (settings.get(SETTINGS_KEY, {}) ?? {});
@@ -125,6 +141,7 @@ export function createHardwareManager({
       onCourse: timer?.starts.length ?? 0,
       replay: replaying,
       log: lines.slice(),
+      garbled,
     };
   }
 
@@ -172,6 +189,8 @@ export function createHardwareManager({
       feed({ kind: 'clear' });
     }
     framer = emptyFramer();
+    unreadable = 0;
+    garbled = false;
     const live = getLiveEvent();
     timer = createTimer({ device, splitCount: live?.numberOfSplits ?? 0 });
     pipelineEventId = live?.id ?? null;
@@ -276,8 +295,29 @@ export function createHardwareManager({
     const decoded = decodeChunk(device, framer, chunk);
     framer = decoded.state;
     followLiveEvent();
-    for (const message of decoded.messages) feed(message);
+    for (const message of decoded.messages) {
+      checkReadable(message);
+      feed(message);
+    }
     changed();
+  }
+
+  /**
+   * Notices a run of unreadable messages (GARBLED_AFTER), once, and clears it on the next good one.
+   * @param {DeviceMessage} message
+   */
+  function checkReadable(message) {
+    if (!UNREADABLE.has(message.kind)) {
+      if (garbled) note('info', 'The timer data is readable again.');
+      unreadable = 0;
+      garbled = false;
+      return;
+    }
+    unreadable++;
+    if (unreadable >= GARBLED_AFTER && !garbled) {
+      garbled = true;
+      note('error', GARBLED_HELP);
+    }
   }
 
   /** @param {number} ms */

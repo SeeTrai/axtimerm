@@ -8,6 +8,7 @@ import {
   sizeText,
   speedOf,
   stateLabel,
+  timerBadge,
 } from '../../../web/src/hardware.js';
 import { DEVICES } from '../../src/hardware/framing.js';
 
@@ -44,4 +45,26 @@ test('states, speeds and sizes in words', () => {
   assert.equal(sizeText(500), '500 B');
   assert.equal(sizeText(2048), '2 KB');
   assert.equal(sizeText(5 * 1024 * 1024), '5.0 MB');
+});
+
+test('the Time Keeper timer badge leads with unreadable data, then a low TLink battery', () => {
+  const base = { state: 'connected', battery: null, garbled: false };
+  assert.equal(timerBadge(/** @type {any} */ ({ ...base, state: 'disabled' })), null);
+  assert.deepEqual(timerBadge(/** @type {any} */ (base)), { label: 'Connected', tone: 'ok' });
+  assert.deepEqual(
+    timerBadge(/** @type {any} */ ({ ...base, battery: { A: 9, B: 2, C: 3, Z: 8 } })),
+    { label: 'Connected, battery B low (2)', tone: 'warn' },
+  );
+  assert.deepEqual(timerBadge(/** @type {any} */ ({ ...base, battery: { A: 9, B: 5 } })), {
+    label: 'Connected',
+    tone: 'ok',
+  });
+  assert.deepEqual(timerBadge(/** @type {any} */ ({ ...base, garbled: true, battery: { A: 1 } })), {
+    label: 'unreadable data',
+    tone: 'bad',
+  });
+  assert.equal(
+    timerBadge(/** @type {any} */ ({ ...base, state: 'reconnecting', battery: { A: 1 } }))?.tone,
+    'bad',
+  );
 });

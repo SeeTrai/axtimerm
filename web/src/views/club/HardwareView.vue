@@ -169,6 +169,10 @@ async function startReplay() {
           <span v-if="status.replay"> {{ status.replay.name }}</span>
         </p>
         <p v-if="status.error" class="alert" role="alert">{{ status.error }}</p>
+        <p v-if="status.garbled" class="alert" role="alert" data-testid="garbled-hint">
+          The timer is sending data that can't be read. Check that the interface below matches the
+          timer, that the timer is set to 9600 baud, and the cable.
+        </p>
         <p>
           Live event:
           <strong v-if="reply?.live">{{ reply.live.name }}</strong>

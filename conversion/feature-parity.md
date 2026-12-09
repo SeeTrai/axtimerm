@@ -44,7 +44,7 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 | TK-11 | Someone tripped the finish: erase time, back to front of queue, restore last start | P4B.1, P4B.3, P4B.5 | Done (Reset finish on the console; it always undoes the latest finish) |
 | TK-12 | Change this driver's time and move times up | P4B.1, P4B.3, P4B.5 | Done |
 | TK-13 | TLink menu: reset finish, reset start | P5.5, P4B.5 | Partial: Reset finish / Reset start / Clear course buttons on the console (P4B.5); sending them to TLink hardware is P5.5 |
-| TK-14 | TLink battery levels in the header | P5.5 | Partial: battery levels on the Hardware page and a timer status on the Time Keeper (links to the page); battery on the Time Keeper itself not yet |
+| TK-14 | TLink battery levels in the header | P5.5 | Done: battery levels on the Hardware page; the Time Keeper's timer badge names the weakest sensor when one is low (3 bars or fewer) |
 | TK-15 | Banner after 5 failed uploads to RM Live, dismissable | P10.3 | Planned |
 | TK-16 | Cone and penalty updates from Cone Counter appear instantly | P4B.2, P4B.5 | Done (`runs` stream) |
 | TK-17 | New registrations appear in the add-driver list live | P3.3 `reg` stream, P4B.5 | Done |

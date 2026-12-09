@@ -15,6 +15,7 @@
  * @property {number} onCourse
  * @property {{ name: string, speed: 1 | 5 | 'instant' } | null} replay
  * @property {LogLine[]} log
+ * @property {boolean} [garbled] the timer's data can't be read (wrong interface, speed or cable)
  */
 
 export const INTERFACE_OPTIONS = [
@@ -78,6 +79,26 @@ export function batteryRows(levels) {
     level: levels[sensor],
     low: levels[sensor] <= 3,
   }));
+}
+
+/**
+ * The small timer badge on the Time Keeper (P5.5): the state, unreadable data first, and the
+ * weakest TLink battery when one is low, so the console shows it without opening the Hardware page
+ * (feature parity TK-14). Null when hardware is off.
+ * @param {HardwareStatus} status
+ * @returns {{ label: string, tone: 'ok' | 'warn' | 'bad' | 'muted' } | null}
+ */
+export function timerBadge(status) {
+  if (status.state === 'disabled') return null;
+  if (status.garbled) return { label: 'unreadable data', tone: 'bad' };
+  const state = stateLabel(status.state);
+  const low = batteryRows(status.battery).filter((r) => r.low);
+  if (low.length === 0) return state;
+  const weakest = low.reduce((a, b) => (b.level < a.level ? b : a));
+  return {
+    label: `${state.label}, battery ${weakest.sensor} low (${weakest.level})`,
+    tone: state.tone === 'bad' ? 'bad' : 'warn',
+  };
 }
 
 /** @param {number} at @param {number} [now] */
