@@ -95,6 +95,22 @@ test('announcer: finishes with places and gaps, on course and up next, driver hi
   await expect(an.getByTestId('announcer-next')).toContainText('No time yet');
   await expect(an.getByTestId('announcer-ttod')).toContainText('45.000');
 
+  // UI redesign, step 13: the cars on course are in the first screen on a phone; from a tablet up
+  // the page fits the window, with the course column beside the finishes.
+  const onCourse = an.getByTestId('announcer-on-course');
+  if (phone) {
+    await expect(onCourse).toBeInViewport();
+  } else {
+    await an.setViewportSize({ width: 1280, height: 800 });
+    const feedBox = await feed.boundingBox();
+    const courseBox = await onCourse.boundingBox();
+    expect(courseBox?.x).toBeGreaterThan((feedBox?.x ?? 0) + (feedBox?.width ?? 0));
+    const scroll = await an.evaluate(
+      () => document.documentElement.scrollHeight - document.documentElement.clientHeight,
+    );
+    expect(scroll).toBeLessThanOrEqual(0);
+  }
+
   // The class list opens a class's standings.
   await an.getByTestId('announcer-classes').getByRole('button', { name: /SS/ }).click();
   const standings = an.getByRole('list', { name: 'SS standings' });
