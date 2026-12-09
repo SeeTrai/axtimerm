@@ -8,6 +8,8 @@
 
 **Before starting:** check MSR's current API documentation and terms. The endpoints above are from 2015–2017 and may have changed (open question 1).
 
+**Checked 2026-12-09** ([api.motorsportreg.com](https://api.motorsportreg.com/), [developer guidelines](https://support.motorsportreg.com/article/448-developer-guidelines)): the endpoints above still exist under `https://api.motorsportreg.com/rest/`, with JSON via `Accept: application/vnd.pukkasoft+json` (XML is the default) and `X-Organization-Id` for organization data. MSR now wants third-party apps to use three-legged OAuth 1.0a with a consumer key it approves; an admin username and password (basic auth) is documented for in-house scripts. An open-source app can't ship an OAuth consumer secret, so OAuth would have to go through a server AXti.me runs (live.axti.me). P11.1 therefore signs in the way rm did, with each club's own MSR admin login, behind the integration interface so OAuth can be added once MSR approves an AXti.me key (decision pending with Chris).
+
 ---
 
 ## Design
@@ -23,6 +25,8 @@
 
 ### P11.1 — Client and credentials
 Settings UI (enable, username, password, organization id, "test connection"), encrypted storage, and the MSR client with recorded-response tests (fixtures captured from the real API with personal data scrubbed).
+
+*As built:* `server/src/integrations/msr/` (`client.js` fetch client with MSR's errors in plain words, `normalize.js` pure answer → RM shapes, `index.js` the integration: status, save, turn off, `listEvents`), `integrations/secretBox.js` (AES-256-GCM, `secret.key` in the data folder, mode 0600, not in backups), migration 011 `msr_clubs`, API `GET/PUT/DELETE /clubs/:clubId/msr` and `POST /clubs/:clubId/msr/test` (`club.manage`), and the club settings **MotorsportReg** card. MSR's address is `msrUrl` / `AXTIME_MSR_URL` (tests and e2e point it at a local fake). No real MSR answers were available, so `server/test/fixtures/msr/` holds made-up answers in the documented shape; replace them with scrubbed real ones when a club tries it.
 
 ### P11.2 — Event registration import
 "Import from MotorsportReg" on the registration page: list the organization's upcoming MSR events → pick one → map MSR class names to season classes (remembered per club) → the P3.4 preview/apply flow.

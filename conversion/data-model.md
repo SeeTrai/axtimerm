@@ -364,5 +364,8 @@ Planned as a `season_points` table (one row per season, board, class, member and
 ## Migration 010 — live sync (Phase 10, P10.1)
 `sync_clubs` (one club key per club), `sync_state` (one row per event published to the live server: its `live_id` UUID, on or paused, `needs_full`, public URL, last send and error) and `sync_outbox` (one row per waiting change, `UNIQUE (live_id, kind, row_id)`, id `AUTOINCREMENT` so a change id is never handed out twice). Triggers on `events`, `event_run_groups`, `participants` (results-sheet columns only), `runs`, `run_cone_hits` and `event_stats` fill the outbox for published events only. A published event that is deleted leaves one `event` removal row behind (the outbox has no foreign keys for that reason). Details and the wire format in [sync-protocol.md](sync-protocol.md).
 
+## Migration 011 — MotorsportReg (Phase 11, P11.1)
+`msr_clubs`: one row per club that turned the MotorsportReg integration on (MSR admin username, `password_sealed`, `organization_id`). The password is sealed with AES-256-GCM using `secret.key` in the data folder (`server/src/integrations/secretBox.js`), which is neither in the database nor in backups, so a database restored on another computer can't open it and the club enters the password again. No row means the integration is off for that club.
+
 ## Sizing
 A busy club season is about 15 events × 150 drivers × 8 runs, which is 18,000 runs a year. Ten years is under 200,000 rows in `runs`, a database of tens of MB. SQLite handles this trivially, and re-ranking one event (≤ 300 participants, ≤ 3,000 runs) takes single-digit milliseconds.

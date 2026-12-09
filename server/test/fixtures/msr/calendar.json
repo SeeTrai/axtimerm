@@ -1,0 +1,37 @@
+{
+  "response": {
+    "events": [
+      {
+        "id": "E0000000-0000-0000-0000000000000002",
+        "name": "Test Region Autocross #2",
+        "type": "Autocross",
+        "start": "2027-05-16",
+        "end": "2027-05-16",
+        "venue": { "name": "Test Airfield", "city": "Springfield", "region": "ST" },
+        "registration": {
+          "start": "2027-04-01T09:00:00-05:00",
+          "end": "2027-05-14T23:59:00-05:00"
+        },
+        "detailuri": "https://msr.test/events/test-region-autocross-2"
+      },
+      {
+        "id": "E0000000-0000-0000-0000000000000001",
+        "name": "Test Region Autocross #1",
+        "type": "Autocross",
+        "start": "2027-04-18",
+        "end": "2027-04-18",
+        "venue": { "name": "Test Airfield", "city": "Springfield", "region": "ST" },
+        "detailuri": "https://msr.test/events/test-region-autocross-1"
+      },
+      {
+        "id": "E0000000-0000-0000-0000000000000000",
+        "name": "Test Region Season Finale 2026",
+        "type": "Autocross",
+        "start": "2026-10-11T08:00:00-05:00",
+        "end": "2026-10-11T17:00:00-05:00",
+        "venue": { "name": "Test Stadium Lot", "city": "Shelbyville" }
+      },
+      { "name": "An entry without an id is skipped" }
+    ]
+  }
+}

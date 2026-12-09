@@ -373,6 +373,7 @@ For Club Admins.
 
 - From a **CSV or tab-separated file** (for example a MotorsportReg export), with a list of the column headers RM understands.
 - Directly from **MotorsportReg** with the club's MSR login and organization ID: pick the event and import.
+  - *RM 3:* the club's MSR login goes in **Club settings**, **MotorsportReg** (off until a club admin turns it on; **Check the login** signs in and reads the club's MSR calendar; **Turn off** forgets the login). The password is stored encrypted and never shown again. Picking an event and importing it is planned (P11.2).
 - A confirmation step lists every driver to be imported (car number, car, class, paid), new classes found, and any errors, before anything is saved.
 
 ### Backup and restore

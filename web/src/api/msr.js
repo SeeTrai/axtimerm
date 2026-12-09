@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import { del, get, post, put } from './client.js';
+
+/**
+ * A club's MotorsportReg integration (phase-11 P11.1). Never holds the password.
+ * @typedef {object} MsrStatus
+ * @property {boolean} on
+ * @property {string} username
+ * @property {string} organizationId
+ * @property {boolean} passwordReadable False after a restore on another computer.
+ */
+
+/**
+ * @typedef {object} MsrEvent
+ * @property {string} id
+ * @property {string} name
+ * @property {string} start
+ * @property {string} end
+ * @property {string} venue
+ * @property {string} type
+ */
+
+/** @param {number} clubId @returns {Promise<{ msr: MsrStatus }>} */
+export const getMsr = (clubId) => get(`/clubs/${clubId}/msr`);
+
+/**
+ * @param {number} clubId
+ * @param {{ username: string, password: string | null, organizationId: string }} login A null
+ *   password keeps the saved one.
+ * @returns {Promise<{ msr: MsrStatus }>}
+ */
+export const saveMsr = (clubId, login) => put(`/clubs/${clubId}/msr`, login);
+
+/** @param {number} clubId @returns {Promise<{ msr: MsrStatus }>} */
+export const turnOffMsr = (clubId) => del(`/clubs/${clubId}/msr`);
+
+/**
+ * @param {number} clubId
+ * @returns {Promise<{ ok: true, events: number, next: MsrEvent | null } | { ok: false, message: string }>}
+ */
+export const testMsr = (clubId) => post(`/clubs/${clubId}/msr/test`, {});

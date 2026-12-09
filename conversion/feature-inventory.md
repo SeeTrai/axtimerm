@@ -20,7 +20,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | CSV / AXware importers | `lib/importer.js` | P2.6, P3.4 | ☑ CSV (AXware on hold) |
 | Backup / restore (local) | `lib/backupRestore.js` | P8.5 | ☑ |
 | Live results upload | `lib/olr.js` | P10 | ☐ |
-| MotorsportReg client | `lib/msr.js` | P11 | ☐ |
+| MotorsportReg client | `lib/msr.js` | P11 | ☑ P11.1 (`server/src/integrations/msr/`) |
 | Windows service install | `setup.js`, `SETUP.bat` | P8.3 | ☐ |
 | Auto-upgrade from live.axti.me | `lib/upgrade.js` | Dropped (notify-only, P8) | ☐ |
 | Database upgrades between rm versions | `lib/dbupgrade.js` | Replaced by migrations (P0.3) | ☐ |

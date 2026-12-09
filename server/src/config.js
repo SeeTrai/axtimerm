@@ -16,10 +16,15 @@ export const LOG_LEVELS = /** @type {const} */ (['debug', 'info', 'warn', 'error
  * @property {string} mdnsName Answer for `<mdnsName>.local` on the network (P8.4); empty turns it off.
  * @property {string} liveUrl The live results server (phase 10). Nothing is sent to it until a
  *   club enters its key and publishes an event.
+ * @property {string} msrUrl MotorsportReg's API (phase 11). Nothing is sent to it until a club
+ *   turns the integration on.
  */
 
 /** The live results server, unless the config file or `AXTIME_LIVE_URL` names another (a test one). */
 export const DEFAULT_LIVE_URL = 'https://live.axti.me';
+
+/** MotorsportReg's REST API, unless the config file or `AXTIME_MSR_URL` names another (a test one). */
+export const DEFAULT_MSR_URL = 'https://api.motorsportreg.com/rest';
 
 /** Values written to a new config file on first run. The data dir is never stored in the file. */
 export const DEFAULTS = Object.freeze({
@@ -57,6 +62,15 @@ const FileSchema = v.object({
     v.pipe(
       v.string('must be text'),
       v.regex(/^https?:\/\/[^\s/?#]+\/?$/i, 'must be a web address like https://live.axti.me'),
+    ),
+  ),
+  msrUrl: v.optional(
+    v.pipe(
+      v.string('must be text'),
+      v.regex(
+        /^https?:\/\/[^\s/?#]+(?:\/[^\s?#]*)?$/i,
+        'must be a web address like https://api.motorsportreg.com/rest',
+      ),
     ),
   ),
 });
@@ -110,6 +124,7 @@ export function loadConfig({ env = process.env, cwd = process.cwd(), write = tru
   if (env.AXTIME_HOST) fromEnv.host = env.AXTIME_HOST;
   if (env.AXTIME_LOG_LEVEL) fromEnv.logLevel = env.AXTIME_LOG_LEVEL;
   if (env.AXTIME_LIVE_URL) fromEnv.liveUrl = env.AXTIME_LIVE_URL;
+  if (env.AXTIME_MSR_URL) fromEnv.msrUrl = env.AXTIME_MSR_URL;
   const parsedEnv = v.safeParse(FileSchema, fromEnv);
   if (!parsedEnv.success) {
     const issues = describeIssues(parsedEnv.issues, {
@@ -117,6 +132,7 @@ export function loadConfig({ env = process.env, cwd = process.cwd(), write = tru
       host: 'AXTIME_HOST',
       logLevel: 'AXTIME_LOG_LEVEL',
       liveUrl: 'AXTIME_LIVE_URL',
+      msrUrl: 'AXTIME_MSR_URL',
     });
     throw new ConfigError(`Invalid environment variables:\n${issues}`);
   }
@@ -124,6 +140,7 @@ export function loadConfig({ env = process.env, cwd = process.cwd(), write = tru
   return /** @type {Config} */ ({
     ...DEFAULTS,
     liveUrl: DEFAULT_LIVE_URL,
+    msrUrl: DEFAULT_MSR_URL,
     ...parsedFile.output,
     ...parsedEnv.output,
     dataDir,

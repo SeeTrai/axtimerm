@@ -22,7 +22,7 @@ AXti.me RM runs on a trusted local network at an event (a laptop or Raspberry Pi
 - leaking members' personal data (contact details) to public pages or exports,
 - login, session and PIN handling,
 - file uploads (course maps, CSV imports, backups) and the restore process,
-- the optional online sync (Phase 10) and stored integration credentials (Phase 11).
+- the optional online sync (Phase 10) and stored integration credentials (Phase 11). A club's MotorsportReg password is the one secret RM must be able to read back (to send it to MSR), so it is encrypted with AES-256-GCM using `secret.key` in the data folder (made on first run, readable only by the account RM runs as, and never put in backups). Anyone who can read the whole data folder can still decrypt it.
 
 Out of scope: attacks needing physical access to the server machine, or denial of service by flooding the local Wi-Fi.
 
