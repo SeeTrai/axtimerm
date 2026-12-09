@@ -24,6 +24,8 @@ const props = defineProps({
   open: { type: Set, default: () => new Set() },
   label: { type: String, default: 'Results' },
   canStar: { type: Boolean, default: true },
+  /** Show every run's time in the row when the list is wide enough (a laptop or a TV). */
+  inlineRuns: { type: Boolean, default: false },
   /** @type {import('vue').PropType<((run: import('../results.js').ResultRun) => string) | null>} */
   runHref: { type: Function, default: null },
   /** Season places by entry id (P7.3), shown in open rows. */
@@ -62,6 +64,7 @@ const rows = computed(() => props.drivers.map((p) => ({ p, ...columns(p) })));
       :starred="starred.has(row.p.carNumber)"
       :open="open.has(row.p.id)"
       :can-star="canStar"
+      :inline-runs="inlineRuns"
       :run-href="runHref"
       :season-text="open.has(row.p.id) ? seasonRankText(seasonRanks.get(row.p.id)) : ''"
       @toggle="emit('toggle', $event)"
@@ -72,6 +75,8 @@ const rows = computed(() => props.drivers.map((p) => ({ p, ...columns(p) })));
 
 <style scoped>
 .results-table {
+  /* Rows can lay out by the list's own width (DriverRow shows the runs inline when it is wide). */
+  container-type: inline-size;
   margin: 0;
   padding: 0;
   list-style: none;
