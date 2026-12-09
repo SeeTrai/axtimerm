@@ -201,13 +201,12 @@ async function remove() {
 
 <template>
   <section class="stack">
-    <p><RouterLink :to="homePath">← Event home</RouterLink></p>
     <p v-if="error" class="alert" role="alert">{{ error }}</p>
     <p v-else-if="loading" class="muted">Loading…</p>
     <EmptyState v-else-if="!event" title="No event here" text="This event doesn’t exist or was deleted." />
 
     <template v-else>
-      <PageHeader :title="`${event.name}: setup`">
+      <PageHeader title="Setup" :back="homePath" :back-label="event.name">
         <template #actions>
           <button class="btn btn-danger" type="button" @click="startDelete">
             <Trash2 :size="18" aria-hidden="true" /> Delete event

@@ -203,9 +203,10 @@ function outcome(item) {
 
 <template>
   <section class="stack">
-    <p><RouterLink :to="listPath">← All members</RouterLink></p>
     <PageHeader
       title="Import members"
+      :back="listPath"
+      back-label="All members"
       description="From a spreadsheet saved as CSV (comma, semicolon or tab separated). Existing members are matched by MotorsportReg ID (when the file has one), member number, then name."
     />
 

@@ -92,7 +92,9 @@ test('create an event, run its day settings, set it up and delete it', async ({
 
   // Setup: settings, run groups, course map.
   await page.getByRole('link', { name: 'Event setup' }).click();
-  await expect(page.getByRole('heading', { name: `${name}: setup`, level: 1 })).toBeVisible();
+  // One header line: the way back to the event, then the page's title.
+  await expect(page.getByRole('heading', { name: 'Setup', level: 1 })).toBeVisible();
+  await expect(page.getByRole('link', { name: `← ${name}` })).toBeVisible();
   await page.getByLabel('Location').fill('Test Lot');
   await page.getByRole('button', { name: 'Save event' }).click();
   await expect(page.getByTestId('toasts')).toContainText('Event saved');

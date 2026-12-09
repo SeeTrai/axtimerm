@@ -45,13 +45,12 @@ const finishes = computed(() => withDrivers(recentFinishes(runs.value, 10), driv
 
 <template>
   <section class="stack">
-    <p v-if="club && event"><RouterLink :to="`/c/${club.shortName}/events/${event.id}`">← {{ event.name }}</RouterLink></p>
     <p v-if="error" class="alert" role="alert">{{ error }}</p>
     <p v-if="loading" class="muted">Loading…</p>
     <EmptyState v-else-if="!event" title="No event here" text="This event doesn’t exist or was deleted." />
 
     <template v-else>
-      <PageHeader title="On course" :description="event.name" />
+      <PageHeader title="On course" :back="club ? `/c/${club.shortName}/events/${event.id}` : ''" :back-label="event.name" />
       <p v-if="status !== 'connected'" class="alert" role="status">Reconnecting… clocks and finishes catch up when the connection is back.</p>
 
       <div class="oc-grid">

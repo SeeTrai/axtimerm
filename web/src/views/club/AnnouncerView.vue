@@ -181,13 +181,12 @@ watch(() => route.params.id, load);
 
 <template>
   <section class="stack announcer console-fill">
-    <p v-if="club && event"><RouterLink :to="`/c/${club.shortName}/events/${event.id}`">← {{ event.name }}</RouterLink></p>
     <p v-if="error" class="alert" role="alert">{{ error }}</p>
     <p v-if="loading" class="muted">Loading…</p>
     <EmptyState v-else-if="!event" title="No event here" text="This event doesn’t exist or was deleted." />
 
     <template v-else>
-      <PageHeader title="Announcer" :description="event.name" />
+      <PageHeader title="Announcer" :back="club ? `/c/${club.shortName}/events/${event.id}` : ''" :back-label="event.name" />
       <p v-if="status !== 'connected'" class="alert" role="status">Reconnecting… new finishes appear when the connection is back.</p>
       <div v-if="cards.length > 0" class="ttod" data-testid="announcer-ttod">
         <TtodCard v-for="card in cards" :key="card.key" :card="card" />
