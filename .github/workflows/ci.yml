@@ -37,6 +37,20 @@ jobs:
       - run: npm run build
       - run: node scripts/check-offline.js
 
+  hardware-coverage:
+    # Over 95% of lines and branches in each of framing.js, the parsers and timer.js (P5.8).
+    name: timer code coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: npm run test:hardware-coverage
+
   e2e:
     name: e2e (Playwright)
     runs-on: ubuntu-latest

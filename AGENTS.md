@@ -65,6 +65,7 @@ web/test/e2e/  Playwright
 | Tests matching a name | `node --test --test-name-pattern="reset finish" server/test` |
 | E2E tests | `npm run test:e2e` |
 | One E2E spec (builds first) | `npm run test:e2e -- event-day` (or `npx playwright test event-day` after `npm run build`, from the root or `web/`) |
+| Timer code coverage gate (95% per file in framing, parsers, timer) / more fuzz cases | `npm run test:hardware-coverage` / `AXTIME_FUZZ_CASES=20000 node --test server/test/hardware/fuzz.test.js` (repeat a failure with `AXTIME_FUZZ_SEED=<seed>`) |
 | Lint / format | `npm run lint` / `npm run format` |
 | Type check (JSDoc via tsc) | `npm run typecheck` |
 | Everything CI runs | `npm run check` |
