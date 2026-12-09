@@ -66,12 +66,14 @@ test('a club key for live results, and an event published while offline', async 
 
   const clubs = await (await page.request.get('/api/v1/clubs')).json();
   const clubId = clubs.items.find((/** @type {any} */ c) => c.shortName === CLUB.shortName).id;
+  // A year no other spec uses (the checkin spec takes 2050 and 2051).
   const season = await page.request.post(`/api/v1/clubs/${clubId}/seasons`, {
-    data: { year: 2051 },
+    data: { year: 2098 },
   });
+  expect(season.ok()).toBe(true);
   const seasonId = (await season.json()).season.id;
   const created = await page.request.post(`/api/v1/clubs/${clubId}/events`, {
-    data: { seasonId, name: 'Live Sync Event', date: '2051-05-01' },
+    data: { seasonId, name: 'Live Sync Event', date: '2098-05-01' },
   });
   const eventId = (await created.json()).event.id;
   await page.goto(`/c/${CLUB.shortName}/events/${eventId}`);
