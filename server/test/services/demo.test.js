@@ -298,3 +298,26 @@ function counts(db, clubId) {
     users: Number(db.prepare('SELECT COUNT(*) AS n FROM users WHERE club_id = ?').get(clubId)?.n),
   };
 }
+
+test('adds the demo without a disk flush per commit, then goes back to full flushes', async (t) => {
+  const db = testDb(t, { clock: () => NOW });
+  aUser(db, { clubId: null, username: 'owner', role: 'owner' });
+  const synchronous = () => db.prepare('PRAGMA synchronous').get()?.synchronous;
+  /** @type {unknown[]} */
+  const seen = [];
+  const demo = createDemoService({
+    db,
+    timing: createTimingService({ db, hub: createHub(), clock: () => NOW }),
+    clock: () => NOW,
+    hashParams: TEST_HASH_PARAMS,
+    members: 40,
+    pause: async () => {
+      seen.push(synchronous());
+    },
+  });
+  const done = await demo.add({ today: TODAY });
+  assert.equal(done.ok, true);
+  assert.ok(seen.length > 0);
+  assert.ok(seen.every((value) => value === 1)); // NORMAL while it adds
+  assert.equal(synchronous(), 2); // FULL again after
+});

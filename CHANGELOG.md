@@ -7,6 +7,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - `ws` pinned to 8.23.1 or later through an npm override (GHSA-37g9-w4hg-h9qr, memory exhaustion from unbounded pong replies). `engine.io-client` 6.6.8, the latest, still asks for `ws` ~8.21; only the server's tests use it (the browser uses its own WebSocket), and the server already had 8.23.1. Remove the override once `engine.io-client` moves on.
 
 ### Changed
+- Adding the demo club skips the disk flush after each of its thousands of small writes (`db.withFastWrites`, SQLite `synchronous = NORMAL` while it runs, FULL again after). On Windows that flush made the demo take minutes, and the Windows CI checks went from about 2 to 7–10 minutes when the demo club arrived.
 - UI redesign, step 18 (a run's page): the result comes first in big type (the total time, or DNF and the like), with raw time, cones, PAX time and class place under it, and every detail in a card beside it on a laptop.
 - UI redesign, step 17 (new event and new club): New event is laid out like the event's setup page, with the settings in one card and the run groups beside them on a laptop, and Create event under the run groups. Add a club puts its form in a card.
 - UI redesign, step 16 (imports): member import, registration import and Import from RM 2 start from one file card (`FileDrop`) with a button and room to drop the file, which says what the file should be and shows the name chosen. On a laptop the file card and MotorsportReg sit side by side. Choosing the same file again reads it again.

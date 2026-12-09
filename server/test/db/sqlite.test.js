@@ -158,3 +158,43 @@ test('a failing COMMIT rethrows the real error and leaves the connection usable'
   });
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM child').get()?.n, 1);
 });
+
+test('withFastWrites skips the per-commit flush while it runs, then restores FULL', async (t) => {
+  const db = dbWithTable(t);
+  const synchronous = () => db.prepare('PRAGMA synchronous').get()?.synchronous;
+
+  const result = await db.withFastWrites(async () => {
+    assert.equal(synchronous(), 1); // NORMAL
+    // Overlapping callers: FULL comes back only when the last one is done.
+    await db.withFastWrites(async () => {
+      db.transaction(() => db.prepare("INSERT INTO t (name) VALUES ('a')").run());
+    });
+    assert.equal(synchronous(), 1);
+    return 'done';
+  });
+  assert.equal(result, 'done');
+  assert.equal(synchronous(), 2); // FULL
+  assert.deepEqual(names(db), ['a']);
+
+  await assert.rejects(
+    db.withFastWrites(async () => {
+      throw new Error('boom');
+    }),
+    /boom/,
+  );
+  assert.equal(synchronous(), 2);
+});
+
+test('withFastWrites that cannot start leaves later calls working', async (t) => {
+  const db = dbWithTable(t);
+  const synchronous = () => db.prepare('PRAGMA synchronous').get()?.synchronous;
+  // SQLite refuses to change the flush level inside a transaction.
+  db.exec('BEGIN');
+  await assert.rejects(db.withFastWrites(async () => 'never'));
+  db.exec('ROLLBACK');
+  assert.equal(synchronous(), 2);
+  await db.withFastWrites(async () => {
+    assert.equal(synchronous(), 1);
+  });
+  assert.equal(synchronous(), 2);
+});

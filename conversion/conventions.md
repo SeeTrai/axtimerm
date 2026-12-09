@@ -54,7 +54,7 @@ axtimerm/
 - Timestamps are stored as integer epoch ms (`*_at` columns). Dates without times (event date) are ISO strings `YYYY-MM-DD`.
 
 ## 4. Database
-- One SQLite file, `data/axtime.db`, opened with `node:sqlite` `DatabaseSync`. Settings on open: `journal_mode=WAL`, `synchronous=FULL` (every commit is on disk before it returns, so a power cut can't lose a finish; NORMAL could lose the last commits), `foreign_keys=ON`, `busy_timeout=5000`.
+- One SQLite file, `data/axtime.db`, opened with `node:sqlite` `DatabaseSync`. Settings on open: `journal_mode=WAL`, `synchronous=FULL` (every commit is on disk before it returns, so a power cut can't lose a finish; NORMAL could lose the last commits), `foreign_keys=ON`, `busy_timeout=5000`. Bulk work that makes thousands of small commits (adding the demo club) runs inside `db.withFastWrites()`, which uses NORMAL until it ends: a flush per commit is cheap on Linux but slow on Windows.
 - Only files in `server/src/db/repos/` contain SQL. Repos take plain objects and return plain objects (camelCase in JS, snake_case in SQL; the repo maps them).
 - Migrations are numbered SQL files (`001_init.sql`). They run in order on boot inside a transaction, recorded in `schema_migrations`. **Never edit a merged migration.** Add a new one.
 - Writes that touch more than one row go through `db.transaction(fn)`.
