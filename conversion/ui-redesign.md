@@ -26,4 +26,5 @@ Chris asked for a redesign of the web app on 2026-12-08: the look was plain, and
 | 7 | Registration: register panel beside the list on a laptop, fits the window, filter chips | Done |
 | 8 | Results: phone top-times strip, laptop side column, sticky tabs, every run inline on wide lists | Done |
 | 9 | Event home and setup: summary card with counters, screen tiles in groups, side column; setup cards | Done |
-| 10–14 | Other timing screens, club admin, sign-in and help, displays | To design |
+| 10 | Other timing screens: Manual Timer fills the window, Raw times and All runs with headers that stay in view | Done |
+| 11–14 | Club admin, sign-in and help, displays | To design |

@@ -8,8 +8,8 @@ import { useRoute } from 'vue-router';
 import * as eventsApi from '../../api/events.js';
 import * as participantsApi from '../../api/participants.js';
 import EmptyState from '../../components/EmptyState.vue';
-import FormField from '../../components/FormField.vue';
 import PageHeader from '../../components/PageHeader.vue';
+import SearchField from '../../components/SearchField.vue';
 import SelectField from '../../components/SelectField.vue';
 import { useAllRuns } from '../../composables/useAllRuns.js';
 import { filterRuns, resultText } from '../../runPages.js';
@@ -123,7 +123,7 @@ const entryOf = (participantId) => entries.value.get(participantId);
       <PageHeader title="Runs" :description="`${runs.length} finished runs, newest first`" />
 
       <div class="filters">
-        <FormField v-model="text" label="Driver, car number or class" type="search" />
+        <SearchField v-model="text" label="Driver, car number or class" placeholder="Driver, car number or class" />
         <SelectField v-if="(event.runGroups ?? []).length > 0" v-model="runGroup" label="Run group" :options="groupOptions" />
         <SelectField v-model="className" label="Class" :options="classOptions" />
       </div>
@@ -173,7 +173,27 @@ const entryOf = (participantId) => entries.value.get(participantId);
   align-items: end;
 }
 .table-wrap {
+  position: relative;
   overflow-x: auto;
+}
+/* UI redesign step 10: the header row stays in view while the page scrolls. A scroller would hold
+   it in place, so only phones (where the table may not fit) scroll the table sideways. */
+@media (min-width: 48rem) {
+  .table-wrap {
+    overflow-x: visible;
+  }
+}
+.runs thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--color-bg);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-1);
+  font-weight: 600;
+}
+.runs tbody tr:hover {
+  background: var(--color-surface-2);
 }
 .runs {
   width: 100%;
@@ -182,7 +202,7 @@ const entryOf = (participantId) => entries.value.get(participantId);
 .runs th,
 .runs td {
   padding: var(--space-1) var(--space-2);
-  border-bottom: var(--border-width) solid var(--color-border);
+  border-bottom: var(--border-width) solid var(--color-border-subtle);
   text-align: left;
   vertical-align: top;
 }

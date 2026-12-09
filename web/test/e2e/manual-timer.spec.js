@@ -59,6 +59,21 @@ test('manual timer: start, split, finish, resets and clear, live', async ({
 
   const timers = page.getByTestId('timers');
   const log = page.getByTestId('timer-log');
+
+  // From a tablet up the buttons fill the left of the window, the cars on course sit on the right,
+  // and the page itself doesn't scroll.
+  if (!phone) {
+    await page.setViewportSize({ width: 1024, height: 768 });
+    const finish = await page.getByRole('button', { name: 'Finish', exact: true }).boundingBox();
+    const course = await page.getByRole('heading', { name: /On course/ }).boundingBox();
+    expect(finish && course && finish.x + finish.width <= course.x).toBe(true);
+    expect(finish && finish.height > 200).toBe(true);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollHeight - document.documentElement.clientHeight,
+      ),
+    ).toBeLessThanOrEqual(0);
+  }
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   await expect(timers.locator('li')).toHaveCount(1);
   await expect(timers).toContainText('#11 Avery');

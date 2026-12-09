@@ -111,8 +111,7 @@ watch(() => route.params.id, load);
 </script>
 
 <template>
-  <section class="stack">
-    <p v-if="club && event"><RouterLink :to="base">← {{ event.name }}</RouterLink></p>
+  <section class="stack raw-page console-fill">
     <p v-if="error" class="alert" role="alert">{{ error }}</p>
     <p v-if="loading" class="muted">Loading…</p>
     <EmptyState v-else-if="!event" title="No event here" text="This event doesn’t exist or was deleted." />
@@ -128,7 +127,7 @@ watch(() => route.params.id, load);
         <table class="raw" data-testid="raw-times">
           <thead>
             <tr>
-              <th scope="col">At</th>
+              <th scope="col" class="at">At</th>
               <th scope="col">What</th>
               <th scope="col">From</th>
               <th scope="col" class="num">Time</th>
@@ -137,7 +136,7 @@ watch(() => route.params.id, load);
           </thead>
           <tbody>
             <tr v-for="t in newestFirst" :key="t.id" :class="{ unused: t.kind === 'finish' && t.runId === null }">
-              <td class="num">{{ new Date(t.at).toLocaleTimeString() }}</td>
+              <td class="at">{{ new Date(t.at).toLocaleTimeString() }}</td>
               <td>{{ TIMER_KINDS[t.kind] ?? t.kind }}</td>
               <td>{{ TIMER_SOURCES[t.source] ?? t.source }}</td>
               <td class="num">{{ t.rawMs === null ? '' : formatMs(t.rawMs) }}</td>
@@ -157,17 +156,49 @@ watch(() => route.params.id, load);
 </template>
 
 <style scoped>
+/* UI redesign step 10: from a tablet up the page fits the window and only the list scrolls, under
+   a header row that stays in view. */
 .table-wrap {
+  position: relative;
   overflow-x: auto;
+}
+@media (min-width: 40rem) {
+  .raw-page {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .table-wrap {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
+}
+.raw thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--color-bg);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-1);
+  font-weight: 600;
+}
+.raw .at {
+  width: 1%;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 .raw {
   width: 100%;
+  /* Five short columns read better close together than spread across a laptop. */
+  max-width: 56rem;
   border-collapse: collapse;
 }
 .raw th,
 .raw td {
-  padding: var(--space-1) var(--space-2);
-  border-bottom: var(--border-width) solid var(--color-border);
+  padding: var(--space-1) var(--space-3) var(--space-1) 0;
+  border-bottom: var(--border-width) solid var(--color-border-subtle);
   text-align: left;
 }
 .raw .num {
@@ -176,6 +207,7 @@ watch(() => route.params.id, load);
   white-space: nowrap;
 }
 .unused td {
+  background: var(--color-warn-soft);
   font-weight: 600;
 }
 </style>
