@@ -231,11 +231,22 @@ const print = () => window.print();
 .log td:last-child {
   width: 50%;
 }
-/* A phone is too narrow for four columns: the card scrolls sideways there, and the header row
+/* A phone is too narrow for four columns: rows keep one line and the card scrolls sideways there, and the header row
    then stays at the top of the card instead of the window. */
 @media (max-width: 39.99rem) {
   .table-card {
     overflow-x: auto;
+  }
+  .log {
+    width: max-content;
+    min-width: 100%;
+  }
+  .log th,
+  .log td {
+    white-space: nowrap;
+  }
+  .log pre {
+    width: 20rem;
   }
 }
 .log,
