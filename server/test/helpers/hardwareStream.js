@@ -189,11 +189,30 @@ export function mutate(bytes, rng, every = 20) {
 }
 
 /**
+ * The device's writes behind a capture's reads. A capture records host reads, and one write can
+ * arrive in several reads at the same time (the fixtures split some frames that way); those
+ * belong together on the wire, with no pause inside the frame.
+ * @param {readonly { t: number, bytes: ArrayLike<number> }[]} chunks
+ * @returns {number[][]}
+ */
+export function deviceWrites(chunks) {
+  /** @type {{ t: number, bytes: number[] }[]} */
+  const writes = [];
+  for (const { t, bytes } of chunks) {
+    const last = writes.at(-1);
+    if (last && last.t === t) last.bytes.push(...Array.from(bytes));
+    else writes.push({ t, bytes: Array.from(bytes) });
+  }
+  return writes.map((w) => w.bytes);
+}
+
+/**
  * What a UART set to `readBaud` receives when the device sends `bytes` at `sentBaud` (8 data
  * bits, no parity, 1 stop bit, least significant bit first). The line idles high between reads.
  * The receiver waits for a falling edge, samples each bit in the middle of its own bit time, and
  * hands the byte over even when the stop bit is wrong (the worst case: some drivers drop those).
- * @param {readonly ArrayLike<number>[]} reads the device's writes; the line idles between them
+ * @param {readonly ArrayLike<number>[]} reads the device's writes (see `deviceWrites`); the line
+ *   idles between them, and never inside one
  * @param {number} sentBaud
  * @param {number} readBaud
  * @param {number} [idleBits] idle time between writes, in sent bit times
