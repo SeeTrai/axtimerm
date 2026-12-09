@@ -7,6 +7,8 @@
 <script setup>
 defineProps({
   title: { type: String, required: true },
+  /** The title's heading level: 1 on its own page, lower where it is shown inside another (the UI kit). */
+  level: { type: Number, default: 1 },
   /** A line under the title, such as the event a worker logs in to. */
   subtitle: { type: String, default: '' },
   /** Room for a longer form, such as the setup wizard. */
@@ -20,7 +22,7 @@ defineProps({
       <header class="auth-head">
         <img class="auth-mark" src="/icon-192.png" alt="" width="44" height="44" />
         <div>
-          <h1>{{ title }}</h1>
+          <component :is="`h${level}`" class="title">{{ title }}</component>
           <p v-if="subtitle || $slots.subtitle" class="muted">
             <slot name="subtitle">{{ subtitle }}</slot>
           </p>
@@ -59,6 +61,10 @@ defineProps({
   display: flex;
   gap: var(--space-3);
   align-items: center;
+}
+/* The same size whatever the level, so the card looks alike in the UI kit. */
+.title {
+  font-size: var(--font-size-5);
 }
 .auth-mark {
   flex: none;
