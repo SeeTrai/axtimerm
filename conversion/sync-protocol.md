@@ -12,7 +12,7 @@ How RM sends results to the live server and keeps cloud backups there (Phase 10)
 `GET /api/v1/hello` → `{ protocol: 1, club: { name, slug, url } }`. RM's settings use it to test a key and show which club it belongs to.
 
 ## Ingest
-`POST /api/v1/ingest`, JSON, gzip-compressed (`Content-Encoding: gzip`), at most 5 MB compressed. RM sends each whole event in a request of its own and at most 2,000 single changes in one request, which keeps requests far below that.
+`POST /api/v1/ingest`, JSON, gzip-compressed (`Content-Encoding: gzip`), at most 5 MB compressed and 50 MB once decompressed (413 if either is exceeded). RM sends each whole event in a request of its own and at most 2,000 single changes in one request, which keeps requests far below that.
 
 ```json
 {
@@ -47,7 +47,7 @@ Only what a public results sheet shows. RM never sends the member link, external
 | `event` | `name`, `date` (YYYY-MM-DD), `seasonName`, `eventNumber`, `locationName`, `conePenaltyMs`, `maxRunsPerDriver`, `sessions`, `currentSession`, `runGroups: [{ id, name, color, label }]` |
 | `participant` | `firstName`, `lastName`, `carNumber`, `carYear`, `carMake`, `carModel`, `carColor`, `className`, `paxClass`, `paxIndexE4`, `isLadies`, `isFun`, `isRookie`, `runGroupId`, and the cached results: `bestMs`, `bestPaxMs`, `totalRuns`, `countedRuns`, `totalCones`, `totalDnfs`, `totalReruns`, `rankOverall`, `diffOverallMs`, `diffPrevOverallMs`, `rankPax`, `diffPaxMs`, `diffPrevPaxMs`, `paxPointsE3`, `rankClass`, `diffClassMs`, `diffPrevClassMs`, `classPointsE3` |
 | `run` | `participantId`, `runNumber`, `driverRunNumber`, `session`, `runGroupId`, `status` (`Q` queued, `F` finished), `rawMs`, `cones`, `penalty` (`''`, `dnf`, `off`, `rerun`), `totalMs`, `paxMs`, `splits`, `coneHits: [{ station, cones }]`, `finishedAt`, `rankOverall`, `rankClass`, `rankPax`, `rankOverallChange`, `rankClassChange`, `rankPaxChange`, `timeOffBestMs`, `timeOffPaxMs` |
-| `stats` | RM's event stats object (TTOD, PAX, ladies', men's, FUN, cone killer, most DNFs, most reruns), each naming a `participantId` |
+| `stats` | `ttod`, `pax`, `mens`, `womens`, `fun` as `{ participantId, ms }`, and `coneKiller`, `mostDnfs`, `mostReruns` as `{ participantId, count }` (`participantId` null when nobody qualifies). A new category is a protocol change: tell the live server's side. |
 
 The car queue is the runs with status `Q` in run order, so RM doesn't send the optional `queue` kind. RM has no time zone setting yet, so `event` has no `timeZone`.
 
