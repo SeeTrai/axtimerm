@@ -20,7 +20,7 @@ import RunningClock from '../../components/RunningClock.vue';
 import SearchField from '../../components/SearchField.vue';
 import SelectField from '../../components/SelectField.vue';
 import { useEventEntries } from '../../composables/useEventEntries.js';
-import { stateLabel } from '../../hardware.js';
+import { timerBadge } from '../../hardware.js';
 import { EVENTS, useConnectionStatus } from '../../realtime/socket.js';
 import { joinStream } from '../../realtime/stream.js';
 import { entryCarText, searchEntries } from '../../registration.js';
@@ -180,7 +180,7 @@ async function checkHardware() {
   }
   try {
     const { status } = await getHardware();
-    hardwareBadge.value = status.state === 'disabled' ? null : stateLabel(status.state);
+    hardwareBadge.value = timerBadge(status);
   } catch {
     hardwareBadge.value = null;
   }

@@ -26,5 +26,7 @@ then log out and back in.
 ## When it goes wrong
 - **Permission denied:** the `dialout` group above, or another program (an old RM, a terminal) has the port open.
 - **Nothing arrives:** check the interface matches the timer, then the cable. Most timers use 9600 baud, which AXti.me sets.
+- **"The timer is sending data that can't be read"** (and "unreadable data" on the Time Keeper's timer badge): bytes arrive but none make sense. The interface chosen doesn't match the timer, the timer is set to a speed other than 9600 baud, or the cable is bad. Garbled data never becomes a time.
+- **A low TLink battery** shows on the Time Keeper's timer badge (the weakest sensor, at 3 bars or fewer) as well as on the Hardware page.
 - **A car drove off course:** press **Left course** on that car in the Time Keeper. It gets a DNF and the timer drops its start.
 - **Keep recordings of what the timer sends** (on the Hardware page, on by default). The files in `captures/` in the data folder help when reporting a problem.

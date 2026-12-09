@@ -51,13 +51,20 @@ test('TLink frames end at CR; an LF after the CR is skipped', () => {
 test('noise with no terminator is cut off instead of growing forever', () => {
   const noise = Array.from({ length: MAX_FRAME * 2 + 5 }, () => 65);
   const result = frames('jacircuits-chrono', noise);
-  // One overflow; the rest of the line is dropped until its terminator.
+  // The rest of the line is dropped until its terminator, one more overflow for every
+  // MAX_FRAME + 1 bytes of it, so endless noise keeps showing as noise.
   assert.deepEqual(
     result.frames.map((f) => f.kind),
-    ['overflow'],
+    ['overflow', 'overflow'],
   );
-  assert.deepEqual(result.pending, []);
+  assert.equal(result.pending.length, 3);
   assert.equal(result.discarding, true);
+  // Its terminator ends the noisy line without a frame.
+  const after = frames('jacircuits-chrono', [...noise, 10, ...JA_START]);
+  assert.deepEqual(
+    after.frames.map((f) => f.kind),
+    ['overflow', 'overflow', 'frame'],
+  );
 });
 
 test('after an overflow, a valid-looking tail of the noisy line never becomes a frame', () => {
