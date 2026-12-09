@@ -43,10 +43,17 @@ async function save() {
       description="One install can host several clubs. Each has its own members, seasons, events and users. After adding it, add a Club Admin from the club’s Users page."
     />
     <p v-if="error" class="alert" role="alert">{{ error }}</p>
-    <ClubForm v-model="form" :fields="fields" :busy="busy" submit-label="Add club" @submit="save">
+    <ClubForm v-model="form" class="card new-club" :fields="fields" :busy="busy" submit-label="Add club" @submit="save">
       <template #actions>
         <RouterLink class="btn" to="/">Cancel</RouterLink>
       </template>
     </ClubForm>
   </section>
 </template>
+
+<style scoped>
+/* UI redesign step 17: the form is the card, like club settings, a little wider than a bare form. */
+.new-club {
+  max-width: 36rem;
+}
+</style>
