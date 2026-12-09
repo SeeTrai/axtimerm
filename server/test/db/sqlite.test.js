@@ -184,3 +184,17 @@ test('withFastWrites skips the per-commit flush while it runs, then restores FUL
   );
   assert.equal(synchronous(), 2);
 });
+
+test('withFastWrites that cannot start leaves later calls working', async (t) => {
+  const db = dbWithTable(t);
+  const synchronous = () => db.prepare('PRAGMA synchronous').get()?.synchronous;
+  // SQLite refuses to change the flush level inside a transaction.
+  db.exec('BEGIN');
+  await assert.rejects(db.withFastWrites(async () => 'never'));
+  db.exec('ROLLBACK');
+  assert.equal(synchronous(), 2);
+  await db.withFastWrites(async () => {
+    assert.equal(synchronous(), 1);
+  });
+  assert.equal(synchronous(), 2);
+});

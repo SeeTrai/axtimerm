@@ -136,7 +136,10 @@ export function openDatabase(file, { clock = Date.now, readOnly = false } = {}) 
    * @returns {Promise<T>}
    */
   async function withFastWrites(fn) {
-    if (fastWriters++ === 0) raw.exec('PRAGMA synchronous = NORMAL');
+    // Count the caller only once NORMAL is set: if the PRAGMA throws (inside a transaction,
+    // say), a stale count would keep every later call on FULL.
+    if (fastWriters === 0) raw.exec('PRAGMA synchronous = NORMAL');
+    fastWriters++;
     try {
       return await fn();
     } finally {
