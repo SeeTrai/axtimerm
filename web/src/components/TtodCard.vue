@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- One TTOD or fun stat (P6.1): what it is, the car and driver, and the time or count. -->
 <script setup>
 defineProps({

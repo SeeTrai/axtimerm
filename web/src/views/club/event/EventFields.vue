@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- The settings of an event: used by the New event page and Event setup. Edits the `form` object
      it is given (from eventForm.js); the parent saves it. -->
 <script setup>

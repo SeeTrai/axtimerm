@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- The inside of one Cone Counter tile (P4B.6, redesigned in UI step 3): the car and its cones in
      big type, the driver, and where the car is (finished with its time, on course with a running
      clock, next, queued), plus the result and the per-station calls. The view puts it in a button

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Results exports (phase 6, P6.6): the results CSV (with member numbers, so it needs
 // `results.publish`), the all-runs CSV and the self-contained HTML results. Columns are in

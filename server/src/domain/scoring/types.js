@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Shared shapes for the scoring engine (phase-04a). Field names follow data-model.md, camelCased.
 // Times are integer milliseconds; a PAX index is an integer in ten-thousandths (0.857 → 8570).

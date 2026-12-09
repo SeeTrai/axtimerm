@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!--
   A search box with a magnifier icon and a hidden label, for the find-a-driver and filter boxes on
   list screens. It looks like every other text box (base.css), with the focus ring around the

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Queue and timing operations (phase-04b P4B.1): pure functions over an event's
 // `{ participants, runs }`. Each returns `{ ok: true, state, ... }` or a refusal

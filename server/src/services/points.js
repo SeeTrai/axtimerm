@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 // Season points (phase-07 P7.2): standings computed on request from the points the timing
 // service already keeps on every entry, and a season recalculation that rescores each event
 // and recounts the members' totals.

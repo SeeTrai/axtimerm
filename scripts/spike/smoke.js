@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Runs the spike executable through its paces and prints the numbers for the P0.7 ADRs:
 // cold start, idle RSS, RSS with 30 socket clients, health and web app responses, SQLite speed

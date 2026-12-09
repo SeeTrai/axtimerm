@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // The demo timer: keeps the demo club's event running by itself, so every screen and phone has
 // something to show. It does what volunteers would: the car queuer keeps a few cars in line,

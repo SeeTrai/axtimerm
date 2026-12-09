@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Checks the golden scoring fixtures themselves (server/test/fixtures/golden/README.md) until the
 // engine that P4A.5 compares them with exists: they are well formed, carry no personal data, and

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Fails if the built web app mentions any outside http(s) URL that isn't on the allowlist below
 // (offline rule, AGENTS.md §2.2). Usage: node scripts/check-offline.js [distDir]
@@ -11,6 +11,7 @@ const ALLOWED_PREFIXES = [
   'http://www.w3.org/', // XML namespaces (SVG, MathML, XLink) used by Vue and icons
   'https://vuejs.org/error-reference/', // text in Vue's production error messages
   'https://socket.io/docs/', // text in a socket.io-client error message
+  'https://github.com/SeeTrai/axtimerm', // the source link on the About page (AGPL), never fetched
 ];
 
 const TEXT_EXTENSIONS = new Set([

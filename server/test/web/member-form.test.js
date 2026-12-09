@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 // The member screens' conversions (web/src/memberForm.js) are plain functions, tested with Node.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

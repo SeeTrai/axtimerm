@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Turns one season of a real RM 2.x backup into an anonymized golden fixture for the season
 // standings (conversion/phase-07-season-championship.md, P7.1). The fixture holds what each

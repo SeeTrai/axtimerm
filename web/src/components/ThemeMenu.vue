@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- Header button that opens the theme list. Two taps from any screen, so a worker who walks
      into the sun can switch to Sunlight without leaving what they're doing. -->
 <script setup>

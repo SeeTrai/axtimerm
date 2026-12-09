@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // JaCircuits Normal: the timer works out each finished time itself and sends only that
 // (rm-findings §4).

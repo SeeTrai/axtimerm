@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // The announcer's feed (phase 6, P6.3; replaces rm's announcer page): each finish with what it
 // did for the driver, taken from the snapshot the timing service keeps on the run (P4A.4), and

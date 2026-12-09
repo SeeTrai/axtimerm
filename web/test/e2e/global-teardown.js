@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 import { rmSync } from 'node:fs';
 
 /** Delete the throwaway data folder created in playwright.config.js. */

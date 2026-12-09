@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Results for the public screens (phase 6, P6.1): the drivers and TTOD block from the public
 // `results` stream, sorted the ways the screens show them. Pure functions, so they are tested

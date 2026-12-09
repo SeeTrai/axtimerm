@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!--
   The club sections, as a strip of tabs under the header on every screen size (UI redesign,
   step 1: the old sidebar took a sixth of a laptop screen from every admin table).

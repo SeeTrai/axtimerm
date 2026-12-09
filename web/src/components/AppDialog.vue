@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- A modal built on <dialog>: focus trapping, Escape and the backdrop come from the browser. -->
 <script setup>
 import { nextTick, ref, useId, watch } from 'vue';

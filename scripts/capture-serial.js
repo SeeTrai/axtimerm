@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Records what a timer sends into a `.axtcap` file (phase 5, P5.1 / P5.4), for real fixtures and
 // for debugging. Nothing is parsed: every serial read is written as it arrived.

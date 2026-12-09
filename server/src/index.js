@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 import { once } from 'node:events';
 import http from 'node:http';
 import path from 'node:path';

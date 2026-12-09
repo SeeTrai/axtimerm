@@ -1,4 +1,4 @@
--- SPDX-License-Identifier: GPL-3.0-only
+-- SPDX-License-Identifier: AGPL-3.0-only
 -- "Left course" (phase 5, Time Keeper): a car that drives off without finishing is taken off the
 -- on-course list by a `remove_start` timer event. It names the start it removes by that start's
 -- timer event id, so the on-course list rebuilt after a restart drops the same car.

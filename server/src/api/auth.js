@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 import { Router } from 'express';
 import { authOf, requireAuth } from '../auth/middleware.js';
 import { hashPassword, needsRehash, verifyPassword } from '../auth/password.js';

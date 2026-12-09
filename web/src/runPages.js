@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // The run pages (phase-04b P4B.8; replaces rm's runs, run, times, eventtimes, audit and
 // audit_report): the public run list and run detail, the raw times log and the audit log.

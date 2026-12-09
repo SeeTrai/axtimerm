@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- Results and displays: minimal chrome, big type. -->
 <script setup>
 import AppHeader from '../components/AppHeader.vue';

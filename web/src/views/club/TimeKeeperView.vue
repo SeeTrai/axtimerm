@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- Time Keeper console (phase-04b P4B.5; rm's timekeeper), redesigned in UI redesign step 2:
      the queue with the cars on course, the finished runs with cones fixed in the row, and the last
      finish with one-key fixes, all on one screen without scrolling. Three columns on a laptop, a

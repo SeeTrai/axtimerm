@@ -1,4 +1,4 @@
--- SPDX-License-Identifier: GPL-3.0-only
+-- SPDX-License-Identifier: AGPL-3.0-only
 -- Runs and timing (phase-04b P4B.2, data-model.md "Migration 005", renumbered: 005 is tech_note).
 
 CREATE TABLE runs (

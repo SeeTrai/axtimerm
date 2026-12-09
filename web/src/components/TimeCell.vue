@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!--
   One run's time in a result table (P6.1): "45.123+2" with cones, or DNF / OFF / RRN (with the
   time beside it when there is one). The driver's best run is marked in words as well as weight,

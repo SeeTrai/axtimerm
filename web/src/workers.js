@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Worker check-ins on the web (phase-03 P3.7): keeping the live list and grouping it by station.
 

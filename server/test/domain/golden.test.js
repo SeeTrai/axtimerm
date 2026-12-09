@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // The golden suite (phase-04a P4A.5): scoreEvent, end to end, against the results rm stored for
 // real events (server/test/fixtures/golden/). Every difference from rm is listed in

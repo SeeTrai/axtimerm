@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Season standings pages (phase-07 P7.3; rm's leaderboard pages): grouping the class board,
 // rank change arrows, dropped events and the "season rank" line on driver rows. Pure functions.

@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!--
   Course map viewer (phase 6, P6.5; rm's event_coursemap view). Public. An image map fits the
   screen and zooms with the buttons (and pinch, which phones do anyway); a PDF shows in the

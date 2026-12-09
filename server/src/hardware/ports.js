@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Serial ports (phase 5, P5.4): list them and open one. `serialport` is the only native module
 // (ADR 002), so it is loaded on first use: if its binding fails to load, the app still runs with

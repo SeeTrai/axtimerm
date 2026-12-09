@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 // Noticing a forgotten run group change: the Car Queuer flags a car from another run group, and
 // the Time Keeper gets a switch prompt after two in a row, can move a driver to the running group,
 // or ignore them.

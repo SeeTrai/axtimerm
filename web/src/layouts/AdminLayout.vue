@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- Club setup: the club menu as a strip under the header, and the full width for tables. -->
 <script setup>
 import AppHeader from '../components/AppHeader.vue';

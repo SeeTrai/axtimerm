@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- Car Queuer (phase-04b P4B.4; replaces rm's carqueuer, carqueuer2 and carqueuer3): type a car
      number (or a name on the letter pad), tap the driver to queue them, and keep the live queue in
      order. One exact number match is queued at once, with Undo. New cars go to the insertion point:

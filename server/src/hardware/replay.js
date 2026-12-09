@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Replay (phase 5, P5.4): a capture file played back as if it were a serial port, at real speed,
 // faster, or all at once. It has the same shape as a real port, so the bytes take exactly the same

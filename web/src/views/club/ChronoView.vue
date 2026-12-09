@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!--
   Chrono (phase 6, P6.4; replaces rm's event_chrono). Public, for the timing crew: up to four
   timer boxes for the cars on course, oldest start first, each with its running clock, cones and

@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!--
   Pick one class group, or all (P6.1). A row of toggle buttons that scrolls sideways on a phone,
   so a driver gets to their class with one tap.

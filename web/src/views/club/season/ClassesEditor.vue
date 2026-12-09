@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- Edit a season's whole class list and save it in one request, so groupings stay consistent. -->
 <script setup>
 import { ArrowDown, ArrowUp, ClipboardPaste, Plus, Trash2 } from '@lucide/vue';

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // JaCircuits Chrono: the timer sends starts, splits and finishes as clock stamps, and the server
 // pairs them (rm-findings §4).

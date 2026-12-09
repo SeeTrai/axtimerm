@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- Raw times (phase-04b P4B.8; replaces rm's times and eventtimes pages): every time and button
      the timer, the manual timer or the Time Keeper sent, newest first, with the run each finish
      went to. A finish with no run (none was queued, or its run was deleted since: the link is

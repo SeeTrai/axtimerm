@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!--
   The event bar on race-day screens (UI redesign, step 1): which event this is, and a tab for each
   race-day screen the login may open, so a volunteer moves between Time Keeper and Cone Counter

@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- The fields of a registration entry, shared by "register" and "edit". The car number is
      checked against the event as it is typed. -->
 <script setup>

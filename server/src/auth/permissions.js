@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // One table of who may do what (phase-01 "Roles and permissions"). The web app imports this file
 // too, to hide controls a person can't use; the server still checks every request.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { planApplyClassRunGroups, runGroupCounts } from '../../../src/domain/classes/runGroups.js';

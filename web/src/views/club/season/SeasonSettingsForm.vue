@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- A season's scoring settings. Points rules apply from Phase 7; they're set here with the season. -->
 <script setup>
 import { ref, watch } from 'vue';

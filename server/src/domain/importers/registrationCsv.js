@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Registration import (phase-03 P3.4): map a registration export's columns to entry fields, then
 // work out what each row would do (register the driver, or be skipped and why). Pure: the API

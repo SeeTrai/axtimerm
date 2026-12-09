@@ -1,4 +1,4 @@
--- SPDX-License-Identifier: GPL-3.0-only
+-- SPDX-License-Identifier: AGPL-3.0-only
 -- Migration 004: events, registration, event-day workers (Phase 3, chunk P3.1).
 -- See conversion/data-model.md.
 

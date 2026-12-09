@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { formatTime, parseTime, paxTime, scoreRun } from '../../../src/domain/scoring/time.js';

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Test data builders (AGENTS.md §9): short, readable tests with only the fields that matter.
 // Names and addresses are invented; never put real people's data here.

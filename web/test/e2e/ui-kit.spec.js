@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 import { expect, test } from './fixtures.js';
 
 test('the UI kit shows the shared components and they work', async ({ page, outsideRequests }) => {

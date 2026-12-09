@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- Shown at / when the install has two or more clubs (one club redirects straight to it). -->
 <script setup>
 import { onMounted, ref } from 'vue';

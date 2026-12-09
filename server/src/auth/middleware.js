@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 import { HttpError } from '../api/errors.js';
 import { usersRepo } from '../db/repos/users.js';
 import { workerPinsRepo } from '../db/repos/workerPins.js';

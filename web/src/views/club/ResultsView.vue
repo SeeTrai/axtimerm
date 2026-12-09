@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!--
   Live results (phase 6, P6.2; replaces rm's liveresults, newlr.html and Results.html). Public:
   drivers open it on their phones on the event Wi-Fi. Tabs for class (default), PAX, overall and

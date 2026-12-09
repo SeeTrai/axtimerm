@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 import * as v from 'valibot';
 import { ROLES } from '../../auth/permissions.js';
 import { PasswordSchema, UsernameSchema } from './auth.js';

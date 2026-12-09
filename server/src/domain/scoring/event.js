@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // The whole scoring pipeline for an event (phase-04a P4A.4). Every change to an event's runs
 // rescores the event: rm's incremental updates and its full recalculation disagreed

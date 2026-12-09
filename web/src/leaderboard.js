@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // The event leaderboard (phase 6, P6.5; the event half of rm's event_leaderboard): class and
 // PAX points this event earned, as the scoring computed them (`classPointsE3`, `paxPointsE3`).

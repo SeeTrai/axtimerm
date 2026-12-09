@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: AGPL-3.0-only
 # P0.7 spike: build the single executable natively on each platform, smoke test it and keep it
 # as an artifact for trying on real hardware (Pi, timing laptops). Phase 8 replaces this.
 name: Spike SEA

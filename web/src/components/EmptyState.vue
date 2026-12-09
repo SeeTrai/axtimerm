@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- What a page shows when there's nothing to list yet, or nothing at this address. -->
 <script setup>
 import { Inbox } from '@lucide/vue';

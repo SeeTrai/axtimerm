@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Writes the derived timer fixtures (phase 5, P5.1): one `.axtcap` byte stream and one
 // `.truth.json` per scenario in server/test/fixtures/hardware/scenarios.js. The bytes follow the

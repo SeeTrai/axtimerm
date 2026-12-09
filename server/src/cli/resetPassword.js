@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // `axtime reset-password <username> [--club <short name> | --owner]` (phase-08 P8.2): recovery for an
 // admin who forgot their password. It needs a shell on the machine running AXti.me, which is the

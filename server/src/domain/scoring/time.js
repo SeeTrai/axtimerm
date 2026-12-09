@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Time arithmetic for one run, and the one place times are turned into text and back
 // (conventions §3). rm mixed Math.round and Math.floor on float seconds, and its basic cone path

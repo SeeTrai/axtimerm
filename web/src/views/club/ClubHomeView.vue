@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- The club's front page as a race-day launchpad (UI redesign, step 4): the live, today's or next
      event up top with its numbers and its results, the race-day screens this login may open, the
      season's events, and live leaders beside them. On a phone the results come first. -->

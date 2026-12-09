@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Conversions between the event form (text, as typed) and the API body. The cone penalty is typed
 // in seconds and stored in milliseconds (AGENTS.md rule 3). Kept apart from the Vue files so they

@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!--
   One driver in a result list (P6.1): place, car, name, class, best time and the gap to the
   driver ahead. Tapping the row opens every run with cones and penalties, best run marked. The

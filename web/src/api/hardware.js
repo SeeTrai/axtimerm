@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 import { get, post, put } from './client.js';
 
 // The hardware API (phase 5, P5.5): one timer per install, feeding the live event.

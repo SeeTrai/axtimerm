@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // What a finished run did for its driver, kept on the run for the announcer (phase-04a P4A.4):
 // places after the run, how they moved, and how much the run cut from the driver's best times.
