@@ -250,3 +250,158 @@ export function atBaud(reads, sentBaud, readBaud, idleBits = 20) {
   }
   return out;
 }
+
+/**
+ * @typedef {object} CarRun one car's run as it physically happens
+ * @property {number} rawMs time from start to finish
+ * @property {number} [splitMs] time from start to split 1 (JaCircuits Chrono with a split)
+ *
+ * @typedef {Step & { car?: number, role?: 'start' | 'finish' }} DayStep a step, tagged with the
+ *   car (index into `runs`) when it is that car's real start or finish
+ */
+
+/**
+ * An event day: the cars in `runs` start one after another with several on course at once (no
+ * car passes another, as on an autocross course), plus what goes wrong on a real day, each
+ * chosen by `rng`: false starts undone with reset start, false finishes undone with reset finish,
+ * the timer unplugged between cars (JaCircuits), TLink start sensor errors followed by the
+ * resent start, duplicate TLink starts and battery reports. Returns the device's steps and, per
+ * car, the finish the timer must end up reporting.
+ * @param {{ device: Device, runs: CarRun[], rng: () => number, splitCount?: number,
+ *   gapMs?: [number, number], maxOnCourse?: number, mishaps?: number, clockStart?: number }} options
+ *   `gapMs`: the starter's wait between cars (min, max); `mishaps`: chance of each mishap per car;
+ *   `clockStart`: the device clock at t = 0 (pass the same to `encodeSteps`)
+ * @returns {{ steps: DayStep[], expected: { rawMs: number, splits: (number | null)[] }[],
+ *   warnings: string[] }}
+ */
+export function eventDay({
+  device,
+  runs,
+  rng,
+  splitCount = 0,
+  gapMs = [12000, 30000],
+  maxOnCourse = 3,
+  mishaps = 0.03,
+  clockStart = 0,
+}) {
+  const chrono = device === 'jacircuits-chrono';
+  const tlink = device === 'tlink-direct';
+  const useSplit = chrono && splitCount > 0;
+  /** @type {DayStep[]} */
+  const steps = [];
+  /** @type {string[]} */
+  const warnings = [];
+  /** @type {{ start: number, split: number | null, finish: number }[]} */
+  const timeline = [];
+  const between = (/** @type {number} */ lo, /** @type {number} */ hi) =>
+    lo + Math.floor(rng() * (hi - lo));
+  let t = 1000;
+  let lastStartStamp = /** @type {number | null} */ (null);
+  for (let i = 0; i < runs.length; i++) {
+    const run = runs[i];
+    const prev = timeline[i - 1];
+    let start = t + between(gapMs[0], gapMs[1]);
+    // No passing: a car finishes (and reaches the split) after the car ahead of it.
+    if (prev) {
+      start = Math.max(start, prev.finish + 500 - run.rawMs);
+      if (useSplit && run.splitMs !== undefined && prev.split !== null) {
+        start = Math.max(start, prev.split + 200 - run.splitMs);
+      }
+    }
+    // The starter holds the next car while the course is full.
+    const ahead = timeline.slice(Math.max(0, i - maxOnCourse), i);
+    if (ahead.length === maxOnCourse) start = Math.max(start, ahead[0].finish + 200);
+    const onCourseAt = (/** @type {number} */ at) =>
+      timeline.filter((c) => c.start <= at && c.finish >= at).length;
+
+    // Mishaps before this car's start, in the quiet moment before it.
+    if (!tlink && rng() < mishaps && onCourseAt(start - 3000) === 0 && start - 3000 > t) {
+      // Unplugged and plugged back in with nobody on course.
+      steps.push({ t: start - 3000, send: 'disconnect' });
+    }
+    if (chrono && rng() < mishaps) {
+      // Someone walks through the start beam; the operator presses reset start.
+      steps.push({ t: start - 1500, send: 'start' }, { t: start - 1000, send: 'resetStart' });
+    }
+    if (tlink && lastStartStamp !== null && rng() < mishaps) {
+      // A start sensor error; the TLink then sends its last start again, which is ignored.
+      steps.push(
+        { t: start - 1500, send: 'error', sensor: 'A', code: 3 },
+        { t: start - 1400, send: 'start', stamp: stampOf(device, clockStart + lastStartStamp) },
+      );
+      warnings.push('device_error', 'start_ignored_after_error');
+    }
+    if (tlink && rng() < mishaps / 2) {
+      steps.push({ t: start - 2000, send: 'battery', levels: String(between(10000000, 99999999)) });
+    }
+
+    const finish = start + run.rawMs;
+    const split = useSplit && run.splitMs !== undefined ? start + run.splitMs : null;
+    timeline.push({ start, split, finish });
+    if (device !== 'jacircuits-normal') {
+      steps.push({ t: start, send: 'start', car: i, role: 'start' });
+      lastStartStamp = start;
+    }
+    if (tlink && rng() < mishaps) {
+      // The same start twice (a resend): ignored as a duplicate.
+      steps.push({ t: start + 100, send: 'start', stamp: stampOf(device, clockStart + start) });
+      warnings.push('duplicate_start');
+    }
+    if (split !== null) steps.push({ t: split, send: 'split', index: 1 });
+    // A false finish just before the real one, undone with reset finish. Only when this car is
+    // the oldest on course then, so the false finish is paired with it.
+    const falseAt = finish - 1500;
+    if (
+      !tlink &&
+      device !== 'jacircuits-normal' &&
+      rng() < mishaps &&
+      (!prev || prev.finish < falseAt - 200) &&
+      (split === null || split < falseAt) &&
+      falseAt > start
+    ) {
+      steps.push({ t: falseAt, send: 'finish' }, { t: falseAt + 300, send: 'resetFinish' });
+    }
+    if (device === 'jacircuits-normal') {
+      steps.push({ t: finish, send: 'time', ms: run.rawMs, car: i, role: 'finish' });
+    } else {
+      /** @type {DayStep} */
+      const step = { t: finish, send: 'finish', car: i, role: 'finish' };
+      if (chrono && run.rawMs <= 999999) step.displayMs = run.rawMs;
+      steps.push(step);
+    }
+    t = start;
+  }
+  steps.sort((a, b) => a.t - b.t);
+  return {
+    steps,
+    expected: runs.map((run) => ({
+      rawMs: run.rawMs,
+      splits: useSplit ? [run.splitMs ?? null] : [],
+    })),
+    warnings,
+  };
+}
+
+/**
+ * The device clock stamp for a clock reading.
+ * @param {Device} device
+ * @param {number} t
+ */
+function stampOf(device, t) {
+  const digits = CLOCK_DIGITS[device];
+  return String(t % 10 ** digits).padStart(digits, '0');
+}
+
+/**
+ * The finishes that stand after a stream: each reset finish takes back the finish before it.
+ * @param {TimingEvent[]} events
+ */
+export function standingFinishes(events) {
+  /** @type {{ rawMs: number, splits: (number | null)[] }[]} */
+  const out = [];
+  for (const e of events) {
+    if (e.type === 'finish') out.push({ rawMs: e.rawMs, splits: e.splits });
+    else if (e.type === 'resetFinish') out.pop();
+  }
+  return out;
+}
