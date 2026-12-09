@@ -159,19 +159,21 @@ function onMerged(merged) {
         </template>
       </PageHeader>
 
-      <form class="form wide" novalidate @submit.prevent="save">
-        <p v-if="formError" class="alert" role="alert">{{ formError }}</p>
-        <MemberForm :form="form" :fields="fields" :club-id="club.id" :member-id="member.id" />
-        <div class="form-actions">
-          <span v-if="dirty" class="muted">Unsaved changes</span>
-          <button class="btn btn-primary" type="submit" :disabled="busy || !dirty">Save member</button>
-        </div>
-      </form>
+      <div class="member-grid">
+        <form class="form card" novalidate @submit.prevent="save">
+          <p v-if="formError" class="alert" role="alert">{{ formError }}</p>
+          <MemberForm :form="form" :fields="fields" :club-id="club.id" :member-id="member.id" />
+          <div class="form-actions save-bar">
+            <span v-if="dirty" class="muted">Unsaved changes</span>
+            <button class="btn btn-primary" type="submit" :disabled="busy || !dirty">Save member</button>
+          </div>
+        </form>
 
-      <section class="stack">
-        <h2>Event history</h2>
-        <EmptyState title="No events yet" text="Events this driver entered will be listed here." />
-      </section>
+        <section class="card stack" aria-labelledby="history-title">
+          <h2 id="history-title">Event history</h2>
+          <EmptyState title="No events yet" text="Events this driver entered will be listed here." />
+        </section>
+      </div>
 
       <MergeDialog v-model:open="merging" :club-id="club.id" :keep="member" @merged="onMerged" />
     </template>
@@ -179,7 +181,27 @@ function onMerged(merged) {
 </template>
 
 <style scoped>
-.form.wide {
-  max-width: 48rem;
+/* The member's details in a card, with their history beside it on a laptop (UI redesign,
+   step 11). */
+.member-grid {
+  display: grid;
+  gap: var(--space-4);
+  align-items: start;
+}
+.member-grid > .form {
+  max-width: none;
+}
+@media (min-width: 75rem) {
+  .member-grid {
+    grid-template-columns: minmax(0, 50rem) minmax(16rem, 1fr);
+  }
+}
+/* Save stays in reach at the bottom of the window on a long form. */
+.save-bar {
+  position: sticky;
+  bottom: 0;
+  padding-block: var(--space-2);
+  background: var(--color-surface);
+  border-top: var(--border-width) solid var(--color-border-subtle);
 }
 </style>

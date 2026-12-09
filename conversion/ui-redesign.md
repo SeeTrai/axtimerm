@@ -27,4 +27,5 @@ Chris asked for a redesign of the web app on 2026-12-08: the look was plain, and
 | 8 | Results: phone top-times strip, laptop side column, sticky tabs, every run inline on wide lists | Done |
 | 9 | Event home and setup: summary card with counters, screen tiles in groups, side column; setup cards | Done |
 | 10 | Other timing screens: Manual Timer fills the window, Raw times and All runs with headers that stay in view | Done |
-| 11–14 | Club admin, sign-in and help, displays | To design |
+| 11 | Club admin: members list fits a phone with a sticky search and header, member and club settings as cards, season settings in columns with standings beside them | Done |
+| 12–14 | Sign-in and help, displays | To design |

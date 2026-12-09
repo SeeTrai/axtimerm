@@ -234,6 +234,21 @@ async function save() {
   position: relative;
   overflow-x: auto;
 }
+/* A full class list is 50-odd rows: from tablet width it scrolls in its own box under the
+   toolbar, with the column names kept in view (UI redesign, step 11). */
+@media (min-width: 40rem) {
+  .table-scroll {
+    max-height: 70vh;
+    overflow-y: auto;
+  }
+  .classes thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--color-surface);
+    box-shadow: inset 0 calc(-1 * var(--border-width)) 0 var(--color-border);
+  }
+}
 .classes {
   border-collapse: collapse;
   font-size: var(--font-size-1);
