@@ -8,8 +8,8 @@ import { useRoute } from 'vue-router';
 import * as eventsApi from '../../api/events.js';
 import * as participantsApi from '../../api/participants.js';
 import EmptyState from '../../components/EmptyState.vue';
-import FormField from '../../components/FormField.vue';
 import PageHeader from '../../components/PageHeader.vue';
+import SearchField from '../../components/SearchField.vue';
 import SelectField from '../../components/SelectField.vue';
 import { useAllRuns } from '../../composables/useAllRuns.js';
 import { filterRuns, resultText } from '../../runPages.js';
@@ -123,7 +123,7 @@ const entryOf = (participantId) => entries.value.get(participantId);
       <PageHeader title="Runs" :description="`${runs.length} finished runs, newest first`" />
 
       <div class="filters">
-        <FormField v-model="text" label="Driver, car number or class" type="search" />
+        <SearchField v-model="text" label="Driver, car number or class" placeholder="Driver, car number or class" />
         <SelectField v-if="(event.runGroups ?? []).length > 0" v-model="runGroup" label="Run group" :options="groupOptions" />
         <SelectField v-model="className" label="Class" :options="classOptions" />
       </div>
@@ -134,8 +134,8 @@ const entryOf = (participantId) => entries.value.get(participantId);
             <tr>
               <th scope="col">Run</th>
               <th scope="col">Driver</th>
-              <th scope="col" class="num">Raw</th>
-              <th scope="col">Result</th>
+              <th scope="col" class="num raw-col">Raw</th>
+              <th scope="col" class="result-col">Result</th>
               <th scope="col" class="num">Total</th>
               <th scope="col" class="num">PAX</th>
             </tr>
@@ -146,14 +146,14 @@ const entryOf = (participantId) => entries.value.get(participantId);
                 <span class="dot" :style="{ background: groupById.get(r.runGroupId ?? -1)?.color ?? 'transparent' }" aria-hidden="true" />
                 <RouterLink :to="`/c/${club?.shortName}/events/${event.id}/runs/${r.id}`">{{ r.runNumber }}</RouterLink>
               </td>
-              <td>
+              <td class="driver">
                 <strong>#{{ entryOf(r.participantId)?.carNumber ?? '?' }}</strong>
                 {{ entryOf(r.participantId)?.firstName }} {{ entryOf(r.participantId)?.lastName }}
                 <span class="muted">· {{ entryOf(r.participantId)?.className }} · run {{ r.driverRunNumber }}<template v-if="groupById.get(r.runGroupId ?? -1)"> · {{ groupById.get(r.runGroupId ?? -1)?.name }}</template></span>
               </td>
-              <td class="num">{{ formatMs(r.rawMs) }}</td>
-              <td :class="{ penalty: r.penalty !== '' }">{{ resultText(r) }}</td>
-              <td class="num">{{ r.penalty ? '—' : formatMs(r.totalMs) }}</td>
+              <td class="num raw-col">{{ formatMs(r.rawMs) }}</td>
+              <td class="result-col" :class="{ penalty: r.penalty !== '' }">{{ resultText(r) }}</td>
+              <td class="num total" :data-result="resultText(r) || null">{{ r.penalty ? '—' : formatMs(r.totalMs) }}</td>
               <td class="num">{{ r.penalty ? '—' : formatMs(r.paxMs) }}</td>
             </tr>
           </tbody>
@@ -173,7 +173,46 @@ const entryOf = (participantId) => entries.value.get(participantId);
   align-items: end;
 }
 .table-wrap {
-  overflow-x: auto;
+  position: relative;
+}
+/* UI redesign step 10: the header row stays in view while the page scrolls, so the table never
+   scrolls sideways (a scroller would hold the header in place). On a phone it fits by leaving out
+   the raw time (the total already says it), moving the result (cones, DNF) under the total, and
+   tighter cells. */
+@media (max-width: 39.99rem) {
+  .raw-col,
+  .result-col {
+    display: none;
+  }
+  /* The result under the total, drawn by CSS so the cell's text (and the result column on wider
+     screens) stay as they are. */
+  .runs .total[data-result]::after {
+    display: block;
+    content: attr(data-result);
+  }
+  .runs td.num {
+    font-size: var(--font-size-1);
+  }
+  /* A long name may break anywhere rather than push the times off a narrow phone. */
+  .runs .driver {
+    overflow-wrap: anywhere;
+  }
+  .runs th,
+  .runs td {
+    padding-inline: var(--space-1);
+  }
+}
+.runs thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--color-bg);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-1);
+  font-weight: 600;
+}
+.runs tbody tr:hover {
+  background: var(--color-surface-2);
 }
 .runs {
   width: 100%;
@@ -182,7 +221,7 @@ const entryOf = (participantId) => entries.value.get(participantId);
 .runs th,
 .runs td {
   padding: var(--space-1) var(--space-2);
-  border-bottom: var(--border-width) solid var(--color-border);
+  border-bottom: var(--border-width) solid var(--color-border-subtle);
   text-align: left;
   vertical-align: top;
 }

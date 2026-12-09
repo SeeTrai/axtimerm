@@ -131,7 +131,7 @@ A phone screen for the person taking cone calls from course workers.
 
 ### Manual Timer
 
-A software stopwatch for clubs without timing hardware, for testing, and for demos. Times go to the live event exactly like hardware times.
+A software stopwatch for clubs without timing hardware, for testing, and for demos. Times go to the live event exactly like hardware times. *RM 3:* on a tablet or laptop the screen fits the window: Start and Finish fill the left side, and the cars on course, the fixes and what this device sent sit on the right.
 
 - Big **Start** and **Finish** buttons, and **Split**. Times are taken the moment the button goes down. A car started on this device is timed on this device's clock, so Wi-Fi delays don't get into its time.
 - **Reset Finish** and **Reset Start** (same meaning as the hardware buttons), and **Clear All** for every car on course. Reset finish and clear all ask first.

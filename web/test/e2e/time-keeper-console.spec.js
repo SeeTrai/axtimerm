@@ -75,6 +75,9 @@ test('time keeper console: one-key fixes, shortcuts, drag to reorder, fits the w
   const queue = page.getByTestId('tk-queue');
   const runs = page.getByTestId('tk-runs');
   const lastCard = page.getByTestId('tk-last');
+  // Check the cone count itself: the raw time (50.000) is always in the row, so a total such as
+  // 50.000 matches before a cone change lands and lets the next key press race it.
+  const cones1 = runs.locator('[data-run="1"] .cones-n');
   await expect(queue.locator('li')).toHaveCount(4);
 
   // Finish the first car with a typed time.
@@ -87,13 +90,14 @@ test('time keeper console: one-key fixes, shortcuts, drag to reorder, fits the w
 
   // One-key fixes: a cone from the row, DNF and back from the last-finish card.
   await runs.getByRole('button', { name: 'One cone more on run 1' }).click();
-  await expect(runs.locator('[data-run="1"]')).toContainText('52.000');
+  await expect(cones1).toHaveText('1');
   await lastCard.getByRole('button', { name: /^DNF/ }).click();
   await expect(runs.locator('[data-run="1"]')).toContainText('DNF');
   await lastCard.getByRole('button', { name: /^DNF/ }).click();
-  await expect(runs.locator('[data-run="1"]')).toContainText('52.000');
+  await expect(runs.locator('[data-run="1"]')).not.toContainText('DNF');
+  await expect(cones1).toHaveText('1');
   await runs.getByRole('button', { name: 'One cone less on run 1' }).click();
-  await expect(runs.locator('[data-run="1"]')).toContainText('50.000');
+  await expect(cones1).toHaveText('0');
 
   // Finishing out of turn waits in the row's menu.
   await expect(queue.getByRole('button', { name: 'Finish #43 now' })).toHaveCount(0);
@@ -105,7 +109,7 @@ test('time keeper console: one-key fixes, shortcuts, drag to reorder, fits the w
 
   // Shortcuts, left hand by default: C adds a cone to the last run.
   await page.locator('body').press('c');
-  await expect(runs.locator('[data-run="1"]')).toContainText('52.000');
+  await expect(cones1).toHaveText('1');
   // Switch to the right-hand preset: M adds a cone, C does nothing any more.
   await page.getByTestId('tk-keys').click();
   const keys = page.getByTestId('tk-keys-dialog');
@@ -114,7 +118,7 @@ test('time keeper console: one-key fixes, shortcuts, drag to reorder, fits the w
   await keys.getByRole('button', { name: 'Save' }).click();
   await page.locator('body').press('c');
   await page.locator('body').press('m');
-  await expect(runs.locator('[data-run="1"]')).toContainText('54.000');
+  await expect(cones1).toHaveText('2');
   // A custom key, and a clash is refused.
   await page.getByTestId('tk-keys').click();
   await keys.getByRole('button', { name: /^Key for One cone less/ }).click();
@@ -125,11 +129,12 @@ test('time keeper console: one-key fixes, shortcuts, drag to reorder, fits the w
   await keys.press('b');
   await keys.getByRole('button', { name: 'Save' }).click();
   await page.locator('body').press('b');
-  await expect(runs.locator('[data-run="1"]')).toContainText('52.000');
+  await expect(cones1).toHaveText('1');
   // Kept on this computer.
   await page.reload();
+  await expect(cones1).toHaveText('1');
   await page.locator('body').press('b');
-  await expect(runs.locator('[data-run="1"]')).toContainText('50.000');
+  await expect(cones1).toHaveText('0');
   // Shortcuts can be turned off altogether (WCAG 2.1.4): keys then change nothing.
   await page.getByTestId('tk-keys').click();
   await keys.getByLabel('Use keyboard shortcuts').uncheck();
@@ -137,7 +142,7 @@ test('time keeper console: one-key fixes, shortcuts, drag to reorder, fits the w
   await expect(page.locator('footer.tk-keys')).toHaveCount(0);
   await page.locator('body').press('m');
   await page.locator('body').press('d');
-  await expect(runs.locator('[data-run="1"]')).toContainText('50.000');
+  await expect(cones1).toHaveText('0');
   await expect(runs.locator('[data-run="1"]')).not.toContainText('DNF');
 
   // Drag #44 by its grip to the front of the queue.

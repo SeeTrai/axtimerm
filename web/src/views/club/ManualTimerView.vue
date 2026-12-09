@@ -355,8 +355,7 @@ function onKeyClick(e, fn) {
 </script>
 
 <template>
-  <section class="stack timer">
-    <p v-if="club && event"><RouterLink :to="`/c/${club.shortName}/events/${event.id}`">← {{ event.name }}</RouterLink></p>
+  <section class="stack timer console-fill">
     <p v-if="error" class="alert" role="alert">{{ error }}</p>
     <p v-if="loading" class="muted">Loading…</p>
     <EmptyState v-else-if="!event" title="No event here" text="This event doesn’t exist or was deleted." />
@@ -382,6 +381,9 @@ function onKeyClick(e, fn) {
       <p v-if="queue.length === 0" class="alert" role="status" data-testid="no-queue">No car is queued. A finish will be kept as a raw time only.</p>
       <p v-else class="muted" data-testid="next-up">Next to start: <strong>{{ carOf(nextUp) }}</strong></p>
 
+      <!-- UI redesign step 10: from a tablet up the buttons fill the left of the window and the cars
+           on course, the fixes and the log sit on the right, so nothing scrolls away mid-run. -->
+      <div class="mt-grid">
       <div class="pad" :class="{ 'finish-only': finishOnly }">
         <button
           v-if="!finishOnly"
@@ -413,6 +415,7 @@ function onKeyClick(e, fn) {
         </button>
       </div>
 
+      <div class="mt-side">
       <h2 class="section-title">On course ({{ onCourse.length }})</h2>
       <ol class="timers" data-testid="timers">
         <li v-for="t in timers" :key="t.key" class="timer-row">
@@ -440,13 +443,51 @@ function onKeyClick(e, fn) {
         </li>
       </ol>
       <p v-if="log.length === 0" class="muted">Nothing sent yet.</p>
+      </div>
+      </div>
     </template>
   </section>
 </template>
 
 <style scoped>
-.timer {
-  max-width: 40rem;
+.mt-grid {
+  display: grid;
+  gap: var(--space-3);
+}
+.mt-side {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+}
+@media (min-width: 40rem) {
+  .timer {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .mt-grid {
+    flex: 1;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    min-height: 0;
+  }
+  /* The buttons take the whole height: Start and Finish share it, Split is a strip below. */
+  .pad {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .big {
+    min-height: 0;
+    height: 100%;
+  }
+  .mt-side {
+    min-height: 0;
+    overflow-y: auto;
+  }
+}
+@media (min-width: 75rem) {
+  .mt-grid {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
 }
 .help summary {
   list-style: none;
