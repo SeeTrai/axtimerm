@@ -4,6 +4,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+- Raspberry Pi guide rewritten for people new to the Pi: a numbered quick start with every command (check the 64-bit system, make a folder, download and check the release, unpack, try it, install the service, set up), then starting and stopping, finding it on the network, Wi-Fi and hotspot options, the clock, the timer's serial port, running `axtime` commands as the service user, backups, updating, shutting down safely, troubleshooting and removing it. The quick start points Pi users there.
+
 ## [3.0.0-alpha.1] - 2026-12-09
 First alpha of RM 3, the rewrite of AXti.me RM 2.3.7 on current Node (SQLite, Vue 3, socket.io 4). For testing only: it has not yet run a real event or real timing hardware, so keep RM 2 for race day. Everything listed below is new since the rewrite began.
 

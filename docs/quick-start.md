@@ -23,10 +23,12 @@ Unzip it. The folder holds `axtime` (`axtime.exe` on Windows), the license and `
 
 **Mac:** in Terminal, `cd` to the folder and run `./axtime`. If macOS says it can't check the developer, open **System Settings → Privacy & Security** and choose **Open Anyway**, or run `xattr -d com.apple.quarantine axtime` once. This is needed only the first time: the Mac build is not signed with a paid Apple Developer ID, only ad hoc. Building from source ([CONTRIBUTING.md](../CONTRIBUTING.md)) avoids the prompt, since macOS only checks downloaded files.
 
-**Raspberry Pi or Linux:**
+**Raspberry Pi:** follow the [Raspberry Pi quick start](raspberry-pi.md#quick-start), every command from making a folder to starting at boot.
+
+**Linux PC:**
 ```bash
-tar -xzf axtime-<version>-linux-arm64.tar.gz
-cd axtime-<version>-linux-arm64
+tar -xzf axtime-<version>-linux-x64.tar.gz
+cd axtime-<version>-linux-x64
 ./axtime
 ```
 
