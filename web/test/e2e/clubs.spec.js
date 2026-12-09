@@ -47,6 +47,51 @@ test('club settings save the cone penalty and number rule', async ({ page, outsi
   expect(outsideRequests).toEqual([]);
 });
 
+test('a club key for live results, and an event published while offline', async ({
+  page,
+  outsideRequests,
+}) => {
+  await logInAsAdmin(page);
+  await page.goto(`/c/${CLUB.shortName}/admin/settings`);
+  const card = page.getByTestId('live-key');
+  await expect(card).toContainText('No club key yet.');
+  await card.getByLabel('Club key').fill('short');
+  await card.getByRole('button', { name: 'Save key' }).click();
+  await expect(card.getByRole('alert')).toContainText('The club key is longer than that');
+  await card.getByLabel('Club key').fill('e2e-club-key-0123456789');
+  await card.getByRole('button', { name: 'Save key' }).click();
+  await expect(card).toContainText('A club key is saved.');
+  // The test server sends to a closed local port, so the check says it can't be reached.
+  await expect(page.getByTestId('live-key-result')).toContainText('could not be reached');
+
+  const clubs = await (await page.request.get('/api/v1/clubs')).json();
+  const clubId = clubs.items.find((/** @type {any} */ c) => c.shortName === CLUB.shortName).id;
+  const season = await page.request.post(`/api/v1/clubs/${clubId}/seasons`, {
+    data: { year: 2051 },
+  });
+  const seasonId = (await season.json()).season.id;
+  const created = await page.request.post(`/api/v1/clubs/${clubId}/events`, {
+    data: { seasonId, name: 'Live Sync Event', date: '2051-05-01' },
+  });
+  const eventId = (await created.json()).event.id;
+  await page.goto(`/c/${CLUB.shortName}/events/${eventId}`);
+  const live = page.getByTestId('live-sync');
+  await expect(live).toContainText('Not on live.axti.me');
+  await live.getByRole('button', { name: 'Publish to live.axti.me' }).click();
+  await expect(page.getByTestId('live-sync-status')).toContainText(
+    /waiting to send|whole event|Offline/,
+  );
+  await live.getByRole('button', { name: 'Pause' }).click();
+  await expect(page.getByTestId('live-sync-status')).toContainText('Paused');
+
+  await page.request.delete(`/api/v1/events/${eventId}`, { data: {} });
+  await page.request.delete(`/api/v1/seasons/${seasonId}`, { data: {} });
+  await page.goto(`/c/${CLUB.shortName}/admin/settings`);
+  await card.getByRole('button', { name: 'Remove' }).click();
+  await expect(card).toContainText('No club key yet.');
+  expect(outsideRequests).toEqual([]);
+});
+
 test('the owner adds a second club; / then shows the club chooser', async ({ page }) => {
   await logInAsAdmin(page);
   // With one club, / goes straight to it, so the club home links to Add a club.

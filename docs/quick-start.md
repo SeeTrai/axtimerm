@@ -61,7 +61,7 @@ It copies the program to a fixed place and starts it now, at every start and aft
 | | |
 |---|---|
 | Data (database, settings, course maps, logs, backups) | Windows `%LOCALAPPDATA%\AXtime`, Mac `~/Library/Application Support/AXtime`, Linux `~/.local/share/axtime` (or the service folders above). `--data-dir <folder>` picks another. |
-| Settings file | `axtime.config.json` in the data folder: `port`, `host`, `logLevel`, `mdnsName` |
+| Settings file | `axtime.config.json` in the data folder: `port`, `host`, `logLevel`, `mdnsName`, and `liveUrl` (the live results server, `https://live.axti.me` unless set; also `AXTIME_LIVE_URL`) |
 | Health check | `axtime doctor` ([Troubleshooting](troubleshooting.md)) |
 | Backups | [Backup and restore](backup-restore.md) |
 | Coming from RM 2.x | [Moving from RM 2.x](moving-from-rm2.md) |

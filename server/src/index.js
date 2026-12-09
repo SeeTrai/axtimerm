@@ -25,6 +25,8 @@ import { attachRealtime } from './realtime/index.js';
 import { createBackupService } from './services/backup.js';
 import { createDemoService } from './services/demo.js';
 import { createDemoTimer } from './services/demoTimer.js';
+import { createSync } from './services/sync.js';
+import { createSyncSender, liveClient } from './services/syncSender.js';
 import { createTimingService } from './services/timing.js';
 import { BUILD, VERSION } from './version.js';
 
@@ -40,6 +42,7 @@ import { BUILD, VERSION } from './version.js';
  * @property {number} port The port actually bound (useful when the config asks for 0).
  * @property {string | null} mdnsUrl `http://<mdnsName>.local:<port>` when it is answered (P8.4).
  * @property {ReturnType<typeof createBackupService>} backups
+ * @property {ReturnType<typeof createSyncSender>} syncSender Live sync (phase 10).
  * @property {() => Promise<void>} stop Graceful shutdown.
  */
 
@@ -123,6 +126,10 @@ export async function startServer({
     log,
   });
   const capturesDir = path.join(config.dataDir, 'captures');
+  // Live results sync (phase 10): sends only for clubs with a key and events someone published.
+  const sync = createSync({ db: openDb });
+  const live = liveClient({ baseUrl: config.liveUrl });
+  const syncSender = createSyncSender({ sync, client: live, log });
   /** @type {import('socket.io').Server | undefined} */
   let realtime;
   const backups = createBackupService({
@@ -142,6 +149,9 @@ export async function startServer({
         // connections (not a server disconnect, which clients don't recover from): they
         // reconnect by themselves and get fresh snapshots.
         timing.forgetAll();
+        // Change ids in the restored outbox may be lower than ones already sent.
+        sync.afterRestore();
+        syncSender.kick();
         hardware.forgetTimer();
         hub.invalidate();
         for (const socket of realtime?.sockets.sockets.values() ?? []) socket.conn.close();
@@ -192,6 +202,10 @@ export async function startServer({
     uploadsDir: path.join(config.dataDir, 'uploads'),
     importsDir: path.join(config.dataDir, 'imports'),
     backups,
+    liveUrl: config.liveUrl,
+    sync,
+    liveClient: live,
+    syncSender,
   });
   const server = http.createServer(app);
   const io = attachRealtime(server, { log, version: VERSION, db: openDb, hub, timing });
@@ -213,6 +227,7 @@ export async function startServer({
   // Hardware connects last in the boot order (after listening): the app works without it, so a
   // timer problem only shows up on the Hardware page and in the log.
   await hardware.start();
+  syncSender.start();
 
   responder = mdnsWanted ? await startMdns({ name: config.mdnsName, log }) : null;
 
@@ -225,6 +240,7 @@ export async function startServer({
       clearInterval(hourly);
       responder?.stop();
       demoTimer.stop();
+      await syncSender.stop();
       await hardware.stop();
       const closed = once(server, 'close');
       // Closes every socket.io connection, then the HTTP server.
@@ -253,6 +269,7 @@ export async function startServer({
     port: address.port,
     mdnsUrl: currentMdnsUrl(),
     backups,
+    syncSender,
     stop,
   };
 }

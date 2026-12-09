@@ -14,7 +14,12 @@ export const LOG_LEVELS = /** @type {const} */ (['debug', 'info', 'warn', 'error
  * @property {string} dataDir Absolute path of the folder holding the database, logs and config.
  * @property {'debug'|'info'|'warn'|'error'} logLevel Lowest level that gets logged.
  * @property {string} mdnsName Answer for `<mdnsName>.local` on the network (P8.4); empty turns it off.
+ * @property {string} liveUrl The live results server (phase 10). Nothing is sent to it until a
+ *   club enters its key and publishes an event.
  */
+
+/** The live results server, unless the config file or `AXTIME_LIVE_URL` names another (a test one). */
+export const DEFAULT_LIVE_URL = 'https://live.axti.me';
 
 /** Values written to a new config file on first run. The data dir is never stored in the file. */
 export const DEFAULTS = Object.freeze({
@@ -46,6 +51,12 @@ const FileSchema = v.object({
         /^$|^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/i,
         'must be letters, digits and dashes (or "" to turn it off)',
       ),
+    ),
+  ),
+  liveUrl: v.optional(
+    v.pipe(
+      v.string('must be text'),
+      v.regex(/^https?:\/\/[^\s/?#]+\/?$/i, 'must be a web address like https://live.axti.me'),
     ),
   ),
 });
@@ -98,18 +109,21 @@ export function loadConfig({ env = process.env, cwd = process.cwd(), write = tru
   }
   if (env.AXTIME_HOST) fromEnv.host = env.AXTIME_HOST;
   if (env.AXTIME_LOG_LEVEL) fromEnv.logLevel = env.AXTIME_LOG_LEVEL;
+  if (env.AXTIME_LIVE_URL) fromEnv.liveUrl = env.AXTIME_LIVE_URL;
   const parsedEnv = v.safeParse(FileSchema, fromEnv);
   if (!parsedEnv.success) {
     const issues = describeIssues(parsedEnv.issues, {
       port: 'AXTIME_PORT',
       host: 'AXTIME_HOST',
       logLevel: 'AXTIME_LOG_LEVEL',
+      liveUrl: 'AXTIME_LIVE_URL',
     });
     throw new ConfigError(`Invalid environment variables:\n${issues}`);
   }
 
   return /** @type {Config} */ ({
     ...DEFAULTS,
+    liveUrl: DEFAULT_LIVE_URL,
     ...parsedFile.output,
     ...parsedEnv.output,
     dataDir,

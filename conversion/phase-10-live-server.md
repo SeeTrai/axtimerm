@@ -52,6 +52,8 @@ Repo setup mirroring this one (conventions, CI, AGENTS.md), ingest API with key 
 Background sender with backoff, offline detection, status shown on the event home page ("live sync: up to date / 12 changes waiting / offline"). Full resync button.
 **Tests:** sender against a fake server: outage, partial failure, duplicate delivery (ingest must be idempotent by change id).
 
+*As built:* `services/syncSender.js`: a pass every 2 s while there is something to send, one gzip'd request per club, waits of 2 s doubling to a minute after a failure (longer only when the server's `Retry-After` asks, up to 10 minutes), and a kick that skips the wait (Resync, a new key). Offline is a request that can't reach the server; it stops the pass, since every club would fail the same way, while a refused key for one club doesn't hold up another. A restore marks every published event to go whole. API `GET`/`POST /events/:id/sync` (`results.publish`: publish, pause, resync) and `GET`/`PUT /clubs/:clubId/sync` and `POST /clubs/:clubId/sync/test` (`club.manage`; the key is written, never read back). The server address is the config's `liveUrl` (`AXTIME_LIVE_URL`), default `https://live.axti.me`; the e2e server points it at a closed local port. The event home's **Live results online** card polls the status every 5 s (an admin-only line, so not worth a stream); club settings have the key card. Tests run against `server/test/helpers/fakeLive.js`, which applies changes by change id as the live server must.
+
 ### P10.4 — Public site
 Club and event pages, live updates, embeddable widget, season standings. Reuses shared Vue components.
 

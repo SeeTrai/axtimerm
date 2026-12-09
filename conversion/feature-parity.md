@@ -189,7 +189,7 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 | EA-13 | Print results: Class (with all raw times, diff, diff prev), Overall, PAX | `/api/event/:eid/reports/full` | P6.6 | Done (P6.6, with TTOD) |
 | EA-14 | CSV export: name, member #, car #, car, class, best, best indexed, class/PAX/overall rank, rookie, one column per run; optional separate penalty column | `/api/event/export/:id` | P6.6 | Done (P6.6; empty cells instead of `-`) |
 | EA-15 | Post results to AXti.me cloud | `event_postresults.jade` | P6.6 HTML export, then P10 | Changed |
-| EA-16 | Sync with RM Live | `/api/event/:eid/rmlive/sync` | P10 | Planned |
+| EA-16 | Sync with RM Live | `/api/event/:eid/rmlive/sync` | P10.3 | Done (Live results online card on the event home: publish, pause, send everything again, status and link) |
 | EA-17 | Print car label | `print_participant_label.jade` | P3.8 | Done (one label per page, or a 30-up sheet) |
 | EA-18 | Live event chosen by today's date | `engine.setLiveEvent` | P3.1 | Changed: explicit Go Live switch |
 | EA-19 | Event home counters (drivers, runs) | `event_home.jade` | P3.2 | Planned (adds checked in, teched, paid) |
@@ -198,7 +198,7 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 | ID | Feature | rm source | RM 3 | Status |
 |---|---|---|---|---|
 | CA-01 | First-time setup: club name, abbreviation, unique # per class, admin password | `clubsetup.jade` | P1.2 | PR #10 |
-| CA-02 | Cloud key in setup / settings | `clubsetup.jade`, `settings.jade` | P10 | Planned (optional) |
+| CA-02 | Cloud key in setup / settings | `clubsetup.jade`, `settings.jade` | P10.3 | Done (club settings, Live results online card: save, check, remove; never shown again) |
 | CA-03 | Several clubs per install, club chooser | `clubchooser.jade` | P1.4 | PR #12 |
 | CA-04 | Club home: future / today / past events by season with counts | `club_home.jade` | P1.4, P3.2 | PR #12 (shell); events Planned |
 | CA-05 | New version notice | `club_home.jade` | P8 | Changed: notify only |
