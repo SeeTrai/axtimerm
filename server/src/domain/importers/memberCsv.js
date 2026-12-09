@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Member import: map spreadsheet columns to member fields, then work out what each row would do
 // (create a member, update one, or be skipped). Pure: the API applies the plan.

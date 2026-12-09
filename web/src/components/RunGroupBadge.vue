@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- A run group's color dot with its name, so the color is never the only signal (P6.1). -->
 <script setup>
 defineProps({

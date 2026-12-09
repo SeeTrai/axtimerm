@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 import * as v from 'valibot';
 import { MAX_STATIONS } from '../../domain/workers/stations.js';
 import { ClubShortNameSchema } from './auth.js';

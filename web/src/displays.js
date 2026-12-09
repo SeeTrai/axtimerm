@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // The on course, chrono and timer display screens (phase 6, P6.4; replace rm's event_oncourse,
 // event_chrono and event_timerdisplay). Pure functions; the views keep the streams and the

@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- The top of a desk screen (UI redesign, step 6: Driver check-in, Tech, Worker check-in): the
      title, how far along the day is ("84 of 112 teched") with a bar, and actions on the right. -->
 <script setup>

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Text for the Import from RM 2 page (phase-09 P9.4). The report file explains each reason in
 // full; the page shows a short label.

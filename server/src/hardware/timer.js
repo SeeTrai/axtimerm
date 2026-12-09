@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Device messages → timing events (phase 5, P5.3). A pure state machine:
 // applyMessage(state, message) → { state, events }. It owns the cars on course as seen by the

@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- Says so on every page of the demo club: its people, cars and times are made up. -->
 <script setup>
 import { FlaskConical } from '@lucide/vue';

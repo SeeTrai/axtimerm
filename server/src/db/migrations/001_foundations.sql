@@ -1,4 +1,4 @@
--- SPDX-License-Identifier: GPL-3.0-only
+-- SPDX-License-Identifier: AGPL-3.0-only
 -- Migration 001: foundations (Phase 0, chunk P0.3). See conversion/data-model.md.
 -- schema_migrations is created by the migration runner itself (server/src/db/migrate.js).
 

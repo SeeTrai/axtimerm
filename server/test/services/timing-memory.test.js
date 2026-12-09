@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 // The timing service keeps the live event in memory and rescores only the drivers an operation
 // touched. These tests check that what it writes always equals a full rescore from the database,
 // and that edits made around it (registration, event settings) are picked up.

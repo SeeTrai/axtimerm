@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- The hub of one event (rm's event_home): what's running now, the counters, and links to every
      event-day screen. UI redesign step 9: a summary card on top (live, now running, counters with
      bars), then the screens as tiles in three groups, with the phone code and worker login beside
@@ -34,6 +34,7 @@ import { ApiError } from '../../api/client.js';
 import * as eventsApi from '../../api/events.js';
 import DemoTimerCard from '../../components/DemoTimerCard.vue';
 import EmptyState from '../../components/EmptyState.vue';
+import LiveSyncCard from '../../components/LiveSyncCard.vue';
 import PhoneQrCard from '../../components/PhoneQrCard.vue';
 import SelectField from '../../components/SelectField.vue';
 import { formatEventDate } from '../../eventForm.js';
@@ -313,6 +314,7 @@ async function toggleLive() {
               <RouterLink :to="`${base}/course-map`"><MapIcon :size="16" aria-hidden="true" /> Course map</RouterLink>
             </li>
           </ul>
+          <LiveSyncCard v-if="may('results.publish')" :event-id="event.id" />
           <DemoTimerCard v-if="demoTimerShown" />
           <PhoneQrCard :path="base" title="Open this event on a phone" />
         </aside>

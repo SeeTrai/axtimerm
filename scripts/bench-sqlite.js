@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Quick node:sqlite speed check for the Phase 0 spike (P0.3 / P0.7). Run it on the target machine:
 //   node scripts/bench-sqlite.js

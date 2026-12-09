@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 import { ADMIN, CLUB } from './accounts.js';
 import { expect, recordOutsideRequests, test } from './fixtures.js';
 

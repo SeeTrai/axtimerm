@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // `axtime backup` and `axtime restore <file>` (phase-08 P8.5): the same backups as the web
 // page, for a computer whose server won't start or that has no browser at hand.

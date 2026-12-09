@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!--
   Event leaderboard (phase 6, P6.5; the event half of rm's event_leaderboard). Public. The class
   and PAX points this event earned, live as times come in, from the season's points tables.

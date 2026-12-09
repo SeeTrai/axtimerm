@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 import { readFileSync } from 'node:fs';
 import express, { Router } from 'express';
 import { authOf, requirePermission } from '../auth/middleware.js';

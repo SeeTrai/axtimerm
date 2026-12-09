@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!--
   Printable results (phase 6, P6.6; replaces rm's report_event_results and /reports/full). Public:
   the same results the live page shows, laid out for paper: TTOD, class results with every run,

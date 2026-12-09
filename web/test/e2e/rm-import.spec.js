@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 import { aSmallRmBackup, rmBackupZip } from '../../../server/test/helpers/rmBackup.js';
 import { ADMIN } from './accounts.js';
 import { expect, test } from './fixtures.js';

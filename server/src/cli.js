@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // The `axtime` command (phase-08 P8.2). The single executable runs it; from a source checkout
 // it is `node server/src/cli.js <command>`. A small hand-written parser (node:util parseArgs):

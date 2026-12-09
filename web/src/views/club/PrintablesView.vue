@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- Event printables (phase-03 P3.8): car labels, the registration sheet, the check-in list and the
      worker assignment sheet. Pick one, then print; only the sheet itself goes to the printer.
      `?kind=labels&entry=<id>&auto=1` prints one driver's label straight away ("Save & print label"),

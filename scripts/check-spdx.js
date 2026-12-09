@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Fails if a source file lacks the SPDX header near the top (AGENTS.md §8).
 // Usage: npm run check:spdx
@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const HEADER = 'SPDX-License-Identifier: GPL-3.0-only';
+const HEADER = 'SPDX-License-Identifier: AGPL-3.0-only';
 const EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.ts', '.vue', '.css', '.sql', '.html']);
 
 /**

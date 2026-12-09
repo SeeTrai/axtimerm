@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -10,12 +10,13 @@ import {
 } from '../../../scripts/check-licenses.js';
 import { tempDir } from '../helpers/tmp.js';
 
-test('isAllowedLicense accepts GPL-3.0-compatible SPDX expressions only', () => {
+test('isAllowedLicense accepts AGPL-3.0-compatible SPDX expressions only', () => {
   const cases = [
     ['MIT', true],
     ['ISC', true],
     ['Apache-2.0', true],
     ['GPL-3.0-only', true],
+    ['AGPL-3.0-only', true],
     ['LGPL-3.0+', true],
     ['MIT OR Apache-2.0', true],
     ['(MIT OR GPL-2.0-only)', true],

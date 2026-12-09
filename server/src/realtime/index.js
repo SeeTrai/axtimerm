@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 import { Server } from 'socket.io';
 import { authResolver } from '../auth/middleware.js';
 import { can } from '../auth/permissions.js';

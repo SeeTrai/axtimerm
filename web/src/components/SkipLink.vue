@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- First thing keyboard users reach: jumps past the header and navigation. -->
 <template>
   <a class="skip-link" href="#main">Skip to content</a>

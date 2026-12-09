@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // The Cone Counter screen's logic (phase-04b P4B.6): which cars get a box, in what order, and
 // what each station already has. Pure, so it is tested without a browser.

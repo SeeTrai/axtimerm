@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Every timer fixture decodes to the same messages however the serial reads are split
 // (phase 5, P5.2), and to the messages its scenario sent.

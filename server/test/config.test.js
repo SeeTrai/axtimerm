@@ -1,15 +1,25 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
-import { CONFIG_FILE_NAME, ConfigError, DEFAULTS, loadConfig } from '../src/config.js';
+import {
+  CONFIG_FILE_NAME,
+  ConfigError,
+  DEFAULT_LIVE_URL,
+  DEFAULTS,
+  loadConfig,
+} from '../src/config.js';
 import { tempDir } from './helpers/tmp.js';
 
 test('first run creates the config file with defaults in ./data', (t) => {
   const cwd = tempDir(t);
   const config = loadConfig({ env: {}, cwd });
-  assert.deepEqual(config, { ...DEFAULTS, dataDir: path.join(cwd, 'data') });
+  assert.deepEqual(config, {
+    ...DEFAULTS,
+    liveUrl: DEFAULT_LIVE_URL,
+    dataDir: path.join(cwd, 'data'),
+  });
   const written = JSON.parse(readFileSync(path.join(cwd, 'data', CONFIG_FILE_NAME), 'utf8'));
   assert.deepEqual(written, DEFAULTS);
 });
@@ -26,17 +36,25 @@ test('the config file overrides defaults and env vars override the file', (t) =>
     host: '127.0.0.1',
     logLevel: 'warn',
     mdnsName: '',
+    liveUrl: DEFAULT_LIVE_URL,
     dataDir,
   });
 
   const overridden = loadConfig({
-    env: { ...env, AXTIME_PORT: '80', AXTIME_HOST: '192.168.1.5', AXTIME_LOG_LEVEL: 'debug' },
+    env: {
+      ...env,
+      AXTIME_PORT: '80',
+      AXTIME_HOST: '192.168.1.5',
+      AXTIME_LOG_LEVEL: 'debug',
+      AXTIME_LIVE_URL: 'http://127.0.0.1:9000',
+    },
   });
   assert.deepEqual(overridden, {
     port: 80,
     host: '192.168.1.5',
     logLevel: 'debug',
     mdnsName: '',
+    liveUrl: 'http://127.0.0.1:9000',
     dataDir,
   });
 });
@@ -50,6 +68,12 @@ test('a relative AXTIME_DATA_DIR resolves against the working folder', (t) => {
 test('invalid settings fail with a readable message', async (t) => {
   const cases = [
     { name: 'port out of range', file: { port: 70000 }, env: {}, match: /port must be between/ },
+    {
+      name: 'live server not a web address',
+      file: {},
+      env: { AXTIME_LIVE_URL: 'live.axti.me' },
+      match: /AXTIME_LIVE_URL must be a web address/,
+    },
     {
       name: 'unknown log level',
       file: { logLevel: 'loud' },

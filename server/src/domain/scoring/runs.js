@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Which of a driver's runs count, and the driver's own run numbers (phase-04a P4A.1).
 

@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- Worker check-in (phase-03 P3.7, rm's workercheckin): for a session and run group, the club's
      stations with who works each. Tap a station to add a driver; tap a worker to mark them here or
      remove them. Changes from other phones arrive live. -->

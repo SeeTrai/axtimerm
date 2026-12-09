@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 import * as v from 'valibot';
 
 /** Applying an RM 2 import after its preview (P9.4). */

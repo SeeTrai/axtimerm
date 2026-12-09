@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- A row of filter buttons where one is on (UI redesign, step 6): "To do 28 · Done 84 · All 112".
      Big enough to tap on a tablet at the gate; each says how many it would show. -->
 <script setup>

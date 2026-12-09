@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Conversions between the member form (strings, as typed) and the API body. Kept apart from the
 // Vue files so they can be tested with Node.

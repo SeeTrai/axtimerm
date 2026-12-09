@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 /** rm's standard worker stations (rm-findings.md §1, "Worker stations"). */
 export const DEFAULT_STATIONS = Object.freeze([

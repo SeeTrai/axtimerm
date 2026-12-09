@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // How long scoring takes for a big event (phase-04a P4A.5). Since the speed work after the Pi 4
 // bench, the timing service only reworks the drivers a change touched (`rescoreDrivers`) and then

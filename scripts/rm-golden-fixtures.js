@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Turns events from a real RM 2.x backup into anonymized golden fixtures for the scoring engine
 // (conversion/phase-04a-scoring-engine.md, P4A.5). Each fixture holds the event's inputs and the

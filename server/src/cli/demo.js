@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // `axtime demo` adds the demo club (services/demo.js) to an install, and `axtime demo remove`
 // takes it away again (phase 6, P6.8; `axtime demo` since P8.2). The server's Demo page does the

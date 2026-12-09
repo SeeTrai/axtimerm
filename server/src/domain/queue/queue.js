@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Adding, ordering and removing queued cars (phase-04b P4B.1; rm `addQueue`, `addUnknownToQueue`,
 // `reorderQueue`, `deleteQueue`).

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // The club home as a race-day launchpad (UI redesign, step 4): which event leads the page, and the
 // screens to open for it. Pure, so it is tested without a browser.

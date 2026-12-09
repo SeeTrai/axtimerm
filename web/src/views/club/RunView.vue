@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- One run (phase-04b P4B.8; replaces rm's run page): everything about it, live. Anyone can open
      it. Fixes (driver, time, cones, delete) are made on the Time Keeper console, linked here for
      those who may. -->

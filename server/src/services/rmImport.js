@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Loads an RM 2.x backup from disk or from uploaded bytes and reads it (conversion/
 // phase-09-rm-import.md, P9.1). rm wrote a zip; clubs often kept the unzipped folder, so both work.

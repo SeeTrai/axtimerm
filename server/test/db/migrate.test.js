@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -53,6 +53,10 @@ test('the real migrations apply to an empty database, once', (t) => {
     'seasons',
     'sessions',
     'settings',
+    'sqlite_sequence',
+    'sync_clubs',
+    'sync_outbox',
+    'sync_state',
     'timer_events',
     'users',
     'worker_checkins',

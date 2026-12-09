@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Writing CSV uses Papa Parse (MIT; see conventions §2). Its escapeFormulae option defuses cells
 // that start like a formula, which would run as one when the file is opened in a spreadsheet

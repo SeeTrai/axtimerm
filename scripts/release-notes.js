@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Release notes for a version, from CHANGELOG.md (phase-08 P8.6). The release workflow calls
 // it with the tag; it fails when the tag and package.json disagree or the CHANGELOG has no

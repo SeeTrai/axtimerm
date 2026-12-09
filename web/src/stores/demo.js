@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import * as demoApi from '../api/demo.js';

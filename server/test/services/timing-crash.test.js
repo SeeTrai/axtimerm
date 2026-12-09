@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 // What a power cut or crash in the middle of an event leaves behind. A child process times cars
 // against a real database file and is killed (SIGKILL: no cleanup, like pulling the plug on the
 // process). Everything the service acknowledged must be in the database, the file must be sound,

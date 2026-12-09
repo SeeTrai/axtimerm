@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Answers "where is axtime.local?" on the local network (multicast DNS, phase-08 P8.4), so people
 // can type http://axtime.local:5181 instead of an IP address. iPhones, Macs, Windows 10+ and most

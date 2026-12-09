@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- Marks a queued car whose driver is in another run group than the one on course, with that
      group's name, so a forgotten run group change (or a driver in the wrong line) is noticed. -->
 <script setup>

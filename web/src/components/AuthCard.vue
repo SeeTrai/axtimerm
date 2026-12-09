@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!--
   The frame for signing in and setting up (UI redesign, step 12): one card in the middle of the
   window with the app's mark, a title and the form, so a login reads as a login on a phone, a

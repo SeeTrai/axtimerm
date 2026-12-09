@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Smoke test of a built single executable (phase-08 P8.1), run in CI on every platform:
 // start it on a fresh data folder, wait for /api/v1/health, check the version and commit, load

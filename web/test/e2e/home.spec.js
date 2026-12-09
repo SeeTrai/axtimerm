@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 import { ADMIN, CLUB } from './accounts.js';
 import { expect, test } from './fixtures.js';
 
@@ -23,6 +23,11 @@ test('the about page shows server health with no outside requests', async ({
   await expect(page.getByTestId('db')).toContainText(/Schema version \d+/);
   await expect(page.getByTestId('connection')).toHaveAttribute('data-status', 'connected');
   await expect(page.getByTestId('connection')).toHaveText('Connected');
+  // AGPL: the source is offered to everyone who uses the server.
+  await expect(page.getByTestId('source').getByRole('link')).toHaveAttribute(
+    'href',
+    /^https:\/\/github\.com\/SeeTrai\/axtimerm/,
+  );
   expect(outsideRequests).toEqual([]);
 });
 

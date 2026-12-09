@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script setup>
 import { Lock } from '@lucide/vue';
 import EmptyState from '../components/EmptyState.vue';

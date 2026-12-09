@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Derived timer scenarios (phase 5, P5.1). Nobody on the project has captured bytes from a real
 // timer yet, so these describe what each device sends according to rm 2.3.7's

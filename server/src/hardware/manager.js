@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Hardware manager (phase 5, P5.4): the I/O around the pure layers. It opens the configured port
 // (or a replay), feeds the bytes through framing → parser → timer, sends the timing events to the

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 import { participantsRepo } from '../db/repos/participants.js';
 import { workerCheckinsRepo } from '../db/repos/workerCheckins.js';
 

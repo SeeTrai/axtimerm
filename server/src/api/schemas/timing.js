@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 import * as v from 'valibot';
 
 // Bodies for the timing API (phase-04b P4B.3). Times are whole milliseconds (AGENTS.md §2.3);

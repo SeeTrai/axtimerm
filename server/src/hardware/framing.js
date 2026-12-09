@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Serial bytes → frames (phase 5, P5.2). Serial reads end anywhere, so the framer keeps the bytes
 // of an unfinished frame between chunks. Pure: the caller keeps the returned state.

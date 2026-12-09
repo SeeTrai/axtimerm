@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- Import an event's registrations from a spreadsheet (a MotorsportReg or similar export): choose
      a file, check the columns, see what each row will do, then import. Nothing is saved until
      "Register". -->

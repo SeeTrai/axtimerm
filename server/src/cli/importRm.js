@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // `axtime import-rm <backup> [--club <short name>] [--dry-run] [--cone-penalty scored|setting]`
 // (phase-09 P9.4): bring a club's history over from an RM 2.x backup zip or unzipped backup

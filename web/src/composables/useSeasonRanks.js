@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 import { ref, watch } from 'vue';
 import * as eventsApi from '../api/events.js';
 

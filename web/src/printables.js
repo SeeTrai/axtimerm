@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Printable pages (phase-03 P3.8): car labels, the registration sheet, the check-in list and the
 // worker assignment sheet. Pure helpers, kept out of the .vue file so they can be unit tested.

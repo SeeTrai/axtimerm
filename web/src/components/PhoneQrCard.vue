@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- A QR code that opens a page on a phone (phase-08 P8.4): point a phone's camera at the
      laptop's screen instead of typing an IP address. Hidden when there is no network to share. -->
 <script setup>
