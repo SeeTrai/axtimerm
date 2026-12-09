@@ -134,8 +134,8 @@ const entryOf = (participantId) => entries.value.get(participantId);
             <tr>
               <th scope="col">Run</th>
               <th scope="col">Driver</th>
-              <th scope="col" class="num">Raw</th>
-              <th scope="col">Result</th>
+              <th scope="col" class="num raw-col">Raw</th>
+              <th scope="col" class="result-col">Result</th>
               <th scope="col" class="num">Total</th>
               <th scope="col" class="num">PAX</th>
             </tr>
@@ -146,14 +146,14 @@ const entryOf = (participantId) => entries.value.get(participantId);
                 <span class="dot" :style="{ background: groupById.get(r.runGroupId ?? -1)?.color ?? 'transparent' }" aria-hidden="true" />
                 <RouterLink :to="`/c/${club?.shortName}/events/${event.id}/runs/${r.id}`">{{ r.runNumber }}</RouterLink>
               </td>
-              <td>
+              <td class="driver">
                 <strong>#{{ entryOf(r.participantId)?.carNumber ?? '?' }}</strong>
                 {{ entryOf(r.participantId)?.firstName }} {{ entryOf(r.participantId)?.lastName }}
                 <span class="muted">· {{ entryOf(r.participantId)?.className }} · run {{ r.driverRunNumber }}<template v-if="groupById.get(r.runGroupId ?? -1)"> · {{ groupById.get(r.runGroupId ?? -1)?.name }}</template></span>
               </td>
-              <td class="num">{{ formatMs(r.rawMs) }}</td>
-              <td :class="{ penalty: r.penalty !== '' }">{{ resultText(r) }}</td>
-              <td class="num">{{ r.penalty ? '—' : formatMs(r.totalMs) }}</td>
+              <td class="num raw-col">{{ formatMs(r.rawMs) }}</td>
+              <td class="result-col" :class="{ penalty: r.penalty !== '' }">{{ resultText(r) }}</td>
+              <td class="num total" :data-result="resultText(r) || null">{{ r.penalty ? '—' : formatMs(r.totalMs) }}</td>
               <td class="num">{{ r.penalty ? '—' : formatMs(r.paxMs) }}</td>
             </tr>
           </tbody>
@@ -174,13 +174,32 @@ const entryOf = (participantId) => entries.value.get(participantId);
 }
 .table-wrap {
   position: relative;
-  overflow-x: auto;
 }
-/* UI redesign step 10: the header row stays in view while the page scrolls. A scroller would hold
-   it in place, so only phones (where the table may not fit) scroll the table sideways. */
-@media (min-width: 48rem) {
-  .table-wrap {
-    overflow-x: visible;
+/* UI redesign step 10: the header row stays in view while the page scrolls, so the table never
+   scrolls sideways (a scroller would hold the header in place). On a phone it fits by leaving out
+   the raw time (the total already says it), moving the result (cones, DNF) under the total, and
+   tighter cells. */
+@media (max-width: 39.99rem) {
+  .raw-col,
+  .result-col {
+    display: none;
+  }
+  /* The result under the total, drawn by CSS so the cell's text (and the result column on wider
+     screens) stay as they are. */
+  .runs .total[data-result]::after {
+    display: block;
+    content: attr(data-result);
+  }
+  .runs td.num {
+    font-size: var(--font-size-1);
+  }
+  /* A long name may break anywhere rather than push the times off a narrow phone. */
+  .runs .driver {
+    overflow-wrap: anywhere;
+  }
+  .runs th,
+  .runs td {
+    padding-inline: var(--space-1);
   }
 }
 .runs thead th {

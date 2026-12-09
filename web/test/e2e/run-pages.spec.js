@@ -65,6 +65,11 @@ test('run pages: public run list and detail, raw times, audit log and run report
   const list = visitor.getByTestId('run-list');
   await expect(list.locator('[data-run="1"]')).toContainText('45.123');
   await expect(list.locator('[data-run="1"]')).toContainText('+1');
+  // The table never scrolls sideways (that would stop its header row staying in view), even on a
+  // phone: there the raw time is left out and the result sits under the total.
+  expect(
+    await list.evaluate((t) => t.scrollWidth - (t.parentElement?.clientWidth ?? 0)),
+  ).toBeLessThanOrEqual(0);
   await api.post(`/api/v1/events/${event.id}/finish`, { data: { rawMs: 50000 } });
   await expect(list.locator('[data-run="2"]')).toContainText('#22 Blake');
   await visitor.getByLabel('Driver, car number or class').fill('avery');
