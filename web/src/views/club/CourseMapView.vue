@@ -23,14 +23,13 @@ const zoom = computed(() => STEPS[step.value]);
 
 <template>
   <section class="stack">
-    <p v-if="club && event"><RouterLink :to="`/c/${club.shortName}/events/${event.id}`">← {{ event.name }}</RouterLink></p>
     <p v-if="error" class="alert" role="alert">{{ error }}</p>
     <p v-if="loading" class="muted">Loading…</p>
     <EmptyState v-else-if="!event" title="No event here" text="This event doesn’t exist or was deleted." />
     <EmptyState v-else-if="!event.hasCourseMap" title="No course map yet" text="The course map shows here once an organizer uploads it." />
 
     <template v-else>
-      <PageHeader title="Course map" :description="event.courseDesigner ? `${event.name} · course by ${event.courseDesigner}` : event.name" />
+      <PageHeader title="Course map" :back="club ? `/c/${club.shortName}/events/${event.id}` : ''" :back-label="event.name" :description="event.courseDesigner ? `Course by ${event.courseDesigner}` : ''" />
       <div class="tools">
         <template v-if="!event.courseMapIsPdf">
           <button class="btn" type="button" :disabled="step === 0" @click="step--"><ZoomOut :size="18" aria-hidden="true" /> Zoom out</button>

@@ -30,4 +30,8 @@ jobs:
         run: |
           export AXTIME_FUZZ_SEED=$(( ${{ github.run_number }} * 1000000 + 1 ))
           echo "First seed: $AXTIME_FUZZ_SEED"
+<<<<<<< HEAD
           node --test server/test/hardware/fuzz.test.js server/test/hardware/model.test.js
+=======
+          node --test server/test/hardware/fuzz.test.js
+>>>>>>> origin/main

@@ -206,14 +206,15 @@ async function save(move) {
 
 <template>
   <section class="stack">
-    <p v-if="club"><RouterLink :to="`${base}/registration`">← Registration</RouterLink></p>
     <p v-if="loading" class="muted">Loading…</p>
     <p v-else-if="error && !event" class="alert" role="alert">{{ error }}</p>
     <EmptyState v-else-if="!event" title="Event not found" message="It may have been deleted." />
     <template v-else>
       <PageHeader
         title="Run groups by class"
-        :description="`${event.name}: new registrations go to their class’s run group.`"
+        :back="`${base}/registration`"
+        :back-label="`${event.name} registration`"
+        description="New registrations go to their class’s run group."
       />
       <p v-if="error" class="alert" role="alert">{{ error }}</p>
 

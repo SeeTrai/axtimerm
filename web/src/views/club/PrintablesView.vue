@@ -8,6 +8,7 @@ import { Printer } from '@lucide/vue';
 import { computed, nextTick, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import EmptyState from '../../components/EmptyState.vue';
+import PageHeader from '../../components/PageHeader.vue';
 import SelectField from '../../components/SelectField.vue';
 import { useEventEntries } from '../../composables/useEventEntries.js';
 import { formatEventDate } from '../../eventForm.js';
@@ -125,14 +126,18 @@ watch(
 <template>
   <section class="stack">
     <div class="no-print stack">
-      <p v-if="club && event"><RouterLink :to="`/c/${club.shortName}/events/${event.id}`">← {{ event.name }}</RouterLink></p>
       <p v-if="error" class="alert" role="alert">{{ error }}</p>
     </div>
     <p v-if="loading" class="muted">Loading…</p>
     <EmptyState v-else-if="!event" title="No event here" text="This event doesn’t exist or was deleted." />
 
     <template v-else>
-      <h1 class="no-print">Printables</h1>
+      <PageHeader
+        class="no-print"
+        title="Printables"
+        :back="club ? `/c/${club.shortName}/events/${event.id}` : ''"
+        :back-label="event.name"
+      />
       <div class="print-layout">
         <aside class="no-print card stack print-options" aria-label="Print options">
           <div class="choices">

@@ -160,12 +160,15 @@ The parts of the test plan above that P5.1–P5.5 didn't build, tracked in issue
 - `npm run test:hardware-coverage` (`scripts/check-hardware-coverage.js`) checks each file on its own (Node's thresholds only check the total) and runs as its own CI job. `.github/workflows/nightly.yml` runs 20,000 fuzz cases from a new seed each night.
 - Not built: reporting a trailing partial frame when the port closes (section 1). The manager starts a new framer on every connection, so the bytes are dropped quietly, as before.
 
+<<<<<<< HEAD
 *As built (part 2: model check and event day):*
 - `server/test/hardware/model.test.js`: the reference model is a plain list of cars, each with the true time it started and the splits it reached (missing while it may still come, `null` once missed), and takes elapsed time from the true times, not the stamps. Seeded random scripts (starts, splits on 0–2 configured split timers, finishes, reset start and finish from the device and the operator, left course, clear, unplugs, TLink sensor errors, resends and duplicates, battery reports; Normal: times, resets, unplugs) go through the timer as real bytes and through the model; both must give the same events and the same cars on course. 500 scripts of 150 steps per device in `npm test`, more in the nightly job. A car left on course over 10 minutes is taken off (as the Time Keeper's Left course does), so every time fits one clock cycle.
 - `server/test/hardware/eventDay.test.js`: 1,500 runs over 8 hours per device with up to three cars on course, no passing, about 29 wraps of the JaCircuits clock, and mishaps (false starts and finishes undone with the reset buttons, unplugs between cars, TLink start errors with the resent start, duplicate starts, battery reports), cut into random reads. Every car ends up with its own time and split, the warnings are exactly the expected ones, the state stays small (frame buffer, cars on course, reset finish memory), and the day runs in well under a second (about 0.1 s).
 - `eventDay()` in the helper builds these days from a list of run times; part 3 reuses it for the golden events.
 - **Decided (section 3 questions):** a finish stamp equal to the start stamp is one whole clock cycle (1,000 s on JaCircuits, 11.6 days on TLink), never zero. A run longer than a cycle can't be told from a short one by the stamps alone, and no autocross run gets near 1,000 s, so there's no warning for it. TLink keeps rm's "same stamp = resend" rule even long after: the clock would need 11.6 days to come back to the same ms. Both are unit tests in `timer.test.js`.
 
+=======
+>>>>>>> origin/main
 ---
 
 ## Done when

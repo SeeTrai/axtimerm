@@ -199,7 +199,8 @@ A laptop screen for the PA announcer. Public, no login needed.
 - **Class list** down the side: tap a class to see its full standings.
 - Tap any driver for their details and runs.
 - *RM 3:* the "just finished" block is a feed of the last 30 finishes, each with the class place after the run and how it moved (▲1), time cut from the driver's best and the gap to the class leader. **Next to finish** is the oldest car on course. A driver's details and the class standings show each member's season place as of this event.
-- *RM 3 layout:* from a tablet up, the screen fits the window. The top times run across the top, and the finishes (left) and the course column (right: next to finish, on course now, up next and class standings, each in a card) scroll on their own, so a new finish never pushes the cars on course out of view. On a phone the course comes first and the top times are one strip to swipe.
+- *RM 3 last finish:* the newest finish has its own card at the top of the finishes, marked in the accent colour: the driver, the time, what the run did (class place and move, time off their best, gap to the leader, overall and PAX place), then their best and places now, each of their runs (run number, time, class place after it, the latest one highlighted) and their season place. The earlier finishes list under it. Tapping a driver opens the same details in a dialog.
+- *RM 3 layout:* from a tablet up, the screen fits the window. The top times run across the top, and the finishes (left) and the course column (right: next to finish, on course now, up next and class standings, each in a card) scroll on their own, so a new finish never pushes the cars on course out of view. On a phone the course comes first. Below a wide laptop the top times are one strip to swipe.
 
 ---
 
