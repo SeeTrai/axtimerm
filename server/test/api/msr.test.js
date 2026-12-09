@@ -284,3 +284,63 @@ test('MSR trouble while importing is a 502 with words to act on', async (t) => {
   assert.equal(offline.status, 502);
   assert.match(offline.body.error.message, /could not be reached/);
 });
+
+test("the organization's members go through the member import, matched by MSR ID", async (t) => {
+  const { url, db, club, fake, loginAs } = await setup(t);
+  fake.state.answers['/members'] = msrFixture('members.json');
+  assert.equal((await apiClient(url).get(`/clubs/${club.id}/msr/available`)).status, 401);
+  for (const who of ['queuer', 'away']) {
+    const api = await loginAs(who);
+    assert.equal((await api.get(`/clubs/${club.id}/msr/available`)).status, 403);
+    assert.equal((await api.post(`/clubs/${club.id}/msr/members`)).status, 403);
+  }
+  const reg = await loginAs('reg');
+  assert.deepEqual((await reg.get(`/clubs/${club.id}/msr/available`)).body, { on: false });
+  assert.equal((await reg.post(`/clubs/${club.id}/msr/members`)).status, 409, 'off');
+  assert.equal((await reg.post(`/clubs/${club.id}/msr/members`, { all: true })).status, 400);
+
+  const admin = await loginAs('admin');
+  await admin.put(`/clubs/${club.id}/msr`, LOGIN);
+  // Known under another name and number: the MSR ID still finds them.
+  const known = aMember(db, club.id, {
+    firstName: 'Testa',
+    lastName: 'Renamed',
+    clubMemberNo: '9999',
+    msrId: 'P0000000-0000-0000-0000000000000001',
+  });
+  assert.deepEqual((await reg.get(`/clubs/${club.id}/msr/available`)).body, { on: true });
+  const fetched = await reg.post(`/clubs/${club.id}/msr/members`);
+  assert.equal(fetched.status, 200);
+  assert.equal(fetched.body.members, 2);
+
+  const preview = await reg.post(`/clubs/${club.id}/members/import?mode=preview`, {
+    csv: fetched.body.csv,
+  });
+  assert.equal(preview.status, 200);
+  assert.deepEqual(
+    preview.body.items.map((/** @type {any} */ i) => [i.name, i.action, i.memberId]),
+    [
+      ['Testa Driverson', 'update', known.id],
+      ['Brand Newmember', 'create', null],
+    ],
+  );
+  const applied = await reg.post(`/clubs/${club.id}/members/import?mode=apply`, {
+    csv: fetched.body.csv,
+  });
+  assert.equal(applied.status, 200);
+  const created = db
+    .prepare("SELECT msr_id, club_member_no FROM members WHERE last_name = 'Newmember'")
+    .get();
+  assert.deepEqual(
+    { ...created },
+    {
+      msr_id: 'P0000000-0000-0000-0000000000000005',
+      club_member_no: '1005',
+    },
+  );
+
+  fake.state.down = true;
+  const offline = await reg.post(`/clubs/${club.id}/msr/members`);
+  assert.equal(offline.status, 502);
+  assert.match(offline.body.error.message, /could not be reached/);
+});

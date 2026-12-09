@@ -91,6 +91,27 @@ export function msrRouter({ db, msr }) {
     }
   });
 
+  // Importing members (P11.3): for whoever may import members.
+  const onClubMembers = requirePermission('members.manage', {
+    resolve: (req) => ({ clubId: clubOf(req).id }),
+  });
+
+  // Whether the member import offers MotorsportReg at all.
+  router.get('/clubs/:clubId/msr/available', onClubMembers, (req, res) => {
+    res.json({ on: msr.status(clubOf(req).id).on });
+  });
+
+  router.post('/clubs/:clubId/msr/members', onClubMembers, async (req, res) => {
+    parseBody(NoBodySchema, req.body ?? {});
+    const club = clubOf(req);
+    requireOn(club.id);
+    try {
+      res.json(await msr.fetchMembers(club.id));
+    } catch (err) {
+      throw msrFailed(err);
+    }
+  });
+
   // Importing an event's registrations (P11.2): for whoever may import registrations.
   /** @param {import('express').Request} req */
   function eventOf(req) {

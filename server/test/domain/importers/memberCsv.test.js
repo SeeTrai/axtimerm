@@ -342,3 +342,34 @@ test('planImport handles shared member numbers and numbers repeated within the f
     ],
   );
 });
+
+test('planImport matches by MotorsportReg ID before member number and name (P11.3)', () => {
+  const members = [
+    existing({ id: 1, firstName: 'Avery', lastName: 'Sample', clubMemberNo: '42', msrId: 'P-1' }),
+    existing({ id: 2, firstName: 'Avery', lastName: 'Sample', clubMemberNo: '43' }),
+    existing({ id: 3, firstName: 'Robin', lastName: 'Shared', msrId: 'P-9' }),
+    existing({ id: 4, firstName: 'Jo', lastName: 'Shared', msrId: 'P-9' }),
+  ];
+  const mapping = /** @type {any} */ (['firstName', 'lastName', 'clubMemberNo', 'msrId', 'email']);
+  const { items } = planImport(
+    [
+      // The name is shared, but the MSR ID decides (any case).
+      ['Avery', 'Sample', '', 'p-1', 'avery@example.test'],
+      ['Robin', 'Shared', '', 'P-9', 'robin@example.test'],
+      ['Casey', 'Shared', '', 'P-9', ''],
+      // An MSR ID nobody has yet falls back to the member number.
+      ['Avery', 'Sample', '43', 'P-NEW', ''],
+    ],
+    mapping,
+    members,
+  );
+  assert.deepEqual(
+    items.map((i) => [i.action, i.memberId, i.reason]),
+    [
+      ['update', 1, ''],
+      ['update', 3, ''],
+      ['skip', null, '2 members have MotorsportReg ID P-9; merge them first'],
+      ['update', 2, ''],
+    ],
+  );
+});

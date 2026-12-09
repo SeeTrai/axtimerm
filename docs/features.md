@@ -340,6 +340,7 @@ For Club Admins.
 - **Delete member.**
 - **Clean up / Merge:** combine duplicate member records into one. The kept record takes over all event history from the ones removed.
 - **Import members** from a CSV file (with a list of supported column names), or from MotorsportReg.
+  - *RM 3:* with MotorsportReg on in club settings, **Import members** has **From MotorsportReg**: the club's MSR members go into the same preview and import as a file. Members are matched by MotorsportReg ID first (in a file too, when it has that column), then member number, then name.
 
 ### Seasons and classes
 

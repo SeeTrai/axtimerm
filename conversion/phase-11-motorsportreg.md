@@ -36,11 +36,13 @@ Settings UI (enable, username, password, organization id, "test connection"), en
 ### P11.3 — Member sync
 Club-level member import from MSR with the P2.6 preview/apply flow, setting `msr_id`.
 
+*As built:* `GET /clubs/:clubId/msr/available` and `POST /clubs/:clubId/msr/members` (`members.manage`, so registrars too). `normalize.js` `toMsrMembers` maps MSR's member fields (as rm read them: `id`, `memberId`, `email`, `phoneNumber`/`mobileNumber`/`workNumber`, `address1`/`address2`, `city`, `region` as the state, `postalCode`, `country`, `regionOfRecord` as RM's club region) to the member import's own headers, so the unchanged P2.6 preview and apply run on them. `planImport` now matches by MSR ID first when the file has that column (a shared ID only counts when the name agrees, else the row is skipped with the reason). MSR may page long member lists; only the first answer is read until a real answer shows how (check with a real club).
+
 ---
 
 ## Done when
 - [ ] A club imports a real MSR event's registrations without CSVs.
-- [ ] Turning the integration off removes every trace from the UI.
+- [x] Turning the integration off removes every trace from the UI (club settings keeps only the off card; the registration and member imports show no MSR card; e2e `clubs.spec.js`).
 
 ## Open questions
 1. Is MSR's REST API still available to clubs on the same terms, and does it need a partner key now?

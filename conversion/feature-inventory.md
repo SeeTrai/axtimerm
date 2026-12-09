@@ -45,7 +45,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/api/checkLatestVersion` | GET | Drop (auto-upgrade); notify-only in P8 | ☐ |
 | `/api/club/:clubname/events` | GET | P3.1 | ☑ |
 | `/api/club/:clubname/getliveevent` | GET | P10 (live.axti.me); interim HTML export P6.6 | ☐ |
-| `/api/club/:clubname/importmsr` | POST | P11 | ☐ |
+| `/api/club/:clubname/importmsr` | POST | P11 | ☑ P11.3 (`POST /clubs/:clubId/msr/members` + the P2.6 import) |
 | `/api/clubs` | GET | P1.4 | ☑ |
 | `/api/driver/:pid` | GET | P3 (registration) | ☑ P3.3 |
 | `/api/drivercheckin/:eventid` | POST | P3 (registration) | ☑ P3.6 (`POST /participants/:id/check-in`, `…/paid`, `PATCH /participants/:id`) |
@@ -109,7 +109,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/club/:clubname/memberimport` | GET/POST | P2.6 | ☑ |
 | `/club/:clubname/membermerge/:mid` | GET | P2.5 | ☑ |
 | `/club/:clubname/members` | GET | P2.5 | ☑ |
-| `/club/:clubname/msrimport` | GET | P11 | ☐ |
+| `/club/:clubname/msrimport` | GET | P11 | ☑ P11.3 (Import members, From MotorsportReg) |
 | `/club/:clubname/newevent` | GET | P3.2 | ☑ |
 | `/club/:clubname/newmember` | GET | P2.5 | ☑ |
 | `/club/:clubname/newseason` | GET | P2.2 | ☑ |

@@ -56,3 +56,13 @@ export const listMsrEvents = (eventId) => get(`/events/${eventId}/msr/events`);
  */
 export const fetchMsrEntries = (eventId, msrEventId) =>
   post(`/events/${eventId}/msr/entries`, { msrEventId });
+
+/** Whether the member import offers MotorsportReg (P11.3). @param {number} clubId @returns {Promise<{ on: boolean }>} */
+export const getClubMsrAvailable = (clubId) => get(`/clubs/${clubId}/msr/available`);
+
+/**
+ * The organization's members as a member import file.
+ * @param {number} clubId
+ * @returns {Promise<{ csv: string, members: number }>}
+ */
+export const fetchMsrMembers = (clubId) => post(`/clubs/${clubId}/msr/members`, {});

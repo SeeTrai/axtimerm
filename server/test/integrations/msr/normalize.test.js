@@ -1,7 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { msrIdOf, toMsrEntries, toMsrEvents } from '../../../src/integrations/msr/normalize.js';
+import { autoMap } from '../../../src/domain/importers/memberCsv.js';
+import { autoMapRegistration } from '../../../src/domain/importers/registrationCsv.js';
+import {
+  ENTRY_COLUMNS,
+  MEMBER_COLUMNS,
+  msrIdOf,
+  toMsrEntries,
+  toMsrEvents,
+  toMsrMembers,
+} from '../../../src/integrations/msr/normalize.js';
 import { msrFixture } from '../../helpers/fakeMsr.js';
 
 test('events: upcoming soonest first, then past newest first, without id-less entries', () => {
@@ -87,4 +96,37 @@ test('entries: odd values and statuses on the assignment itself', () => {
   );
   assert.equal(msrIdOf('/members/a%20b?x=1'), 'a b');
   assert.equal(msrIdOf(undefined), '');
+});
+
+test('members: MSR fields to the member import columns, which map back by header', () => {
+  const members = toMsrMembers(msrFixture('members.json').response.members);
+  assert.equal(members.length, 2, 'an entry with no name is left out');
+  assert.deepEqual(members[0], {
+    firstName: 'Testa',
+    lastName: 'Driverson',
+    clubMemberNo: '1001',
+    msrId: 'P0000000-0000-0000-0000000000000001',
+    email: 'testa@example.test',
+    phoneHome: '555-0101',
+    phoneMobile: '555-0102',
+    phoneWork: '',
+    street: '1 Test Street, Apt 2',
+    city: 'Springfield',
+    state: 'ST',
+    postalCode: '00001',
+    country: 'US',
+    region: 'Test Region',
+  });
+  // Every header lands on the field of the same name in the member import.
+  assert.deepEqual(
+    autoMap(MEMBER_COLUMNS.map(([, header]) => header)),
+    MEMBER_COLUMNS.map(([field]) => field),
+  );
+});
+
+test('entries: every header lands on its field in the registration import', () => {
+  assert.deepEqual(
+    autoMapRegistration(ENTRY_COLUMNS.map(([, header]) => header)),
+    ENTRY_COLUMNS.map(([field]) => field),
+  );
 });

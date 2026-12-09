@@ -84,6 +84,11 @@ test('MotorsportReg is off until turned on, and off again forgets the login', as
   await picker.getByRole('button', { name: 'Load MotorsportReg events' }).click();
   await expect(picker.getByRole('alert')).toContainText('could not be reached');
   await expect(page.getByLabel('Registration file')).toBeVisible();
+  // So does the member import (P11.3).
+  await page.goto(`/c/${CLUB.shortName}/admin/members/import`);
+  const members = page.getByTestId('msr-members');
+  await members.getByRole('button', { name: 'Get MotorsportReg members' }).click();
+  await expect(page.getByRole('alert')).toContainText('could not be reached');
   await page.goto(`/c/${CLUB.shortName}/admin/settings`);
 
   // The password is never sent back, and can be kept when the login changes.
@@ -99,6 +104,9 @@ test('MotorsportReg is off until turned on, and off again forgets the login', as
   await page.goto(importPath);
   await expect(page.getByLabel('Registration file')).toBeVisible();
   await expect(page.getByTestId('msr-import')).toHaveCount(0);
+  await page.goto(`/c/${CLUB.shortName}/admin/members/import`);
+  await expect(page.getByLabel('Spreadsheet file')).toBeVisible();
+  await expect(page.getByTestId('msr-members')).toHaveCount(0);
   expect(outsideRequests).toEqual([]);
 });
 
