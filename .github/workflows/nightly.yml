@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Many more fuzz and model cases for the timer code than `npm test` runs (phase 5, P5.8). Each
+# night starts from a new seed, so the cases differ from night to night; a failure prints the
+# seed to run again locally: AXTIME_FUZZ_SEED=<seed> AXTIME_FUZZ_CASES=<n> node --test <file>.
+name: Nightly fuzz
+
+on:
+  schedule:
+    - cron: "17 7 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    name: timer fuzz and model cases
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - name: Fuzz and model tests with many cases
+        env:
+          AXTIME_FUZZ_CASES: "20000"
+        run: |
+          export AXTIME_FUZZ_SEED=$(( ${{ github.run_number }} * 1000000 + 1 ))
+          echo "First seed: $AXTIME_FUZZ_SEED"
+          node --test server/test/hardware/fuzz.test.js

@@ -100,3 +100,9 @@ test('splitFrames does not change the state it is given', () => {
   splitFrames('jacircuits-chrono', state, [50, 13, 10]);
   assert.deepEqual(state, { pending: [65, 49], discarding: false });
 });
+
+test('a state without the discarding flag reads as not discarding', () => {
+  const result = splitFrames('jacircuits-chrono', { pending: [65, 49] }, [13, 10]);
+  assert.deepEqual(result.frames, [{ kind: 'frame', bytes: [65, 49, 13, 10] }]);
+  assert.equal(result.state.discarding, false);
+});

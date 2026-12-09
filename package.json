@@ -18,6 +18,7 @@
     "demo": "node scripts/demo.js",
     "start": "node server/src/index.js",
     "test": "node --test \"server/test/**/*.test.js\"",
+    "test:hardware-coverage": "node scripts/check-hardware-coverage.js",
     "test:e2e": "npm run test:e2e --workspace web",
     "lint": "biome check .",
     "format": "biome check --write .",

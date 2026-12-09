@@ -153,6 +153,13 @@ The parts of the test plan above that P5.1–P5.5 didn't build, tracked in issue
 - The golden events replayed as timer byte streams through manager, timing service and scoring (section 4).
 - The coverage gate (over 95% in `framing.js`, `parsers/`, `timer.js`) in CI, and a nightly job with many more fuzz and model cases.
 
+*As built (part 1: fuzzing, wrong baud, coverage gate):*
+- `server/test/helpers/hardwareStream.js` is the stream generator the plan calls `hardwareStream.js`: it encodes steps with the same code as the derived fixtures (`scripts/derive-hardware-fixtures.js` `stepChunks`), runs reads through framing, parser and timer, and makes random bytes, device-shaped random frames and damaged copies (flipped bits, dropped and doubled bytes).
+- `server/test/hardware/fuzz.test.js`: random bytes, random frames, damaged fixtures and random operator actions (reset start and finish, left course, clear) mixed into timer messages. Invariants only: nothing throws; frames end with their terminator and fit the 32-byte cap (`MAX_FRAME`, not the 256 the plan guessed); messages and events are well formed; at most 10 finished cars are kept for reset finish; a split timer never holds more times than there are cars on course; `applyMessage` never changes the state it is given; the same bytes give the same result however the reads are split. `AXTIME_FUZZ_CASES` raises the case count and `AXTIME_FUZZ_SEED` repeats a failure.
+- `server/test/hardware/wrongBaud.test.js`: the serial line is simulated (8N1, sampled mid-bit, bytes with a bad stop bit still handed over, the worst case) to read every fixture at 1,200 to 115,200 baud. **Finding:** garbage never becomes a start, split, finish or reset, but it often gives no warning either on a short stream (the bytes wait in the frame buffer for a terminator), and on JaCircuits a garbled byte is often 248, so a wrong rate looks like a timer that keeps disconnecting. The baud rate is fixed at 9600 in `ports.js`, so this only happens if a timer is set to another rate; a "the timer may be set to a different speed" hint on the Hardware page is a possible follow-up.
+- `npm run test:hardware-coverage` (`scripts/check-hardware-coverage.js`) checks each file on its own (Node's thresholds only check the total) and runs as its own CI job. `.github/workflows/nightly.yml` runs 20,000 fuzz cases from a new seed each night.
+- Not built: reporting a trailing partial frame when the port closes (section 1). The manager starts a new framer on every connection, so the bytes are dropped quietly, as before.
+
 ---
 
 ## Done when
