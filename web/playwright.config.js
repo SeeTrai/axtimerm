@@ -88,6 +88,9 @@ export default defineConfig({
       AXTIME_LIVE_URL: 'http://127.0.0.1:9',
       // So does MotorsportReg (phase 11), never the real api.motorsportreg.com.
       AXTIME_MSR_URL: 'http://127.0.0.1:9/rest',
+      // MSR is paused by default; e2e turns it on to keep its screens tested (clubs.spec.js
+      // checks the paused card by answering the status read itself).
+      AXTIME_MSR_ENABLED: '1',
     },
   },
 });

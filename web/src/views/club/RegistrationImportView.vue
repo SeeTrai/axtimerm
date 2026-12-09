@@ -29,6 +29,9 @@ const listPath = computed(
 const eventName = ref('');
 const fileName = ref('');
 const msrOn = ref(false);
+// While MotorsportReg is paused (until it is checked against MSR's current API) the card shows
+// greyed out with a note instead.
+const msrPaused = ref(false);
 /** Cancelled or waitlisted MSR registrations left out of the last MSR entries. */
 const msrNotComing = ref(0);
 const csv = ref('');
@@ -55,7 +58,9 @@ onMounted(async () => {
     // The back link just says "Registration" then.
   }
   try {
-    msrOn.value = (await msrApi.getEventMsr(eventId.value)).on;
+    const msr = await msrApi.getEventMsr(eventId.value);
+    msrPaused.value = msr.enabled === false;
+    msrOn.value = msr.on && !msrPaused.value;
   } catch {
     // No MotorsportReg section then; the file import works the same.
   }
@@ -210,7 +215,13 @@ function outcome(item) {
       <span>Registration file</span>
       <input type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" @change="chooseFile" />
     </label>
-    <MsrEventPicker v-if="msrOn" :event-id="eventId" :fetching="msrFetching" @pick="useMsrEvent" />
+    <MsrEventPicker
+      v-if="msrOn || msrPaused"
+      :event-id="eventId"
+      :fetching="msrFetching"
+      :paused="msrPaused"
+      @pick="useMsrEvent"
+    />
     <p v-if="error" class="alert" role="alert">{{ error }}</p>
 
     <template v-if="preview">
