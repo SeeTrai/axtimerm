@@ -82,6 +82,8 @@ async function test() {
     } else if (res.next) {
       const when = res.next.start ? ` on ${formatEventDate(res.next.start)}` : '';
       result.value = `Signed in. MotorsportReg lists ${res.events} ${res.events === 1 ? 'event' : 'events'}; the next is ${res.next.name}${when}.`;
+    } else if (res.events > 0) {
+      result.value = `Signed in. MotorsportReg lists ${res.events} ${res.events === 1 ? 'event' : 'events'}, none still to come.`;
     } else {
       result.value = 'Signed in. MotorsportReg lists no events for this organization yet.';
     }
@@ -126,7 +128,8 @@ async function turnOff() {
           <dt>Organization id</dt>
           <dd class="msr-org">{{ status.organizationId }}</dd>
         </dl>
-        <p v-if="!status.passwordReadable" class="alert" role="alert">
+        <p v-if="status.keyProblem" class="alert" role="alert">{{ status.keyProblem }}</p>
+        <p v-else-if="!status.passwordReadable" class="alert" role="alert">
           The saved password can't be read on this computer (the data came from another one).
           Enter it again.
         </p>

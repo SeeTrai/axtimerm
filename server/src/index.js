@@ -137,7 +137,8 @@ export async function startServer({
   const msr = createMsrIntegration({
     db: openDb,
     client: msrClient({ baseUrl: config.msrUrl }),
-    box: secretBox(loadSecretKey(config.dataDir)),
+    // The key is read (or made) on first use, so a problem with it never stops RM starting.
+    box: secretBox(() => loadSecretKey(config.dataDir)),
   });
   /** @type {import('socket.io').Server | undefined} */
   let realtime;

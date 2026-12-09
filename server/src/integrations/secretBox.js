@@ -47,18 +47,40 @@ export function loadSecretKey(dataDir) {
   return key;
 }
 
+/** The key couldn't be read or made (a damaged `secret.key`, a read-only data folder). */
+export class SecretKeyError extends Error {
+  name = 'SecretKeyError';
+}
+
 /**
- * Seal and open short secrets with one key.
- * @param {Buffer} key 32 bytes.
+ * Seal and open short secrets with one key. Given a function, the key is only loaded on first
+ * use, so a problem with `secret.key` only affects the features that need it (never startup),
+ * and every use says what's wrong (`SecretKeyError`) until it is fixed. A damaged key file is
+ * never replaced here: it may still protect saved secrets.
+ * @param {Buffer | (() => Buffer)} keyOrLoader 32 bytes, or a function that loads them.
  */
-export function secretBox(key) {
-  if (key.length !== 32) throw new TypeError('secretBox needs a 32-byte key');
+export function secretBox(keyOrLoader) {
+  /** @type {Buffer | null} */
+  let loaded = typeof keyOrLoader === 'function' ? null : keyOrLoader;
+  if (loaded && loaded.length !== 32) throw new TypeError('secretBox needs a 32-byte key');
+  const keyOf = () => {
+    if (loaded) return loaded;
+    try {
+      loaded = /** @type {() => Buffer} */ (keyOrLoader)();
+    } catch (err) {
+      throw new SecretKeyError(
+        `RM can't read its key for saved passwords: ${err instanceof Error ? err.message : err}`,
+      );
+    }
+    return loaded;
+  };
   return {
     /**
      * @param {string} text
      * @returns {string} `v1:` and the IV, tag and ciphertext in base64.
      */
     seal(text) {
+      const key = keyOf();
       const iv = randomBytes(IV_BYTES);
       const cipher = createCipheriv('aes-256-gcm', key, iv);
       const body = Buffer.concat([cipher.update(text, 'utf8'), cipher.final()]);
@@ -69,9 +91,10 @@ export function secretBox(key) {
     /**
      * @param {string} sealed
      * @returns {string | null} The text, or null when this key didn't seal it (another computer's
-     *   data folder) or it was changed.
+     *   data folder) or it was changed. Throws `SecretKeyError` when the key can't be loaded.
      */
     open(sealed) {
+      const key = keyOf();
       const [version, data] = sealed.split(':');
       if (version !== VERSION || !data) return null;
       const bytes = Buffer.from(data, 'base64');

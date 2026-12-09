@@ -3,7 +3,12 @@ import assert from 'node:assert/strict';
 import { statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
-import { loadSecretKey, SECRET_KEY_FILE, secretBox } from '../../src/integrations/secretBox.js';
+import {
+  loadSecretKey,
+  SECRET_KEY_FILE,
+  SecretKeyError,
+  secretBox,
+} from '../../src/integrations/secretBox.js';
 import { tempDir } from '../helpers/tmp.js';
 
 test('the key is made once, kept, and readable only by its owner', (t) => {
@@ -39,4 +44,23 @@ test('sealed text opens with the same key only', (t) => {
   for (const bad of ['', 'v1:', 'v2:abcd', 'v1:AAAA', 'plain text']) {
     assert.equal(box.open(bad), null, bad);
   }
+});
+
+test('a key given as a loader is read on first use, once, and a failure is a SecretKeyError', (t) => {
+  const dir = tempDir(t);
+  let loads = 0;
+  const box = secretBox(() => {
+    loads += 1;
+    return loadSecretKey(dir);
+  });
+  assert.equal(loads, 0, 'nothing is read until a secret is needed');
+  const sealed = box.seal('x');
+  assert.equal(box.open(sealed), 'x');
+  assert.equal(loads, 1);
+
+  const broken = tempDir(t);
+  writeFileSync(path.join(broken, SECRET_KEY_FILE), 'damaged\n');
+  const bad = secretBox(() => loadSecretKey(broken));
+  assert.throws(() => bad.seal('x'), SecretKeyError);
+  assert.throws(() => bad.open(sealed), /can't read its key for saved passwords/);
 });
