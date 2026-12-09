@@ -1,0 +1,177 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { test } from 'node:test';
+import { hashPassword } from '../../src/auth/password.js';
+import { aClub, aUser, TEST_HASH_PARAMS } from '../builders.js';
+import { apiClient } from '../helpers/client.js';
+import { MSR_ORG, MSR_PASSWORD, MSR_USER, startFakeMsr } from '../helpers/fakeMsr.js';
+import { startTestServer } from '../helpers/server.js';
+
+const PASSWORD = 'a long test password';
+const LOGIN = { username: MSR_USER, password: MSR_PASSWORD, organizationId: MSR_ORG };
+
+/** @param {import('node:test').TestContext} t */
+async function setup(t) {
+  const fake = await startFakeMsr(t);
+  const { url, running, dataDir } = await startTestServer(t, { env: { AXTIME_MSR_URL: fake.url } });
+  const { db } = running;
+  const club = aClub(db, { shortName: 'home' });
+  const other = aClub(db, { shortName: 'away' });
+  const passwordHash = await hashPassword(PASSWORD, TEST_HASH_PARAMS);
+  for (const [username, role, clubId] of /** @type {const} */ ([
+    ['admin', 'club_admin', club.id],
+    ['reg', 'registrar', club.id],
+    ['away', 'club_admin', other.id],
+  ])) {
+    aUser(db, { clubId, username, role, passwordHash });
+  }
+  /** @param {string} username */
+  const loginAs = async (username) => {
+    const api = apiClient(url);
+    assert.equal((await api.post('/auth/login', { username, password: PASSWORD })).status, 200);
+    return api;
+  };
+  return { url, db, dataDir, club, fake, loginAs };
+}
+
+test('only a club admin of that club sees or changes the MotorsportReg login', async (t) => {
+  const { url, club, loginAs } = await setup(t);
+  assert.equal((await apiClient(url).get(`/clubs/${club.id}/msr`)).status, 401);
+  for (const who of ['reg', 'away']) {
+    const api = await loginAs(who);
+    assert.equal((await api.get(`/clubs/${club.id}/msr`)).status, 403);
+    assert.equal((await api.put(`/clubs/${club.id}/msr`, LOGIN)).status, 403);
+    assert.equal((await api.del(`/clubs/${club.id}/msr`)).status, 403);
+    assert.equal((await api.post(`/clubs/${club.id}/msr/test`)).status, 403);
+  }
+  const admin = await loginAs('admin');
+  assert.equal((await admin.get('/clubs/9999/msr')).status, 404);
+});
+
+test('a bad login body is a 400 with the field named', async (t) => {
+  const { club, loginAs } = await setup(t);
+  const admin = await loginAs('admin');
+  for (const [body, field] of /** @type {const} */ ([
+    [{ ...LOGIN, username: ' ' }, 'username'],
+    [{ ...LOGIN, password: '' }, 'password'],
+    [{ ...LOGIN, organizationId: 'has spaces in it' }, 'organizationId'],
+    [{ ...LOGIN, organizationId: 'short' }, 'organizationId'],
+    [{ username: MSR_USER, organizationId: MSR_ORG }, 'password'],
+  ])) {
+    const res = await admin.put(`/clubs/${club.id}/msr`, body);
+    assert.equal(res.status, 400, JSON.stringify(body));
+    assert.ok(res.body.error.fields[field], field);
+  }
+  assert.equal((await admin.put(`/clubs/${club.id}/msr`, { ...LOGIN, extra: 1 })).status, 400);
+  const keep = await admin.put(`/clubs/${club.id}/msr`, { ...LOGIN, password: null });
+  assert.equal(keep.status, 400, 'nothing saved to keep yet');
+  assert.ok(keep.body.error.fields.password);
+});
+
+test('turn on, check, change and turn off; the password is sealed and never sent back', async (t) => {
+  const { db, dataDir, club, fake, loginAs } = await setup(t);
+  const admin = await loginAs('admin');
+  const off = await admin.get(`/clubs/${club.id}/msr`);
+  assert.deepEqual(off.body.msr, {
+    on: false,
+    username: '',
+    organizationId: '',
+    passwordReadable: false,
+    keyProblem: '',
+  });
+  assert.equal((await admin.post(`/clubs/${club.id}/msr/test`)).status, 409);
+
+  const on = await admin.put(`/clubs/${club.id}/msr`, LOGIN);
+  assert.equal(on.status, 200);
+  assert.deepEqual(on.body.msr, {
+    on: true,
+    username: MSR_USER,
+    organizationId: MSR_ORG,
+    passwordReadable: true,
+    keyProblem: '',
+  });
+  const stored = db.prepare('SELECT * FROM msr_clubs').all();
+  assert.equal(stored.length, 1);
+  assert.ok(!JSON.stringify(stored).includes(MSR_PASSWORD), 'not in the database in the clear');
+  assert.ok(readFileSync(path.join(dataDir, 'secret.key'), 'utf8').trim().length > 0);
+
+  const checked = await admin.post(`/clubs/${club.id}/msr/test`);
+  assert.equal(checked.body.ok, true);
+  assert.equal(checked.body.events, 3);
+  assert.equal(typeof checked.body.next.name, 'string');
+  // Between seasons the calendar holds only past events: none of them is "next".
+  const calendar = `/calendars/organization/${MSR_ORG}`;
+  const full = fake.state.answers[calendar];
+  fake.state.answers[calendar] = {
+    response: { events: [{ id: 'E-OLD', name: 'Old', start: '2001-05-01' }] },
+  };
+  const pastOnly = await admin.post(`/clubs/${club.id}/msr/test`);
+  assert.deepEqual({ ...pastOnly.body }, { ok: true, events: 1, next: null });
+  fake.state.answers[calendar] = full;
+
+  // A null password keeps the saved one.
+  const changed = await admin.put(`/clubs/${club.id}/msr`, {
+    ...LOGIN,
+    username: 'other@example.test',
+    password: null,
+  });
+  assert.equal(changed.body.msr.username, 'other@example.test');
+  const refused = await admin.post(`/clubs/${club.id}/msr/test`);
+  assert.deepEqual(refused.body, {
+    ok: false,
+    message: 'MotorsportReg did not accept the username or password.',
+  });
+  await admin.put(`/clubs/${club.id}/msr`, { ...LOGIN, password: null });
+  assert.equal((await admin.post(`/clubs/${club.id}/msr/test`)).body.ok, true, 'password kept');
+
+  fake.state.down = true;
+  const offline = await admin.post(`/clubs/${club.id}/msr/test`);
+  assert.equal(offline.body.ok, false);
+  assert.match(offline.body.message, /could not be reached/);
+
+  for (const res of [
+    await admin.get(`/clubs/${club.id}/msr`),
+    await admin.put(`/clubs/${club.id}/msr`, LOGIN),
+    checked,
+  ]) {
+    assert.ok(!JSON.stringify(res.body).includes(MSR_PASSWORD));
+  }
+  assert.equal((await admin.del(`/clubs/${club.id}/msr`, { all: true })).status, 400);
+  assert.equal((await admin.get(`/clubs/${club.id}/msr`)).body.msr.on, true, 'still on');
+  const turnedOff = await admin.del(`/clubs/${club.id}/msr`);
+  assert.equal(turnedOff.body.msr.on, false);
+  assert.equal(db.prepare('SELECT count(*) AS n FROM msr_clubs').get()?.n, 0);
+  const actions = db
+    .prepare("SELECT action FROM audit_log WHERE action LIKE 'msr.%' ORDER BY id")
+    .all()
+    .map((r) => r.action);
+  assert.deepEqual(actions, [
+    'msr.on',
+    'msr.login.change',
+    'msr.login.change',
+    'msr.login.change',
+    'msr.off',
+  ]);
+});
+
+test('a password sealed on another computer must be entered again', async (t) => {
+  const { db, club, loginAs } = await setup(t);
+  const admin = await loginAs('admin');
+  await admin.put(`/clubs/${club.id}/msr`, LOGIN);
+  // As after restoring a backup made elsewhere: the sealed text no longer opens with this key.
+  db.prepare(
+    "UPDATE msr_clubs SET password_sealed = 'v1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'",
+  ).run();
+  const status = await admin.get(`/clubs/${club.id}/msr`);
+  assert.equal(status.body.msr.passwordReadable, false);
+  const tested = await admin.post(`/clubs/${club.id}/msr/test`);
+  assert.equal(tested.body.ok, false);
+  assert.match(tested.body.message, /Enter it again/);
+  assert.equal(
+    (await admin.put(`/clubs/${club.id}/msr`, { ...LOGIN, password: null })).status,
+    400,
+  );
+  assert.equal((await admin.put(`/clubs/${club.id}/msr`, LOGIN)).body.msr.passwordReadable, true);
+});

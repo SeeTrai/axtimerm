@@ -86,6 +86,8 @@ export default defineConfig({
       AXTIME_LOG_LEVEL: 'warn',
       // Live sync (phase 10) goes to a closed local port, never to the real live.axti.me.
       AXTIME_LIVE_URL: 'http://127.0.0.1:9',
+      // So does MotorsportReg (phase 11), never the real api.motorsportreg.com.
+      AXTIME_MSR_URL: 'http://127.0.0.1:9/rest',
     },
   },
 });

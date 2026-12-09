@@ -7,6 +7,7 @@ import {
   CONFIG_FILE_NAME,
   ConfigError,
   DEFAULT_LIVE_URL,
+  DEFAULT_MSR_URL,
   DEFAULTS,
   loadConfig,
 } from '../src/config.js';
@@ -18,6 +19,7 @@ test('first run creates the config file with defaults in ./data', (t) => {
   assert.deepEqual(config, {
     ...DEFAULTS,
     liveUrl: DEFAULT_LIVE_URL,
+    msrUrl: DEFAULT_MSR_URL,
     dataDir: path.join(cwd, 'data'),
   });
   const written = JSON.parse(readFileSync(path.join(cwd, 'data', CONFIG_FILE_NAME), 'utf8'));
@@ -37,6 +39,7 @@ test('the config file overrides defaults and env vars override the file', (t) =>
     logLevel: 'warn',
     mdnsName: '',
     liveUrl: DEFAULT_LIVE_URL,
+    msrUrl: DEFAULT_MSR_URL,
     dataDir,
   });
 
@@ -47,6 +50,7 @@ test('the config file overrides defaults and env vars override the file', (t) =>
       AXTIME_HOST: '192.168.1.5',
       AXTIME_LOG_LEVEL: 'debug',
       AXTIME_LIVE_URL: 'http://127.0.0.1:9000',
+      AXTIME_MSR_URL: 'http://127.0.0.1:9001/rest',
     },
   });
   assert.deepEqual(overridden, {
@@ -55,6 +59,7 @@ test('the config file overrides defaults and env vars override the file', (t) =>
     logLevel: 'debug',
     mdnsName: '',
     liveUrl: 'http://127.0.0.1:9000',
+    msrUrl: 'http://127.0.0.1:9001/rest',
     dataDir,
   });
 });
@@ -73,6 +78,12 @@ test('invalid settings fail with a readable message', async (t) => {
       file: {},
       env: { AXTIME_LIVE_URL: 'live.axti.me' },
       match: /AXTIME_LIVE_URL must be a web address/,
+    },
+    {
+      name: 'MotorsportReg not a web address',
+      file: {},
+      env: { AXTIME_MSR_URL: 'api.motorsportreg.com' },
+      match: /AXTIME_MSR_URL must be a web address/,
     },
     {
       name: 'unknown log level',

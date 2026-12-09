@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -18,6 +19,7 @@ import { hardwareRouter } from './api/hardware.js';
 import { healthRouter } from './api/health.js';
 import { lanRouter } from './api/lan.js';
 import { membersRouter } from './api/members.js';
+import { msrRouter } from './api/msr.js';
 import { participantsRouter } from './api/participants.js';
 import { rmImportRouter } from './api/rmImport.js';
 import { seasonsRouter } from './api/seasons.js';
@@ -30,7 +32,10 @@ import { requireJsonWrites } from './api/validate.js';
 import { workersRouter } from './api/workers.js';
 import { loadSession } from './auth/middleware.js';
 import { createLoginThrottle } from './auth/throttle.js';
-import { DEFAULT_LIVE_URL } from './config.js';
+import { DEFAULT_LIVE_URL, DEFAULT_MSR_URL } from './config.js';
+import { msrClient } from './integrations/msr/client.js';
+import { createMsrIntegration } from './integrations/msr/index.js';
+import { secretBox } from './integrations/secretBox.js';
 import { createHub } from './realtime/hub.js';
 import { createCloudBackups } from './services/cloudBackup.js';
 import { createDemoService } from './services/demo.js';
@@ -91,6 +96,9 @@ const CONTENT_SECURITY_POLICY = [
  * @param {ReturnType<typeof liveClient>} [deps.liveClient] Talks to the live server.
  * @param {ReturnType<typeof createSyncSender>} [deps.syncSender] Sends to it; `index.js` starts
  *   it. Made here (not started) when not given.
+ * @param {string} [deps.msrUrl] MotorsportReg's API (phase 11).
+ * @param {import('./integrations/msr/index.js').MsrIntegration} [deps.msr] The MotorsportReg
+ *   integration; made here when not given, with a key that lasts only while the app runs.
  * @param {(api: import('express').Router) => void} [deps.mountApi] Hook for later chunks and tests
  *   to add routes under `/api/v1`.
  * @returns {import('express').Express}
@@ -119,6 +127,15 @@ export function createApp({
   sync = db ? createSync({ db, clock }) : undefined,
   liveClient: live = liveClient({ baseUrl: liveUrl, clock }),
   syncSender = sync ? createSyncSender({ sync, client: live, clock, log }) : undefined,
+  msrUrl = DEFAULT_MSR_URL,
+  msr = db
+    ? createMsrIntegration({
+        db,
+        client: msrClient({ baseUrl: msrUrl }),
+        box: secretBox(randomBytes(32)),
+        clock,
+      })
+    : undefined,
   mountApi,
 }) {
   const startedAt = clock();
@@ -178,6 +195,7 @@ export function createApp({
     if (sync && syncSender) {
       api.use(syncRouter({ db, sync, sender: syncSender, client: live, liveUrl }));
     }
+    if (msr) api.use(msrRouter({ db, msr }));
     if (backups && sync) {
       const cloud = createCloudBackups({
         db,

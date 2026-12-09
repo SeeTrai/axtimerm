@@ -47,6 +47,38 @@ test('club settings save the cone penalty and number rule', async ({ page, outsi
   expect(outsideRequests).toEqual([]);
 });
 
+test('MotorsportReg is off until turned on, and off again forgets the login', async ({
+  page,
+  outsideRequests,
+}) => {
+  await logInAsAdmin(page);
+  await page.goto(`/c/${CLUB.shortName}/admin/settings`);
+  const card = page.getByTestId('msr');
+  await expect(card).toContainText('Off.');
+  await card.getByRole('button', { name: 'Turn on' }).click();
+  await card.getByLabel('Username (email)').fill('e2e-admin@example.test');
+  await card.getByLabel('Password').fill('an e2e msr password');
+  await card.getByLabel('Organization id').fill('bad id');
+  await card.getByRole('button', { name: 'Save and check' }).click();
+  await expect(card).toContainText('The organization id is letters, digits and dashes');
+  await card.getByLabel('Organization id').fill('ORG00000-0000-0000-0000000000000001');
+  await card.getByRole('button', { name: 'Save and check' }).click();
+  await expect(page.getByTestId('toasts')).toContainText('MotorsportReg login saved');
+  await expect(card).toContainText('e2e-admin@example.test');
+  // The test server sends to a closed local port, so the check says it can't be reached.
+  await expect(page.getByTestId('msr-result')).toContainText('could not be reached');
+  // The password is never sent back, and can be kept when the login changes.
+  await card.getByRole('button', { name: 'Change login' }).click();
+  await expect(card.getByLabel('Password')).toHaveValue('');
+  await expect(card).toContainText('Leave empty to keep the saved one.');
+  await card.getByRole('button', { name: 'Cancel' }).click();
+  await card.getByRole('button', { name: 'Turn off' }).click();
+  await expect(card).toContainText('Off.');
+  await page.reload();
+  await expect(card).toContainText('Off.');
+  expect(outsideRequests).toEqual([]);
+});
+
 test('a club key for live results, and an event published while offline', async ({
   page,
   outsideRequests,

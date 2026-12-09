@@ -44,6 +44,7 @@ test('the real migrations apply to an empty database, once', (t) => {
     'events',
     'member_cars',
     'members',
+    'msr_clubs',
     'participants',
     'run_cone_hits',
     'runs',

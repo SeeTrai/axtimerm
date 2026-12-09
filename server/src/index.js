@@ -17,6 +17,9 @@ import { usersRepo } from './db/repos/users.js';
 import { DB_FILE_NAME, openDatabase } from './db/sqlite.js';
 import { createHardwareManager } from './hardware/manager.js';
 import { createRecorder } from './hardware/recorder.js';
+import { msrClient } from './integrations/msr/client.js';
+import { createMsrIntegration } from './integrations/msr/index.js';
+import { loadSecretKey, secretBox } from './integrations/secretBox.js';
 import { lanUrls } from './lan.js';
 import { createLogger } from './log.js';
 import { startMdns } from './mdns.js';
@@ -130,6 +133,13 @@ export async function startServer({
   const sync = createSync({ db: openDb });
   const live = liveClient({ baseUrl: config.liveUrl });
   const syncSender = createSyncSender({ sync, client: live, log });
+  // MotorsportReg (phase 11): only used once a club turns it on.
+  const msr = createMsrIntegration({
+    db: openDb,
+    client: msrClient({ baseUrl: config.msrUrl }),
+    // The key is read (or made) on first use, so a problem with it never stops RM starting.
+    box: secretBox(() => loadSecretKey(config.dataDir)),
+  });
   /** @type {import('socket.io').Server | undefined} */
   let realtime;
   const backups = createBackupService({
@@ -209,6 +219,8 @@ export async function startServer({
     sync,
     liveClient: live,
     syncSender,
+    msrUrl: config.msrUrl,
+    msr,
   });
   const server = http.createServer(app);
   const io = attachRealtime(server, { log, version: VERSION, db: openDb, hub, timing });
