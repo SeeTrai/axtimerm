@@ -22,9 +22,11 @@ test('release notes are the version’s CHANGELOG section, not its neighbours', 
   assert.equal(notesFor(CHANGELOG, '3.0.0'), '### Added\n- Everything.');
   assert.equal(notesFor(CHANGELOG, '3.0.0-rc.1'), '- Release candidate.');
   assert.equal(notesFor(CHANGELOG, '3.0.1'), null);
-  // The repository's own CHANGELOG has the Unreleased section the notes start from.
+  // The repository's own CHANGELOG has a section for the package.json version, which the
+  // release workflow needs. Right after a release, Unreleased may be empty.
   const own = readFileSync(new URL('../../../CHANGELOG.md', import.meta.url), 'utf8');
-  assert.ok(notesFor(own, 'Unreleased'));
+  const pkg = JSON.parse(readFileSync(new URL('../../../package.json', import.meta.url), 'utf8'));
+  assert.ok(notesFor(own, pkg.version), `CHANGELOG.md has no section for ${pkg.version}`);
 });
 
 test('release archives: zip for Windows and macOS, tar.gz for Linux, program named axtime', () => {

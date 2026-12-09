@@ -3,6 +3,10 @@
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+## [3.0.0-alpha.1] - 2026-12-09
+First alpha of RM 3, the rewrite of AXti.me RM 2.3.7 on current Node (SQLite, Vue 3, socket.io 4). For testing only: it has not yet run a real event or real timing hardware, so keep RM 2 for race day. Everything listed below is new since the rewrite began.
+
 ### Security
 - `ws` pinned to 8.23.1 or later through an npm override (GHSA-37g9-w4hg-h9qr, memory exhaustion from unbounded pong replies). `engine.io-client` 6.6.8, the latest, still asks for `ws` ~8.21; only the server's tests use it (the browser uses its own WebSocket), and the server already had 8.23.1. Remove the override once `engine.io-client` moves on.
 
