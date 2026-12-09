@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
-<!-- Registration import from MotorsportReg (phase-11 P11.2): load the club's MSR events, pick
-     one, and hand its entries to the import as a file, so the same preview and member matching
-     apply. Only shown when the club turned MotorsportReg on. -->
+<!-- Registration import from MotorsportReg (phase-11 P11.2): load the club's MSR events and pick
+     one. The page fetches its entries (so a file chosen meanwhile wins over a slow answer) and
+     imports them as a file. Only shown when the club turned MotorsportReg on. -->
 <script setup>
 import { computed, ref } from 'vue';
 import * as msrApi from '../api/msr.js';
@@ -10,10 +10,12 @@ import SelectField from './SelectField.vue';
 
 const props = defineProps({
   eventId: { type: Number, required: true },
+  /** The page is getting entries. */
+  fetching: { type: Boolean, default: false },
 });
 const emit = defineEmits({
-  /** @param {{ csv: string, name: string, entries: number, notComing: number }} _entries */
-  entries: (_entries) => true,
+  /** @param {import('../api/msr.js').MsrEvent} _event */
+  pick: (_event) => true,
 });
 
 /** @type {import('vue').Ref<import('../api/msr.js').MsrEvent[] | null>} */
@@ -46,19 +48,9 @@ async function load() {
   }
 }
 
-async function bringIn() {
+function bringIn() {
   const event = events.value?.find((e) => e.id === chosen.value);
-  if (!event) return;
-  busy.value = true;
-  error.value = '';
-  try {
-    const res = await msrApi.fetchMsrEntries(props.eventId, event.id);
-    emit('entries', { ...res, name: event.name });
-  } catch (err) {
-    error.value = message(err);
-  } finally {
-    busy.value = false;
-  }
+  if (event) emit('pick', event);
 }
 </script>
 
@@ -77,8 +69,8 @@ async function bringIn() {
     <p v-else-if="events.length === 0" class="muted">MotorsportReg lists no events for the club.</p>
     <form v-else class="msr-row" novalidate @submit.prevent="bringIn">
       <SelectField v-model="chosen" label="MotorsportReg event" :options="options" />
-      <button class="btn btn-primary" type="submit" :disabled="busy || chosen === ''">
-        {{ busy ? 'Getting entries…' : 'Get entries' }}
+      <button class="btn btn-primary" type="submit" :disabled="busy || fetching || chosen === ''">
+        {{ fetching ? 'Getting entries…' : 'Get entries' }}
       </button>
     </form>
   </div>
