@@ -29,5 +29,5 @@ Chris asked for a redesign of the web app on 2026-12-08: the look was plain, and
 | 10 | Other timing screens: Manual Timer fills the window, Raw times and All runs with headers that stay in view | Done |
 | 11 | Club admin: members list fits a phone with a sticky search and header, member and club settings as cards, season settings in columns with standings beside them | Done |
 | 12 | Sign-in and help: log in, worker login, setup and change password as one centred card (`AuthCard`); club chooser cards with their address; roles explained as cards with the task names pinned in the table | Done |
-| 13 | Announcer and On course | In review (PR 109) |
+| 13 | Announcer and On course: the announcer fits the window from a tablet up (finishes and the course column scroll on their own, top times across the top, a strip on phones); On course puts the start line and recent finishes beside the cars in bigger type on a laptop or TV | Done |
 | 14 | Leaderboard and season standings: each class a card, the cards in columns on wide screens; course map and print pages unchanged | Done |

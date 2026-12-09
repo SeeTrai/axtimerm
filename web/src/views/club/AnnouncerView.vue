@@ -180,7 +180,7 @@ watch(() => route.params.id, load);
 </script>
 
 <template>
-  <section class="stack announcer">
+  <section class="stack announcer console-fill">
     <p v-if="club && event"><RouterLink :to="`/c/${club.shortName}/events/${event.id}`">← {{ event.name }}</RouterLink></p>
     <p v-if="error" class="alert" role="alert">{{ error }}</p>
     <p v-if="loading" class="muted">Loading…</p>
@@ -224,7 +224,7 @@ watch(() => route.params.id, load);
             <h2 id="next-title">Next to finish</h2>
             <p>
               <button class="btn btn-link who" type="button" @click="shownId = nextToFinish.id">{{ who(nextToFinish) }}</button>
-              <span class="muted"> {{ nextToFinish.className }}</span>
+              <span class="muted next-class">{{ nextToFinish.className }}</span>
             </p>
             <p v-if="nextToFinish.bestMs > 0">
               Best {{ bestText(nextToFinish.bestMs) }} · P{{ nextToFinish.rankClass }} in class · P{{ nextToFinish.rankOverall }} overall<template v-if="nextToFinish.rankPax"> · P{{ nextToFinish.rankPax }} PAX</template>
@@ -234,28 +234,34 @@ watch(() => route.params.id, load);
               <TimeCell v-for="r in nextRuns" :key="r.id" :run="r" :best="r.id === bestRunId(nextRuns, nextToFinish.bestMs)" />
             </p>
           </section>
-          <h2 id="course-title">On course now</h2>
-          <ol class="list" data-testid="announcer-on-course">
-            <li v-for="q in course.onCourse" :key="q.id">
-              <strong>#{{ q.driver.carNumber }}</strong> {{ q.driver.firstName }} {{ q.driver.lastName }}
-              <span class="muted small">{{ q.driver.className }}<template v-if="q.driver.runGroupId !== null"> · <RunGroupBadge :group="runGroups.get(q.driver.runGroupId) ?? null" /></template></span>
-            </li>
-          </ol>
-          <p v-if="course.onCourse.length === 0" class="muted">Nobody on course.</p>
-          <h2>Up next</h2>
-          <ol class="list" data-testid="announcer-up-next">
-            <li v-for="q in course.upNext" :key="q.id">
-              <strong>#{{ q.driver.carNumber }}</strong> {{ q.driver.firstName }} {{ q.driver.lastName }}
-              <span class="muted small">{{ q.driver.className }} · run {{ q.driverRunNumber || '–' }}</span>
-            </li>
-          </ol>
-          <p v-if="course.upNext.length === 0" class="muted">Nobody queued.</p>
-          <h2>Class standings</h2>
-          <div class="class-list" data-testid="announcer-classes">
-            <button v-for="g in groups" :key="g.key" class="btn" type="button" @click="shownClass = g.key">
-              {{ g.label }} <span class="muted small">({{ g.drivers.length }})</span>
-            </button>
-          </div>
+          <section class="card side-card" aria-labelledby="course-title">
+            <h2 id="course-title">On course now</h2>
+            <ol class="list" data-testid="announcer-on-course">
+              <li v-for="q in course.onCourse" :key="q.id">
+                <strong>#{{ q.driver.carNumber }}</strong> {{ q.driver.firstName }} {{ q.driver.lastName }}
+                <span class="muted small">{{ q.driver.className }}<template v-if="q.driver.runGroupId !== null"> · <RunGroupBadge :group="runGroups.get(q.driver.runGroupId) ?? null" /></template></span>
+              </li>
+            </ol>
+            <p v-if="course.onCourse.length === 0" class="muted">Nobody on course.</p>
+          </section>
+          <section class="card side-card" aria-labelledby="up-next-title">
+            <h2 id="up-next-title">Up next</h2>
+            <ol class="list" data-testid="announcer-up-next">
+              <li v-for="q in course.upNext" :key="q.id">
+                <strong>#{{ q.driver.carNumber }}</strong> {{ q.driver.firstName }} {{ q.driver.lastName }}
+                <span class="muted small">{{ q.driver.className }} · run {{ q.driverRunNumber || '–' }}</span>
+              </li>
+            </ol>
+            <p v-if="course.upNext.length === 0" class="muted">Nobody queued.</p>
+          </section>
+          <section class="card side-card" aria-labelledby="classes-title">
+            <h2 id="classes-title">Class standings</h2>
+            <div class="class-list" data-testid="announcer-classes">
+              <button v-for="g in groups" :key="g.key" class="btn" type="button" @click="shownClass = g.key">
+                {{ g.label }} <span class="muted small">({{ g.drivers.length }})</span>
+              </button>
+            </div>
+          </section>
         </aside>
       </div>
 
@@ -303,18 +309,52 @@ watch(() => route.params.id, load);
 </template>
 
 <style scoped>
+/* From a tablet up the announcer's screen fits the window (UI redesign, step 13): the top
+   times stay across the top, and the finishes and the course column scroll on their own, so a
+   new finish never pushes the cars on course out of view. Phones keep one scrolling page with the
+   course first. */
 .columns {
   display: grid;
   gap: var(--space-4);
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  grid-template-columns: 1fr;
 }
-@media (max-width: 48rem) {
+.columns aside {
+  order: -1;
+}
+@media (min-width: 40rem) {
+  .announcer {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
   .columns {
-    grid-template-columns: 1fr;
+    flex: 1;
+    min-height: 0;
+    grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr);
+    grid-template-rows: minmax(0, 1fr);
   }
   .columns aside {
-    order: -1;
+    order: 0;
   }
+  .column {
+    min-height: 0;
+    overflow-y: auto;
+    padding-right: var(--space-1);
+  }
+}
+.columns aside {
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
+}
+.side-card h2,
+.next h2 {
+  margin-bottom: var(--space-2);
+  font-size: var(--font-size-3);
+}
+.next-class {
+  margin-left: var(--space-2);
 }
 .feed {
   display: grid;
@@ -348,11 +388,21 @@ watch(() => route.params.id, load);
 }
 .ttod {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
   gap: var(--space-2);
 }
-.next h2 {
-  margin-top: 0;
+/* Phones: the top times are one strip to swipe, so the cars on course are in the first screen. */
+@media (max-width: 39.99rem) {
+  .ttod {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(9rem, 45%);
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+  }
+  .ttod > * {
+    scroll-snap-align: start;
+  }
 }
 .next p {
   margin: var(--space-1) 0;

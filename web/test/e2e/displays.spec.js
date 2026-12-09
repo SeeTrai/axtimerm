@@ -79,6 +79,13 @@ test('displays: on course clocks, chrono boxes and the timer display follow the 
   const before = await clock.textContent();
   await expect(clock).not.toHaveText(before ?? '');
   await expect(oc.getByTestId('at-start')).toContainText(`#22 Blake ${last}`);
+  // On a laptop or TV the start line sits beside the cars on course (UI redesign, step 13).
+  if (testInfo.project.name !== 'phone') {
+    await oc.setViewportSize({ width: 1280, height: 800 });
+    const carBox = await car.boundingBox();
+    const startBox = await oc.getByTestId('at-start').boundingBox();
+    expect(startBox?.x).toBeGreaterThan((carBox?.x ?? 0) + (carBox?.width ?? 0));
+  }
   // A cone call shows on the car before it finishes.
   await api.put(`/api/v1/runs/${avery}/cones`, {
     data: { station: 3, cones: 1 },
