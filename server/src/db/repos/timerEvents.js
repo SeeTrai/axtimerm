@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Every time the timer or a person sent, matched to a run or not (rm's `times`), plus the start
 // and reset events the chrono service replays after a restart (phase-04b P4B.2).

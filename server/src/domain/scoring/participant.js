@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // A driver's totals and best times from their runs (phase-04a P4A.2). Always recomputed from all
 // of the driver's runs: rm's incremental update and its full recalculation disagreed

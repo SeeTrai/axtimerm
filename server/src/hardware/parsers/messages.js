@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Device messages: what one frame means, before the timer (P5.3) pairs starts with finishes.
 // Stamps stay strings of digits, because the clock width decides where elapsed time wraps.

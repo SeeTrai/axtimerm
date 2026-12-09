@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- Backups (phase-08 P8.5): make one, download it, restore one. Only the install owner, since a
      backup holds every club's data. A restore replaces everything, so it asks for a typed word. -->
 <script setup>

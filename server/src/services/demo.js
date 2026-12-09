@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // The demo club: a made-up club that sits beside the install's real clubs, for trying the app,
 // training volunteers and screenshots. It has about 150 members, a login for every role, a

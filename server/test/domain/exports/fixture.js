@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // A small scored event for the export tests: made-up drivers, results as the scoring would have
 // cached them (checked by hand: SS on raw time, STR+SM as PAX class "X", one FUN driver, one

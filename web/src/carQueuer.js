@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // The Car Queuer screen's logic (phase-04b P4B.4): matching what was typed to drivers, the
 // insertion point and moving cars in the queue. Pure, so it is tested without a browser.

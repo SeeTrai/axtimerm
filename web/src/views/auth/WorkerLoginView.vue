@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- Event worker login (phase-03 P3.7, rm's event login): pick the role and enter its PIN, or scan
      the role's QR card, whose link carries both after `#` and logs in at once. -->
 <script setup>

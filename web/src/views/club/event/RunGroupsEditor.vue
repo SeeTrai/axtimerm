@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- Edit a list of run groups: name, color and short label, in order. -->
 <script setup>
 import { ArrowDown, ArrowUp, Plus, Trash2 } from '@lucide/vue';

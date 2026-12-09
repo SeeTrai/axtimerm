@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { ApiError } from '../../api/client.js';

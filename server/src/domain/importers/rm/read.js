@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Reads an RM 2.x backup (conversion/phase-09-rm-import.md, P9.1). rm wrote Mongoose documents as
 // JSON: events.json and runs.json hold one document per line, the other files a JSON array. This

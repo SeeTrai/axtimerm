@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- Tech inspection (phase-03 P3.6, rm's tech screen): every car in the event, find one by number,
      tick it when it passes, and optionally note what the inspector saw. Saves at once and shows
      other inspectors' ticks live. -->

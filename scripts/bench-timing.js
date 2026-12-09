@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // How long one finish takes through the whole timing service (phase-04b P4B.2): the transaction,
 // checking the event in memory is current, rescoring the touched driver and placing everyone,

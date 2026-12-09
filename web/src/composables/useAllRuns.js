@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 import { onBeforeUnmount, ref, watch } from 'vue';
 import * as timingApi from '../api/timing.js';
 import { EVENTS } from '../realtime/socket.js';

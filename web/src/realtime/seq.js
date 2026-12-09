@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 /**
  * What a client does with a message's `seq` (conventions §6): apply it when it is the next one,

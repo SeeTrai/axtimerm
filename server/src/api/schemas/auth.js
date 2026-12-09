@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 import * as v from 'valibot';
 
 // Shared with the web app later, so the browser can show the same messages before sending.

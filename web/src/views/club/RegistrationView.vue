@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- The registration table (phase-03 P3.3): find a member or add a new driver, then fix numbers,
      classes, run groups and payment inline. Changes from other tablets arrive live. UI redesign
      step 7: on a laptop the register panel sits beside the entries and the page fits the window,

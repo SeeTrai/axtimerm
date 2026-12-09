@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- All runs (phase-04b P4B.8; replaces rm's runs page): every finished run of the event, newest
      first, live. Anyone can open it. Filter by driver, car number, class or run group; a run opens
      its detail page. -->

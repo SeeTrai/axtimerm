@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Copying the database in and out for backups (phase-08 P8.5). Lives in db/ because it talks to
 // SQLite directly; services/backup.js does the rest.

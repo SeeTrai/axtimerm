@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Self-contained HTML results (phase 6, P6.6): one file with inline CSS, no scripts, no links to
 // anything, that a club can email or put on its website. It replaces rm's "post results to

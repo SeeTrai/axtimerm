@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- Import members from a spreadsheet: choose a file, check the columns, see what each row will
      do, then import. Nothing is saved until "Import". -->
 <script setup>

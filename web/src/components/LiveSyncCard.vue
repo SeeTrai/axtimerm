@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- Live results on live.axti.me for this event (phase-10 P10.3): publish, pause or resend it,
      and how the sending is going. Checks again every few seconds while the page is open. -->
 <script setup>

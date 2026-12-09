@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Entry point of the Phase 0 spike executable (P0.7). Not production code: Phase 8 replaces it.
 // The executable's virtual file system holds the repository layout (server/src, web/dist,

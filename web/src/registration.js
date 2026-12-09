@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Pure helpers for the registration page: keep the list in order as live updates arrive, and
 // filter it. Kept out of the .vue file so they can be unit tested.

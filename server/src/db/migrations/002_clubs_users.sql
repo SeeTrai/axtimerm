@@ -1,4 +1,4 @@
--- SPDX-License-Identifier: GPL-3.0-only
+-- SPDX-License-Identifier: AGPL-3.0-only
 -- Migration 002: clubs, users, sessions (Phase 1, chunk P1.1). See conversion/data-model.md.
 
 CREATE TABLE clubs (

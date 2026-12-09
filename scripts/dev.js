@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Runs the server (restarting on change) and the Vite dev server side by side, and stops both
 // when either exits or on Ctrl+C. Kept dependency-free on purpose.

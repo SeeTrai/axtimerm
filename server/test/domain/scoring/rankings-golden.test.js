@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Rankings and points against what rm stored for real events (golden fixtures). The rankings are
 // fed rm's own stored best times, so this checks ranking alone; best times are checked in

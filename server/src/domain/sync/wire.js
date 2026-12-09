@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // What RM sends the live server for each kind of change (phase-10, conversion/sync-protocol.md).
 // Only what a public results sheet shows: never the member link, notes, payment, tech or any

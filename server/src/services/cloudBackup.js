@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Cloud backups (phase-10 P10.6): a club keeps copies of its RM data on the live server and can
 // restore one inside RM, for example onto a new laptop. Only the data goes up (a normal

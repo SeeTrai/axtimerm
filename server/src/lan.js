@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // The addresses phones use to reach this computer (phase-08 P8.4). A laptop often has several:
 // the event Wi-Fi, a cable, plus virtual adapters from Docker, VPNs or virtual machines that a

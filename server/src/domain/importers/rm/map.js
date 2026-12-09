@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Maps what the RM 2.x reader produced (read.js, rm units and names) to RM 3 rows (conversion/
 // phase-09-rm-import.md, P9.2, mapping table). Pure: each function takes one rm record and returns

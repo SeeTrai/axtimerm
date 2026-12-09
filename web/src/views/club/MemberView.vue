@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script setup>
 import { Merge, Trash2 } from '@lucide/vue';
 import { computed, reactive, ref, watch } from 'vue';

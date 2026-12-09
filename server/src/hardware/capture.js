@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Capture files (`.axtcap`, phase 5): JSON Lines. The first line is a header
 // ({ device, baud, splits, capturedAt, notes, derived? }); each further line is one serial read,

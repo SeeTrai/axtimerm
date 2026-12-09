@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // summarizeParticipant against the totals rm stored for real events (golden fixtures). Every
 // difference must be listed in known-differences.json and explained in KNOWN_DIFFERENCES.md.

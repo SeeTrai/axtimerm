@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 // P9.3: after importing, the results rm stored are compared with RM 3's rescore.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

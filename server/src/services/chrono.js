@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // On-course state per event (phase-04b P4B.2). Every start, finish and reset is stored in
 // `timer_events`, and the state is the fold of those since the last clear (domain/queue/chrono.js),

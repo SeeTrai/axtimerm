@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Live results sync, the RM side (phase-10 P10.1). Migration 010's triggers note each change to a
 // published event in the outbox, in the same transaction as the change. This service publishes

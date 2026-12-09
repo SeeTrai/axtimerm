@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 // The web app's API client has no browser-only dependencies, so it is tested here with Node.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

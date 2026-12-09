@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Shapes and helpers shared by the queue operations (phase-04b P4B.1). The operations are pure:
 // each takes the event's `{ participants, runs }` and returns a new state, or a refusal. Rows an

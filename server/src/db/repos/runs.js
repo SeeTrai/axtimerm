@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Runs and their cone hits (phase-04b P4B.2). Only the timing service writes here: it loads an
 // event's runs, applies a queue operation and rescores, then saves what changed in one go.

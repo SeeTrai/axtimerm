@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- The demo club: a made-up club beside your own, to try every screen. The install owner adds
      and removes it here; its logins, PINs and the demo timer are listed for whoever may use them. -->
 <script setup>

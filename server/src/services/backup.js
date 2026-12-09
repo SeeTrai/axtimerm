@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Backups (phase-08 P8.5). A backup is a `.axtbak` file: a zip holding `manifest.json` (app and
 // schema version, when, which clubs, a SHA-256 per file), `axtime.db` (a consistent snapshot,

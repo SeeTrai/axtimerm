@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 import { get } from './client.js';
 
 /**
@@ -8,6 +8,7 @@ import { get } from './client.js';
  * @property {string} node
  * @property {number} uptimeSec
  * @property {{ path: string, schemaVersion: number } | null} db
+ * @property {{ commit: string, target: string } | null} build Set in a built executable.
  */
 
 /** @returns {Promise<Health>} */

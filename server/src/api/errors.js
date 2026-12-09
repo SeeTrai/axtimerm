@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 /** @typedef {'validation'|'unauthorized'|'forbidden'|'not_found'|'conflict'|'internal'} ErrorCode */
 

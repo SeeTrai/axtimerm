@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // The lockfile for the single executable's staged app (phase-08 P8.1): the server's production
 // dependencies cut out of the repository's package-lock.json, so `npm ci` installs exactly the

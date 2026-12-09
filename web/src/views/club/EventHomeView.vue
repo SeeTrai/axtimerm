@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- The hub of one event (rm's event_home): what's running now, the counters, and links to every
      event-day screen. UI redesign step 9: a summary card on top (live, now running, counters with
      bars), then the screens as tiles in three groups, with the phone code and worker login beside

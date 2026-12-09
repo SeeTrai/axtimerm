@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Builds the AXti.me RM single executable for one platform (phase-08 P8.1, ADR 001 and 002).
 //

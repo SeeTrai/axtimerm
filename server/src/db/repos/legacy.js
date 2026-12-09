@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Links between RM 3 rows and the RM 2.x records they were imported from (phase-09 P9.2). Every
 // imported row keeps its Mongo id in `legacy_id`, so importing the same backup again updates

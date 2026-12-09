@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- Start, stop or speed up the demo timer, which runs the demo club's event by itself. -->
 <script setup>
 import { Play, Square, Timer } from '@lucide/vue';

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // The manual timer (phase-04b P4B.7; replaces rm's manualtimer): pure helpers for the page.
 // The server's chrono stream is the one list of cars on course, whoever started them. A start

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 /** Speeds the demo timer offers (the server's DEMO_TIMER_SPEEDS). */
 export const DEMO_SPEEDS = Object.freeze([1, 2, 5]);

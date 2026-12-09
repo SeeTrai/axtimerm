@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- Audit (phase-04b P4B.8; replaces rm's audit page and audit report): who changed what in this
      event, newest first, and a printable run report (every finished run with its time and
      result) to post or keep with the event's paperwork. -->

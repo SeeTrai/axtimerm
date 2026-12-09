@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // `axtime doctor` (phase-08 P8.2): checks what usually goes wrong on an event-day machine and
 // prints a report written for support: "paste this when asking for help". It holds no

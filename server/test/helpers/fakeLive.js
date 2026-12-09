@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // A stand-in for the live results server (phase 10), on a random localhost port. It follows
 // conversion/sync-protocol.md: change ids compare only within an epoch; a change is applied only

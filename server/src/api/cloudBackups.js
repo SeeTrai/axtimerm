@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Cloud backups (phase-10 P10.6): list, send, download, restore and delete a club's backups on
 // the live server. Like local backups, only the install owner (`backups.manage`): a backup holds

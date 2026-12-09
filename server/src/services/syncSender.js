@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Sends the sync outbox to the live server (phase-10 P10.3): every couple of seconds while there
 // is something to send, gzip'd requests per club, and waits longer after each failure (2 s up

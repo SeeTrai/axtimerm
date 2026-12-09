@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Cone counts (phase-04b P4B.1; rm `conesAdvanced`, `conesBasic`). Works on queued and finished
 // runs: a cone counter often calls cones before the finish time arrives.

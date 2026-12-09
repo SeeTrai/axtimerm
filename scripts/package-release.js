@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Packs a built executable for a release (phase-08 P8.6): a folder `axtime-<version>-<target>`
 // with the program (named `axtime` or `axtime.exe`), the license and a short "start here" file,
@@ -66,7 +66,7 @@ Everything else:     ${run} --help
 Guides: https://github.com/SeeTrai/axtimerm/tree/main/docs (quick start, event-day network,
 timing hardware, backups, troubleshooting). AXti.me never needs the internet at an event.
 
-License: GPL-3.0-only (LICENSE in this folder).
+License: AGPL-3.0-only (LICENSE in this folder). Source: https://github.com/SeeTrai/axtimerm
 `.replace(/\n/g, win ? '\r\n' : '\n');
 }
 

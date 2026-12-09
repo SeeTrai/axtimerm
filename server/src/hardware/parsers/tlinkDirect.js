@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // RA TLink connected directly to its Z receiver: ten ASCII characters and CR (rm-findings §4).
 //   A + 9 digits   start         B + 9 digits   finish

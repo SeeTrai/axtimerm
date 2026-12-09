@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!--
   Living style guide: every shared component and token in one place, so new screens reuse them
   instead of inventing their own (conventions §7, "UI rules"). Not linked from the app; open

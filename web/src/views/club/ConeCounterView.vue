@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- Cone Counter (phase-04b P4B.6; replaces rm's conecounter and conecounter2): a box for the last
      few finished cars and every queued car, in run order, so a box stays put as its car finishes.
      Advanced mode (the event's default): tap a car, pick the station, the cones and a result.

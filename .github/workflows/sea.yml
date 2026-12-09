@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: AGPL-3.0-only
 # Single-executable build (phase-08 P8.1, ADR 001): build natively on each platform, smoke test
 # the executable, and keep it as an artifact for trying on real hardware (Pi, timing laptops).
 # The release workflow (P8.6) reuses the same two scripts.
