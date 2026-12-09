@@ -43,6 +43,8 @@ Open question 1. **Recommendation:** a separate repo (`SeeTrai/axtime-live`), be
 Migration for `sync_outbox` and `sync_state`; writers hooked into the timing, registration and points services; coalescing logic.
 **Tests:** the outbox gets exactly the changes; coalescing; transaction rollback leaves no outbox rows.
 
+*As built:* migration `010_live_sync.sql`. **Changed from the plan:** the outbox is filled by SQLite triggers rather than by hooks in each service. Like the data counter of migration 007, a trigger runs in the writer's own transaction and catches every writer (timing, registration, points, imports and foreign key cascades) without each one having to remember; its `WHEN` clause skips events that aren't published, so with sync off nothing is written and the app behaves as before (`node scripts/bench-timing.js 300 3000 --sync` shows no change to a finish). The outbox notes only which row changed; the row's current data is read when the batch is built, which is what coalesces repeated changes. `services/sync.js` (not `server/src/sync/`, to match the layout in conventions §1) publishes and pauses events and builds and acknowledges the batches; `domain/sync/wire.js` picks the fields that may leave the app. The wire format was agreed with the live server's thread: [sync-protocol.md](sync-protocol.md).
+
 ### P10.2 — Live server skeleton (new repo)
 Repo setup mirroring this one (conventions, CI, AGENTS.md), ingest API with key auth and rate limits, storage schema, public read API, deploy scripts.
 
