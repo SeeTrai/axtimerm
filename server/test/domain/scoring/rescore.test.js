@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 // rescoreDrivers must always give what a full scoreEvent gives (rm-findings.md §2: rm's
 // incremental updates and its full recalculation disagreed). Random events, random changes.
 import assert from 'node:assert/strict';

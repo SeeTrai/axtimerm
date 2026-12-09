@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 // Season standings checked against the standings rm stored for three full club seasons
 // (fixtures/golden/standings, made by scripts/rm-golden-standings.js). Every driver must match
 // rm's totals, events, per-event points, place and prior place, or carry one of the known

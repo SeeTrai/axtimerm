@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // How long password hashing takes on this machine (phase-01: keep login under 250 ms on a Pi).
 //   node scripts/bench-scrypt.js

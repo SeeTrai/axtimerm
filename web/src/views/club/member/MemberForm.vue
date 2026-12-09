@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- The fields of one member: used by the New member dialog and the member page. It edits the
      `form` object it is given (from memberForm.js); the parent saves it. -->
 <script setup>

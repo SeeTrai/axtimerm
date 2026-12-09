@@ -1,4 +1,4 @@
--- SPDX-License-Identifier: GPL-3.0-only
+-- SPDX-License-Identifier: AGPL-3.0-only
 -- A counter per event that changes whenever its drivers or runs change (phase-04b, speed work).
 -- The timing service keeps the live event in memory and compares this counter at the start of
 -- each operation, so a registration edit (new driver, class change, deleted driver, deleted run

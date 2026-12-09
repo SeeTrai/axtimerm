@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Noticing a run group change the Time Keeper forgot to make. A car queued from another run group
 // than the one on course means one of three things: that group's heat is lining up (switch the

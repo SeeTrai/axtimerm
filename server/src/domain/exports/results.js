@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Results exports (phase 6, P6.6; replaces rm's /api/event/export/:id and data-export.js): the
 // results CSV with one column per run, the all-runs CSV for scoring audits, and a self-contained

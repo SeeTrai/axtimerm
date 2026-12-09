@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // The Time Keeper console's logic (phase-04b P4B.5): typing and showing times, keeping the live
 // run list in order, and the edit dialog's keys. Pure, so it is tested without a browser.

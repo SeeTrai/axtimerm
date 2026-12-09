@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 // Time Keeper keyboard shortcuts (UI redesign, step 2). Chris (2026-12-08): the keys sit on one
 // side of the keyboard, so the hand that isn't on the mouse does all of it, and every key can be
 // changed. The choice is kept on this computer, like the theme: it belongs to whoever sits at

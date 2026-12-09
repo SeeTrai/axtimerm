@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: AGPL-3.0-only
 # Release (phase-08 P8.6): on a v* tag, check the tag against package.json and CHANGELOG.md,
 # build the single executable natively on every target, smoke test it (as a program and as a
 # service), pack it with its license and a start-here file, and publish a GitHub Release with

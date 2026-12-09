@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!--
   A ranked list of drivers (P6.1), for overall, PAX or one class group. `rank` says which place,
   time and gap each row shows. Rows open to show the driver's runs; only open rows render them,

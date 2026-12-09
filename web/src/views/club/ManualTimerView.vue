@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- Manual Timer (phase-04b P4B.7; replaces rm's manualtimer): a stopwatch on a phone or laptop
      that feeds the event like the timing hardware. Start puts a car on course, Finish gives the
      oldest car on course its time and hands it to the next queued car. Split, reset start, reset

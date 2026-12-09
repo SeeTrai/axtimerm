@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!--
   Season standings (phase-07 P7.3; replaces rm's leaderboard pages and its print/export). Public.
   The class board (grouped by class), the PAX board, or the ladies or rookie board (P7.4), as of the latest event or any event the

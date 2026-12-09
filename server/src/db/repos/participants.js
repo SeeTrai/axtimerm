@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 /**
  * An event entry. Name, car and class are copied in at registration (phase-03 "Participant

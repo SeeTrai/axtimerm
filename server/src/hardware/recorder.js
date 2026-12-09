@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Raw byte recording (phase 5, P5.4): every chunk the timer sends is appended to a `.axtcap` file
 // in the data folder, so a problem at an event can be replayed later. Files rotate at a size

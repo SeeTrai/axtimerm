@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 import { expect, test } from './fixtures.js';
 
 // Every text box, number box, select, text area and search box shares one look (base.css), so a

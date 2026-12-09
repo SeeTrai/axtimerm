@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Compares the results rm stored in a backup with RM 3's rescore of the same runs (conversion/
 // phase-09-rm-import.md, P9.3), and says why each difference happened when the cause is known.

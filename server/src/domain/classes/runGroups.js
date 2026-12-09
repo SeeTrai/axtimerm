@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // "Run groups by class" (phase-03 P3.5, rm's event_rungroupbyclass): each class of the season can
 // be given a run group for one event. New registrations pick it up (P3.3), and applying it moves

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 // The redesigned Time Keeper console (UI redesign, step 2): one-key fixes, configurable
 // shortcuts, drag and drop in the queue, and a console that fits the window without scrolling.
 import { ADMIN, CLUB } from './accounts.js';

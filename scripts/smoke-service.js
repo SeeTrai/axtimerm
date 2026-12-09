@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Installs the built executable as a service on this machine, checks that it answers, that it
 // comes back after being killed, and that uninstall stops it (phase-08 P8.3). It changes the

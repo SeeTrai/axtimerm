@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // The link between the HTTP API and socket.io. The app is built before the socket server exists
 // (boot order: app → http → realtime), so routes get this hub and publish through it; until

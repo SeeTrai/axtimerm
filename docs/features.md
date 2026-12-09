@@ -311,6 +311,7 @@ Upload a JPG, PNG or PDF. It appears on the event home page for everyone.
 - **Post Results** to the AXti.me online results site.
 - *RM 3:* **Print and export** on the event page prints the results (TTOD, class results with every run, PAX, overall) and, for organizers, downloads the results CSV (overall, class or PAX order, with or without a separate penalty column), an all-runs CSV for checking the scoring, and a self-contained HTML results page to email or post on the club website in place of Post Results. Columns are in [exports.md](exports.md).
 - **Sync with RM Live** to send the event to the online live results service.
+- *RM 3:* the event page's **Live results online** card publishes the event to live.axti.me (once the club key is saved in club settings), then sends each change by itself within seconds, and catches up after the internet drops. It shows how it is going (up to date, changes waiting, offline, or what the live server refused), links to the event's online page, and has **Send everything again** and **Pause**. Only what a results sheet shows goes out, never contact details, notes or payments.
 - **Print a car label** for any driver.
 
 ---
@@ -322,6 +323,7 @@ For Club Admins.
 ### First-time setup
 
 - Club name, abbreviation, whether car numbers are unique per class, admin password, and an optional cloud key for the online services.
+- *RM 3:* the club key goes in **Club settings**, **Live results online**. RM never shows it again; **Check the key** asks the live server which club it belongs to.
 
 ### Club home
 
@@ -379,6 +381,7 @@ For Club Admins.
 - **Cloud backup** to AXti.me servers with the club's key.
 - **Restore** from a local backup or from a cloud backup.
 - *RM 3:* the **Backups** page (install owner only, since a backup holds every club's data): **Make a backup now**, a list of backups with **Download**, and **Restore** from the list or from a `.axtbak` file, after typing RESTORE. AXti.me also makes one each day, before every upgrade and before every restore, keeping the last 14 of those. A restore keeps what was there as a backup first, and upgrades a backup from an older version. The same from the command line: `axtime backup [--out file]`, `axtime restore <file>`. No labels: backups are named by date and kind.
+- *RM 3 (cloud backups):* with the club key saved, the Backups page's **Cloud backups on live.axti.me** sends a backup up (with an optional label), lists the club's cloud backups, downloads one, restores one after typing RESTORE (checked against its size and fingerprint first, so a cut-off download changes nothing) and deletes one. Old RM 2.3 cloud backups moved to the new site show too; download one and bring it in on **Import from RM 2**. A backup holds every club on the computer, so cloud backups only go up from a computer that holds just that club (the demo club aside).
 
 ### Demo club
 
@@ -443,9 +446,9 @@ RM 3 is a rebuild of RM on current technology. It aims to keep every feature abo
 - **Passwords are stored as one-way hashes.** After moving from RM 2.3, users set a new password.
 - **No automatic upgrades.** RM 3 tells you when a new version is out; you install it yourself.
 - **Moving from RM 2.3.** The install owner imports an RM 2.x backup (clubs, users, members, seasons, events, runs) on the **Import from RM 2** page or with `axtime import-rm`, sees what is in it first, and gets a report of every result RM 3 scores differently and why. See [Moving from RM 2.x](moving-from-rm2.md).
-- **Cloud backup is gone.** Backups are local files (with automatic daily backups), which you can copy anywhere.
+- **Cloud backup is back, data only.** Backups are local files (with automatic daily backups), which you can copy anywhere, and a club with its key saved can also keep them on live.axti.me and restore one inside RM. No program files go up or come down.
 - **Results keep working on weak Wi-Fi.** A results page that's open keeps the last results it saw when the event Wi-Fi drops, and catches up when it's back. Installing RM as an app and reopening it with no Wi-Fi need a secure address (https, or the server's own computer); phones on the event Wi-Fi reach RM over plain http, where browsers don't allow either, so they get the first part only.
-- **Online results come later.** Posting results online returns with a new live results service. Until then, RM 3 can export a single self-contained HTML results page to email or put on your website.
+- **Online results are opt-in per event.** With the club key saved, an event someone publishes streams its results to the new live.axti.me, and keeps working when the internet comes and goes; nothing is sent otherwise. RM 3 can also export a single self-contained HTML results page to email or put on your website.
 - **Themes for outdoor use.** Every screen can switch between themes, including a high-contrast one for phones, tablets and laptops in direct sun. The switch is one tap away on every screen and each device remembers its choice. (RM 2.3 only had a dark/light switch on the timer display.)
 - **Run groups by class.** Each class has its own run group picker, with a shortcut to set a whole PAX class at once and live counts per group (with the counts after moving), instead of click and shift-click. Classes can be left without a group. "Save and move drivers" only moves drivers in classes that have a group; others keep the group they were given by hand (RM 2.3 cleared it).
 - **Check-in and tech on a phone.** Driver check-in has a one-tap **Paid** button next to **Check in**, filters for drivers not checked in or unpaid, and the member's saved cars to pick from. Tech inspection searches by car number and can keep a short note per car (for example "loose battery"). Both open with a count of how many are done and a progress bar, and filter chips (To do, Checked in or Passed, Unpaid, All) narrow the list. Both update live on every phone.

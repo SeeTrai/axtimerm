@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Cars on course (phase-04b "On-course state"): a fold over the timer events since the last
 // clear, so the same code tracks the live state and rebuilds it after a restart. Starts queue up

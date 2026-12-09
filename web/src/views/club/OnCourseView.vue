@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!--
   On course (phase 6, P6.4; replaces rm's event_oncourse). Public. Cars on course with a running
   clock counted from the server's start time, the newest finishes with splits and cones, and the

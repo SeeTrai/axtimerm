@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Reading CSV files is a solved problem, so this uses Papa Parse (MIT, no dependencies; see
 // conventions §2) and only adds what our imports need: comma, semicolon or tab separators,

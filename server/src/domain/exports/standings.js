@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Season standings CSV (phase-07 P7.3; rm's leaderboard export). Pure: the API computes the
 // standings and hands them in. One row per entry in board order, one column per counting event,

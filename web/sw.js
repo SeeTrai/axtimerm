@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // The service worker (phase 6, P6.7): keeps the app opening on weak or lost event Wi-Fi.
 // vite.config.js builds it into dist/sw.js and fills in the version and the precache list (the app

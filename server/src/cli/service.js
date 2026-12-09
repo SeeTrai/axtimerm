@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // `axtime install-service` / `uninstall-service` (phase-08 P8.3, ADR 004). Starts AXti.me when
 // the computer starts, and again if it crashes:

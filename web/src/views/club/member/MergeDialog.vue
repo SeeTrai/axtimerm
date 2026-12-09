@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- Find duplicates of a member and merge them in, after a side-by-side preview of the result. -->
 <script setup>
 import { computed, onBeforeUnmount, ref, watch } from 'vue';

@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!--
   Timer display (phase 6, P6.4; replaces rm's event_timerdisplay). Public, for a TV at the finish
   or in the paddock, readable from 15 m at 1080p: the last finish huge (car, driver, time, cones,

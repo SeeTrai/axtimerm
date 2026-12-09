@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- Event worker PINs (phase-03 P3.7): one PIN per event-day role, so volunteers log in on their
      phones without an account. PINs are stored hashed and shown only right after they are made,
      so the cards (PIN and QR code) are printed then. Replaces rm's per-event role passwords. -->

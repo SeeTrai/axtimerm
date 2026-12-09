@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Demo data (phase 6, P6.8, grown into a whole demo club): a made-up club with members, a season
 // of events and today's event, for trying the app, training volunteers and screenshots. Every

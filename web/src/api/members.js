@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 import { del, get, patch, post } from './client.js';
 
 /** @typedef {import('../../../server/src/domain/members/merge.js').MemberCar} MemberCar */

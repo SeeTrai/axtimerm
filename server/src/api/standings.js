@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Season standings reads (phase-07 P7.3; rm's leaderboard pages and export). All public: the
 // standings show what a results sheet shows (names, classes, points), never contact details.

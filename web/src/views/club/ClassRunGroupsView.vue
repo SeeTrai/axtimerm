@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- Run groups by class (phase-03 P3.5, rm's event_rungroupbyclass): pick a run group for each
      class. New registrations use it, and "Save and move drivers" moves the drivers already
      registered. Counts follow registration live, so the groups can be balanced. -->

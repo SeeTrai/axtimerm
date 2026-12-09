@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 import { DatabaseSync } from 'node:sqlite';
 
 export const DB_FILE_NAME = 'axtime.db';

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Builds synthetic RM 2.x backups for the import tests (phase 9). Documents have the shape rm 2.3.6
 // wrote (field names, float seconds, Mongo ids as hex strings), with invented names. Real backups

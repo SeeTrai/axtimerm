@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // The event's TTOD block (phase-04a P4A.4): fastest drivers by category and the "fun" counts.
 // Each entry names a participant and their time or count; screens look up names and cars.

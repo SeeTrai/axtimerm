@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -84,6 +84,8 @@ export default defineConfig({
       AXTIME_HOST: '127.0.0.1',
       AXTIME_DATA_DIR: process.env.AXTIME_E2E_DATA_DIR,
       AXTIME_LOG_LEVEL: 'warn',
+      // Live sync (phase 10) goes to a closed local port, never to the real live.axti.me.
+      AXTIME_LIVE_URL: 'http://127.0.0.1:9',
     },
   },
 });

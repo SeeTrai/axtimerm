@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 // What the season standings are built from (phase-07 P7.2): each counting event of a season and
 // the points its entries earned, read straight from the participants the timing service keeps
 // scored. There is no separate copy of the points to keep in step (rm's stored boards went stale

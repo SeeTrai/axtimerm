@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Builds the P0.7 spike executable for one platform. Not production tooling (Phase 8 owns that).
 //

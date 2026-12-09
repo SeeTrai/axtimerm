@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Overall, PAX and class rankings with points (phase-04a P4A.3). Each function returns new
 // participant objects, in the order given, with its ranking fields added.

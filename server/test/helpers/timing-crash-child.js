@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 // Runs an endless event day against a database file, for timing-crash.test.js: queue a car, finish
 // it, call a late cone now and then. Prints one line per operation the service acknowledged, so
 // the test knows what must survive when it kills this process.

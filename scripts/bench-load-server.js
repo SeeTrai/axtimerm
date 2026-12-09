@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // The server half of the race-day load test (scripts/bench-load.js is the client half). Run it
 // on the machine under test, for example the Pi at the event:

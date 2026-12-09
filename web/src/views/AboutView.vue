@@ -1,8 +1,9 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script setup>
 import { CircleAlert, CircleCheck } from '@lucide/vue';
 import { onMounted, ref } from 'vue';
 import { fetchHealth } from '../api/health.js';
+import { SOURCE_URL, sourceUrlFor } from '../source.js';
 
 /** @type {import('vue').Ref<import('../api/health.js').Health | null>} */
 const health = ref(null);
@@ -41,6 +42,19 @@ onMounted(async () => {
         </dd>
         <dd v-else>Not open</dd>
       </dl>
+    </div>
+
+    <div class="card" data-testid="source">
+      <h2 class="card-title">Free software</h2>
+      <p>
+        AXti.me RM is free software under the GNU Affero General Public License, version 3. You
+        may use, study, share and change it. If you run a changed version for others, offer them
+        its source too.
+      </p>
+      <p>
+        Source code:
+        <a :href="sourceUrlFor(health?.build)" rel="noopener">{{ SOURCE_URL }}</a>
+      </p>
     </div>
   </section>
 </template>

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Race-day load test, the client half: how the server copes with timing runs while the event-day
 // screens and the participants' phones are connected. It talks to a server started by

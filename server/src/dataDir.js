@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 import path from 'node:path';
 
 // Where the data folder lives (phase-08 P8.2). A source checkout keeps it in ./data, as it

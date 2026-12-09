@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- Import from RM 2 (phase-09 P9.4): upload an RM 2.x backup, see what is in it and choose where
      each club goes, import, then see how RM 3's results compare with RM 2's. Owner only: it adds
      clubs and users and reads every member's contact details. -->

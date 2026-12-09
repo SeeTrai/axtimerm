@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- Points by finishing position, one table for class results and one for PAX. -->
 <script setup>
 import { Minus, Plus } from '@lucide/vue';

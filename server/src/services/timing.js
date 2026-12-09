@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // The single place that changes runs (phase-04b P4B.2). Every operation: one BEGIN IMMEDIATE
 // transaction → load the event's participants and runs → apply a pure operation from

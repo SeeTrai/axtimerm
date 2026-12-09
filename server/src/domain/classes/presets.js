@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Built-in class lists that a new season can start from. Each preset is a JSON file next to this
 // one, so updating PAX values for a new year is a data change, not a code change. To add a year,

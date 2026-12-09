@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Season standings for class and PAX (phase-07 P7.1; rm's lib/leaderboard2.js). Pure: the caller
 // passes the counting events and the points each member earned in them.

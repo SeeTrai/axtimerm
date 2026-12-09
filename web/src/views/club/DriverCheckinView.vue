@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- Driver check-in (phase-03 P3.6, rm's checkin screen): find a driver by number or name, check
      them in and mark them paid with one tap, or open the check-in sheet to fix what changed since
      registration. Changes from other phones arrive live. -->

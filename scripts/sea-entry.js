@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Entry point of the single executable (phase-08 P8.1): the `axtime` command (server/src/cli.js).
 // scripts/build-sea.js copies it to the root of the executable's virtual file system, next to

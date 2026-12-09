@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // Keeps the UI consistent: styles take colors, spacing, type sizes, radii and shadows from the
 // design tokens in web/src/styles/tokens.css instead of raw values (conventions §7, "UI rules").

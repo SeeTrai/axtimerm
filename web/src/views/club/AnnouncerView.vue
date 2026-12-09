@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!--
   Announcer (phase 6, P6.3; replaces rm's announcer page). Public. A feed of finishes, newest
   first: driver, car, class, time, cones, class place after the run and how it moved, time cut

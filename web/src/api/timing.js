@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 import { del, get, patch, post, put } from './client.js';
 
 // The timing API (phase-04b P4B.3). Writes answer with what the operation did; the live streams
