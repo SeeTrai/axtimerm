@@ -7,9 +7,10 @@ import { Router } from 'express';
 import { authOf, requirePermission } from '../auth/middleware.js';
 import { auditRepo } from '../db/repos/audit.js';
 import { clubsRepo } from '../db/repos/clubs.js';
+import { eventsRepo } from '../db/repos/events.js';
 import { MsrError } from '../integrations/msr/client.js';
 import { HttpError } from './errors.js';
-import { MsrLoginSchema } from './schemas/msr.js';
+import { MsrEntriesSchema, MsrLoginSchema } from './schemas/msr.js';
 import { NoBodySchema } from './schemas/timing.js';
 import { parseBody } from './validate.js';
 
@@ -21,6 +22,7 @@ import { parseBody } from './validate.js';
 export function msrRouter({ db, msr }) {
   const router = Router();
   const clubs = clubsRepo(db);
+  const events = eventsRepo(db);
   const audit = auditRepo(db);
 
   /** @param {import('express').Request} req */
@@ -77,6 +79,57 @@ export function msrRouter({ db, msr }) {
     } catch (err) {
       if (!(err instanceof MsrError)) throw err;
       res.json({ ok: false, message: err.message });
+    }
+  });
+
+  // Importing an event's registrations (P11.2): for whoever may import registrations.
+  /** @param {import('express').Request} req */
+  function eventOf(req) {
+    const event = events.getById(Number(req.params.id));
+    if (!event) throw new HttpError('not_found', 'Event not found');
+    return event;
+  }
+  const onEvent = requirePermission('registration.manage', {
+    resolve: (req) => {
+      const event = eventOf(req);
+      return { clubId: event.clubId, eventId: event.id };
+    },
+  });
+  /** @param {unknown} err */
+  function msrFailed(err) {
+    if (!(err instanceof MsrError)) return err;
+    return new HttpError('conflict', err.message, { status: 502 });
+  }
+  /** @param {number} clubId */
+  function requireOn(clubId) {
+    if (!msr.status(clubId).on) {
+      throw new HttpError('conflict', 'MotorsportReg is not turned on for this club.');
+    }
+  }
+
+  // Whether the registration import offers MotorsportReg at all.
+  router.get('/events/:id/msr', onEvent, (req, res) => {
+    res.json({ on: msr.status(eventOf(req).clubId).on });
+  });
+
+  router.get('/events/:id/msr/events', onEvent, async (req, res) => {
+    const event = eventOf(req);
+    requireOn(event.clubId);
+    try {
+      res.json({ events: await msr.listEvents(event.clubId) });
+    } catch (err) {
+      throw msrFailed(err);
+    }
+  });
+
+  router.post('/events/:id/msr/entries', onEvent, async (req, res) => {
+    const { msrEventId } = parseBody(MsrEntriesSchema, req.body);
+    const event = eventOf(req);
+    requireOn(event.clubId);
+    try {
+      res.json(await msr.fetchEntries(event.clubId, msrEventId));
+    } catch (err) {
+      throw msrFailed(err);
     }
   });
 

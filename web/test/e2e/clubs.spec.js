@@ -67,6 +67,25 @@ test('MotorsportReg is off until turned on, and off again forgets the login', as
   await expect(card).toContainText('e2e-admin@example.test');
   // The test server sends to a closed local port, so the check says it can't be reached.
   await expect(page.getByTestId('msr-result')).toContainText('could not be reached');
+  // The registration import offers MotorsportReg now (P11.2); offline it says so.
+  const clubs = await (await page.request.get('/api/v1/clubs')).json();
+  const clubId = clubs.items.find((/** @type {any} */ c) => c.shortName === CLUB.shortName).id;
+  // A year no other spec uses.
+  const season = await page.request.post(`/api/v1/clubs/${clubId}/seasons`, {
+    data: { year: 2097 },
+  });
+  expect(season.ok()).toBe(true);
+  const created = await page.request.post(`/api/v1/clubs/${clubId}/events`, {
+    data: { seasonId: (await season.json()).season.id, name: 'MSR Event', date: '2097-05-01' },
+  });
+  const importPath = `/c/${CLUB.shortName}/events/${(await created.json()).event.id}/registration/import`;
+  await page.goto(importPath);
+  const picker = page.getByTestId('msr-import');
+  await picker.getByRole('button', { name: 'Load MotorsportReg events' }).click();
+  await expect(picker.getByRole('alert')).toContainText('could not be reached');
+  await expect(page.getByLabel('Registration file')).toBeVisible();
+  await page.goto(`/c/${CLUB.shortName}/admin/settings`);
+
   // The password is never sent back, and can be kept when the login changes.
   await card.getByRole('button', { name: 'Change login' }).click();
   await expect(card.getByLabel('Password')).toHaveValue('');
@@ -76,6 +95,10 @@ test('MotorsportReg is off until turned on, and off again forgets the login', as
   await expect(card).toContainText('Off.');
   await page.reload();
   await expect(card).toContainText('Off.');
+  // Turned off, the registration import shows no trace of it.
+  await page.goto(importPath);
+  await expect(page.getByLabel('Registration file')).toBeVisible();
+  await expect(page.getByTestId('msr-import')).toHaveCount(0);
   expect(outsideRequests).toEqual([]);
 });
 

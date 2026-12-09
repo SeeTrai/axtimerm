@@ -39,3 +39,18 @@ export const turnOffMsr = (clubId) => del(`/clubs/${clubId}/msr`);
  * @returns {Promise<{ ok: true, events: number, next: MsrEvent | null } | { ok: false, message: string }>}
  */
 export const testMsr = (clubId) => post(`/clubs/${clubId}/msr/test`, {});
+
+/** Whether the registration import offers MotorsportReg (P11.2). @param {number} eventId @returns {Promise<{ on: boolean }>} */
+export const getEventMsr = (eventId) => get(`/events/${eventId}/msr`);
+
+/** @param {number} eventId @returns {Promise<{ events: MsrEvent[] }>} */
+export const listMsrEvents = (eventId) => get(`/events/${eventId}/msr/events`);
+
+/**
+ * An MSR event's entries as a registration file for the import preview.
+ * @param {number} eventId
+ * @param {string} msrEventId
+ * @returns {Promise<{ csv: string, entries: number, notComing: number }>}
+ */
+export const fetchMsrEntries = (eventId, msrEventId) =>
+  post(`/events/${eventId}/msr/entries`, { msrEventId });

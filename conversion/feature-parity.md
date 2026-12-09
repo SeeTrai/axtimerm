@@ -110,7 +110,7 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 |---|---|---|---|
 | RI-01 | CSV or TSV upload with documented column headers | P3.4 | Planned |
 | RI-02 | Confirmation list: drivers, new classes, errors, before saving | P3.4 | Planned (preview → apply) |
-| RI-03 | Import directly from MotorsportReg (login, pick event) | P11.2 | Planned |
+| RI-03 | Import directly from MotorsportReg (login, pick event) | P11.2 | Done (login saved in club settings, P11.1) |
 
 ## Driver Check-in (`drivercheckin.jade`, `drivercheckin.js`)
 | ID | Feature | RM 3 | Status |

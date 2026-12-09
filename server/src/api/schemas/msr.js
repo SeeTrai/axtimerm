@@ -29,3 +29,12 @@ export const MsrLoginSchema = v.strictObject({
     ),
   ),
 });
+
+/** Which MotorsportReg event to bring entries in from (P11.2). */
+export const MsrEntriesSchema = v.strictObject({
+  msrEventId: v.pipe(
+    v.string('Choose a MotorsportReg event'),
+    v.trim(),
+    v.regex(/^[A-Za-z0-9-]{1,64}$/, 'Choose a MotorsportReg event'),
+  ),
+});

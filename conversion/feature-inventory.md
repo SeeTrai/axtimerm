@@ -60,9 +60,9 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/api/event/:eid/run/:id` | DELETE | P4B | ☑ `DELETE /runs/:id` (P4B.3) |
 | `/api/event/:eventId/checkcarnumber` | POST | P3 (registration) | ☑ P3.3 |
 | `/api/event/:id/assignrungroups` | POST | P3 (registration) | ☑ P3.5 (`PUT /events/:id/class-run-groups`, `POST …/apply`) |
-| `/api/event/:id/importmsr` | POST | P11 | ☐ |
-| `/api/event/:id/importmsr2` | POST | P11 | ☐ |
-| `/api/event/:id/msrevents` | POST | P11 | ☐ |
+| `/api/event/:id/importmsr` | POST | P11 | ☑ P11.2 (`POST /events/:id/msr/entries` + the P3.4 import) |
+| `/api/event/:id/importmsr2` | POST | P11 | ☑ P11.2 (same) |
+| `/api/event/:id/msrevents` | POST | P11 | ☑ P11.2 (`GET /events/:id/msr/events`) |
 | `/api/event/changesession/:id` | POST | P3.1 | ☑ |
 | `/api/event/export/:id` | GET | P6 | ☑ P6.6 (`GET /events/:id/export.csv`) |
 | `/api/events` | POST | P3.1 | ☑ |
@@ -128,7 +128,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/demo/dummydata/:id` | GET | Drop (dev/test). Demo data → P6.8 | ☐ |
 | `/event/:eventid/printlabel/:pid` | GET | P3 (registration) | ☑ P3.8 |
 | `/event/:id` | GET | P3.2 | ☑ |
-| `/event/:id/importmsr` | GET | P11 | ☐ |
+| `/event/:id/importmsr` | GET | P11 | ☑ P11.2 (Import registrations, From MotorsportReg) |
 | `/event/:id/importreg` | GET/POST | P3 (registration) | ☑ P3.4 |
 | `/event/:id/postresults` | GET | P10 (live.axti.me); interim HTML export P6.6 | ☐ |
 | `/event/:id/registrationimport` | GET | P3 (registration) | ☑ P3.4 |

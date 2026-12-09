@@ -31,6 +31,8 @@ Settings UI (enable, username, password, organization id, "test connection"), en
 ### P11.2 — Event registration import
 "Import from MotorsportReg" on the registration page: list the organization's upcoming MSR events → pick one → map MSR class names to season classes (remembered per club) → the P3.4 preview/apply flow.
 
+*As built:* `GET /events/:id/msr` (is it on), `GET /events/:id/msr/events` and `POST /events/:id/msr/entries` (`registration.manage`, so event PIN registrars can use it; MSR failures are 502 with MSR's problem in words). `normalize.js` `toMsrEntries` makes one entry per assignment (profile id from `memberuri`, number from `vehicleNumber`, class from `class`), joins attendees for their status and leaves out deleted, cancelled, withdrawn and waitlisted ones. The entries come back as a CSV in the registration import's own headers, so the web page feeds them to the unchanged P3.4 preview and apply (members matched by MSR ID first; new members keep it). *Not built:* a remembered MSR-class → season-class map. Classes match like a file's (exact, or PAX class glued on), and a class the season lacks is skipped with the reason; add the map if clubs' MSR class names turn out not to match their season classes.
+
 ### P11.3 — Member sync
 Club-level member import from MSR with the P2.6 preview/apply flow, setting `msr_id`.
 

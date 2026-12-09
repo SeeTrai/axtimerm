@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
-<!-- Import an event's registrations from a spreadsheet (a MotorsportReg or similar export): choose
-     a file, check the columns, see what each row will do, then import. Nothing is saved until
+<!-- Import an event's registrations from a spreadsheet (a MotorsportReg or similar export), or
+     straight from MotorsportReg when the club turned it on (P11.2): choose a file or an MSR
+     event, check the columns, see what each row will do, then import. Nothing is saved until
      "Register". -->
 <script setup>
 import { Upload } from '@lucide/vue';
@@ -8,7 +9,9 @@ import { computed, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ApiError } from '../../api/client.js';
 import * as eventsApi from '../../api/events.js';
+import * as msrApi from '../../api/msr.js';
 import * as participantsApi from '../../api/participants.js';
+import MsrEventPicker from '../../components/MsrEventPicker.vue';
 import PageHeader from '../../components/PageHeader.vue';
 import { useToastsStore } from '../../stores/toasts.js';
 
@@ -25,6 +28,9 @@ const listPath = computed(
 
 const eventName = ref('');
 const fileName = ref('');
+const msrOn = ref(false);
+/** Cancelled or waitlisted MSR registrations left out of the last MSR entries. */
+const msrNotComing = ref(0);
 const csv = ref('');
 /** @type {import('vue').Ref<import('../../api/participants.js').RegImportPreview | null>} */
 const preview = ref(null);
@@ -47,6 +53,11 @@ onMounted(async () => {
     eventName.value = (await eventsApi.getEvent(eventId.value)).event.name;
   } catch {
     // The back link just says "Registration" then.
+  }
+  try {
+    msrOn.value = (await msrApi.getEventMsr(eventId.value)).on;
+  } catch {
+    // No MotorsportReg section then; the file import works the same.
   }
 });
 
@@ -106,6 +117,23 @@ async function chooseFile(event) {
   if (gen !== generation) return;
   fileName.value = file.name;
   csv.value = text;
+  msrNotComing.value = 0;
+  await runPreview(undefined);
+}
+
+/** @param {{ csv: string, name: string, entries: number, notComing: number }} msr */
+async function useMsrEntries(msr) {
+  ++generation;
+  preview.value = null;
+  error.value = '';
+  mappingError.value = '';
+  if (msr.entries === 0) {
+    error.value = `MotorsportReg has no entries for ${msr.name} yet.`;
+    return;
+  }
+  fileName.value = `MotorsportReg: ${msr.name}`;
+  csv.value = msr.csv;
+  msrNotComing.value = msr.notComing;
   await runPreview(undefined);
 }
 
@@ -166,10 +194,15 @@ function outcome(item) {
       <span>Registration file</span>
       <input type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" @change="chooseFile" />
     </label>
+    <MsrEventPicker v-if="msrOn" :event-id="eventId" @entries="useMsrEntries" />
     <p v-if="error" class="alert" role="alert">{{ error }}</p>
 
     <template v-if="preview">
       <h2>Columns in {{ fileName }}</h2>
+      <p v-if="msrNotComing > 0" class="muted" role="status">
+        {{ msrNotComing === 1 ? '1 cancelled or waitlisted registration was' : `${msrNotComing} cancelled or waitlisted registrations were` }}
+        left out.
+      </p>
       <p v-if="mappingError" class="alert" role="alert">{{ mappingError }}</p>
       <div class="table-scroll">
         <table class="grid" data-testid="import-mapping">
