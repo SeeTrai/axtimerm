@@ -121,20 +121,36 @@ async function chooseFile(event) {
   await runPreview(undefined);
 }
 
-/** @param {{ csv: string, name: string, entries: number, notComing: number }} msr */
-async function useMsrEntries(msr) {
-  ++generation;
+const msrFetching = ref(false);
+
+/**
+ * Gets an MSR event's entries and previews them like a file. The generation is taken when the
+ * fetch starts, so a file chosen while MSR answers wins over the slower answer.
+ * @param {import('../../api/msr.js').MsrEvent} msrEvent
+ */
+async function useMsrEvent(msrEvent) {
+  const gen = ++generation;
   preview.value = null;
+  previewFresh.value = false;
   error.value = '';
   mappingError.value = '';
-  if (msr.entries === 0) {
-    error.value = `MotorsportReg has no entries for ${msr.name} yet.`;
-    return;
+  msrFetching.value = true;
+  try {
+    const msr = await msrApi.fetchMsrEntries(eventId.value, msrEvent.id);
+    if (gen !== generation) return;
+    if (msr.entries === 0) {
+      error.value = `MotorsportReg has no entries for ${msrEvent.name} yet.`;
+      return;
+    }
+    fileName.value = `MotorsportReg: ${msrEvent.name}`;
+    csv.value = msr.csv;
+    msrNotComing.value = msr.notComing;
+    await runPreview(undefined);
+  } catch (err) {
+    if (gen === generation) showError(err);
+  } finally {
+    msrFetching.value = false;
   }
-  fileName.value = `MotorsportReg: ${msr.name}`;
-  csv.value = msr.csv;
-  msrNotComing.value = msr.notComing;
-  await runPreview(undefined);
 }
 
 /** @param {number} index @param {Event} event */
@@ -194,7 +210,7 @@ function outcome(item) {
       <span>Registration file</span>
       <input type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" @change="chooseFile" />
     </label>
-    <MsrEventPicker v-if="msrOn" :event-id="eventId" @entries="useMsrEntries" />
+    <MsrEventPicker v-if="msrOn" :event-id="eventId" :fetching="msrFetching" @pick="useMsrEvent" />
     <p v-if="error" class="alert" role="alert">{{ error }}</p>
 
     <template v-if="preview">

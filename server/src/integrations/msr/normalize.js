@@ -106,8 +106,9 @@ export function msrIdOf(uri) {
 
 /**
  * An MSR event's entries: one per assignment (a driver with a car, number and class), skipping
- * those whose registration was cancelled. Attendees are joined in by profile only for their
- * status, as rm did; an assignment with no attendee counts as coming.
+ * those whose assignment or registration (attendee) says cancelled, waitlisted and so on.
+ * Attendees are joined in by profile only for their status, as rm did; an assignment with no
+ * attendee counts as coming.
  * @param {readonly unknown[]} assignments
  * @param {readonly unknown[]} attendees
  * @returns {{ entries: MsrEntry[], notComing: number }}
@@ -127,8 +128,9 @@ export function toMsrEntries(assignments, attendees) {
     if (!item || typeof item !== 'object') continue;
     const a = obj(item);
     const msrId = msrIdOf(a.memberuri);
-    const status = text(a.status) || statusOf.get(msrId) || '';
-    if (NOT_COMING.test(status)) {
+    // Either status can say the driver isn't coming: an assignment marked Confirmed whose
+    // registration was cancelled must not be imported.
+    if (NOT_COMING.test(text(a.status)) || NOT_COMING.test(statusOf.get(msrId) ?? '')) {
       notComing += 1;
       continue;
     }

@@ -76,11 +76,17 @@ test('entries: odd values and statuses on the assignment itself', () => {
     [
       { firstName: 'A', lastName: 'B', number: 5, classShort: 'SS', status: 'Waitlisted' },
       { firstName: 'C', lastName: 'D', number: 6, classShort: 'SS', memberuri: 42 },
+      // Confirmed on the assignment, but the registration was cancelled.
+      { firstName: 'E', lastName: 'F', status: 'Confirmed', memberuri: '/members/gone' },
       null,
     ],
-    ['nope', { memberuri: '/members/x', status: 'Deleted' }],
+    [
+      'nope',
+      { memberuri: '/members/x', status: 'Deleted' },
+      { memberuri: '/members/gone', status: 'Cancelled' },
+    ],
   );
-  assert.equal(notComing, 1);
+  assert.equal(notComing, 2);
   assert.deepEqual(
     entries.map((e) => [e.firstName, e.carNumber, e.className, e.msrId]),
     [['C', '6', 'SS', '']],
