@@ -205,9 +205,10 @@ function outcome(item) {
 
 <template>
   <section class="stack">
-    <p><RouterLink :to="listPath">← {{ eventName ? `${eventName} registration` : 'Registration' }}</RouterLink></p>
     <PageHeader
       title="Import registrations"
+      :back="listPath"
+      :back-label="eventName ? `${eventName} registration` : 'Registration'"
       description="From a registration export saved as CSV (comma, semicolon or tab separated). Drivers are matched to members by MotorsportReg ID, member number, then name."
     />
 

@@ -132,14 +132,13 @@ const rankText = (rank) => (rank > 0 ? String(rank) : '—');
 
 <template>
   <section class="stack detail">
-    <p v-if="club && event"><RouterLink :to="`${base}/runs`">← All runs</RouterLink></p>
     <p v-if="error" class="alert" role="alert">{{ error }}</p>
     <p v-if="loading" class="muted">Loading…</p>
     <EmptyState v-else-if="!event" title="No event here" text="This event doesn’t exist or was deleted." />
     <EmptyState v-else-if="gone || !run" title="No run here" text="This run doesn’t exist or was deleted." />
 
     <template v-else>
-      <PageHeader :title="`Run ${run.runNumber}`" :description="event.name">
+      <PageHeader :title="`Run ${run.runNumber}`" :back="`${base}/runs`" :back-label="`${event.name} runs`">
         <template v-if="mayFix" #actions>
           <RouterLink class="btn" :to="`${base}/time-keeper`">Fix on the Time Keeper console</RouterLink>
         </template>

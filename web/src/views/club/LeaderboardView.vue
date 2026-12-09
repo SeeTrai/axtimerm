@@ -63,13 +63,12 @@ const who = (d) => `#${d.carNumber} ${d.firstName} ${d.lastName}`;
 
 <template>
   <section class="stack">
-    <p v-if="club && event"><RouterLink :to="`/c/${club.shortName}/events/${event.id}`">← {{ event.name }}</RouterLink></p>
     <p v-if="error" class="alert" role="alert">{{ error }}</p>
     <p v-if="loading" class="muted">Loading…</p>
     <EmptyState v-else-if="!event" title="No event here" text="This event doesn’t exist or was deleted." />
 
     <template v-else>
-      <PageHeader title="Event leaderboard" :description="event.name" />
+      <PageHeader title="Event leaderboard" :back="club ? `/c/${club.shortName}/events/${event.id}` : ''" :back-label="event.name" />
       <p v-if="!event.countsForPoints" class="alert" role="status" data-testid="no-points">This event doesn’t count for season points. The points below show what each place would earn.</p>
 
       <p v-if="loaded && !tablesSet" class="alert" role="status" data-testid="no-tables">Every placed driver has 0 points so far. If that’s not expected, an organizer can check the season’s points tables on the season page.</p>

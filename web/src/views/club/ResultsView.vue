@@ -174,7 +174,6 @@ watch(() => route.params.id, load);
 
 <template>
   <section class="results-page">
-    <p v-if="club && event"><RouterLink :to="`/c/${club.shortName}/events/${event.id}`">← {{ event.name }}</RouterLink></p>
     <p v-if="error" class="alert" role="alert">{{ error }}</p>
     <p v-if="loading" class="muted">Loading…</p>
     <EmptyState v-else-if="!event" title="No event here" text="This event doesn’t exist or was deleted." />
@@ -182,9 +181,13 @@ watch(() => route.params.id, load);
     <template v-else>
       <header class="res-head">
         <div>
-          <h1>Results</h1>
+          <div class="res-title">
+            <RouterLink v-if="club" class="res-back" :to="`/c/${club.shortName}/events/${event.id}`">← {{ event.name }}</RouterLink>
+            <span v-if="club" class="res-sep" aria-hidden="true">/</span>
+            <h1>Results</h1>
+          </div>
           <p class="muted">
-            {{ event.name }} · {{ event.date }} ·
+            {{ event.date }} ·
             <span data-testid="updated" aria-live="off">{{ runs.length }} {{ runs.length === 1 ? 'run' : 'runs' }} · {{ updated }}</span>
           </p>
         </div>
@@ -302,8 +305,18 @@ watch(() => route.params.id, load);
   align-items: center;
   justify-content: space-between;
 }
+/* The way back, then the title, on one line like PageHeader's `back`. */
+.res-title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  align-items: baseline;
+}
 .res-head h1 {
-  font-size: var(--font-size-5);
+  font-size: var(--font-size-4);
+}
+.res-sep {
+  color: var(--color-text-muted);
 }
 .res-grid {
   display: grid;

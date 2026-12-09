@@ -69,19 +69,26 @@ test('announcer: finishes with places and gaps, on course and up next, driver hi
   await an.goto(`/c/${CLUB.shortName}/events/${event.id}/announcer`);
   await expect(an.getByRole('heading', { name: 'Announcer', level: 1 })).toBeVisible();
   const feed = an.getByTestId('announcer-feed');
-  await expect(feed.locator('li').first()).toContainText('Leads SS');
+  // UI redesign step 19: the last finish has its own card with the driver's whole event; the
+  // feed lists the finishes before it.
+  const lastCard = an.getByTestId('announcer-last');
+  await expect(lastCard).toContainText('Leads SS');
 
   // Blake takes the lead live.
   await queue('22');
   await finish(45500);
-  await expect(feed.locator('li').first()).toContainText(`#22 Blake ${last}`);
-  await expect(feed.locator('li').first()).toContainText('Leads SS');
-  await expect(feed.locator('li').nth(1)).toContainText(`#11 Avery ${last}`);
+  await expect(lastCard).toContainText(`#22 Blake ${last}`);
+  await expect(lastCard).toContainText('Leads SS');
+  await expect(feed.locator('li').first()).toContainText(`#11 Avery ${last}`);
   // Avery takes it back: up one place, a second off their best.
   await queue('11');
   await finish(45000);
-  await expect(feed.locator('li').first()).toContainText(/Leads SS\s*▲1/);
-  await expect(feed.locator('li').first()).toContainText('−1.000 off their best');
+  await expect(lastCard).toContainText(/Leads SS\s*▲1/);
+  await expect(lastCard).toContainText('−1.000 off their best');
+  await expect(lastCard).toContainText('45.000 (best)');
+  await expect(lastCard).toContainText('Run 2 · latest');
+  await expect(lastCard).toContainText('46.000');
+  await expect(feed.locator('li').first()).toContainText(`#22 Blake ${last}`);
 
   // Two queued, one started: on course and up next.
   await queue('33');

@@ -129,7 +129,6 @@ function onMerged(merged) {
 
 <template>
   <section class="stack">
-    <p><RouterLink :to="listPath">← All members</RouterLink></p>
     <p v-if="error" class="alert" role="alert">{{ error }}</p>
     <p v-else-if="loading" class="muted">Loading…</p>
     <EmptyState v-else-if="!member" title="No member here" text="This member doesn’t exist, or was merged into another.">
@@ -137,7 +136,7 @@ function onMerged(merged) {
     </EmptyState>
 
     <template v-else-if="club">
-      <PageHeader :title="`${member.firstName} ${member.lastName}`">
+      <PageHeader :title="`${member.firstName} ${member.lastName}`" :back="listPath" back-label="All members">
         <template #description>
           {{ member.totalEvents }} events, {{ member.totalRuns }} runs
         </template>
