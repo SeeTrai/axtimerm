@@ -96,6 +96,25 @@ test('season standings: drops, rank moves, as of an event, CSV, and the season l
   await expect(rows.nth(1)).toContainText(`Blake ${last}`);
   await expect(rows.nth(1).locator('td').first()).toContainText('1');
   await expect(rows.nth(1)).toContainText('Up 1 place');
+  // Each class is a card: one column on a phone, two side by side on a wide screen, and one
+  // class after another, without card borders, when printed (UI redesign, step 14).
+  const groups = visitor.locator('.groups');
+  const tracks = () =>
+    groups.evaluate((g) => getComputedStyle(g).gridTemplateColumns.split(' ').length);
+  await expect(visitor.locator('section.card.group').first()).toBeVisible();
+  if (phone) expect(await tracks()).toBe(1);
+  else {
+    await visitor.setViewportSize({ width: 1800, height: 900 });
+    await expect.poll(tracks).toBe(2);
+    await visitor.emulateMedia({ media: 'print' });
+    await expect(groups).toHaveCSS('display', 'block');
+    await expect(visitor.locator('section.card.group').first()).toHaveCSS(
+      'border-top-width',
+      '0px',
+    );
+    await visitor.emulateMedia({ media: 'screen' });
+    await visitor.setViewportSize({ width: 1280, height: 720 });
+  }
   // Avery's 9 at round two is dropped; Blake's 9 at the opener is.
   await expect(rows.first().locator('s')).toHaveText(/^9/);
   await expect(rows.nth(1).locator('s')).toHaveText(/^9/);
