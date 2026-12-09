@@ -166,11 +166,17 @@ The parts of the test plan above that P5.1–P5.5 didn't build, tracked in issue
 - `eventDay()` in the helper builds these days from a list of run times; part 3 reuses it for the golden events.
 - **Decided (section 3 questions):** a finish stamp equal to the start stamp is one whole clock cycle (1,000 s on JaCircuits, 11.6 days on TLink), never zero. A run longer than a cycle can't be told from a short one by the stamps alone, and no autocross run gets near 1,000 s, so there's no warning for it. TLink keeps rm's "same stamp = resend" rule even long after: the clock would need 11.6 days to come back to the same ms. Both are unit tests in `timer.test.js`.
 
+*As built (part 3: golden events replayed):*
+- `server/test/hardware/goldenReplay.test.js` drives each of the five real events again: the Car Queuer queues each car before its start (a driver's next run waits until their last one finished, since a driver is queued once), `eventDay()` turns the stored raw times into the timer's bytes with several cars on course and the same mishaps as the event-day test, the bytes go into a port of the real hardware manager, which feeds the real timing service on a temp database, and the cone counter and Time Keeper call each run's cones and penalty as it finishes. Every run must end up with its stored driver, session, raw time, cones and penalty, and every driver's results (all of `PARTICIPANT_RESULT_FIELDS`) and the top times block must equal `scoreEvent` on the fixture, which `golden.test.js` ties to rm's stored results.
+- **Changed from the plan:** the events with placeholder times over 999.999 s (two of the five store 666 s or 9,999 s for runs that never finished) can't be sent by a JaCircuits timer, whose clock and time frames have 6 digits of ms, so they replay on TLink only. Two runs stored with no time are timed by the timer and then set to 0 by the Time Keeper.
+- Each replay takes a few seconds (about 2,500 timing operations), so `npm test` replays every event once, on the three devices in turn; the nightly job (`AXTIME_REPLAY_ALL=1`) replays every event on every device it fits (11 replays).
+- The real P5.1 captures' "truth" replay (section 4, second item) waits for real captures.
+
 ---
 
 ## Done when
 - [ ] All three interfaces time real runs on Windows, macOS and a Pi.
-- [ ] Parsers and timer state machine have over 95% coverage, driven by the derived fixtures (and real captures once they exist), and every item in the test plan has a test.
+- [x] Parsers and timer state machine have over 95% coverage, driven by the derived fixtures (and real captures once they exist), and every item in the test plan has a test (P5.8; the per-capture truth replay waits for real captures).
 - [ ] Fuzz and model-check tests run in `npm test` (fixed cases) and in a nightly CI job (many more cases).
 - [ ] The golden events replayed as timer byte streams score to the same results.
 - [ ] Replay of a full recorded event produces the same results as the live session did.

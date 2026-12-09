@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-# Many more fuzz and model cases for the timer code than `npm test` runs (phase 5, P5.8). Each
+# Many more fuzz and model cases for the timer code than `npm test` runs, and the golden events
+# replayed on every timer (phase 5, P5.8). Each
 # night starts from a new seed, so the cases differ from night to night; a failure prints the
 # seed to run again locally: AXTIME_FUZZ_SEED=<seed> AXTIME_FUZZ_CASES=<n> node --test <file>.
 name: Nightly fuzz
@@ -31,3 +32,7 @@ jobs:
           export AXTIME_FUZZ_SEED=$(( ${{ github.run_number }} * 1000000 + 1 ))
           echo "First seed: $AXTIME_FUZZ_SEED"
           node --test server/test/hardware/fuzz.test.js server/test/hardware/model.test.js
+      - name: Golden events replayed on every timer they fit
+        env:
+          AXTIME_REPLAY_ALL: "1"
+        run: node --test server/test/hardware/goldenReplay.test.js

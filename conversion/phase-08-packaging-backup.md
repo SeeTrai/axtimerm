@@ -124,7 +124,7 @@ Optional mDNS advertisement so phones can use `http://axtime.local:<port>`. Use 
 - **Docs:** `docs/quick-start.md`, `event-network.md`, `timing-hardware.md`, `backup-restore.md`, `troubleshooting.md` and `raspberry-pi.md`, linked from the README.
 
 ### P8.7 — Release candidate and 3.0.0
-- Needs [P5.8](phase-05-hardware.md#p58--hardware-test-hardening-before-300) (hardware test hardening, issue #72) done first.
+- Needs [P5.8](phase-05-hardware.md#p58--hardware-test-hardening-before-300) (hardware test hardening, issue #72) done first: built in December 2026 (PRs 122–124).
 - Run a full event on a Pi with the packaged build.
 - Fix blocking issues, then tag `3.0.0`.
 
