@@ -20,10 +20,14 @@ import { startTestServer } from '../helpers/server.js';
 const PASSWORD = 'a long test password';
 const LOGIN = { username: MSR_USER, password: MSR_PASSWORD, organizationId: MSR_ORG };
 
-/** @param {import('node:test').TestContext} t */
-async function setup(t) {
+/**
+ * @param {import('node:test').TestContext} t
+ * @param {{ enabled?: boolean }} [options] MSR is paused by default; these tests turn it on.
+ */
+async function setup(t, { enabled = true } = {}) {
   const fake = await startFakeMsr(t);
-  const { url, running, dataDir } = await startTestServer(t, { env: { AXTIME_MSR_URL: fake.url } });
+  const env = { AXTIME_MSR_URL: fake.url, ...(enabled ? { AXTIME_MSR_ENABLED: '1' } : {}) };
+  const { url, running, dataDir } = await startTestServer(t, { env });
   const { db } = running;
   const club = aClub(db, { shortName: 'home' });
   const other = aClub(db, { shortName: 'away' });
@@ -50,6 +54,34 @@ async function setup(t) {
   };
   return { url, db, dataDir, club, event, fake, loginAs };
 }
+
+test('MotorsportReg is paused unless turned on in the config: only the status reads answer', async (t) => {
+  const { club, event, fake, loginAs } = await setup(t, { enabled: false });
+  const admin = await loginAs('admin');
+  const status = await admin.get(`/clubs/${club.id}/msr`);
+  assert.equal(status.status, 200);
+  assert.equal(status.body.enabled, false);
+  assert.equal(status.body.msr.on, false);
+  assert.equal((await (await loginAs('reg')).get(`/clubs/${club.id}/msr`)).status, 403);
+  const eventStatus = await admin.get(`/events/${event.id}/msr`);
+  assert.equal(eventStatus.status, 200);
+  assert.deepEqual(eventStatus.body, { on: false, enabled: false });
+  for (const res of [
+    await admin.put(`/clubs/${club.id}/msr`, LOGIN),
+    await admin.del(`/clubs/${club.id}/msr`),
+    await admin.post(`/clubs/${club.id}/msr/test`),
+    await admin.get(`/clubs/${club.id}/msr/available`),
+    await admin.post(`/clubs/${club.id}/msr/members`, {}),
+    await admin.get(`/events/${event.id}/msr/events`),
+    await admin.post(`/events/${event.id}/msr/entries`, {}),
+  ]) {
+    assert.equal(res.status, 503);
+    assert.equal(res.body.error.code, 'conflict');
+    assert.match(res.body.error.message, /turned off until it has been checked/);
+  }
+  assert.equal((await admin.get(`/clubs/${club.id}/msr`)).body.msr.on, false, 'nothing saved');
+  assert.equal(fake.state.requests.length, 0, 'nothing was sent to MotorsportReg');
+});
 
 test('only a club admin of that club sees or changes the MotorsportReg login', async (t) => {
   const { url, club, loginAs } = await setup(t);
@@ -211,7 +243,7 @@ test('who may import registrations sees MSR events and entries; others get 403',
   }
   const reg = await loginAs('reg');
   assert.equal((await reg.get('/events/9999/msr')).status, 404);
-  assert.deepEqual((await reg.get(`/events/${event.id}/msr`)).body, { on: false });
+  assert.deepEqual((await reg.get(`/events/${event.id}/msr`)).body, { on: false, enabled: true });
   assert.equal((await reg.get(`/events/${event.id}/msr/events`)).status, 409, 'off');
   for (const body of [{}, { msrEventId: '' }, { msrEventId: '../members' }, { msrEventId: 1 }]) {
     const res = await reg.post(`/events/${event.id}/msr/entries`, body);
@@ -236,7 +268,7 @@ test("an MSR event's entries go through the registration import, matched by MSR 
     msrId: 'P0000000-0000-0000-0000000000000001',
   });
   const reg = await loginAs('reg');
-  assert.deepEqual((await reg.get(`/events/${event.id}/msr`)).body, { on: true });
+  assert.deepEqual((await reg.get(`/events/${event.id}/msr`)).body, { on: true, enabled: true });
   const listed = await reg.get(`/events/${event.id}/msr/events`);
   assert.equal(listed.status, 200);
   assert.equal(listed.body.events.length, 3);
