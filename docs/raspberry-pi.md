@@ -243,7 +243,7 @@ sudo ls /var/lib/axtime/backups          # the newest file ending in -before-upg
 sudo -u axtime axtime restore /var/lib/axtime/backups/<that file> --service
 sudo systemctl start axtime
 ```
-Anything recorded after the upgrade is in the backup that restore makes first, which only the new version can open.
+This brings back the data as it was just before the update, so anything recorded since is gone: go back soon after updating, or not at all.
 
 When you no longer need old downloads: `rm -r ~/axtime/axtime-<old version>-linux-arm64 ~/axtime/axtime-<old version>-linux-arm64.tar.gz`.
 
