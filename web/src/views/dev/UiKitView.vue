@@ -12,6 +12,7 @@ import AuthCard from '../../components/AuthCard.vue';
 import ClassPicker from '../../components/ClassPicker.vue';
 import DeskHeader from '../../components/DeskHeader.vue';
 import EmptyState from '../../components/EmptyState.vue';
+import FileDrop from '../../components/FileDrop.vue';
 import FilterChips from '../../components/FilterChips.vue';
 import FormField from '../../components/FormField.vue';
 import PageHeader from '../../components/PageHeader.vue';
@@ -315,6 +316,16 @@ async function askConfirm() {
       <FilterChips v-model="deskFilter" :options="DESK_FILTERS" label="Show" />
       <p class="muted">Showing: {{ DESK_FILTERS.find((f) => f.value === deskFilter)?.label }}</p>
     </div>
+
+    <h2>File drop</h2>
+    <p class="muted">Where an import starts: a button for the file, or drop it on the card. Nothing is read here.</p>
+    <FileDrop
+      label="Sample file"
+      title="From a spreadsheet"
+      :level="3"
+      hint="A CSV file, up to 1 MB."
+      accept=".csv,text/csv"
+    />
 
     <h2>Sign-in card</h2>
     <p class="muted">Log in, worker login, setup and change password: one card in the middle of the window.</p>

@@ -134,11 +134,27 @@ test('import members from a spreadsheet: preview, remap, apply', async ({
     `Robin,${last},not-an-email,,no`,
     `,${last},,,`,
   ].join('\n');
+  // Dropping the file on the card reads it like the button does.
+  const dropped = await page.evaluateHandle((text) => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([text], 'dropped.csv', { type: 'text/csv' }));
+    return transfer;
+  }, csv);
+  const drop = page.getByTestId('file-drop');
+  await drop.dispatchEvent('dragover', { dataTransfer: dropped });
+  await expect(drop).toHaveClass(/\bover\b/);
+  await drop.dispatchEvent('drop', { dataTransfer: dropped });
+  await expect(drop).not.toHaveClass(/\bover\b/);
+  await expect(drop.getByRole('status')).toHaveText('Chosen: dropped.csv');
+  await expect(page.getByRole('heading', { name: 'Columns in dropped.csv' })).toBeVisible();
+  await expect(page.getByTestId('import-counts')).toHaveText('2 new, 0 updated, 1 skipped');
+
   await page.getByLabel('Spreadsheet file').setInputFiles({
     name: 'members.csv',
     mimeType: 'text/csv',
     buffer: Buffer.from(csv),
   });
+  await expect(drop.getByRole('status')).toHaveText('Chosen: members.csv');
   await expect(page.getByLabel('Import First Name as')).toHaveValue('firstName');
   await expect(page.getByLabel('Import Paid as')).toHaveValue('');
   await expect(page.getByTestId('import-counts')).toHaveText('2 new, 0 updated, 1 skipped');
