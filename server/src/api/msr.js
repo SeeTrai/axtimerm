@@ -30,14 +30,17 @@ export const MSR_PAUSED_MESSAGE =
  */
 export function msrRouter({ db, msr, enabled = false }) {
   const router = Router();
-  /** @param {boolean} statusReadOpen @returns {import('express').RequestHandler} */
-  const paused = (statusReadOpen) => (req, _res, next) => {
-    if (enabled || (statusReadOpen && req.method === 'GET' && req.path === '/')) return next();
-    throw new HttpError('conflict', MSR_PAUSED_MESSAGE, { status: 503 });
-  };
+  /** @param {string[]} statusReads Paths (under the mount) that stay open for GET. */
+  const paused =
+    (statusReads) =>
+    /** @type {import('express').RequestHandler} */
+    (req, _res, next) => {
+      if (enabled || (req.method === 'GET' && statusReads.includes(req.path))) return next();
+      throw new HttpError('conflict', MSR_PAUSED_MESSAGE, { status: 503 });
+    };
   // Every MSR path, including the event and member imports, so none can be reached by API.
-  router.use('/clubs/:clubId/msr', paused(true));
-  router.use('/events/:eventId/msr', paused(true));
+  router.use('/clubs/:clubId/msr', paused(['/', '/available']));
+  router.use('/events/:eventId/msr', paused(['/']));
   const clubs = clubsRepo(db);
   const events = eventsRepo(db);
   const audit = auditRepo(db);
@@ -115,7 +118,7 @@ export function msrRouter({ db, msr, enabled = false }) {
 
   // Whether the member import offers MotorsportReg at all.
   router.get('/clubs/:clubId/msr/available', onClubMembers, (req, res) => {
-    res.json({ on: msr.status(clubOf(req).id).on });
+    res.json({ on: msr.status(clubOf(req).id).on, enabled });
   });
 
   router.post('/clubs/:clubId/msr/members', onClubMembers, async (req, res) => {

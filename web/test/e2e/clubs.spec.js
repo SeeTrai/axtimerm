@@ -115,7 +115,11 @@ test('while MotorsportReg is paused the card is greyed out with a note', async (
   outsideRequests,
 }) => {
   // The e2e server has MSR turned on; answer the status read as a default install would.
-  for (const status of ['**/api/v1/clubs/*/msr', '**/api/v1/events/*/msr']) {
+  for (const status of [
+    '**/api/v1/clubs/*/msr',
+    '**/api/v1/clubs/*/msr/available',
+    '**/api/v1/events/*/msr',
+  ]) {
     await page.route(status, async (route) => {
       if (route.request().method() !== 'GET') return route.fallback();
       const res = await route.fetch();
@@ -147,6 +151,11 @@ test('while MotorsportReg is paused the card is greyed out with a note', async (
   await expect(picker.getByTestId('msr-paused')).toContainText('pending verification');
   await expect(picker.getByRole('button', { name: 'Load MotorsportReg events' })).toBeDisabled();
   await expect(page.getByLabel('Registration file')).toBeVisible();
+  // And so does the member import.
+  await page.goto(`/c/${CLUB.shortName}/admin/members/import`);
+  const members = page.getByTestId('msr-members');
+  await expect(members.getByTestId('msr-paused')).toContainText('pending verification');
+  await expect(members.getByRole('button', { name: 'Get MotorsportReg members' })).toBeDisabled();
   expect(outsideRequests).toEqual([]);
 });
 

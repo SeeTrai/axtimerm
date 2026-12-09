@@ -66,11 +66,13 @@ test('MotorsportReg is paused unless turned on in the config: only the status re
   const eventStatus = await admin.get(`/events/${event.id}/msr`);
   assert.equal(eventStatus.status, 200);
   assert.deepEqual(eventStatus.body, { on: false, enabled: false });
+  const membersStatus = await admin.get(`/clubs/${club.id}/msr/available`);
+  assert.equal(membersStatus.status, 200);
+  assert.deepEqual(membersStatus.body, { on: false, enabled: false });
   for (const res of [
     await admin.put(`/clubs/${club.id}/msr`, LOGIN),
     await admin.del(`/clubs/${club.id}/msr`),
     await admin.post(`/clubs/${club.id}/msr/test`),
-    await admin.get(`/clubs/${club.id}/msr/available`),
     await admin.post(`/clubs/${club.id}/msr/members`, {}),
     await admin.get(`/events/${event.id}/msr/events`),
     await admin.post(`/events/${event.id}/msr/entries`, {}),
@@ -327,7 +329,10 @@ test("the organization's members go through the member import, matched by MSR ID
     assert.equal((await api.post(`/clubs/${club.id}/msr/members`)).status, 403);
   }
   const reg = await loginAs('reg');
-  assert.deepEqual((await reg.get(`/clubs/${club.id}/msr/available`)).body, { on: false });
+  assert.deepEqual((await reg.get(`/clubs/${club.id}/msr/available`)).body, {
+    on: false,
+    enabled: true,
+  });
   assert.equal((await reg.post(`/clubs/${club.id}/msr/members`)).status, 409, 'off');
   assert.equal((await reg.post(`/clubs/${club.id}/msr/members`, { all: true })).status, 400);
 
@@ -340,7 +345,10 @@ test("the organization's members go through the member import, matched by MSR ID
     clubMemberNo: '9999',
     msrId: 'P0000000-0000-0000-0000000000000001',
   });
-  assert.deepEqual((await reg.get(`/clubs/${club.id}/msr/available`)).body, { on: true });
+  assert.deepEqual((await reg.get(`/clubs/${club.id}/msr/available`)).body, {
+    on: true,
+    enabled: true,
+  });
   const fetched = await reg.post(`/clubs/${club.id}/msr/members`);
   assert.equal(fetched.status, 200);
   assert.equal(fetched.body.members, 2);
