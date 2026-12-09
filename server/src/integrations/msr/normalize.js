@@ -12,6 +12,7 @@
  * @property {string} end
  * @property {string} venue Venue name and city, as one line.
  * @property {string} type
+ * @property {boolean} upcoming Ends today or later, or has no date.
  */
 
 /** @param {unknown} value @returns {string} */
@@ -60,10 +61,12 @@ export function toMsrEvents(raw, today) {
       end: datePart(e.end) || start,
       venue: [text(venue.name), text(venue.city)].filter(Boolean).join(', '),
       type: text(e.type),
+      upcoming: true,
     });
   }
-  const upcoming = events.filter((e) => e.end === '' || e.end >= today);
-  const past = events.filter((e) => e.end !== '' && e.end < today);
+  for (const e of events) e.upcoming = e.end === '' || e.end >= today;
+  const upcoming = events.filter((e) => e.upcoming);
+  const past = events.filter((e) => !e.upcoming);
   // Events without a date go after the dated ones.
   const key = (/** @type {MsrEvent} */ e) => e.start || '9999';
   upcoming.sort((a, b) => key(a).localeCompare(key(b)) || a.name.localeCompare(b.name));

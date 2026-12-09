@@ -62,14 +62,9 @@ test('failures become messages a registrar can act on', async (t) => {
   await rejects(client.events(LOGIN), /could not be reached/, { offline: true });
 });
 
-test('a request that takes too long is given up', async () => {
-  const client = msrClient({
-    baseUrl: 'http://msr.test/rest',
-    timeoutMs: 5,
-    fetch: (_url, init) =>
-      new Promise((_resolve, reject) => {
-        init?.signal?.addEventListener('abort', () => reject(init.signal?.reason));
-      }),
-  });
+test('a request that takes too long is given up', async (t) => {
+  const fake = await startFakeMsr(t);
+  fake.state.hang = true;
+  const client = msrClient({ baseUrl: fake.url, timeoutMs: 50 });
   await assert.rejects(client.events(LOGIN), /could not be reached/);
 });

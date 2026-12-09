@@ -7,6 +7,7 @@
 
 import Papa from 'papaparse';
 import { msrRepo } from '../../db/repos/msr.js';
+import { SecretKeyError } from '../secretBox.js';
 import { MsrError } from './client.js';
 import { ENTRY_COLUMNS, toMsrEntries, toMsrEvents } from './normalize.js';
 
@@ -18,6 +19,7 @@ import { ENTRY_COLUMNS, toMsrEntries, toMsrEvents } from './normalize.js';
  * @property {string} organizationId
  * @property {boolean} passwordReadable False after a restore on another computer: the password
  *   was sealed with that computer's key and has to be entered again.
+ * @property {string} keyProblem Why RM can't use its key for saved passwords, or ''.
  */
 
 /** @param {number} ms */
@@ -37,11 +39,24 @@ function localDate(ms) {
 export function createMsrIntegration({ db, client, box, clock = Date.now }) {
   const repo = msrRepo(db);
 
+  /**
+   * Opens a sealed password; a key problem becomes an MsrError with words to act on.
+   * @param {string} sealed
+   */
+  function open(sealed) {
+    try {
+      return box.open(sealed);
+    } catch (err) {
+      if (err instanceof SecretKeyError) throw new MsrError(err.message);
+      throw err;
+    }
+  }
+
   /** @param {number} clubId @returns {import('./client.js').MsrLoginDetails} */
   function loginOf(clubId) {
     const saved = repo.get(clubId);
     if (!saved) throw new MsrError('MotorsportReg is not turned on for this club.');
-    const password = box.open(saved.passwordSealed);
+    const password = open(saved.passwordSealed);
     if (password === null) {
       throw new MsrError(
         'The saved MotorsportReg password can’t be read on this computer. Enter it again in club settings.',
@@ -54,12 +69,29 @@ export function createMsrIntegration({ db, client, box, clock = Date.now }) {
     /** @param {number} clubId @returns {MsrStatus} */
     status(clubId) {
       const saved = repo.get(clubId);
-      if (!saved) return { on: false, username: '', organizationId: '', passwordReadable: false };
+      if (!saved) {
+        return {
+          on: false,
+          username: '',
+          organizationId: '',
+          passwordReadable: false,
+          keyProblem: '',
+        };
+      }
+      let passwordReadable = false;
+      let keyProblem = '';
+      try {
+        passwordReadable = open(saved.passwordSealed) !== null;
+      } catch (err) {
+        if (!(err instanceof MsrError)) throw err;
+        keyProblem = err.message;
+      }
       return {
         on: true,
         username: saved.username,
         organizationId: saved.organizationId,
-        passwordReadable: box.open(saved.passwordSealed) !== null,
+        passwordReadable,
+        keyProblem,
       };
     },
 
@@ -67,16 +99,22 @@ export function createMsrIntegration({ db, client, box, clock = Date.now }) {
      * Turns the integration on or changes the login. A null password keeps the saved one.
      * @param {number} clubId
      * @param {{ username: string, password: string | null, organizationId: string }} login
-     * @returns {boolean} False when there is no readable password to keep.
+     * @returns {boolean} False when there is no readable password to keep. Throws MsrError when
+     *   RM can't use its key.
      */
     save(clubId, { username, password, organizationId }) {
       let passwordSealed;
       if (password === null) {
         const saved = repo.get(clubId);
-        if (!saved || box.open(saved.passwordSealed) === null) return false;
+        if (!saved || open(saved.passwordSealed) === null) return false;
         passwordSealed = saved.passwordSealed;
       } else {
-        passwordSealed = box.seal(password);
+        try {
+          passwordSealed = box.seal(password);
+        } catch (err) {
+          if (err instanceof SecretKeyError) throw new MsrError(err.message);
+          throw err;
+        }
       }
       repo.set(clubId, { username, passwordSealed, organizationId });
       return true;

@@ -24,6 +24,8 @@ export async function startFakeMsr(t) {
   const state = {
     /** Every connection is dropped at once, as when the internet is gone. */
     down: false,
+    /** Take requests but never answer, as a server that hangs. */
+    hang: false,
     /** A status to answer every request with. */
     failWith: /** @type {number | null} */ (null),
     /** Path (without `/rest` and `.json`) → JSON answer. */
@@ -38,6 +40,7 @@ export async function startFakeMsr(t) {
       req.socket.destroy();
       return;
     }
+    if (state.hang) return;
     const url = new URL(req.url ?? '/', 'http://msr.test');
     const [user, password] = Buffer.from(
       String(req.headers.authorization ?? '').replace(/^Basic /, ''),

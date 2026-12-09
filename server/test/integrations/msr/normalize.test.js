@@ -21,7 +21,9 @@ test('events: upcoming soonest first, then past newest first, without id-less en
     end: '2027-04-18',
     venue: 'Test Airfield, Springfield',
     type: 'Autocross',
+    upcoming: true,
   });
+  assert.equal(events[2].upcoming, false);
 });
 
 test('events: an event ending today is still upcoming; odd values become empty', () => {

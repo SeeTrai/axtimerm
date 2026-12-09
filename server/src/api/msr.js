@@ -45,7 +45,14 @@ export function msrRouter({ db, msr }) {
     const login = parseBody(MsrLoginSchema, req.body);
     const club = clubOf(req);
     const wasOn = msr.status(club.id).on;
-    if (!msr.save(club.id, login)) {
+    let saved;
+    try {
+      saved = msr.save(club.id, login);
+    } catch (err) {
+      if (err instanceof MsrError) throw new HttpError('conflict', err.message);
+      throw err;
+    }
+    if (!saved) {
       throw new HttpError('validation', 'Please check the highlighted fields', {
         fields: { password: 'Enter the MotorsportReg password' },
       });
@@ -59,6 +66,7 @@ export function msrRouter({ db, msr }) {
   });
 
   router.delete('/clubs/:clubId/msr', onClub, (req, res) => {
+    parseBody(NoBodySchema, req.body ?? {});
     const club = clubOf(req);
     if (msr.turnOff(club.id)) {
       audit.record({ actor: actorOf(req), clubId: club.id, action: 'msr.off' });
@@ -75,7 +83,8 @@ export function msrRouter({ db, msr }) {
     }
     try {
       const events = await msr.listEvents(club.id);
-      res.json({ ok: true, events: events.length, next: events[0] ?? null });
+      // Only an event still to come is "next": between seasons the calendar may hold only past ones.
+      res.json({ ok: true, events: events.length, next: events.find((e) => e.upcoming) ?? null });
     } catch (err) {
       if (!(err instanceof MsrError)) throw err;
       res.json({ ok: false, message: err.message });

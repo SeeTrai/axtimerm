@@ -8,6 +8,7 @@ import { del, get, post, put } from './client.js';
  * @property {string} username
  * @property {string} organizationId
  * @property {boolean} passwordReadable False after a restore on another computer.
+ * @property {string} keyProblem Why RM can't use its key for saved passwords, or ''.
  */
 
 /**
@@ -18,6 +19,7 @@ import { del, get, post, put } from './client.js';
  * @property {string} end
  * @property {string} venue
  * @property {string} type
+ * @property {boolean} upcoming
  */
 
 /** @param {number} clubId @returns {Promise<{ msr: MsrStatus }>} */

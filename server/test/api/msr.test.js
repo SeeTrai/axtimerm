@@ -94,6 +94,7 @@ test('turn on, check, change and turn off; the password is sealed and never sent
     username: '',
     organizationId: '',
     passwordReadable: false,
+    keyProblem: '',
   });
   assert.equal((await admin.post(`/clubs/${club.id}/msr/test`)).status, 409);
 
@@ -104,6 +105,7 @@ test('turn on, check, change and turn off; the password is sealed and never sent
     username: MSR_USER,
     organizationId: MSR_ORG,
     passwordReadable: true,
+    keyProblem: '',
   });
   const stored = db.prepare('SELECT * FROM msr_clubs').all();
   assert.equal(stored.length, 1);
@@ -114,6 +116,15 @@ test('turn on, check, change and turn off; the password is sealed and never sent
   assert.equal(checked.body.ok, true);
   assert.equal(checked.body.events, 3);
   assert.equal(typeof checked.body.next.name, 'string');
+  // Between seasons the calendar holds only past events: none of them is "next".
+  const calendar = `/calendars/organization/${MSR_ORG}`;
+  const full = fake.state.answers[calendar];
+  fake.state.answers[calendar] = {
+    response: { events: [{ id: 'E-OLD', name: 'Old', start: '2001-05-01' }] },
+  };
+  const pastOnly = await admin.post(`/clubs/${club.id}/msr/test`);
+  assert.deepEqual({ ...pastOnly.body }, { ok: true, events: 1, next: null });
+  fake.state.answers[calendar] = full;
 
   // A null password keeps the saved one.
   const changed = await admin.put(`/clubs/${club.id}/msr`, {
@@ -142,6 +153,8 @@ test('turn on, check, change and turn off; the password is sealed and never sent
   ]) {
     assert.ok(!JSON.stringify(res.body).includes(MSR_PASSWORD));
   }
+  assert.equal((await admin.del(`/clubs/${club.id}/msr`, { all: true })).status, 400);
+  assert.equal((await admin.get(`/clubs/${club.id}/msr`)).body.msr.on, true, 'still on');
   const turnedOff = await admin.del(`/clubs/${club.id}/msr`);
   assert.equal(turnedOff.body.msr.on, false);
   assert.equal(db.prepare('SELECT count(*) AS n FROM msr_clubs').get()?.n, 0);
