@@ -27,8 +27,8 @@ jobs:
           - { os: windows-latest, target: win-x64 }
           - { os: macos-latest, target: darwin-arm64 }
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
           cache: npm
@@ -43,7 +43,7 @@ jobs:
       - name: Smoke test
         shell: bash
         run: node scripts/spike/smoke.js dist/spike/axtimerm-spike-${{ matrix.target }}${{ runner.os == 'Windows' && '.exe' || '' }}
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: axtimerm-spike-${{ matrix.target }}
           path: dist/spike/axtimerm-spike-${{ matrix.target }}*
