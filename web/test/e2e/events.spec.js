@@ -63,6 +63,17 @@ test('create an event, run its day settings, set it up and delete it', async ({
   const home = page.url();
   await expect(page.getByTestId('event-counters')).toContainText('0 registered');
   await expect(page.getByTestId('now-running')).toHaveText(/Session 1 of 2/);
+  // The screens come in three groups of tiles; on a laptop the phone code sits beside them.
+  for (const title of ['Event roles', 'Results', 'Administration']) {
+    await expect(page.getByRole('heading', { name: title, level: 2 })).toBeVisible();
+  }
+  if (!phone) {
+    const tiles = await page.getByRole('heading', { name: 'Event roles', level: 2 }).boundingBox();
+    const side = await page
+      .getByRole('complementary', { name: 'More for this event' })
+      .boundingBox();
+    expect(tiles && side && tiles.x < side.x && side.y < tiles.y + tiles.height + 200).toBe(true);
+  }
   await page.getByLabel('Session', { exact: true }).selectOption('2');
   await page.getByLabel('Run group on course').selectOption({ label: 'Blue' });
   await page.getByRole('button', { name: 'Update' }).click();

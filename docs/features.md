@@ -211,7 +211,7 @@ All of these are open to anyone on the Wi-Fi, no login needed. They update live.
 - Club, location, date, whether the event counts for points, number of sessions, run groups, number of drivers and runs.
 - Current session and run group while the event is live.
 - **Course map** (image, or a PDF download). *RM 3:* opens in a viewer page; an image zooms in steps (and pinches on phones), a PDF shows inline with a link to open it on its own.
-- Links to every screen the visitor is allowed to use: roles (after login), administration (for admins) and all results screens.
+- Links to every screen the visitor is allowed to use: roles (after login), administration (for admins) and all results screens. *RM 3:* a summary card on top (date, place, Live, now running with the session and run group switch for the Time Keeper, and registered, checked in, teched and paid with a bar each), then the screens as tiles in three groups (**Event roles**, **Results**, **Administration**); on a laptop the worker login, All runs, course map, demo timer and phone code sit in a column beside them. **Event setup** puts the settings in one card with run groups and the course map beside it on a laptop.
 - **Role Login** for event-day volunteers.
 - *RM 3:* **Open this event on a phone**: a QR code with the laptop's network address (opened on the laptop itself, it swaps `localhost` for the Wi-Fi address), plus `http://axtime.local:5181` for phones that support it.
 
