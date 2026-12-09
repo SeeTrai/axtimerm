@@ -152,29 +152,31 @@ async function saveNew() {
 
     <EmptyState v-if="!loading && !club && !error" title="No club here" text="There is no club with this address." />
     <template v-else>
-      <SearchField v-model="query" label="Search members" placeholder="Name, car number or member number" />
+      <div class="mem-tools">
+        <SearchField v-model="query" label="Search members" placeholder="Name, car number or member number" />
+        <p class="muted" aria-live="polite">
+          {{ loading ? 'Searching…' : total === 1 ? '1 member' : `${total} members` }}
+        </p>
+      </div>
 
       <p v-if="error" class="alert" role="alert">{{ error }}</p>
-      <p class="muted" aria-live="polite">
-        {{ loading ? 'Searching…' : total === 1 ? '1 member' : `${total} members` }}
-      </p>
 
       <EmptyState
         v-if="!loading && members.length === 0 && !error"
         :title="route.query.q ? 'No members match' : 'No members yet'"
         :text="route.query.q ? 'Try part of a first or last name, or a car number.' : 'Add members here, or they’re added as drivers register.'"
       />
-      <div v-else-if="members.length > 0" class="table-scroll">
+      <div v-else-if="members.length > 0" class="card table-card">
         <table class="members" data-testid="members">
           <thead>
             <tr>
               <th scope="col">Name</th>
               <th scope="col">Number</th>
               <th scope="col">Class</th>
-              <th scope="col">Member #</th>
-              <th scope="col">Member</th>
-              <th scope="col" class="num">Events</th>
-              <th scope="col" class="num">Runs</th>
+              <th scope="col" class="col-no">Member #</th>
+              <th scope="col" class="col-member">Member</th>
+              <th scope="col" class="num col-count">Events</th>
+              <th scope="col" class="num col-count">Runs</th>
             </tr>
           </thead>
           <tbody>
@@ -186,10 +188,10 @@ async function saveNew() {
               </th>
               <td>{{ member.dedicatedNumber }}</td>
               <td>{{ member.dedicatedClass || member.lastClass }}</td>
-              <td>{{ member.clubMemberNo }}</td>
-              <td>{{ membershipText(member, today) }}</td>
-              <td class="num">{{ member.totalEvents }}</td>
-              <td class="num">{{ member.totalRuns }}</td>
+              <td class="col-no">{{ member.clubMemberNo }}</td>
+              <td class="col-member">{{ membershipText(member, today) }}</td>
+              <td class="num col-count">{{ member.totalEvents }}</td>
+              <td class="num col-count">{{ member.totalRuns }}</td>
             </tr>
           </tbody>
         </table>
@@ -216,11 +218,26 @@ async function saveNew() {
 </template>
 
 <style scoped>
-.search-field {
-  max-width: 30rem;
+/* Search and count stay in view while the list scrolls (UI redesign, step 11). */
+.mem-tools {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+  padding-block: var(--space-2);
+  background: var(--color-bg);
 }
-.table-scroll {
-  overflow-x: auto;
+.mem-tools .search-field {
+  flex: 0 1 30rem;
+  min-width: 0;
+}
+.mem-tools p {
+  flex: none;
+}
+.table-card {
+  padding: 0;
 }
 .members {
   width: 100%;
@@ -233,8 +250,48 @@ async function saveNew() {
   text-align: left;
   white-space: nowrap;
 }
+.members tbody tr:last-child > * {
+  border-bottom: 0;
+}
+/* The header row stays under the search while the list scrolls: no ancestor scrolls sideways,
+   which would make it stick to that box instead of the page. */
+.members thead th {
+  position: sticky;
+  top: calc(var(--tap-target) + 2 * var(--space-2));
+  z-index: 1;
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-1);
+  font-weight: 600;
+  box-shadow: inset 0 calc(-1 * var(--border-width)) 0 var(--color-border);
+}
+.members tbody tr:hover > * {
+  background: var(--color-surface-2);
+}
 .members .num {
   text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+/* Half a laptop or a tablet: the member number gives way and long names wrap, so the list
+   never runs past the window. The number is on the member's page. */
+@media (max-width: 59.99rem) {
+  .col-no {
+    display: none;
+  }
+  .members tbody th {
+    white-space: normal;
+  }
+}
+/* Phones: name, number, class and membership; events and runs give way too. */
+@media (max-width: 39.99rem) {
+  .col-count {
+    display: none;
+  }
+  .members th,
+  .members td {
+    padding-inline: var(--space-2);
+    white-space: normal;
+  }
 }
 .pager {
   display: flex;

@@ -34,6 +34,17 @@ test('create a season from the SCCA preset, edit classes and points, then delete
   await expect(page).toHaveURL(`/c/${CLUB.shortName}/admin/seasons/${year}`);
   await expect(page.getByRole('heading', { name: `${year} season`, level: 1 })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Classes (52)' })).toBeVisible();
+  // A laptop sees the settings in columns with the standings beside them (UI redesign, step 11).
+  if (testInfo.project.name !== 'phone') {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const cone = await page.getByLabel('Cone penalty (seconds)').boundingBox();
+    const planned = await page.getByLabel('Planned events').boundingBox();
+    expect(planned?.y).toBe(cone?.y);
+    expect((planned?.x ?? 0) - ((cone?.x ?? 0) + (cone?.width ?? 0))).toBeGreaterThan(0);
+    const settings = await page.getByRole('region', { name: 'Settings' }).boundingBox();
+    const standings = await page.getByRole('region', { name: 'Standings' }).boundingBox();
+    expect(standings?.x).toBeGreaterThan((settings?.x ?? 0) + (settings?.width ?? 0));
+  }
   const ssIndex = page.getByLabel('SS PAX index');
   await expect(ssIndex).toHaveValue('0.840');
 

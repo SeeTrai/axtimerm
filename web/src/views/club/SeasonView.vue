@@ -120,10 +120,20 @@ async function remove() {
       <RouterLink v-if="club" class="btn" :to="`/c/${club.shortName}/admin/seasons`">All seasons</RouterLink>
     </EmptyState>
     <template v-else>
-      <section class="card stack" aria-labelledby="settings-title">
-        <h2 id="settings-title">Settings</h2>
-        <SeasonSettingsForm :season="season" @saved="season = $event" />
-      </section>
+      <div class="season-top">
+        <section class="card stack" aria-labelledby="settings-title">
+          <h2 id="settings-title">Settings</h2>
+          <SeasonSettingsForm :season="season" @saved="season = $event" />
+        </section>
+        <section class="card stack" aria-labelledby="standings-title">
+          <h2 id="standings-title">Standings</h2>
+          <p class="muted">Standings update by themselves as events are scored. After changing the points tables or settings, recalculate to apply them to past events.</p>
+          <div class="form-actions">
+            <RouterLink v-if="club" class="btn" :to="`/c/${club.shortName}/seasons/${season.year}/standings`">View standings</RouterLink>
+            <button class="btn" type="button" :disabled="recalculating" data-testid="recalc" @click="recalc">{{ recalculating ? 'Recalculating…' : 'Recalculate standings' }}</button>
+          </div>
+        </section>
+      </div>
       <section class="card stack" aria-labelledby="classes-title">
         <h2 id="classes-title">Classes <span class="muted count">({{ classes.length }})</span></h2>
         <ClassesEditor :season-id="season.id" :classes="classes" @saved="classes = $event" />
@@ -132,19 +142,22 @@ async function remove() {
         <h2 id="points-title">Points tables</h2>
         <PointsTablesEditor :season-id="season.id" :tables="pointsTables" @saved="pointsTables = $event" />
       </section>
-      <section class="card stack" aria-labelledby="standings-title">
-        <h2 id="standings-title">Standings</h2>
-        <p class="muted">Standings update by themselves as events are scored. After changing the points tables or settings, recalculate to apply them to past events.</p>
-        <div class="form-actions">
-          <RouterLink v-if="club" class="btn" :to="`/c/${club.shortName}/seasons/${season.year}/standings`">View standings</RouterLink>
-          <button class="btn" type="button" :disabled="recalculating" data-testid="recalc" @click="recalc">{{ recalculating ? 'Recalculating…' : 'Recalculate standings' }}</button>
-        </div>
-      </section>
     </template>
   </section>
 </template>
 
 <style scoped>
+/* Settings with the standings beside them on a laptop; stacked on tablets and phones. */
+.season-top {
+  display: grid;
+  gap: var(--space-4);
+  align-items: start;
+}
+@media (min-width: 75rem) {
+  .season-top {
+    grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem);
+  }
+}
 .count {
   font-size: var(--font-size-2);
   font-weight: 400;

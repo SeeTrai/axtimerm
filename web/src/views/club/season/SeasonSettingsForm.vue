@@ -128,6 +128,11 @@ async function save() {
 </template>
 
 <style scoped>
+/* The fields flow into columns across the card instead of one long narrow list (UI redesign,
+   step 11), so the whole season's settings fit on a laptop screen at once. */
+.form {
+  max-width: none;
+}
 .grid {
   border: 0;
   padding: 0;
@@ -135,6 +140,13 @@ async function save() {
   min-width: 0;
   display: grid;
   gap: var(--space-4);
-  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  align-items: start;
+}
+/* Narrow columns: a text box shrinks to its column instead of its default size pushing it into
+   the next one. */
+.grid > :deep(*) {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
 }
 </style>

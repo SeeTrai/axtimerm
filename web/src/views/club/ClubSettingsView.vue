@@ -112,23 +112,25 @@ async function save() {
     <p v-else-if="loadedId !== summary.id">
       <button class="btn" type="button" @click="load">Try again</button>
     </p>
-    <ClubForm v-else v-model="form" :fields="fields" :busy="busy" submit-label="Save" @submit="save">
-      <template #actions>
-        <RouterLink class="btn" :to="`/c/${summary.shortName}`">Back to club</RouterLink>
-      </template>
-    </ClubForm>
-    <form v-if="!loading && summary && loadedId === summary.id" class="form card" novalidate @submit.prevent="saveStations">
-      <h2>Worker stations</h2>
-      <p class="muted">The jobs volunteers sign up for at worker check-in, one per line. Leave it empty to use the standard list.</p>
-      <p v-if="stationsError" class="alert" role="alert">{{ stationsError }}</p>
-      <div class="field">
-        <label for="worker-stations">Stations</label>
-        <textarea id="worker-stations" v-model="stations" rows="10" autocomplete="off" />
-      </div>
-      <div class="form-actions">
-        <button class="btn btn-primary" type="submit" :disabled="stationsBusy">Save stations</button>
-      </div>
-    </form>
+    <div v-else class="settings-grid">
+      <ClubForm v-model="form" class="card" :fields="fields" :busy="busy" submit-label="Save" @submit="save">
+        <template #actions>
+          <RouterLink class="btn" :to="`/c/${summary.shortName}`">Back to club</RouterLink>
+        </template>
+      </ClubForm>
+      <form class="form card" novalidate @submit.prevent="saveStations">
+        <h2>Worker stations</h2>
+        <p class="muted">The jobs volunteers sign up for at worker check-in, one per line. Leave it empty to use the standard list.</p>
+        <p v-if="stationsError" class="alert" role="alert">{{ stationsError }}</p>
+        <div class="field">
+          <label for="worker-stations">Stations</label>
+          <textarea id="worker-stations" v-model="stations" rows="10" autocomplete="off" />
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit" :disabled="stationsBusy">Save stations</button>
+        </div>
+      </form>
+    </div>
   </section>
 </template>
 
@@ -140,9 +142,19 @@ async function save() {
 .field label {
   font-weight: 600;
 }
+/* The club form and the stations sit side by side as cards once there is room (UI redesign,
+   step 11), instead of one narrow column down the left of a laptop screen. */
+.settings-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 32rem));
+  gap: var(--space-4);
+  align-items: start;
+}
+.settings-grid > .form {
+  max-width: none;
+}
 textarea {
   width: 100%;
-  max-width: 24rem;
   padding: var(--space-2);
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-1);

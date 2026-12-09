@@ -66,6 +66,19 @@ test('add, find, merge, export and delete members', async ({ page, outsideReques
   await page.getByLabel('Search members').fill(last.slice(0, 6).toLowerCase());
   await expect(page).toHaveURL(new RegExp(`q=${last.slice(0, 6).toLowerCase()}`));
   await expect(page.getByTestId('members').getByRole('row')).toHaveCount(3);
+  // The list fits the window: on a phone the less used columns give way (UI redesign, step 11).
+  const list = page.getByTestId('members');
+  expect(
+    await list.evaluate((t) => t.scrollWidth - (t.parentElement?.clientWidth ?? 0)),
+  ).toBeLessThanOrEqual(0);
+  if (testInfo.project.name !== 'phone') {
+    // Half a laptop screen too.
+    await page.setViewportSize({ width: 720, height: 900 });
+    expect(
+      await list.evaluate((t) => t.scrollWidth - (t.parentElement?.clientWidth ?? 0)),
+    ).toBeLessThanOrEqual(0);
+    await page.setViewportSize({ width: 1280, height: 720 });
+  }
 
   // Merge with a side-by-side preview.
   await page.goto(keepUrl);
