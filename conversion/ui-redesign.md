@@ -33,4 +33,5 @@ Chris asked for a redesign of the web app on 2026-12-08: the look was plain, and
 | 14 | Leaderboard and season standings: each class a card, the cards in columns on wide screens; course map and print pages unchanged | Done |
 | 15 | Event admin tools: Worker PINs form beside the cards, audit log card with its header in view, Printables options beside the preview | Done |
 | 16 | Imports: one file card with a button and a drop area (`FileDrop`) for member, registration and RM 2 imports; the file and MotorsportReg side by side on a laptop | Done |
+| 17 | New event and new club: settings card with run groups beside it (like event setup), club form in a card | Done |
 | 18 | A run's page: the result in big type with raw, cones, PAX and class place under it; details card beside it | In review |
