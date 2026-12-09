@@ -66,25 +66,25 @@ const rows = Object.entries(LABELS).map(([permission, label]) => ({
 <template>
   <section class="stack roles-help">
     <h1>Roles explained</h1>
-    <p>
+    <p class="intro">
       Event day goes better when the timing table isn’t one person doing everything at once. AXti.me
       splits the work into roles. Each role logs in to its own screen and can only do its own job,
       so a cone counter can’t change times and a car queuer can’t delete runs.
     </p>
-    <p>
+    <p class="intro">
       Live results, the timer display and the announcer page need no login: anyone on the event
       Wi-Fi can open them.
     </p>
 
     <dl class="about">
-      <template v-for="item in ABOUT" :key="item.role">
+      <div v-for="item in ABOUT" :key="item.role" class="card role">
         <dt>{{ roleNames[item.role] }}</dt>
         <dd>{{ item.text }}</dd>
-      </template>
+      </div>
     </dl>
 
     <h2>Who can do what</h2>
-    <div class="table-scroll">
+    <div class="card table-scroll">
       <table class="matrix">
         <thead>
           <tr>
@@ -109,22 +109,31 @@ const rows = Object.entries(LABELS).map(([permission, label]) => ({
 </template>
 
 <style scoped>
-.roles-help {
-  max-width: 60rem;
+/* Each role as a card in a grid, and the matrix in a card with the task names pinned on the left
+   while it scrolls sideways on a phone (UI redesign, step 12). */
+.intro {
+  max-width: 44rem;
 }
-.about dt {
+.about {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+}
+.role dt {
   font-weight: 700;
-  margin-top: var(--space-3);
 }
-.about dd {
+.role dd {
   margin: var(--space-1) 0 0;
+  color: var(--color-text-muted);
 }
 .table-scroll {
   /* Positioned so the visually hidden "Yes/No" text is clipped with the table, not the page. */
   position: relative;
   overflow-x: auto;
+  padding: 0;
 }
 .matrix {
+  width: 100%;
   border-collapse: collapse;
   font-size: var(--font-size-1);
 }
@@ -133,14 +142,28 @@ const rows = Object.entries(LABELS).map(([permission, label]) => ({
   padding: var(--space-2);
   border-bottom: var(--border-width) solid var(--color-border);
 }
+.matrix tbody tr:last-child > * {
+  border-bottom: 0;
+}
 .matrix thead th {
   vertical-align: bottom;
+  color: var(--color-text-muted);
 }
 .matrix td {
   text-align: center;
+  color: var(--color-accent);
+  font-weight: 700;
+}
+.matrix th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 9rem;
+  background: var(--color-surface);
+  text-align: left;
+  box-shadow: inset calc(-1 * var(--border-width)) 0 0 var(--color-border-subtle);
 }
 .matrix tbody th {
-  text-align: left;
   font-weight: 400;
 }
 </style>
