@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { clubsRepo } from '../../src/db/repos/clubs.js';
 import { eventsRepo } from '../../src/db/repos/events.js';
 import { participantsRepo } from '../../src/db/repos/participants.js';
+import { seasonsRepo } from '../../src/db/repos/seasons.js';
 import { syncRepo } from '../../src/db/repos/sync.js';
 import { createSync } from '../../src/services/sync.js';
 import { createTimingService } from '../../src/services/timing.js';
@@ -298,4 +299,61 @@ test('a batch holds at most maxChanges single changes', (t) => {
   assert.equal(batch.body.events[0].changes.length, 3);
   s.sync.ack(batch, {});
   assert.equal(s.outbox().length, 2);
+});
+
+test('the answer to an older whole send does not clear a newer ask for one', (t) => {
+  const s = setup(t);
+  s.sync.setClubKey(s.club.id, 'key-1');
+  s.sync.publish(s.event.id);
+  const [old] = s.sync.takeBatches();
+  // Paused and edited while the batch was on its way, then turned back on.
+  s.sync.pause(s.event.id);
+  participantsRepo(s.db).update(s.ids.ada, { carNumber: '9' });
+  s.sync.publish(s.event.id);
+  s.sync.ack(old, {});
+  assert.equal(s.sync.state(s.event.id)?.needsFull, true);
+  const [next] = s.sync.takeBatches();
+  assert.equal(next.body.events[0].full, true);
+  s.sync.ack(next, {});
+  assert.equal(s.sync.state(s.event.id)?.needsFull, false);
+});
+
+test('an answer for a deleted event leaves a new event with its old id alone', (t) => {
+  const s = published(setup(t));
+  participantsRepo(s.db).update(s.ids.ada, { carNumber: '9' });
+  const [batch] = s.sync.takeBatches();
+  eventsRepo(s.db).remove(s.event.id);
+  // SQLite hands the id out again; the new event is published with a new live id.
+  const again = anEvent(s.db, { clubId: s.club.id, seasonId: s.season.id });
+  assert.equal(again.id, s.event.id);
+  s.sync.publish(again.id);
+  s.sync.failed(batch, 'offline');
+  s.sync.ack(batch, { events: [{ liveId: 'live-1', url: 'https://old', resync: true }] });
+  const state = s.sync.state(again.id);
+  assert.equal(state?.liveId, 'live-2');
+  assert.equal(state?.lastError, null);
+  assert.equal(state?.liveUrl, null);
+  assert.equal(state?.needsFull, true);
+});
+
+test('a new season year notes the event of its published events', (t) => {
+  const s = published(setup(t));
+  seasonsRepo(s.db).update(s.season.id, { year: 2027 });
+  assert.deepEqual(s.outbox(), [['event', 0, false]]);
+  const [batch] = s.sync.takeBatches();
+  assert.equal(/** @type {any} */ (batch.body.events[0].changes[0].data).seasonName, '2027');
+});
+
+test('changes of a club without a key do not take up the batch ahead of other clubs', (t) => {
+  const s = published(setup(t));
+  const away = aClub(s.db);
+  const awaySeason = aSeason(s.db, away.id);
+  const awayEvent = anEvent(s.db, { clubId: away.id, seasonId: awaySeason.id });
+  s.sync.publish(awayEvent.id);
+  for (let i = 0; i < 5; i++) aParticipant(s.db, awayEvent.id);
+  participantsRepo(s.db).update(s.ids.ada, { carNumber: '9' });
+  const batches = s.sync.takeBatches({ maxChanges: 3 });
+  assert.equal(batches.length, 1);
+  assert.equal(batches[0].clubId, s.club.id);
+  assert.equal(batches[0].body.events[0].changes.length, 1);
 });

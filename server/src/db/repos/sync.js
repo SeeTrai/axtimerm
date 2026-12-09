@@ -28,6 +28,7 @@
  * @property {boolean} enabled
  * @property {boolean} needsFull The whole event goes next (first publish, after a restore, or
  *   the live server asked for it).
+ * @property {number} fullGen Raised with each new ask for a whole send.
  * @property {string | null} liveUrl
  * @property {number | null} lastSentAt
  * @property {string | null} lastError
@@ -53,14 +54,15 @@ const toState = (row) =>
         liveId: String(row.live_id),
         enabled: row.enabled === 1,
         needsFull: row.needs_full === 1,
+        fullGen: Number(row.full_gen),
         liveUrl: row.live_url === null ? null : String(row.live_url),
         lastSentAt: row.last_sent_at === null ? null : Number(row.last_sent_at),
         lastError: row.last_error === null ? null : String(row.last_error),
       }
     : null;
 
-const STATE = `SELECT event_id, club_id, live_id, enabled, needs_full, live_url, last_sent_at,
-  last_error FROM sync_state`;
+const STATE = `SELECT event_id, club_id, live_id, enabled, needs_full, full_gen, live_url,
+  last_sent_at, last_error FROM sync_state`;
 
 /** @param {import('../sqlite.js').Db} db */
 export function syncRepo(db) {
@@ -89,6 +91,11 @@ export function syncRepo(db) {
       return toState(db.prepare(`${STATE} WHERE event_id = ?`).get(eventId));
     },
 
+    /** @param {string} liveId @returns {SyncState | null} */
+    stateByLiveId(liveId) {
+      return toState(db.prepare(`${STATE} WHERE live_id = ?`).get(liveId));
+    },
+
     /** Every published event, enabled or paused. @returns {SyncState[]} */
     states() {
       return db
@@ -108,6 +115,7 @@ export function syncRepo(db) {
         `INSERT INTO sync_state (event_id, club_id, live_id, enabled, needs_full, created_at,
            updated_at) VALUES (?, ?, ?, 1, 1, ?, ?)
          ON CONFLICT (event_id) DO UPDATE SET enabled = 1, needs_full = 1,
+           full_gen = full_gen + 1,
            updated_at = excluded.updated_at`,
       ).run(eventId, clubId, liveId, now, now);
     },
@@ -134,22 +142,30 @@ export function syncRepo(db) {
      */
     needFull(eventId) {
       if (eventId === undefined) {
-        db.prepare('UPDATE sync_state SET needs_full = 1').run();
+        db.prepare('UPDATE sync_state SET needs_full = 1, full_gen = full_gen + 1').run();
       } else {
-        db.prepare('UPDATE sync_state SET needs_full = 1 WHERE event_id = ?').run(eventId);
+        db.prepare(
+          'UPDATE sync_state SET needs_full = 1, full_gen = full_gen + 1 WHERE event_id = ?',
+        ).run(eventId);
       }
     },
 
     /**
-     * Waiting changes, oldest first.
-     * @param {{ limit?: number }} [options]
+     * Waiting changes, oldest first: all of them, or (`sendable`) only those of clubs with a
+     * key, plus those of clubs that are gone (to be dropped). Changes of a club without a key
+     * wait, and must not fill a batch's limit ahead of other clubs' changes.
+     * @param {{ limit?: number, sendable?: boolean }} [options]
      * @returns {OutboxRow[]}
      */
-    pending({ limit = 1000 } = {}) {
+    pending({ limit = 1000, sendable = false } = {}) {
+      const where = sendable
+        ? `WHERE club_id IN (SELECT club_id FROM sync_clubs)
+             OR club_id NOT IN (SELECT id FROM clubs)`
+        : '';
       return db
         .prepare(
           `SELECT id, club_id, event_id, live_id, kind, row_id, deleted FROM sync_outbox
-           ORDER BY id LIMIT ?`,
+           ${where} ORDER BY id LIMIT ?`,
         )
         .all(limit)
         .map(toOutboxRow);
@@ -201,24 +217,27 @@ export function syncRepo(db) {
     },
 
     /**
-     * What the live server said about an event after a send.
-     * @param {number} eventId
-     * @param {{ at: number, url?: string | null, full?: boolean, error?: string | null }} result
+     * What the live server said about an event after a send. Only the event with this live id
+     * is touched: its local id may belong to another event by now. A whole send clears the ask
+     * for one only if no newer ask came in since (`fullGen`).
+     * @param {string} liveId
+     * @param {{ at: number, url?: string | null, fullGen?: number | null, error?: string | null }} result
      */
-    recordSend(eventId, { at, url, full = false, error = null }) {
+    recordSend(liveId, { at, url, fullGen = null, error = null }) {
       if (error) {
-        db.prepare('UPDATE sync_state SET last_error = ?, updated_at = ? WHERE event_id = ?').run(
+        db.prepare('UPDATE sync_state SET last_error = ?, updated_at = ? WHERE live_id = ?').run(
           error,
           at,
-          eventId,
+          liveId,
         );
         return;
       }
       db.prepare(
         `UPDATE sync_state SET last_sent_at = ?, last_error = NULL, updated_at = ?,
-           live_url = COALESCE(?, live_url), needs_full = CASE WHEN ? THEN 0 ELSE needs_full END
-         WHERE event_id = ?`,
-      ).run(at, at, url ?? null, full ? 1 : 0, eventId);
+           live_url = COALESCE(?, live_url),
+           needs_full = CASE WHEN full_gen = ? THEN 0 ELSE needs_full END
+         WHERE live_id = ?`,
+      ).run(at, at, url ?? null, fullGen ?? -1, liveId);
     },
   };
 }

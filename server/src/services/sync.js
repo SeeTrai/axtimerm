@@ -43,7 +43,8 @@ import { VERSION } from '../version.js';
  * @property {string} key The club key.
  * @property {{ protocol: number, rmVersion: string, events: EventChanges[] }} body
  * @property {number[]} outboxIds Changes sent one by one.
- * @property {{ eventId: number, liveId: string, changeId: number }[]} full Events sent whole.
+ * @property {{ eventId: number, liveId: string, changeId: number, fullGen: number }[]} full
+ *   Events sent whole, and which ask for a whole send each answers.
  * @property {Map<string, number>} eventIds liveId → local event id (absent for removed events).
  */
 
@@ -232,7 +233,12 @@ export function createSync({ db, clock = Date.now, newId = randomUUID }) {
             full: true,
             changes: fullChanges(state.eventId, changeId),
           });
-          batch.full.push({ eventId: state.eventId, liveId: state.liveId, changeId });
+          batch.full.push({
+            eventId: state.eventId,
+            liveId: state.liveId,
+            changeId,
+            fullGen: state.fullGen,
+          });
           batch.eventIds.set(state.liveId, state.eventId);
           sentWhole.add(state.liveId);
         }
@@ -243,7 +249,7 @@ export function createSync({ db, clock = Date.now, newId = randomUUID }) {
         const byLiveId = new Map();
         /** @type {Map<number, ReturnType<typeof eventReader>>} */
         const readers = new Map();
-        for (const row of sync.pending({ limit: maxChanges })) {
+        for (const row of sync.pending({ limit: maxChanges, sendable: true })) {
           if (sentWhole.has(row.liveId)) continue;
           const key = keyOf(row.clubId);
           if (!key) {
@@ -299,12 +305,14 @@ export function createSync({ db, clock = Date.now, newId = randomUUID }) {
       db.transaction(() => {
         sync.removeSent(batch.outboxIds);
         for (const f of batch.full) sync.removeCoveredBy(f.liveId, f.changeId);
-        const fullIds = new Set(batch.full.map((f) => f.liveId));
+        const fullGens = new Map(batch.full.map((f) => [f.liveId, f.fullGen]));
         const replies = new Map((reply.events ?? []).map((e) => [e.liveId, e]));
-        for (const [liveId, eventId] of batch.eventIds) {
+        for (const liveId of batch.eventIds.keys()) {
           const r = replies.get(liveId);
-          sync.recordSend(eventId, { at, url: r?.url ?? null, full: fullIds.has(liveId) });
-          if (r?.resync) sync.needFull(eventId);
+          sync.recordSend(liveId, { at, url: r?.url ?? null, fullGen: fullGens.get(liveId) });
+          // By live id: the local event id may belong to another event by now.
+          const state = sync.stateByLiveId(liveId);
+          if (r?.resync && state) sync.needFull(state.eventId);
         }
       });
     },
@@ -317,7 +325,7 @@ export function createSync({ db, clock = Date.now, newId = randomUUID }) {
     failed(batch, error) {
       const at = clock();
       db.transaction(() => {
-        for (const eventId of batch.eventIds.values()) sync.recordSend(eventId, { at, error });
+        for (const liveId of batch.eventIds.keys()) sync.recordSend(liveId, { at, error });
       });
     },
 

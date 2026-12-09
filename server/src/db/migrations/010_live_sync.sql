@@ -27,6 +27,8 @@ CREATE TABLE sync_state (
   live_id       TEXT NOT NULL UNIQUE,
   enabled       INTEGER NOT NULL DEFAULT 1,
   needs_full    INTEGER NOT NULL DEFAULT 1,  -- send the whole event next (first publish, restore, server asked)
+  full_gen      INTEGER NOT NULL DEFAULT 1,  -- raised with each new ask for a whole send, so the
+                                             -- answer to an older one can't clear a newer ask
   live_url      TEXT,                        -- the event's public page, as the live server last said
   last_sent_at  INTEGER,                     -- last time the server took changes for this event
   last_error    TEXT,
@@ -212,4 +214,19 @@ BEGIN
   WHERE live_id = (SELECT live_id FROM sync_state WHERE event_id = OLD.event_id) AND kind = 'stats' AND row_id = 0;
   INSERT INTO sync_outbox (club_id, event_id, live_id, kind, row_id, deleted)
   SELECT club_id, event_id, live_id, 'stats', 0, 1 FROM sync_state WHERE event_id = OLD.event_id;
+END;
+
+-- The season's year is the event's season heading. A changed year notes the event of every
+-- published event in that season.
+CREATE TRIGGER sync_seasons_year AFTER UPDATE OF year ON seasons
+WHEN NEW.year IS NOT OLD.year
+BEGIN
+  DELETE FROM sync_outbox
+  WHERE kind = 'event' AND row_id = 0 AND live_id IN (
+    SELECT s.live_id FROM sync_state s JOIN events e ON e.id = s.event_id
+    WHERE e.season_id = NEW.id AND s.enabled = 1);
+  INSERT INTO sync_outbox (club_id, event_id, live_id, kind, row_id, deleted)
+  SELECT s.club_id, s.event_id, s.live_id, 'event', 0, 0
+  FROM sync_state s JOIN events e ON e.id = s.event_id
+  WHERE e.season_id = NEW.id AND s.enabled = 1;
 END;
