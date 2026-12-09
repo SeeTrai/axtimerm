@@ -8,7 +8,7 @@
 // a real timer should join these once someone records one.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { atBaud, fixtureCaptures, runStream } from '../helpers/hardwareStream.js';
+import { atBaud, deviceWrites, fixtureCaptures, runStream } from '../helpers/hardwareStream.js';
 
 const WRONG_RATES = [1200, 2400, 4800, 19200, 38400, 57600, 115200];
 // What garbage may produce: warnings, and the JaCircuits disconnect byte.
@@ -24,10 +24,20 @@ test('the line simulation reads back what was sent at the right rate', () => {
   assert.notDeepEqual(atBaud(reads, 9600, 19200), reads.flat());
 });
 
+test('reads at the same time are one write, so no idle gap splits a frame on the wire', () => {
+  const chunks = [
+    { t: 0, bytes: [65, 49] },
+    { t: 0, bytes: [50, 13, 10] },
+    { t: 5, bytes: [66] },
+  ];
+  assert.deepEqual(deviceWrites(chunks), [[65, 49, 50, 13, 10], [66]]);
+});
+
 for (const { device, name, capture } of fixtureCaptures()) {
   test(`${device}/${name} read at the wrong baud rate gives no timing events`, () => {
     const sent = capture.header.baud;
-    const reads = capture.chunks.map((c) => c.bytes);
+    // Reads at the same time are one write on the wire: no idle gap inside a frame.
+    const reads = deviceWrites(capture.chunks);
     const right = runStream(device, [atBaud(reads, sent, sent)], {
       splitCount: capture.header.splits,
     });
