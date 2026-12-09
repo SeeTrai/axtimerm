@@ -6,7 +6,12 @@
 // moves, and in scripts/check-offline.js's allowlist with it.
 export const SOURCE_URL = 'https://github.com/SeeTrai/axtimerm';
 
-/** The source of one version: a released version has its tag, a development build the main branch. */
-export function sourceUrlFor(/** @type {string | null | undefined} */ version) {
-  return version && /^\d+\.\d+\.\d+$/.test(version) ? `${SOURCE_URL}/tree/v${version}` : SOURCE_URL;
+/**
+ * The source of this exact copy: a built executable (release, prerelease or not) knows the commit
+ * it was built from; a copy run from a checkout links to the repository.
+ * @param {{ commit?: string } | null | undefined} build The health report's `build`.
+ */
+export function sourceUrlFor(build) {
+  const commit = build?.commit;
+  return commit && /^[0-9a-f]{7,40}$/.test(commit) ? `${SOURCE_URL}/tree/${commit}` : SOURCE_URL;
 }

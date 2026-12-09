@@ -53,7 +53,7 @@ onMounted(async () => {
       </p>
       <p>
         Source code:
-        <a :href="sourceUrlFor(health?.version)" rel="noopener">{{ SOURCE_URL }}</a>
+        <a :href="sourceUrlFor(health?.build)" rel="noopener">{{ SOURCE_URL }}</a>
       </p>
     </div>
   </section>
