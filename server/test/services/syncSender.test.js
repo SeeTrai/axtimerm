@@ -296,3 +296,11 @@ test('a restore pauses sending and starts it again afterwards, only if it was ru
   assert.equal(s.scheduled.length, 1);
   assert.equal(s.scheduled[0].ms, 0);
 });
+
+test('an inactive club says so, rather than blaming the key', async (t) => {
+  const s = await setup(t);
+  s.live.state.failWith.push({ status: 403 });
+  assert.equal(await s.sender.sendNow(), false);
+  assert.match(String(s.sync.state(s.event.id)?.lastError), /not active on live\.axti\.me/);
+  assert.equal(s.sender.status().state, 'error');
+});
