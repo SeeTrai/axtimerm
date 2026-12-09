@@ -259,6 +259,7 @@ All of these are open to anyone on the Wi-Fi, no login needed. They update live.
 - Switch between the season's events to see standings as of any event.
 - **Print or Export** each board as printer-friendly HTML, CSV or tab-separated text.
 - *RM 3:* `/c/:club/events/:id/leaderboard` shows the class and PAX points this event earns, live as times come in, with a note when the event doesn't count for points. Its **Season standings as of this event** link opens the season standings (below) as of that event, where any other event can be picked.
+- *RM 3 layout:* each class is a card, and the cards flow into columns, so a laptop or TV shows several classes at once. A phone shows one column.
 
 ---
 
@@ -358,6 +359,7 @@ For Club Admins.
 - **Recalc Leaderboards** rebuilds a season's standings from all its events.
 - Drops: only each driver's best N events count.
 - *RM 3:* public at `/c/:club/seasons/:year/standings`, linked from the club home page. **Class** (grouped by class) and **PAX** tabs, plus **Ladies** and **Rookies** when anyone ran in a ladies class or as a rookie (new in RM 3: each event is placed among the ladies, or the rookies, on PAX time, with points from the PAX points table); each driver's place and how it moved since the event before (▲2, ▼1, new), total with drops, events attended and every event's points, dropped ones struck through. Drivers short of the events to qualify are marked and ranked after the rest. **As of** picks any event of the season. On a phone the event columns scroll sideways with the driver column fixed. **Print** prints the board shown; **CSV** downloads it (see [exports](exports.md)). Standings are worked out from the events' results each time, so a corrected run shows at once; **Recalculate standings** on the admin season page applies changed points tables or settings to past events.
+- *RM 3 layout:* each class is a card. On a wide screen two classes sit side by side, and "not yet qualified" shows under the driver's name. Printing keeps one class after another.
 
 ### Admin users
 
