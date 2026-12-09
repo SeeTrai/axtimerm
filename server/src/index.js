@@ -138,8 +138,10 @@ export async function startServer({
     version: VERSION,
     log,
     // The timer must not feed the database while it is swapped.
-    beforeSwap: () => {
+    beforeSwap: async () => {
       demoTimer.stop();
+      // A send under way would ack changes into the database being swapped.
+      await syncSender.pause();
       return hardware.stop();
     },
     afterSwap: async (swapped) => {
@@ -151,11 +153,12 @@ export async function startServer({
         timing.forgetAll();
         // Change ids in the restored outbox may be lower than ones already sent.
         sync.afterRestore();
-        syncSender.kick();
         hardware.forgetTimer();
         hub.invalidate();
         for (const socket of realtime?.sockets.sockets.values() ?? []) socket.conn.close();
       }
+      // Done or rolled back, sending goes on.
+      syncSender.resume();
       // Reads the (restored) hardware settings again.
       await hardware.start();
     },

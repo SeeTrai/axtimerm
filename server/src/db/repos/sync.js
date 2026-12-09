@@ -32,6 +32,7 @@
  * @property {string | null} liveUrl
  * @property {number | null} lastSentAt
  * @property {string | null} lastError
+ * @property {boolean} lastErrorOffline The last failure was "could not reach the server".
  */
 
 /** @param {Record<string, unknown>} row @returns {OutboxRow} */
@@ -58,11 +59,12 @@ const toState = (row) =>
         liveUrl: row.live_url === null ? null : String(row.live_url),
         lastSentAt: row.last_sent_at === null ? null : Number(row.last_sent_at),
         lastError: row.last_error === null ? null : String(row.last_error),
+        lastErrorOffline: row.last_error_offline === 1,
       }
     : null;
 
 const STATE = `SELECT event_id, club_id, live_id, enabled, needs_full, full_gen, live_url,
-  last_sent_at, last_error FROM sync_state`;
+  last_sent_at, last_error, last_error_offline FROM sync_state`;
 
 /** @param {import('../sqlite.js').Db} db */
 export function syncRepo(db) {
@@ -151,24 +153,34 @@ export function syncRepo(db) {
     },
 
     /**
-     * Waiting changes, oldest first: all of them, or (`sendable`) only those of clubs with a
-     * key, plus those of clubs that are gone (to be dropped). Changes of a club without a key
-     * wait, and must not fill a batch's limit ahead of other clubs' changes.
-     * @param {{ limit?: number, sendable?: boolean }} [options]
+     * Waiting changes, oldest first: all of them, or only one club's (so a club whose key the
+     * server refuses can't fill a request ahead of the other clubs' changes).
+     * @param {{ limit?: number, clubId?: number }} [options]
      * @returns {OutboxRow[]}
      */
-    pending({ limit = 1000, sendable = false } = {}) {
-      const where = sendable
-        ? `WHERE club_id IN (SELECT club_id FROM sync_clubs)
-             OR club_id NOT IN (SELECT id FROM clubs)`
-        : '';
+    pending({ limit = 1000, clubId } = {}) {
+      const where = clubId === undefined ? '' : 'WHERE club_id = ?';
+      const args = clubId === undefined ? [limit] : [clubId, limit];
       return db
         .prepare(
           `SELECT id, club_id, event_id, live_id, kind, row_id, deleted FROM sync_outbox
            ${where} ORDER BY id LIMIT ?`,
         )
-        .all(limit)
+        .all(...args)
         .map(toOutboxRow);
+    },
+
+    /** Clubs that have a key, by id. @returns {{ clubId: number, key: string }[]} */
+    keyedClubs() {
+      return db
+        .prepare('SELECT club_id, club_key FROM sync_clubs ORDER BY club_id')
+        .all()
+        .map((r) => ({ clubId: Number(r.club_id), key: String(r.club_key) }));
+    },
+
+    /** Drops the waiting changes of clubs that no longer exist. */
+    dropOrphans() {
+      db.prepare('DELETE FROM sync_outbox WHERE club_id NOT IN (SELECT id FROM clubs)').run();
     },
 
     /** How many changes wait, per event id. @returns {Map<number, number>} */
@@ -219,21 +231,23 @@ export function syncRepo(db) {
     /**
      * What the live server said about an event after a send. Only the event with this live id
      * is touched: its local id may belong to another event by now. A whole send clears the ask
-     * for one only if no newer ask came in since (`fullGen`).
+     * for one only if no newer ask came in since (`fullGen`). A failure notes whether the server
+     * could not be reached at all (`offline`) or answered with an error.
      * @param {string} liveId
-     * @param {{ at: number, url?: string | null, fullGen?: number | null, error?: string | null }} result
+     * @param {{ at: number, url?: string | null, fullGen?: number | null, error?: string | null,
+     *   offline?: boolean }} result
      */
-    recordSend(liveId, { at, url, fullGen = null, error = null }) {
+    recordSend(liveId, { at, url, fullGen = null, error = null, offline = false }) {
       if (error) {
-        db.prepare('UPDATE sync_state SET last_error = ?, updated_at = ? WHERE live_id = ?').run(
-          error,
-          at,
-          liveId,
-        );
+        db.prepare(
+          `UPDATE sync_state SET last_error = ?, last_error_offline = ?, updated_at = ?
+           WHERE live_id = ?`,
+        ).run(error, offline ? 1 : 0, at, liveId);
         return;
       }
       db.prepare(
-        `UPDATE sync_state SET last_sent_at = ?, last_error = NULL, updated_at = ?,
+        `UPDATE sync_state SET last_sent_at = ?, last_error = NULL, last_error_offline = 0,
+           updated_at = ?,
            live_url = COALESCE(?, live_url),
            needs_full = CASE WHEN full_gen = ? THEN 0 ELSE needs_full END
          WHERE live_id = ?`,

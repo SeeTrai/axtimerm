@@ -9,6 +9,7 @@ import {
   FIRST_BACKOFF_MS,
   liveClient,
   MAX_BACKOFF_MS,
+  MIN_CHANGES,
   SEND_EVERY_MS,
 } from '../../src/services/syncSender.js';
 import { createTimingService } from '../../src/services/timing.js';
@@ -224,4 +225,74 @@ test('the key check names the club, or says what is wrong', async (t) => {
   await assert.rejects(client.hello('wrong-key-wrong-key'), /did not accept the club key/);
   const nowhere = liveClient({ baseUrl: 'http://127.0.0.1:9' });
   await assert.rejects(nowhere.hello(KEY), /could not be reached/);
+});
+
+test('after a restore the server takes the event whole again, and old deltas are ignored', async (t) => {
+  const s = await setup(t);
+  await s.sender.sendNow();
+  s.run('1', 45_000);
+  s.run('2', 44_000);
+  await s.sender.sendNow();
+  const oldDelta = s.live.state.requests.at(-1)?.body;
+  // What a restore of an older backup looks like to sync: a driver fewer, nothing waiting, and
+  // change ids that start again below the ones the server has seen.
+  const gone = participantsRepo(s.db).listByEvent(s.event.id)[2].id;
+  s.db.prepare('DELETE FROM participants WHERE id = ?').run(gone);
+  s.db.prepare('DELETE FROM sync_outbox').run();
+  s.db.prepare("UPDATE sqlite_sequence SET seq = 0 WHERE name = 'sync_outbox'").run();
+  s.sync.afterRestore();
+  assert.equal(await s.sender.sendNow(), true);
+  assert.deepEqual(s.live.event(s.liveId), s.sync.snapshot(s.event.id));
+  s.run('3', 43_000);
+  assert.equal(await s.sender.sendNow(), true);
+  assert.deepEqual(s.live.event(s.liveId), s.sync.snapshot(s.event.id));
+  // A late copy of a request from before the restore changes nothing.
+  const before = s.live.event(s.liveId);
+  const res = await fetch(`${s.live.url}/api/v1/ingest`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${KEY}`, 'content-type': 'application/json' },
+    body: JSON.stringify(oldDelta),
+  });
+  assert.equal(res.status, 200);
+  assert.deepEqual(s.live.event(s.liveId), before);
+});
+
+test('after a refused request the rest of that club waits for the next pass', async (t) => {
+  const s = await setup(t);
+  const second = anEvent(s.db, { clubId: s.club.id, seasonId: s.season.id });
+  s.sync.publish(second.id);
+  s.live.state.failWith.push({ status: 401 });
+  assert.equal(await s.sender.sendNow(), false);
+  assert.equal(s.live.state.requests.length, 1, 'the second whole event was not tried');
+  assert.equal(await s.sender.sendNow(), true);
+  assert.equal(s.live.state.requests.length, 3);
+});
+
+test('"too large" makes the following requests smaller', async (t) => {
+  const s = await setup(t);
+  for (let i = 0; i < 150; i++) aParticipant(s.db, s.event.id, { carNumber: String(100 + i) });
+  await s.sender.sendNow();
+  for (const p of participantsRepo(s.db).listByEvent(s.event.id)) {
+    participantsRepo(s.db).update(p.id, { firstName: 'Renamed' });
+  }
+  s.live.state.failWith.push({ status: 413 });
+  assert.equal(await s.sender.sendNow(), false);
+  assert.match(String(s.sender.status().message), /too large/);
+  await s.sender.sendNow();
+  const sizes = s.live.state.requests.slice(-1).map((r) => r.body.events[0].changes.length);
+  assert.deepEqual(sizes, [Math.max(MIN_CHANGES, Math.floor(153 / 2))]);
+});
+
+test('a restore pauses sending and starts it again afterwards, only if it was running', async (t) => {
+  const s = await setup(t);
+  s.sender.resume();
+  assert.equal(s.scheduled.length, 0, 'not started by a resume without a pause');
+  s.sender.start();
+  await s.sender.pause();
+  assert.equal(s.scheduled.length, 0);
+  s.sender.kick();
+  assert.equal(s.scheduled.length, 0, 'nothing goes while paused');
+  s.sender.resume();
+  assert.equal(s.scheduled.length, 1);
+  assert.equal(s.scheduled[0].ms, 0);
 });
