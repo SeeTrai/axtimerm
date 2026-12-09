@@ -114,13 +114,12 @@ const entryOf = (participantId) => entries.value.get(participantId);
 
 <template>
   <section class="stack">
-    <p v-if="club && event"><RouterLink :to="`/c/${club.shortName}/events/${event.id}`">← {{ event.name }}</RouterLink></p>
     <p v-if="error" class="alert" role="alert">{{ error }}</p>
     <p v-if="loading" class="muted">Loading…</p>
     <EmptyState v-else-if="!event" title="No event here" text="This event doesn’t exist or was deleted." />
 
     <template v-else>
-      <PageHeader title="Runs" :description="`${runs.length} finished runs, newest first`" />
+      <PageHeader title="Runs" :back="club ? `/c/${club.shortName}/events/${event.id}` : ''" :back-label="event.name" :description="`${runs.length} finished runs, newest first`" />
 
       <div class="filters">
         <SearchField v-model="text" label="Driver, car number or class" placeholder="Driver, car number or class" />

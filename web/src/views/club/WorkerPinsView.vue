@@ -165,14 +165,13 @@ const print = () => window.print();
 
 <template>
   <section class="stack">
-    <p v-if="club && event" class="no-print"><RouterLink :to="`/c/${club.shortName}/events/${event.id}`">← {{ event.name }}</RouterLink></p>
     <p v-if="error" class="alert" role="alert">{{ error }}</p>
     <p v-if="loading" class="muted">Loading…</p>
     <EmptyState v-else-if="!event" title="No event here" text="This event doesn’t exist or was deleted." />
 
     <template v-else>
       <div class="no-print stack">
-        <PageHeader title="Worker PINs" description="Volunteers log in on their phones with their role’s PIN. A PIN only works for this event." />
+        <PageHeader title="Worker PINs" :back="club ? `/c/${club.shortName}/events/${event.id}` : ''" :back-label="event.name" description="Volunteers log in on their phones with their role’s PIN. A PIN only works for this event." />
       </div>
 
       <div class="pins-layout">

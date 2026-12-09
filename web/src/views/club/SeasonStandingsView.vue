@@ -151,13 +151,12 @@ const print = () => window.print();
 
 <template>
   <section class="stack standings-page">
-    <p v-if="club" class="no-print"><RouterLink :to="`/c/${club.shortName}`">← {{ club.name }}</RouterLink></p>
     <p v-if="error" class="alert" role="alert">{{ error }}</p>
     <p v-if="loading" class="muted">Loading…</p>
     <EmptyState v-else-if="!season" title="No season here" :text="`This club has no ${year} season.`" />
 
     <template v-else>
-      <PageHeader :title="`${season.year} season standings`" :description="club?.name ?? ''" />
+      <PageHeader :title="`${season.year} season standings`" :back="club ? `/c/${club.shortName}` : ''" :back-label="club?.name ?? ''" />
       <p class="muted small" data-testid="rules">
         {{ rulesText(season, board) }}<template v-if="season.standingsTieRule === 'finishes'"> · Ties go to most wins, then most 2nds</template>
       </p>

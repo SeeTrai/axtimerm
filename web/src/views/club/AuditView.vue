@@ -115,14 +115,13 @@ const print = () => window.print();
 <template>
   <section class="stack">
     <div class="no-print stack">
-      <p v-if="club && event"><RouterLink :to="base">← {{ event.name }}</RouterLink></p>
       <p v-if="error" class="alert" role="alert">{{ error }}</p>
     </div>
     <p v-if="loading && !event" class="muted">Loading…</p>
     <EmptyState v-else-if="!event" title="No event here" text="This event doesn’t exist or was deleted." />
 
     <template v-else-if="!report">
-      <PageHeader title="Audit log" description="Who changed what in this event, newest first.">
+      <PageHeader title="Audit log" :back="base" :back-label="event.name" description="Who changed what in this event, newest first.">
         <template #actions>
           <button class="btn" type="button" @click="showReport(true)">Printable run report</button>
         </template>
