@@ -238,3 +238,34 @@ test('remove start drops one car on course and the splits it reached; later fini
   );
   assert.equal(applyMessage(s, { kind: 'removeStart', index: 0 }).state, s, 'nobody left');
 });
+
+test('elapsed time at the wrap: exactly at the limit, one below and one above (P5.8)', () => {
+  for (const digits of [6, 9]) {
+    const cycle = 10 ** digits;
+    const pad = (/** @type {number} */ n) => String(n).padStart(digits, '0');
+    // The start one ms before the wrap; the finish at the wrap (00…0), one before and one after.
+    const start = pad(cycle - 1);
+    assert.equal(elapsedMs(start, pad(0)), 1);
+    assert.equal(elapsedMs(start, pad(1)), 2);
+    assert.equal(elapsedMs(pad(cycle - 2), start), 1);
+    // A finish whose stamp equals the start's is one whole clock cycle later (1,000 s for
+    // JaCircuits, 11.6 days for TLink), never a zero or negative time. A run longer than a
+    // cycle can't be told apart from a short one by the stamps alone; at 1,000 s no autocross
+    // run gets near it.
+    assert.equal(elapsedMs(pad(123), pad(123)), cycle);
+  }
+});
+
+test('TLink: a new start with the same stamp as the last start is taken as a resend (P5.8)', () => {
+  // rm's rule: the TLink clock would have to come round to the same ms (11.6 days on 9 digits),
+  // so on an event day the same stamp is always the device sending its last start again.
+  const { events } = run({ device: 'tlink-direct' }, [
+    { kind: 'start', stamp: '000001000' },
+    { kind: 'finish', stamp: '000046000' },
+    { kind: 'start', stamp: '000001000' },
+  ]);
+  assert.deepEqual(
+    events.map((e) => (e.type === 'warning' ? e.code : e.type)),
+    ['start', 'finish', 'duplicate_start'],
+  );
+});
