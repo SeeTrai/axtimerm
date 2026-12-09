@@ -357,3 +357,64 @@ test('changes of a club without a key do not take up the batch ahead of other cl
   assert.equal(batches[0].clubId, s.club.id);
   assert.equal(batches[0].body.events[0].changes.length, 1);
 });
+
+test('each club gets its own requests, and each whole event a request of its own', (t) => {
+  const s = setup(t);
+  const other = aClub(s.db);
+  const otherSeason = aSeason(s.db, other.id, { year: 2026 });
+  const otherEvent = anEvent(s.db, { clubId: other.id, seasonId: otherSeason.id });
+  const second = anEvent(s.db, { clubId: s.club.id, seasonId: s.season.id });
+  s.sync.setClubKey(s.club.id, 'key-1');
+  s.sync.setClubKey(other.id, 'key-2');
+  for (const id of [s.event.id, second.id, otherEvent.id]) s.sync.publish(id);
+  const batches = s.sync.takeBatches();
+  assert.deepEqual(
+    batches.map((b) => [b.key, b.body.events.length, b.body.events[0].full]),
+    [
+      ['key-1', 1, true],
+      ['key-1', 1, true],
+      ['key-2', 1, true],
+    ],
+  );
+  for (const b of batches) s.sync.ack(b, {});
+
+  // The first club's changes fill its own request; the other club's still go.
+  for (let i = 0; i < 5; i++) aParticipant(s.db, s.event.id);
+  aParticipant(s.db, otherEvent.id);
+  const next = s.sync.takeBatches({ maxChanges: 3 });
+  assert.deepEqual(
+    next.map((b) => [b.key, b.body.events[0].changes.length]),
+    [
+      ['key-1', 3],
+      ['key-2', 1],
+    ],
+  );
+});
+
+test('every request carries the install epoch, and a restore makes a new one', (t) => {
+  const s = setup(t);
+  let n = 0;
+  const sync = createSync({ db: s.db, newEpoch: () => `epoch-${++n}` });
+  sync.setClubKey(s.club.id, 'key-1');
+  sync.publish(s.event.id);
+  const [first] = sync.takeBatches();
+  assert.equal(first.body.epoch, 'epoch-1');
+  sync.ack(first, {});
+  participantsRepo(s.db).update(s.ids.ada, { carNumber: '7' });
+  assert.equal(sync.takeBatches()[0].body.epoch, 'epoch-1', 'kept between sends');
+  sync.afterRestore();
+  assert.equal(sync.takeBatches()[0].body.epoch, 'epoch-2');
+});
+
+test('a failure notes whether the server could be reached', (t) => {
+  const s = published(setup(t));
+  participantsRepo(s.db).update(s.ids.ada, { carNumber: '7' });
+  const [batch] = s.sync.takeBatches();
+  s.sync.failed(batch, 'no answer', { offline: true });
+  assert.equal(s.sync.state(s.event.id)?.lastErrorOffline, true);
+  s.sync.failed(batch, 'key refused');
+  assert.equal(s.sync.state(s.event.id)?.lastErrorOffline, false);
+  s.sync.failed(batch, 'no answer', { offline: true });
+  s.sync.ack(batch, {});
+  assert.equal(s.sync.state(s.event.id)?.lastErrorOffline, false);
+});
