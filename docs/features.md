@@ -199,6 +199,7 @@ A laptop screen for the PA announcer. Public, no login needed.
 - **Class list** down the side: tap a class to see its full standings.
 - Tap any driver for their details and runs.
 - *RM 3:* the "just finished" block is a feed of the last 30 finishes, each with the class place after the run and how it moved (▲1), time cut from the driver's best and the gap to the class leader. **Next to finish** is the oldest car on course. A driver's details and the class standings show each member's season place as of this event.
+- *RM 3 layout:* from a tablet up, the screen fits the window. The top times run across the top, and the finishes (left) and the course column (right: next to finish, on course now, up next and class standings, each in a card) scroll on their own, so a new finish never pushes the cars on course out of view. On a phone the course comes first and the top times are one strip to swipe.
 
 ---
 
@@ -244,6 +245,7 @@ All of these are open to anyone on the Wi-Fi, no login needed. They update live.
 - **Most Recent Finishes:** time, splits, cones and penalty for the last few runs.
 - **At the Start Line:** the next cars in the queue.
 - *RM 3:* at `/c/:club/events/:id/on-course`. Running clocks count from the server's start time, so every phone shows the same clock. Split times arrive with the finish (the timers send them then), so they show under Most Recent Finishes, not on the running car.
+- *RM 3 layout:* At the Start Line comes before Most Recent Finishes. On a laptop or TV the cars on course take the left, and the start line and the finishes sit beside them in larger type. On a phone or tablet they follow the cars.
 
 ### Chrono display
 
