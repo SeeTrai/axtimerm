@@ -418,3 +418,13 @@ test('a failure notes whether the server could be reached', (t) => {
   s.sync.ack(batch, {});
   assert.equal(s.sync.state(s.event.id)?.lastErrorOffline, false);
 });
+
+test('a whole send always starts with the event row, every row carrying one id', (t) => {
+  const s = setup(t);
+  s.sync.setClubKey(s.club.id, 'key-1');
+  s.sync.publish(s.event.id);
+  const [batch] = s.sync.takeBatches();
+  const { changes } = batch.body.events[0];
+  assert.equal(changes[0].kind, 'event');
+  assert.equal(new Set(changes.map((c) => c.id)).size, 1);
+});
