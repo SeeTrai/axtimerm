@@ -500,10 +500,12 @@ export function planImport(dataRows, mapping, existing) {
           : numberMatches.find((m) => `${key(m.firstName)} ${key(m.lastName)}` === nameKey);
       const msrId = member.fields.msrId;
       const msrMatches = msrId ? (byMsr.get(key(msrId)) ?? []) : [];
+      // A shared MSR ID only identifies a member when exactly one of them has the row's name.
+      const msrNamed = msrMatches.filter(
+        (m) => `${key(m.firstName)} ${key(m.lastName)}` === nameKey,
+      );
       const msrMatch =
-        msrMatches.length === 1
-          ? msrMatches[0]
-          : msrMatches.find((m) => `${key(m.firstName)} ${key(m.lastName)}` === nameKey);
+        msrMatches.length === 1 ? msrMatches[0] : msrNamed.length === 1 ? msrNamed[0] : undefined;
       const match =
         msrMatch ??
         (msrMatches.length > 1
