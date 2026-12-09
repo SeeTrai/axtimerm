@@ -120,21 +120,52 @@ async function save() {
     >
       <RouterLink class="btn btn-primary" :to="`/c/${club.shortName}/admin/seasons`">Seasons</RouterLink>
     </EmptyState>
-    <form v-else class="form wide" novalidate @submit.prevent="save">
-      <p v-if="formError" class="alert" role="alert">{{ formError }}</p>
-      <EventFields :form="form" :fields="fields" :seasons="seasons" />
-      <h2>Run groups</h2>
-      <RunGroupsEditor v-model="runGroups" :fields="fields" />
-      <div class="form-actions">
-        <RouterLink class="btn" :to="`/c/${club.shortName}`">Cancel</RouterLink>
-        <button class="btn btn-primary" type="submit" :disabled="busy">Create event</button>
+    <form v-else class="new-grid" novalidate @submit.prevent="save">
+      <div class="form card settings">
+        <p v-if="formError" class="alert" role="alert">{{ formError }}</p>
+        <EventFields :form="form" :fields="fields" :seasons="seasons" />
+      </div>
+      <div class="new-side">
+        <section class="stack card">
+          <h2>Run groups</h2>
+          <p class="muted">Groups of drivers that run together. You can change them later in the event’s setup.</p>
+          <RunGroupsEditor v-model="runGroups" :fields="fields" />
+        </section>
+        <div class="form-actions">
+          <RouterLink class="btn" :to="`/c/${club.shortName}`">Cancel</RouterLink>
+          <button class="btn btn-primary" type="submit" :disabled="busy">Create event</button>
+        </div>
       </div>
     </form>
   </section>
 </template>
 
 <style scoped>
-.form.wide {
-  max-width: 48rem;
+/* UI redesign step 17: laid out like the event's setup page (step 9), the settings in one card
+   and the run groups beside it on a laptop, with Create event under them. */
+.new-grid {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+.settings {
+  max-width: none;
+}
+.new-side {
+  display: grid;
+  gap: var(--space-4);
+}
+.new-side h2 {
+  font-size: var(--font-size-3);
+}
+@media (min-width: 75rem) {
+  .new-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(22rem, 30rem);
+  }
+  .new-side {
+    position: sticky;
+    top: var(--space-3);
+  }
 }
 </style>

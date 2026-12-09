@@ -32,4 +32,5 @@ Chris asked for a redesign of the web app on 2026-12-08: the look was plain, and
 | 13 | Announcer and On course: the announcer fits the window from a tablet up (finishes and the course column scroll on their own, top times across the top, a strip on phones); On course puts the start line and recent finishes beside the cars in bigger type on a laptop or TV | Done |
 | 14 | Leaderboard and season standings: each class a card, the cards in columns on wide screens; course map and print pages unchanged | Done |
 | 15 | Event admin tools: Worker PINs form beside the cards, audit log card with its header in view, Printables options beside the preview | Done |
-| 16 | Imports: one file card with a button and a drop area (`FileDrop`) for member, registration and RM 2 imports; the file and MotorsportReg side by side on a laptop | In review |
+| 16 | Imports: one file card with a button and a drop area (`FileDrop`) for member, registration and RM 2 imports; the file and MotorsportReg side by side on a laptop | Done |
+| 17 | New event and new club: settings card with run groups beside it (like event setup), club form in a card | In review |
