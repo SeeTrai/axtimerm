@@ -193,8 +193,8 @@ const print = () => window.print();
           title="No points yet"
           text="Standings appear once a counting event has results for club members."
         />
-        <template v-else>
-        <section v-for="g in groups" :key="g.key" class="group" :aria-labelledby="`st-${g.key}`">
+        <div v-else class="groups">
+        <section v-for="g in groups" :key="g.key" class="card group" :aria-labelledby="`st-${g.key}`">
           <h2 :id="`st-${g.key}`">{{ g.label }} <span class="muted small">({{ g.entries.length }})</span></h2>
           <div class="scroll">
             <table class="board" :data-board="g.key">
@@ -220,7 +220,7 @@ const print = () => window.print();
                   </td>
                   <th scope="row" class="driver">
                     {{ e.name }}
-                    <span v-if="!e.qualified" class="muted small"> · not yet qualified</span>
+                    <span v-if="!e.qualified" class="muted small note"><span class="visually-hidden">, </span>not yet qualified</span>
                   </th>
                   <td class="num total">{{ pointsText(e.totalWithDropsE3) }}</td>
                   <td class="num">{{ e.eventCount }}</td>
@@ -236,7 +236,7 @@ const print = () => window.print();
             </table>
           </div>
         </section>
-        </template>
+        </div>
       </div>
     </template>
   </section>
@@ -273,8 +273,20 @@ const print = () => window.print();
   border-bottom-color: var(--color-accent);
   font-weight: bold;
 }
+/* Each class is a card; on a wide screen two classes sit side by side (UI redesign, step 14).
+   Printing keeps one class after another. */
+#standings-panel {
+  margin-top: var(--space-3);
+}
+.groups {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 52rem), 1fr));
+  align-items: start;
+}
 .group h2 {
   margin-bottom: var(--space-1);
+  font-size: var(--font-size-3);
 }
 /* Event columns scroll sideways on a phone; the driver column stays in view. */
 .scroll {
@@ -302,8 +314,12 @@ const print = () => window.print();
 .board .driver {
   position: sticky;
   left: 0;
-  background: var(--color-bg);
+  background: var(--color-surface);
   min-width: 8rem;
+}
+/* "Not yet qualified" goes on its own line under the name, so names don't break mid-way. */
+.note {
+  display: block;
 }
 .day {
   display: block;
@@ -340,6 +356,13 @@ const print = () => window.print();
   }
   .scroll {
     overflow: visible;
+  }
+  .groups {
+    display: block;
+  }
+  .group {
+    padding: 0;
+    border: 0;
   }
   .board tr {
     break-inside: avoid;

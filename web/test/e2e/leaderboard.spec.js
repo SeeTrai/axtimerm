@@ -83,6 +83,21 @@ test('event leaderboard: class and PAX points follow the times live', async ({
   await run('22', 45000);
   await expect(ss.first()).toContainText(`#22 Blake ${last}`);
   await expect(ss.nth(1).locator('td').last()).toHaveText('17');
+  // Classes are cards in columns on a laptop or TV, one column on a phone (UI redesign, step 14).
+  const columns = await lb
+    .locator('.groups')
+    .evaluate((g) => getComputedStyle(g).gridTemplateColumns.split(' ').length);
+  if (phone) expect(columns).toBe(1);
+  else {
+    await lb.setViewportSize({ width: 1280, height: 800 });
+    await expect
+      .poll(() =>
+        lb
+          .locator('.groups')
+          .evaluate((g) => getComputedStyle(g).gridTemplateColumns.split(' ').length),
+      )
+      .toBeGreaterThan(1);
+  }
 
   // PAX: Blake 45.000 × 0.8 = 36.000 beats Casey 44.000 × 0.85 = 37.400.
   await lb.getByRole('tab', { name: 'PAX points' }).click();

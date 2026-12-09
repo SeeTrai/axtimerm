@@ -91,8 +91,8 @@ const who = (d) => `#${d.carNumber} ${d.firstName} ${d.lastName}`;
       <div id="board-panel" role="tabpanel" :aria-labelledby="`board-${board}`">
         <p v-if="!loaded" class="muted">Loading points…</p>
         <EmptyState v-else-if="items.length === 0" title="No drivers yet" text="Points appear here as times come in." />
-        <template v-else-if="board === 'class'">
-          <section v-for="g in classes" :key="g.key" class="group" :aria-labelledby="`lb-${g.key}`">
+        <div v-else-if="board === 'class'" class="groups">
+          <section v-for="g in classes" :key="g.key" class="card group" :aria-labelledby="`lb-${g.key}`">
             <h2 :id="`lb-${g.key}`">{{ g.label }}<span v-if="g.usesPax" class="muted small"> · PAX times</span></h2>
             <table class="board" :data-class="g.key">
               <thead>
@@ -113,8 +113,8 @@ const who = (d) => `#${d.carNumber} ${d.firstName} ${d.lastName}`;
               </tbody>
             </table>
           </section>
-        </template>
-        <template v-else>
+        </div>
+        <div v-else class="card pax-card">
           <table class="board" data-testid="pax-board">
             <thead>
               <tr>
@@ -136,7 +136,7 @@ const who = (d) => `#${d.carNumber} ${d.firstName} ${d.lastName}`;
             </tbody>
           </table>
           <p v-if="pax.length === 0" class="muted">No PAX places yet.</p>
-        </template>
+        </div>
       </div>
       <p v-if="standingsHref"><RouterLink :to="standingsHref" data-testid="season-standings-link">Season standings as of this event</RouterLink></p>
     </template>
@@ -165,8 +165,23 @@ const who = (d) => `#${d.carNumber} ${d.firstName} ${d.lastName}`;
   border-bottom-color: var(--color-accent);
   font-weight: bold;
 }
+/* Each class is a card, and the cards flow into columns: a laptop or TV shows several classes
+   at once instead of one long list (UI redesign, step 14). */
+#board-panel {
+  margin-top: var(--space-3);
+}
+.groups {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
+  align-items: start;
+}
 .group h2 {
   margin-bottom: var(--space-1);
+  font-size: var(--font-size-3);
+}
+.pax-card {
+  max-width: 56rem;
 }
 .board {
   width: 100%;
