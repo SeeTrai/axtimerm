@@ -361,5 +361,8 @@ CREATE TABLE event_stats (            -- TTOD and fun stats, recomputed with ran
 ## Season standings (Phase 7): no table
 Planned as a `season_points` table (one row per season, board, class, member and event). As built in P7.2 there is no such table: each participant row already holds its event's `class_points_e3`, `pax_points_e3`, `rank_class` and `rank_pax`, kept current by the timing service, so standings (totals, drops, rank, prior rank) are computed on request from the season's counting events. This replaces rm's 40 hard-coded `eventN` fields and its stored boards, which went stale after corrections.
 
+## Migration 010 — live sync (Phase 10, P10.1)
+`sync_clubs` (one club key per club), `sync_state` (one row per event published to the live server: its `live_id` UUID, on or paused, `needs_full`, public URL, last send and error) and `sync_outbox` (one row per waiting change, `UNIQUE (live_id, kind, row_id)`, id `AUTOINCREMENT` so a change id is never handed out twice). Triggers on `events`, `event_run_groups`, `participants` (results-sheet columns only), `runs`, `run_cone_hits` and `event_stats` fill the outbox for published events only. A published event that is deleted leaves one `event` removal row behind (the outbox has no foreign keys for that reason). Details and the wire format in [sync-protocol.md](sync-protocol.md).
+
 ## Sizing
 A busy club season is about 15 events × 150 drivers × 8 runs, which is 18,000 runs a year. Ten years is under 200,000 rows in `runs`, a database of tens of MB. SQLite handles this trivially, and re-ranking one event (≤ 300 participants, ≤ 3,000 runs) takes single-digit milliseconds.

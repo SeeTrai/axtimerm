@@ -1,0 +1,69 @@
+# Live sync protocol (RM 3 → live.axti.me), version 1
+
+How RM sends results to the live server and keeps cloud backups there (Phase 10). The live server is a separate repo (AXtime/rm-live), which keeps its own copy of this contract; change both together. Agreed between the RM and live server threads on 2026-12-09.
+
+## Basics
+- **Base URL:** `https://live.axti.me` by default, changeable in RM's settings (for a test server).
+- **Auth:** every request carries `Authorization: Bearer <club key>`. A key belongs to one club. RM stores it in `sync_clubs` and never returns it from a public route.
+- **Errors:** `{ error: { code, message } }`, as in RM's own API. `401` bad or rotated key, `400` validation (the whole batch is refused), `413` too large, `429` too many requests (with `Retry-After` in seconds), `5xx` try again later.
+- RM never depends on the server: everything works offline, and changes wait in the outbox until they can go.
+
+## Check a key
+`GET /api/v1/hello` → `{ protocol: 1, club: { name, slug, url } }`. RM's settings use it to test a key and show which club it belongs to.
+
+## Ingest
+`POST /api/v1/ingest`, JSON, gzip-compressed (`Content-Encoding: gzip`), at most 5 MB compressed and 50 MB once decompressed (413 if either is exceeded). RM sends each whole event in a request of its own and at most 2,000 single changes in one request, which keeps requests far below that.
+
+```json
+{
+  "protocol": 1,
+  "rmVersion": "3.0.0",
+  "epoch": "b7e2…",
+  "events": [
+    {
+      "liveId": "3f1c…",
+      "full": false,
+      "changes": [
+        { "id": 1042, "kind": "run", "rowId": 881, "deleted": false, "data": { "…": "…" } },
+        { "id": 1043, "kind": "participant", "rowId": 77, "deleted": true, "data": null }
+      ]
+    }
+  ]
+}
+```
+
+- **liveId:** a UUID RM makes once, when an event is first published, and keeps (it is in the database, so it survives a backup and restore). The server keys events by (club, liveId).
+- **epoch:** a UUID per install, renewed each time RM restores a backup. A restore can take the change ids back to numbers the server has already seen, so ids only compare within one epoch. The server keeps the epoch it last saw per event.
+- **id (change id):** increases across the install, within an epoch. The server applies a change only if its id is higher than the last one it applied to that row (kind + rowId), so retries, duplicates and batches that arrive out of order are harmless. A removal leaves its mark too (the row is gone, its mark stays), so an older update that arrives late can't bring the row back.
+- **full: true:** the complete event, every row carrying the same change id (the snapshot's). Within the event's epoch, the server applies it only if that id is at least the highest mark it holds for the event; otherwise it is an old snapshot that arrived late and is ignored (`resync` is not needed: newer changes already came). It then applies each row in it, and marks rows that are not in it as removed at the snapshot's id. From a new epoch, a full send is always applied: the server drops the event's rows and marks, keeps the new epoch, and ignores any delta (`full: false`) that still carries an older epoch. A delta for an event whose epoch the server doesn't know yet (no full send from that epoch) is ignored and answered with `resync: true`. RM sends an event whole when it is first published, after it was paused and turned back on, after a restore, after the club key changes, and when the server asks.
+- **deleted: true:** the row is gone (`data` is null). `kind: "event"` with `deleted: true` removes the whole event; the server keeps its mark, so an older change that arrives later doesn't bring it back (a full send from a new epoch does).
+- **rowId:** RM's row id; `0` for `event` and `stats`.
+
+### What each kind carries
+Only what a public results sheet shows. RM never sends the member link, external ids, notes, payment, tech status or any contact detail; the server drops fields it doesn't know. Times are integer milliseconds, PAX indexes integers in ten-thousandths, points integers × 1000.
+
+| kind | data |
+|---|---|
+| `event` | `name`, `date` (YYYY-MM-DD), `seasonName`, `eventNumber`, `locationName`, `conePenaltyMs`, `maxRunsPerDriver`, `sessions`, `currentSession`, `runGroups: [{ id, name, color, label }]` |
+| `participant` | `firstName`, `lastName`, `carNumber`, `carYear`, `carMake`, `carModel`, `carColor`, `className`, `paxClass`, `paxIndexE4`, `isLadies`, `isFun`, `isRookie`, `runGroupId`, and the cached results: `bestMs`, `bestPaxMs`, `totalRuns`, `countedRuns`, `totalCones`, `totalDnfs`, `totalReruns`, `rankOverall`, `diffOverallMs`, `diffPrevOverallMs`, `rankPax`, `diffPaxMs`, `diffPrevPaxMs`, `paxPointsE3`, `rankClass`, `diffClassMs`, `diffPrevClassMs`, `classPointsE3` |
+| `run` | `participantId`, `runNumber`, `driverRunNumber`, `session`, `runGroupId`, `status` (`Q` queued, `F` finished), `rawMs`, `cones`, `penalty` (`''`, `dnf`, `off`, `rerun`), `totalMs`, `paxMs`, `splits`, `coneHits: [{ station, cones }]`, `finishedAt`, `rankOverall`, `rankClass`, `rankPax`, `rankOverallChange`, `rankClassChange`, `rankPaxChange`, `timeOffBestMs`, `timeOffPaxMs` |
+| `stats` | `ttod`, `pax`, `mens`, `womens`, `fun` as `{ participantId, ms }`, and `coneKiller`, `mostDnfs`, `mostReruns` as `{ participantId, count }` (`participantId` null when nobody qualifies). A new category is a protocol change: tell the live server's side. |
+
+The car queue is the runs with status `Q` in run order, so RM doesn't send the optional `queue` kind. RM has no time zone setting yet, so `event` has no `timeZone`.
+
+### Reply
+`200 { ok: true, events: [{ liveId, url, resync }] }`: `url` is the event's public page (RM shows it), `resync: true` asks RM to send that event whole next time (for example after the server lost it).
+
+## Cloud backups (P10.6)
+Same key; the server only ever shows the key's own club's backups.
+- `POST /api/v1/backups`: the raw backup file as the body, headers `X-Backup-Label` and `X-Backup-Format: axtbak`, at most 200 MB.
+- `GET /api/v1/backups` → `{ items: [{ id, label, format, createdAt, size, sha256 }] }`, where `format` is `axtbak` (RM 3) or `rm2` (an RM 2.3 cloud backup moved from the old site, restored through the Phase 9 importer).
+- `GET /api/v1/backups/:id` → the file. `DELETE /api/v1/backups/:id`.
+
+An RM 3 backup holds every club on the install, but a key covers one club, so RM only uploads when the install holds that one club (P10.6 decides the details).
+
+## The RM side
+- Migration `010_live_sync.sql`: `sync_clubs` (key per club), `sync_state` (one row per published event: liveId, on or paused, whole event needed, public URL, last send and error) and `sync_outbox`.
+- Triggers note each change to a published event in `sync_outbox`, in the same transaction as the change, so a rollback leaves nothing and every writer is caught (timing, registration, points, imports, cascades). An event that isn't published fires none of them.
+- One outbox row per (event, kind, row): a newer change replaces the older row with a new, higher id. The row's data is read when the batch is built, so it is always the latest. A sent row is removed by its id, so a change that came in while a batch was on its way stays for the next.
+- `server/src/services/sync.js` builds the batches (per club: one per whole event, then one with the club's waiting changes, read per club so one club whose key is refused can't hold up another) and clears what the server took. The epoch lives in `settings` (`sync.epoch`); `server/src/domain/sync/wire.js` picks the fields above.
