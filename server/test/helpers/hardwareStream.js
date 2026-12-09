@@ -323,8 +323,10 @@ export function eventDay({
     // No passing: a car finishes (and reaches the split) after the car ahead of it.
     if (prev) {
       start = Math.max(start, prev.finish + 500 - run.rawMs);
-      if (useSplit && run.splitMs !== undefined && prev.split !== null) {
-        start = Math.max(start, prev.split + 200 - run.splitMs);
+      // Splits pair with cars by position, so this car reaches the split after the car ahead
+      // did, or, when that car never trips it, after that car has left the course.
+      if (useSplit && run.splitMs !== undefined) {
+        start = Math.max(start, (prev.split ?? prev.finish) + 200 - run.splitMs);
       }
     }
     // The starter holds the next car while the course is full.
@@ -395,7 +397,12 @@ export function eventDay({
     steps,
     expected: runs.map((run) => ({
       rawMs: run.rawMs,
-      splits: useSplit ? [run.splitMs ?? null] : [],
+      // Only split 1 is ever tripped; a second split timer reports every car as missing it.
+      splits: chrono
+        ? Array.from({ length: splitCount }, (_, k) =>
+            k === 0 && useSplit ? (run.splitMs ?? null) : null,
+          )
+        : [],
     })),
     warnings,
   };
