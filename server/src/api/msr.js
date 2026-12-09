@@ -30,14 +30,17 @@ export const MSR_PAUSED_MESSAGE =
  */
 export function msrRouter({ db, msr, enabled = false }) {
   const router = Router();
-  /** @param {boolean} statusReadOpen @returns {import('express').RequestHandler} */
-  const paused = (statusReadOpen) => (req, _res, next) => {
-    if (enabled || (statusReadOpen && req.method === 'GET' && req.path === '/')) return next();
-    throw new HttpError('conflict', MSR_PAUSED_MESSAGE, { status: 503 });
-  };
+  /** @param {string[]} statusReads Paths (under the mount) that stay open for GET. */
+  const paused =
+    (statusReads) =>
+    /** @type {import('express').RequestHandler} */
+    (req, _res, next) => {
+      if (enabled || (req.method === 'GET' && statusReads.includes(req.path))) return next();
+      throw new HttpError('conflict', MSR_PAUSED_MESSAGE, { status: 503 });
+    };
   // Every MSR path, including the event and member imports, so none can be reached by API.
-  router.use('/clubs/:clubId/msr', paused(true));
-  router.use('/events/:eventId/msr', paused(true));
+  router.use('/clubs/:clubId/msr', paused(['/', '/available']));
+  router.use('/events/:eventId/msr', paused(['/']));
   const clubs = clubsRepo(db);
   const events = eventsRepo(db);
   const audit = auditRepo(db);
@@ -105,6 +108,27 @@ export function msrRouter({ db, msr, enabled = false }) {
     } catch (err) {
       if (!(err instanceof MsrError)) throw err;
       res.json({ ok: false, message: err.message });
+    }
+  });
+
+  // Importing members (P11.3): for whoever may import members.
+  const onClubMembers = requirePermission('members.manage', {
+    resolve: (req) => ({ clubId: clubOf(req).id }),
+  });
+
+  // Whether the member import offers MotorsportReg at all.
+  router.get('/clubs/:clubId/msr/available', onClubMembers, (req, res) => {
+    res.json({ on: msr.status(clubOf(req).id).on, enabled });
+  });
+
+  router.post('/clubs/:clubId/msr/members', onClubMembers, async (req, res) => {
+    parseBody(NoBodySchema, req.body ?? {});
+    const club = clubOf(req);
+    requireOn(club.id);
+    try {
+      res.json(await msr.fetchMembers(club.id));
+    } catch (err) {
+      throw msrFailed(err);
     }
   });
 

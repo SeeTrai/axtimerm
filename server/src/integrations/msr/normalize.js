@@ -163,3 +163,61 @@ export const ENTRY_COLUMNS = /** @type {const} */ ([
   ['carModel', 'Car model'],
   ['carColor', 'Car color'],
 ]);
+
+/**
+ * The member import's column headers (see memberCsv.js) for each field of an MSR member (P11.3).
+ * `region` is MSR's state or province; RM's Region is the club region (`regionOfRecord`).
+ */
+export const MEMBER_COLUMNS = /** @type {const} */ ([
+  ['firstName', 'First name'],
+  ['lastName', 'Last name'],
+  ['clubMemberNo', 'Member number'],
+  ['msrId', 'MSR ID'],
+  ['email', 'Email'],
+  ['phoneHome', 'Home phone'],
+  ['phoneMobile', 'Mobile phone'],
+  ['phoneWork', 'Work phone'],
+  ['street', 'Street'],
+  ['city', 'City'],
+  ['state', 'State'],
+  ['postalCode', 'Postal code'],
+  ['country', 'Country'],
+  ['region', 'Region'],
+]);
+
+/** @typedef {Record<typeof MEMBER_COLUMNS[number][0], string>} MsrMember */
+
+/**
+ * The organization's members as rows for the member import. Field names follow what rm read
+ * (`lib/msr.js`); entries without a name are left out.
+ * @param {readonly unknown[]} raw
+ * @returns {MsrMember[]}
+ */
+export function toMsrMembers(raw) {
+  /** @type {MsrMember[]} */
+  const members = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const m = obj(item);
+    const firstName = text(m.firstName);
+    const lastName = text(m.lastName);
+    if (!firstName && !lastName) continue;
+    members.push({
+      firstName,
+      lastName,
+      clubMemberNo: text(m.memberId),
+      msrId: text(m.id) || msrIdOf(m.memberuri),
+      email: text(m.email),
+      phoneHome: text(m.phoneNumber) || text(m.phone),
+      phoneMobile: text(m.mobileNumber) || text(m.mobile),
+      phoneWork: text(m.workNumber),
+      street: [text(m.address1), text(m.address2)].filter(Boolean).join(', '),
+      city: text(m.city),
+      state: text(m.region),
+      postalCode: text(m.postalCode) || text(m.zip),
+      country: text(m.country),
+      region: text(m.regionOfRecord),
+    });
+  }
+  return members;
+}

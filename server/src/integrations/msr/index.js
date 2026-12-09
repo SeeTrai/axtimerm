@@ -9,7 +9,13 @@ import Papa from 'papaparse';
 import { msrRepo } from '../../db/repos/msr.js';
 import { SecretKeyError } from '../secretBox.js';
 import { MsrError } from './client.js';
-import { ENTRY_COLUMNS, toMsrEntries, toMsrEvents } from './normalize.js';
+import {
+  ENTRY_COLUMNS,
+  MEMBER_COLUMNS,
+  toMsrEntries,
+  toMsrEvents,
+  toMsrMembers,
+} from './normalize.js';
 
 /**
  * What the club settings card shows. Never the password.
@@ -158,6 +164,24 @@ export function createMsrIntegration({ db, client, box, clock = Date.now }) {
         { newline: '\r\n' },
       );
       return { csv, entries: entries.length, notComing };
+    },
+
+    /**
+     * The organization's members as a member import file (P11.3), so they go through the same
+     * preview, matching (MSR ID first) and import as a CSV.
+     * @param {number} clubId
+     * @returns {Promise<{ csv: string, members: number }>}
+     */
+    async fetchMembers(clubId) {
+      const members = toMsrMembers(await client.members(loginOf(clubId)));
+      const csv = Papa.unparse(
+        [
+          MEMBER_COLUMNS.map(([, header]) => header),
+          ...members.map((m) => MEMBER_COLUMNS.map(([field]) => m[field])),
+        ],
+        { newline: '\r\n' },
+      );
+      return { csv, members: members.length };
     },
   };
 }

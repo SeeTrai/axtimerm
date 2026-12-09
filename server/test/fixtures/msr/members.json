@@ -1,0 +1,41 @@
+{
+  "response": {
+    "members": [
+      {
+        "id": "P0000000-0000-0000-0000000000000001",
+        "firstName": "Testa",
+        "lastName": "Driverson",
+        "memberId": "1001",
+        "email": "testa@example.test",
+        "phoneNumber": "555-0101",
+        "mobileNumber": "555-0102",
+        "workNumber": "",
+        "address1": "1 Test Street",
+        "address2": "Apt 2",
+        "city": "Springfield",
+        "region": "ST",
+        "postalCode": "00001",
+        "country": "US",
+        "regionOfRecord": "Test Region"
+      },
+      {
+        "id": "P0000000-0000-0000-0000000000000005",
+        "firstName": "Brand",
+        "lastName": "Newmember",
+        "memberId": "1005",
+        "email": "brand@example.test",
+        "phoneNumber": "",
+        "mobileNumber": "",
+        "workNumber": "555-0105",
+        "address1": "",
+        "address2": "",
+        "city": "Shelbyville",
+        "region": "ST",
+        "postalCode": "",
+        "country": "US",
+        "regionOfRecord": ""
+      },
+      { "id": "P-EMPTY", "firstName": "", "lastName": "" }
+    ]
+  }
+}
