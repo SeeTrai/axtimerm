@@ -110,7 +110,7 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 |---|---|---|---|
 | RI-01 | CSV or TSV upload with documented column headers | P3.4 | Planned |
 | RI-02 | Confirmation list: drivers, new classes, errors, before saving | P3.4 | Planned (preview → apply) |
-| RI-03 | Import directly from MotorsportReg (login, pick event) | P11.2 | Planned |
+| RI-03 | Import directly from MotorsportReg (login, pick event) | P11.2 | Done (login saved in club settings, P11.1) |
 
 ## Driver Check-in (`drivercheckin.jade`, `drivercheckin.js`)
 | ID | Feature | RM 3 | Status |
@@ -212,7 +212,7 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 | CA-13 | Delete member | `member.jade` | P2.4 | PR #20 |
 | CA-14 | Merge duplicate members | `member_merge.jade` | P2.4, P2.5 | PR #20, #21 |
 | CA-15 | Member import from CSV | `memberimport.jade` | P2.6 | PR #22 |
-| CA-16 | Member import from MotorsportReg | `club_msrimport.jade` | P11.3 | Planned |
+| CA-16 | Member import from MotorsportReg | `club_msrimport.jade` | P11.3 | Done (matched by MSR ID first) |
 | CA-17 | Seasons: new, copy, list, edit | `club_manageseasons.jade`, `club_newseason.jade`, `club_seasoncopy.jade`, `club_season.jade` | P2.1, P2.2 | PR #18, #19 |
 | CA-18 | Season rules: events to qualify, max PAX events, max class events, cone penalty, class points method, min points | `club_season.jade` | P2.1, P2.2 | PR #18, #19 |
 | CA-19 | PAX classes (rollups) with ladies flag | `club_season.jade` | P2.1, P2.2 | PR #18, #19 |

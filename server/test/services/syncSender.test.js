@@ -271,14 +271,15 @@ test('after a refused request the rest of that club waits for the next pass', as
 test('"too large" makes the following requests smaller', async (t) => {
   const s = await setup(t);
   for (let i = 0; i < 150; i++) aParticipant(s.db, s.event.id, { carNumber: String(100 + i) });
-  await s.sender.sendNow();
+  assert.equal(await s.sender.sendNow(), true, String(s.sender.status().message));
   for (const p of participantsRepo(s.db).listByEvent(s.event.id)) {
     participantsRepo(s.db).update(p.id, { firstName: 'Renamed' });
   }
   s.live.state.failWith.push({ status: 413 });
   assert.equal(await s.sender.sendNow(), false);
   assert.match(String(s.sender.status().message), /too large/);
-  await s.sender.sendNow();
+  // The request after a refused one goes through (it once failed on Windows, PR 113).
+  assert.equal(await s.sender.sendNow(), true, String(s.sender.status().message));
   const sizes = s.live.state.requests.slice(-1).map((r) => r.body.events[0].changes.length);
   assert.deepEqual(sizes, [Math.max(MIN_CHANGES, Math.floor(153 / 2))]);
 });

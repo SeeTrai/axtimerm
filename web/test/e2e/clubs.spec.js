@@ -67,6 +67,30 @@ test('MotorsportReg is off until turned on, and off again forgets the login', as
   await expect(card).toContainText('e2e-admin@example.test');
   // The test server sends to a closed local port, so the check says it can't be reached.
   await expect(page.getByTestId('msr-result')).toContainText('could not be reached');
+  // The registration import offers MotorsportReg now (P11.2); offline it says so.
+  const clubs = await (await page.request.get('/api/v1/clubs')).json();
+  const clubId = clubs.items.find((/** @type {any} */ c) => c.shortName === CLUB.shortName).id;
+  // A year no other spec uses.
+  const season = await page.request.post(`/api/v1/clubs/${clubId}/seasons`, {
+    data: { year: 2097 },
+  });
+  expect(season.ok()).toBe(true);
+  const created = await page.request.post(`/api/v1/clubs/${clubId}/events`, {
+    data: { seasonId: (await season.json()).season.id, name: 'MSR Event', date: '2097-05-01' },
+  });
+  const importPath = `/c/${CLUB.shortName}/events/${(await created.json()).event.id}/registration/import`;
+  await page.goto(importPath);
+  const picker = page.getByTestId('msr-import');
+  await picker.getByRole('button', { name: 'Load MotorsportReg events' }).click();
+  await expect(picker.getByRole('alert')).toContainText('could not be reached');
+  await expect(page.getByLabel('Registration file')).toBeVisible();
+  // So does the member import (P11.3).
+  await page.goto(`/c/${CLUB.shortName}/admin/members/import`);
+  const members = page.getByTestId('msr-members');
+  await members.getByRole('button', { name: 'Get MotorsportReg members' }).click();
+  await expect(page.getByRole('alert')).toContainText('could not be reached');
+  await page.goto(`/c/${CLUB.shortName}/admin/settings`);
+
   // The password is never sent back, and can be kept when the login changes.
   await card.getByRole('button', { name: 'Change login' }).click();
   await expect(card.getByLabel('Password')).toHaveValue('');
@@ -76,6 +100,62 @@ test('MotorsportReg is off until turned on, and off again forgets the login', as
   await expect(card).toContainText('Off.');
   await page.reload();
   await expect(card).toContainText('Off.');
+  // Turned off, the registration import shows no trace of it.
+  await page.goto(importPath);
+  await expect(page.getByLabel('Registration file')).toBeVisible();
+  await expect(page.getByTestId('msr-import')).toHaveCount(0);
+  await page.goto(`/c/${CLUB.shortName}/admin/members/import`);
+  await expect(page.getByLabel('Spreadsheet file')).toBeVisible();
+  await expect(page.getByTestId('msr-members')).toHaveCount(0);
+  expect(outsideRequests).toEqual([]);
+});
+
+test('while MotorsportReg is paused the card is greyed out with a note', async ({
+  page,
+  outsideRequests,
+}) => {
+  // The e2e server has MSR turned on; answer the status read as a default install would.
+  for (const status of [
+    '**/api/v1/clubs/*/msr',
+    '**/api/v1/clubs/*/msr/available',
+    '**/api/v1/events/*/msr',
+  ]) {
+    await page.route(status, async (route) => {
+      if (route.request().method() !== 'GET') return route.fallback();
+      const res = await route.fetch();
+      await route.fulfill({ response: res, json: { ...(await res.json()), enabled: false } });
+    });
+  }
+  await logInAsAdmin(page);
+  await page.goto(`/c/${CLUB.shortName}/admin/settings`);
+  const card = page.getByTestId('msr');
+  await expect(card.getByTestId('msr-paused')).toContainText(
+    "pending verification against MotorsportReg's current API",
+  );
+  await expect(card.getByRole('button', { name: 'Turn on' })).toBeDisabled();
+  // The registration import shows its MotorsportReg card greyed out too; the file import works.
+  const clubs = await (await page.request.get('/api/v1/clubs')).json();
+  const clubId = clubs.items.find((/** @type {any} */ c) => c.shortName === CLUB.shortName).id;
+  // A year no other spec uses.
+  const season = await page.request.post(`/api/v1/clubs/${clubId}/seasons`, {
+    data: { year: 2096 },
+  });
+  expect(season.ok()).toBe(true);
+  const created = await page.request.post(`/api/v1/clubs/${clubId}/events`, {
+    data: { seasonId: (await season.json()).season.id, name: 'Paused MSR', date: '2096-05-01' },
+  });
+  await page.goto(
+    `/c/${CLUB.shortName}/events/${(await created.json()).event.id}/registration/import`,
+  );
+  const picker = page.getByTestId('msr-import');
+  await expect(picker.getByTestId('msr-paused')).toContainText('pending verification');
+  await expect(picker.getByRole('button', { name: 'Load MotorsportReg events' })).toBeDisabled();
+  await expect(page.getByLabel('Registration file')).toBeVisible();
+  // And so does the member import.
+  await page.goto(`/c/${CLUB.shortName}/admin/members/import`);
+  const members = page.getByTestId('msr-members');
+  await expect(members.getByTestId('msr-paused')).toContainText('pending verification');
+  await expect(members.getByRole('button', { name: 'Get MotorsportReg members' })).toBeDisabled();
   expect(outsideRequests).toEqual([]);
 });
 

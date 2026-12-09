@@ -5,10 +5,17 @@
 // another registration service could be added the same way. Off unless a club saves a login;
 // nothing else in RM waits on it.
 
+import Papa from 'papaparse';
 import { msrRepo } from '../../db/repos/msr.js';
 import { SecretKeyError } from '../secretBox.js';
 import { MsrError } from './client.js';
-import { toMsrEvents } from './normalize.js';
+import {
+  ENTRY_COLUMNS,
+  MEMBER_COLUMNS,
+  toMsrEntries,
+  toMsrEvents,
+  toMsrMembers,
+} from './normalize.js';
 
 /**
  * What the club settings card shows. Never the password.
@@ -131,6 +138,50 @@ export function createMsrIntegration({ db, client, box, clock = Date.now }) {
     async listEvents(clubId) {
       const raw = await client.events(loginOf(clubId));
       return toMsrEvents(raw, localDate(clock()));
+    },
+
+    /**
+     * An MSR event's entries as a registration file (P11.2), so they go through the same
+     * preview, member matching and import as a CSV the club exported from MSR.
+     * @param {number} clubId
+     * @param {string} msrEventId
+     * @returns {Promise<{ csv: string, entries: number, notComing: number }>}
+     */
+    async fetchEntries(clubId, msrEventId) {
+      const login = loginOf(clubId);
+      const [assignments, attendees] = await Promise.all([
+        client.assignments(login, msrEventId),
+        client.attendees(login, msrEventId),
+      ]);
+      const { entries, notComing } = toMsrEntries(assignments, attendees);
+      // Read back by RM's own parser, never opened in a spreadsheet, so no formula escaping
+      // (it would put an apostrophe in front of a class such as "-X").
+      const csv = Papa.unparse(
+        [
+          ENTRY_COLUMNS.map(([, header]) => header),
+          ...entries.map((e) => ENTRY_COLUMNS.map(([field]) => e[field])),
+        ],
+        { newline: '\r\n' },
+      );
+      return { csv, entries: entries.length, notComing };
+    },
+
+    /**
+     * The organization's members as a member import file (P11.3), so they go through the same
+     * preview, matching (MSR ID first) and import as a CSV.
+     * @param {number} clubId
+     * @returns {Promise<{ csv: string, members: number }>}
+     */
+    async fetchMembers(clubId) {
+      const members = toMsrMembers(await client.members(loginOf(clubId)));
+      const csv = Papa.unparse(
+        [
+          MEMBER_COLUMNS.map(([, header]) => header),
+          ...members.map((m) => MEMBER_COLUMNS.map(([field]) => m[field])),
+        ],
+        { newline: '\r\n' },
+      );
+      return { csv, members: members.length };
     },
   };
 }

@@ -97,6 +97,8 @@ const CONTENT_SECURITY_POLICY = [
  * @param {ReturnType<typeof createSyncSender>} [deps.syncSender] Sends to it; `index.js` starts
  *   it. Made here (not started) when not given.
  * @param {string} [deps.msrUrl] MotorsportReg's API (phase 11).
+ * @param {boolean} [deps.msrEnabled] Whether the MotorsportReg routes work; off by default until
+ *   the integration is checked against MSR's current API.
  * @param {import('./integrations/msr/index.js').MsrIntegration} [deps.msr] The MotorsportReg
  *   integration; made here when not given, with a key that lasts only while the app runs.
  * @param {(api: import('express').Router) => void} [deps.mountApi] Hook for later chunks and tests
@@ -128,6 +130,7 @@ export function createApp({
   liveClient: live = liveClient({ baseUrl: liveUrl, clock }),
   syncSender = sync ? createSyncSender({ sync, client: live, clock, log }) : undefined,
   msrUrl = DEFAULT_MSR_URL,
+  msrEnabled = false,
   msr = db
     ? createMsrIntegration({
         db,
@@ -195,7 +198,7 @@ export function createApp({
     if (sync && syncSender) {
       api.use(syncRouter({ db, sync, sender: syncSender, client: live, liveUrl }));
     }
-    if (msr) api.use(msrRouter({ db, msr }));
+    if (msr) api.use(msrRouter({ db, msr, enabled: msrEnabled }));
     if (backups && sync) {
       const cloud = createCloudBackups({
         db,

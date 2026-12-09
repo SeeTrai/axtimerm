@@ -3,10 +3,11 @@
      do, then import. Nothing is saved until "Import". -->
 <script setup>
 import { Upload } from '@lucide/vue';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ApiError } from '../../api/client.js';
 import * as membersApi from '../../api/members.js';
+import * as msrApi from '../../api/msr.js';
 import EmptyState from '../../components/EmptyState.vue';
 import PageHeader from '../../components/PageHeader.vue';
 import { useClubsStore } from '../../stores/clubs.js';
@@ -53,6 +54,57 @@ function showError(err) {
 // and Import is only offered for a preview that matches the file and columns on screen.
 let generation = 0;
 const previewFresh = ref(false);
+// MotorsportReg (P11.3): offered only when the club turned it on.
+const msrOn = ref(false);
+// While MotorsportReg is paused (until it is checked against MSR's current API) the card shows
+// greyed out with a note instead.
+const msrPaused = ref(false);
+
+watch(
+  () => club.value?.id,
+  async (id) => {
+    msrOn.value = false;
+    msrPaused.value = false;
+    if (id === undefined) return;
+    try {
+      const { on, enabled } = await msrApi.getClubMsrAvailable(id);
+      if (club.value?.id !== id) return;
+      msrPaused.value = enabled === false;
+      msrOn.value = on && !msrPaused.value;
+    } catch {
+      // No MotorsportReg card then; the file import works the same.
+    }
+  },
+  { immediate: true },
+);
+
+async function fromMsr() {
+  const target = club.value;
+  if (!target) return;
+  const gen = ++generation;
+  preview.value = null;
+  previewFresh.value = false;
+  error.value = '';
+  mappingError.value = '';
+  busy.value = true;
+  try {
+    const res = await msrApi.fetchMsrMembers(target.id);
+    if (gen !== generation) return;
+    if (res.members === 0) {
+      error.value = 'MotorsportReg lists no members for the club.';
+      busy.value = false;
+      return;
+    }
+    fileName.value = 'MotorsportReg members';
+    csv.value = res.csv;
+    await runPreview(undefined, gen);
+  } catch (err) {
+    if (gen === generation) {
+      showError(err);
+      busy.value = false;
+    }
+  }
+}
 
 /** @param {(string | null)[] | undefined} withMapping @param {number} gen */
 async function runPreview(withMapping, gen) {
@@ -154,7 +206,7 @@ function outcome(item) {
     <p><RouterLink :to="listPath">← All members</RouterLink></p>
     <PageHeader
       title="Import members"
-      description="From a spreadsheet saved as CSV (comma, semicolon or tab separated). Existing members are matched by member number, then by name."
+      description="From a spreadsheet saved as CSV (comma, semicolon or tab separated). Existing members are matched by MotorsportReg ID (when the file has one), member number, then name."
     />
 
     <EmptyState v-if="clubs.items.length > 0 && !club" title="No club here" text="There is no club with this address." />
@@ -168,6 +220,23 @@ function outcome(item) {
           @change="chooseFile"
         />
       </label>
+      <div
+        v-if="msrOn || msrPaused"
+        class="card msr-members"
+        :class="{ 'msr-paused': msrPaused }"
+        data-testid="msr-members"
+      >
+        <h2>From MotorsportReg</h2>
+        <p v-if="msrPaused" class="msr-note" role="note" data-testid="msr-paused">
+          Not available yet. The MotorsportReg integration is pending verification against
+          MotorsportReg's current API, so it is turned off for now. Use a CSV file exported from
+          MotorsportReg instead.
+        </p>
+        <p class="muted">Bring in the club's members straight from MotorsportReg (needs the internet). Members are matched by MotorsportReg ID first.</p>
+        <div class="form-actions">
+          <button class="btn" type="button" :disabled="busy || msrPaused" @click="fromMsr">Get MotorsportReg members</button>
+        </div>
+      </div>
       <p v-if="error" class="alert" role="alert">{{ error }}</p>
 
       <template v-if="preview">
@@ -245,6 +314,19 @@ function outcome(item) {
 </template>
 
 <style scoped>
+.msr-members {
+  display: grid;
+  gap: var(--space-2);
+}
+.msr-paused > :not(h2, .msr-note) {
+  opacity: 0.55;
+}
+.msr-note {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-2);
+  background: var(--color-surface-2);
+}
 .file {
   display: grid;
   gap: var(--space-1);

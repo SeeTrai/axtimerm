@@ -434,8 +434,9 @@ export function rowChanges(existing, row) {
 }
 
 /**
- * Work out what each data row does. Rows match an existing member by member number first, then
- * by first and last name (ignoring case). A name shared by several members is skipped, so the
+ * Work out what each data row does. Rows match an existing member by MotorsportReg ID first
+ * (when the file has one; phase-11 P11.3), then by member number, then by first and last name
+ * (ignoring case). A name shared by several members is skipped, so the
  * import never guesses; merge them first. Two rows for the same driver: the second is skipped.
  *
  * @param {readonly (readonly string[])[]} dataRows Rows after the header.
@@ -449,7 +450,13 @@ export function planImport(dataRows, mapping, existing) {
   const byNumber = new Map();
   /** @type {Map<string, MergeableMember[]>} */
   const byName = new Map();
+  /** @type {Map<string, MergeableMember[]>} */
+  const byMsr = new Map();
   for (const member of existing) {
+    if (member.msrId.trim() !== '') {
+      const id = key(member.msrId);
+      byMsr.set(id, [...(byMsr.get(id) ?? []), member]);
+    }
     if (member.clubMemberNo.trim() !== '') {
       const number = key(member.clubMemberNo);
       byNumber.set(number, [...(byNumber.get(number) ?? []), member]);
@@ -491,13 +498,24 @@ export function planImport(dataRows, mapping, existing) {
         numberMatches.length === 1
           ? numberMatches[0]
           : numberMatches.find((m) => `${key(m.firstName)} ${key(m.lastName)}` === nameKey);
+      const msrId = member.fields.msrId;
+      const msrMatches = msrId ? (byMsr.get(key(msrId)) ?? []) : [];
+      // A shared MSR ID only identifies a member when exactly one of them has the row's name.
+      const msrNamed = msrMatches.filter(
+        (m) => `${key(m.firstName)} ${key(m.lastName)}` === nameKey,
+      );
+      const msrMatch =
+        msrMatches.length === 1 ? msrMatches[0] : msrNamed.length === 1 ? msrNamed[0] : undefined;
       const match =
-        numberMatch ??
-        (numberMatches.length > 1
+        msrMatch ??
+        (msrMatches.length > 1
           ? undefined
-          : nameMatches.length === 1
-            ? nameMatches[0]
-            : undefined);
+          : (numberMatch ??
+            (numberMatches.length > 1
+              ? undefined
+              : nameMatches.length === 1
+                ? nameMatches[0]
+                : undefined)));
       const seenKey = match ? `id:${match.id}` : `name:${key(name)}`;
       const firstLine = seen.get(seenKey) ?? (numberKey ? seen.get(numberKey) : undefined);
       item.memberId = match ? match.id : null;
@@ -510,6 +528,8 @@ export function planImport(dataRows, mapping, existing) {
           seen.get(seenKey) !== undefined
             ? `Same driver as line ${firstLine}`
             : `Same member number as line ${firstLine}`;
+      } else if (!match && msrMatches.length > 1) {
+        item.reason = `${msrMatches.length} members have MotorsportReg ID ${msrId}; merge them first`;
       } else if (!match && numberMatches.length > 1) {
         item.reason = `${numberMatches.length} members have member number ${number}; merge them first`;
       } else if (!match && nameMatches.length > 1) {
