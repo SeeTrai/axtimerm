@@ -110,6 +110,46 @@ test('MotorsportReg is off until turned on, and off again forgets the login', as
   expect(outsideRequests).toEqual([]);
 });
 
+test('while MotorsportReg is paused the card is greyed out with a note', async ({
+  page,
+  outsideRequests,
+}) => {
+  // The e2e server has MSR turned on; answer the status read as a default install would.
+  for (const status of ['**/api/v1/clubs/*/msr', '**/api/v1/events/*/msr']) {
+    await page.route(status, async (route) => {
+      if (route.request().method() !== 'GET') return route.fallback();
+      const res = await route.fetch();
+      await route.fulfill({ response: res, json: { ...(await res.json()), enabled: false } });
+    });
+  }
+  await logInAsAdmin(page);
+  await page.goto(`/c/${CLUB.shortName}/admin/settings`);
+  const card = page.getByTestId('msr');
+  await expect(card.getByTestId('msr-paused')).toContainText(
+    "pending verification against MotorsportReg's current API",
+  );
+  await expect(card.getByRole('button', { name: 'Turn on' })).toBeDisabled();
+  // The registration import shows its MotorsportReg card greyed out too; the file import works.
+  const clubs = await (await page.request.get('/api/v1/clubs')).json();
+  const clubId = clubs.items.find((/** @type {any} */ c) => c.shortName === CLUB.shortName).id;
+  // A year no other spec uses.
+  const season = await page.request.post(`/api/v1/clubs/${clubId}/seasons`, {
+    data: { year: 2096 },
+  });
+  expect(season.ok()).toBe(true);
+  const created = await page.request.post(`/api/v1/clubs/${clubId}/events`, {
+    data: { seasonId: (await season.json()).season.id, name: 'Paused MSR', date: '2096-05-01' },
+  });
+  await page.goto(
+    `/c/${CLUB.shortName}/events/${(await created.json()).event.id}/registration/import`,
+  );
+  const picker = page.getByTestId('msr-import');
+  await expect(picker.getByTestId('msr-paused')).toContainText('pending verification');
+  await expect(picker.getByRole('button', { name: 'Load MotorsportReg events' })).toBeDisabled();
+  await expect(page.getByLabel('Registration file')).toBeVisible();
+  expect(outsideRequests).toEqual([]);
+});
+
 test('a club key for live results, and an event published while offline', async ({
   page,
   outsideRequests,

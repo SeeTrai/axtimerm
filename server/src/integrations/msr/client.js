@@ -83,7 +83,10 @@ export function msrClient({
       );
     }
     if (!res.ok) {
-      await res.body?.cancel();
+      // Read the short error body to the end rather than cancelling it: cancelling tears down the
+      // keep-alive connection while the pool may still hand it to the next request, which then
+      // fails as "could not be reached" (seen on Windows CI, PR 113).
+      await res.arrayBuffer().catch(() => {});
       throw new MsrError(messageFor(res.status), { status: res.status });
     }
     /** @type {any} */

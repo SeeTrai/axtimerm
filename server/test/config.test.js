@@ -20,6 +20,7 @@ test('first run creates the config file with defaults in ./data', (t) => {
     ...DEFAULTS,
     liveUrl: DEFAULT_LIVE_URL,
     msrUrl: DEFAULT_MSR_URL,
+    msrEnabled: false,
     dataDir: path.join(cwd, 'data'),
   });
   const written = JSON.parse(readFileSync(path.join(cwd, 'data', CONFIG_FILE_NAME), 'utf8'));
@@ -40,6 +41,7 @@ test('the config file overrides defaults and env vars override the file', (t) =>
     mdnsName: '',
     liveUrl: DEFAULT_LIVE_URL,
     msrUrl: DEFAULT_MSR_URL,
+    msrEnabled: false,
     dataDir,
   });
 
@@ -51,6 +53,7 @@ test('the config file overrides defaults and env vars override the file', (t) =>
       AXTIME_LOG_LEVEL: 'debug',
       AXTIME_LIVE_URL: 'http://127.0.0.1:9000',
       AXTIME_MSR_URL: 'http://127.0.0.1:9001/rest',
+      AXTIME_MSR_ENABLED: '1',
     },
   });
   assert.deepEqual(overridden, {
@@ -60,6 +63,7 @@ test('the config file overrides defaults and env vars override the file', (t) =>
     mdnsName: '',
     liveUrl: 'http://127.0.0.1:9000',
     msrUrl: 'http://127.0.0.1:9001/rest',
+    msrEnabled: true,
     dataDir,
   });
 });

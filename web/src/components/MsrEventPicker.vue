@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- Registration import from MotorsportReg (phase-11 P11.2): load the club's MSR events and pick
      one. The page fetches its entries (so a file chosen meanwhile wins over a slow answer) and
-     imports them as a file. Only shown when the club turned MotorsportReg on. -->
+     imports them as a file. Only shown when the club turned MotorsportReg on, or greyed out with a
+     note while the integration is paused. -->
 <script setup>
 import { computed, ref } from 'vue';
 import * as msrApi from '../api/msr.js';
@@ -12,6 +13,8 @@ const props = defineProps({
   eventId: { type: Number, required: true },
   /** The page is getting entries. */
   fetching: { type: Boolean, default: false },
+  /** MotorsportReg is paused until checked against MSR's current API: greyed out, with a note. */
+  paused: { type: Boolean, default: false },
 });
 const emit = defineEmits({
   /** @param {import('../api/msr.js').MsrEvent} _event */
@@ -55,13 +58,18 @@ function bringIn() {
 </script>
 
 <template>
-  <div class="card msr-picker" data-testid="msr-import">
+  <div class="card msr-picker" :class="{ 'msr-paused': paused }" data-testid="msr-import">
     <h2>From MotorsportReg</h2>
+    <p v-if="paused" class="msr-note" role="note" data-testid="msr-paused">
+      Not available yet. The MotorsportReg integration is pending verification against
+      MotorsportReg's current API, so it is turned off for now. Use a CSV file exported from
+      MotorsportReg instead.
+    </p>
     <p v-if="error" class="alert" role="alert">{{ error }}</p>
     <template v-if="events === null">
       <p class="muted">Bring in an event's registrations straight from MotorsportReg (needs the internet).</p>
       <div class="form-actions">
-        <button class="btn" type="button" :disabled="busy" @click="load">
+        <button class="btn" type="button" :disabled="busy || paused" @click="load">
           {{ busy ? 'Loading…' : 'Load MotorsportReg events' }}
         </button>
       </div>
@@ -77,6 +85,15 @@ function bringIn() {
 </template>
 
 <style scoped>
+.msr-paused > :not(h2, .msr-note) {
+  opacity: 0.55;
+}
+.msr-note {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-2);
+  background: var(--color-surface-2);
+}
 .msr-picker {
   display: grid;
   gap: var(--space-2);
