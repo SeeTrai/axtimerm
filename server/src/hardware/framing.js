@@ -15,7 +15,8 @@
  * `overflow`: more bytes than any frame holds arrived without a terminator (line noise).
  * @typedef {{ pending: number[], discarding?: boolean }} FramerState
  * `discarding`: after an overflow, the rest of that line is dropped up to its terminator, so a
- * valid-looking tail of noise can never become a frame (a stray reset, say).
+ * valid-looking tail of noise can never become a frame (a stray reset, say). Every MAX_FRAME + 1
+ * bytes dropped that way is another overflow.
  */
 
 export const DEVICES = /** @type {const} */ ([
@@ -56,7 +57,17 @@ export function splitFrames(device, state, chunk) {
       continue;
     }
     if (discarding) {
-      if (byte === terminator) discarding = false;
+      // Still counted in frame-sized pieces, each one another overflow, so a stream that never
+      // sends this interface's line ending (a TLink read as JaCircuits) keeps showing as noise
+      // instead of going quiet after the first one.
+      pending.push(byte);
+      if (byte === terminator) {
+        pending = [];
+        discarding = false;
+      } else if (pending.length > MAX_FRAME) {
+        frames.push({ kind: 'overflow', bytes: pending });
+        pending = [];
+      }
       continue;
     }
     // TLink frames end with CR alone. Tolerate an LF after it (a USB adapter or a different

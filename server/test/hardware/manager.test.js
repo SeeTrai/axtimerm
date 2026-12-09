@@ -712,3 +712,42 @@ test(`${GARBLED_AFTER} unreadable frames in a row (the wrong interface chosen) a
   port.emit('data', ja('B145000'));
   assert.equal(manager.status().garbled, true);
 });
+
+test('a TLink read as JaCircuits (CR lines, never an LF) is flagged as runs keep coming', async () => {
+  const port = fakePort();
+  const { manager, timing } = setup({ ports: [port] });
+  await manager.start();
+  // A start and a finish per run: 22 bytes, none of them the LF JaCircuits waits for.
+  const run = (/** @type {number} */ i) =>
+    ascii(
+      `A${String(i * 100000).padStart(9, '0')}\rB${String(i * 100000 + 46000).padStart(9, '0')}\r`,
+    );
+  for (let i = 1; i <= 2; i++) port.emit('data', run(i));
+  assert.equal(manager.status().garbled, false, 'one overflow so far');
+  for (let i = 3; i <= 6; i++) port.emit('data', run(i));
+  assert.equal(manager.status().garbled, true);
+  assert.ok(!timing.calls.some((c) => c[0] === 'finishNext'), 'no time from garbage');
+  await manager.stop();
+});
+
+test('unreadable data is not shown once the timer is stopped, and a new timer starts clean', async () => {
+  const first = fakePort();
+  const second = fakePort();
+  const { manager, world } = setup({
+    ports: [first, second],
+    settings: { interface: 'tlink-direct' },
+  });
+  await manager.start();
+  first.emit('data', ascii('ZB92990009\r'));
+  assert.deepEqual(manager.status().battery?.B, 2);
+  for (let i = 0; i < GARBLED_AFTER; i++) first.emit('data', ja('A100000'));
+  assert.equal(manager.status().garbled, true);
+  await manager.stop();
+  assert.equal(manager.status().garbled, false, 'nothing is connected to send garbage');
+  // Switched to a JaCircuits timer: the TLink's battery levels don't belong to it.
+  world.settings = { ...world.settings, interface: 'jacircuits-chrono' };
+  await manager.start();
+  assert.equal(manager.status().battery, null);
+  assert.equal(manager.status().garbled, false);
+  await manager.stop();
+});

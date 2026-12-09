@@ -141,7 +141,8 @@ export function createHardwareManager({
       onCourse: timer?.starts.length ?? 0,
       replay: replaying,
       log: lines.slice(),
-      garbled,
+      // Only while something is connected: a stopped or unplugged timer sends nothing at all.
+      garbled: garbled && port !== null,
     };
   }
 
@@ -191,6 +192,8 @@ export function createHardwareManager({
     framer = emptyFramer();
     unreadable = 0;
     garbled = false;
+    // Battery levels belong to the timer that sent them; JaCircuits never sends any.
+    battery = null;
     const live = getLiveEvent();
     timer = createTimer({ device, splitCount: live?.numberOfSplits ?? 0 });
     pipelineEventId = live?.id ?? null;
