@@ -49,8 +49,34 @@ function day(device, splitCount, seed) {
   return { plan, chunks, reads: randomReads(bytes, rng, 24) };
 }
 
+test('eventDay: a car without a split holds the next car until it has left the course', () => {
+  // Car 0 never trips the split; car 1 would reach it 10 s after its start. If car 1 passed the
+  // split while car 0 was still on course, the timer would give car 0 that split.
+  const rng = seededRandom(7);
+  for (const splitCount of [1, 2]) {
+    const plan = eventDay({
+      device: 'jacircuits-chrono',
+      runs: [{ rawMs: 60000 }, { rawMs: 40000, splitMs: 10000 }],
+      rng,
+      splitCount,
+      gapMs: [1000, 1001],
+      mishaps: 0,
+    });
+    const { events } = runStream(
+      'jacircuits-chrono',
+      encodeSteps('jacircuits-chrono', 0, plan.steps).map((c) => c.bytes),
+      { splitCount },
+    );
+    assert.deepEqual(standingFinishes(events), plan.expected);
+    assert.deepEqual(plan.expected, [
+      { rawMs: 60000, splits: Array(splitCount).fill(null) },
+      { rawMs: 40000, splits: splitCount === 1 ? [10000] : [10000, null] },
+    ]);
+  }
+});
+
 for (const [device, splitCount] of /** @type {const} */ ([
-  ['jacircuits-chrono', 1],
+  ['jacircuits-chrono', 2],
   ['jacircuits-normal', 0],
   ['tlink-direct', 0],
 ])) {
