@@ -58,8 +58,13 @@ export class LiveError extends Error {
 
 /** @param {number} status */
 function messageFor(status) {
-  if (status === 401 || status === 403) {
+  if (status === 401) {
     return 'The live server did not accept the club key. Check it in the club settings.';
+  }
+  // The key is right, but the club isn't active on the live server (not verified yet, or
+  // suspended): nothing to fix in RM.
+  if (status === 403) {
+    return 'The club is not active on live.axti.me yet. Its admin can check the club there.';
   }
   if (status === 400) return 'The live server refused the data. Updating AXti.me RM may help.';
   if (status === 404) return 'The live server has no such backup for this club.';

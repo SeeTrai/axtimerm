@@ -236,12 +236,12 @@ export function createSync({ db, clock = Date.now, newId = randomUUID, newEpoch 
           for (const state of states) {
             if (state.clubId !== clubId || !state.enabled || !state.needsFull) continue;
             const changeId = sync.nextChangeId();
+            const changes = fullChanges(state.eventId, changeId);
+            // The server refuses a whole send without its `event` row (and the whole request with
+            // it). The event is gone; its removal goes as a single change instead.
+            if (changes.length === 0) continue;
             const batch = newBatch(clubId, key);
-            batch.body.events.push({
-              liveId: state.liveId,
-              full: true,
-              changes: fullChanges(state.eventId, changeId),
-            });
+            batch.body.events.push({ liveId: state.liveId, full: true, changes });
             batch.full.push({
               eventId: state.eventId,
               liveId: state.liveId,
