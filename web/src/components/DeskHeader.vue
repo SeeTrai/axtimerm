@@ -6,6 +6,8 @@ import { computed } from 'vue';
 
 const props = defineProps({
   title: { type: String, required: true },
+  /** The title's heading level: 1 on its own page, lower where it is shown inside another (the UI kit). */
+  level: { type: Number, default: 1 },
   done: { type: Number, required: true },
   total: { type: Number, required: true },
   /** What "done" means here, after the count: "teched", "checked in". */
@@ -20,7 +22,7 @@ const percent = computed(() =>
 
 <template>
   <div class="desk-header">
-    <h1>{{ title }}</h1>
+    <component :is="`h${level}`" class="title">{{ title }}</component>
     <div class="progress" data-testid="desk-progress">
       <span class="count"><strong>{{ done }}</strong> of {{ total }} {{ label }}<template v-if="extra"> · {{ extra }}</template></span>
       <span class="bar" aria-hidden="true"><span class="fill" :style="{ width: `${percent}%` }" /></span>
@@ -39,7 +41,7 @@ const percent = computed(() =>
   gap: var(--space-2) var(--space-4);
   align-items: center;
 }
-.desk-header h1 {
+.desk-header .title {
   font-size: var(--font-size-4);
 }
 .progress {
