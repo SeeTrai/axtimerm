@@ -32,6 +32,19 @@ test('the UI kit shows the shared components and they work', async ({ page, outs
   await expect(results.getByRole('button', { name: 'Unstar #33 Casey Sample' })).toBeVisible();
   await expect(page.getByTestId('kit-ttod')).toContainText('Top time of the day');
 
+  // Desk header with filter chips, and the sign-in card.
+  const desk = page.getByTestId('kit-desk');
+  await expect(desk.getByTestId('desk-progress')).toContainText('33 of 42 checked in');
+  await desk.getByRole('button', { name: /^Not checked in/ }).click();
+  await expect(desk.getByRole('button', { name: /^Not checked in/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(desk).toContainText('Showing: Not checked in');
+  await expect(
+    page.getByTestId('kit-auth').getByRole('heading', { name: 'Log in', level: 3 }),
+  ).toBeVisible();
+
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );

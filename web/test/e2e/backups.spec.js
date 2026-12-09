@@ -46,5 +46,11 @@ test('backups page: make one, download it, and a restore asks for RESTORE and ch
   await restore.click();
   await expect(page.getByRole('alert')).toContainText('not an AXti.me backup');
   await page.getByRole('button', { name: 'Cancel' }).click();
+
+  // Cloud backups (P10.6): without a club key the club's card says where to save one.
+  await expect(page.getByRole('heading', { name: 'Cloud backups on live.axti.me' })).toBeVisible();
+  await expect(page.getByTestId('cloud-backups').first()).toContainText(
+    'Save the club key in club settings',
+  );
   expect(outsideRequests).toEqual([]);
 });

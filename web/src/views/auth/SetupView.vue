@@ -3,6 +3,7 @@
 import { computed, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { ApiError } from '../../api/client.js';
+import AuthCard from '../../components/AuthCard.vue';
 import FormField from '../../components/FormField.vue';
 import { useAuthStore } from '../../stores/auth.js';
 
@@ -79,8 +80,7 @@ function printCard() {
 </script>
 
 <template>
-  <section class="stack setup">
-    <h1>Set up AXti.me RM</h1>
+  <AuthCard title="Set up AXti.me RM" subtitle="Two steps, then this computer is ready for race day." wide>
     <ol class="steps" aria-label="Setup steps">
       <li :aria-current="step === 1 ? 'step' : undefined">Club</li>
       <li :aria-current="step === 2 ? 'step' : undefined">Admin account</li>
@@ -175,13 +175,10 @@ function printCard() {
         <button class="btn btn-primary" type="button" @click="router.push('/')">Continue</button>
       </div>
     </div>
-  </section>
+  </AuthCard>
 </template>
 
 <style scoped>
-.setup {
-  max-width: 36rem;
-}
 .steps {
   display: flex;
   gap: var(--space-4);

@@ -34,6 +34,7 @@ import { ApiError } from '../../api/client.js';
 import * as eventsApi from '../../api/events.js';
 import DemoTimerCard from '../../components/DemoTimerCard.vue';
 import EmptyState from '../../components/EmptyState.vue';
+import LiveSyncCard from '../../components/LiveSyncCard.vue';
 import PhoneQrCard from '../../components/PhoneQrCard.vue';
 import SelectField from '../../components/SelectField.vue';
 import { formatEventDate } from '../../eventForm.js';
@@ -313,6 +314,7 @@ async function toggleLive() {
               <RouterLink :to="`${base}/course-map`"><MapIcon :size="16" aria-hidden="true" /> Course map</RouterLink>
             </li>
           </ul>
+          <LiveSyncCard v-if="may('results.publish')" :event-id="event.id" />
           <DemoTimerCard v-if="demoTimerShown" />
           <PhoneQrCard :path="base" title="Open this event on a phone" />
         </aside>

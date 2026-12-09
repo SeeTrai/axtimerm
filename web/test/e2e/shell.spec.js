@@ -193,3 +193,25 @@ test('pages fit phone, tablet and desktop widths without sideways scrolling', as
     }
   }
 });
+
+test('sign-in pages are one card in the middle; the roles table keeps task names in view', async ({
+  page,
+}, testInfo) => {
+  const phone = testInfo.project.name === 'phone';
+  // UI redesign, step 12: the login form sits in one card centred in the window.
+  await page.goto('/login');
+  const card = page.locator('.auth-card');
+  await expect(card.getByRole('heading', { name: 'Log in', level: 1 })).toBeVisible();
+  const box = await card.boundingBox();
+  const width = page.viewportSize()?.width ?? 0;
+  const left = box?.x ?? 0;
+  const right = width - left - (box?.width ?? 0);
+  expect(Math.abs(left - right)).toBeLessThanOrEqual(2);
+  if (!phone) expect(box?.width).toBeLessThan(width / 2);
+
+  // The task names stay on the left while the matrix scrolls sideways on a phone.
+  await page.goto('/help/roles');
+  const first = page.locator('.matrix tbody th').first();
+  await expect(first).toHaveCSS('position', 'sticky');
+  await expect(page.locator('.about .role')).not.toHaveCount(0);
+});

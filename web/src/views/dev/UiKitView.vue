@@ -8,8 +8,11 @@
 import { Plus, Trash2 } from '@lucide/vue';
 import { ref } from 'vue';
 import AppDialog from '../../components/AppDialog.vue';
+import AuthCard from '../../components/AuthCard.vue';
 import ClassPicker from '../../components/ClassPicker.vue';
+import DeskHeader from '../../components/DeskHeader.vue';
 import EmptyState from '../../components/EmptyState.vue';
+import FilterChips from '../../components/FilterChips.vue';
 import FormField from '../../components/FormField.vue';
 import PageHeader from '../../components/PageHeader.vue';
 import ResultsTable from '../../components/ResultsTable.vue';
@@ -25,6 +28,15 @@ import { useToastsStore } from '../../stores/toasts.js';
 
 const toasts = useToastsStore();
 const confirm = useConfirmStore();
+
+// Desk screens (check-in, tech, registration): a filter and its counts.
+const deskFilter = ref('all');
+const kitUser = ref('');
+const DESK_FILTERS = [
+  { value: 'all', label: 'All', count: 42 },
+  { value: 'waiting', label: 'Not checked in', count: 9 },
+  { value: 'done', label: 'Checked in', count: 33 },
+];
 
 const COLORS = [
   'bg',
@@ -291,6 +303,32 @@ async function askConfirm() {
 
     <h2>Card</h2>
     <div class="card">A card groups related content on a surface.</div>
+
+    <h2>Desk header and filter chips</h2>
+    <p class="muted">The top of a desk screen (check-in, tech, registration): progress, then filters with counts.</p>
+    <div class="card stack" data-testid="kit-desk">
+      <DeskHeader title="Driver check-in" :level="3" :done="33" :total="42" label="checked in" extra="session 1">
+        <template #actions>
+          <button class="btn" type="button">Print list</button>
+        </template>
+      </DeskHeader>
+      <FilterChips v-model="deskFilter" :options="DESK_FILTERS" label="Show" />
+      <p class="muted">Showing: {{ DESK_FILTERS.find((f) => f.value === deskFilter)?.label }}</p>
+    </div>
+
+    <h2>Sign-in card</h2>
+    <p class="muted">Log in, worker login, setup and change password: one card in the middle of the window.</p>
+    <AuthCard title="Log in" :level="3" subtitle="AXti.me RM" data-testid="kit-auth">
+      <form class="form" novalidate @submit.prevent>
+        <FormField v-model="kitUser" label="Username" autocomplete="off" />
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">Log in</button>
+        </div>
+      </form>
+      <template #after>
+        <a href="#kit-auth-after">A link under the card</a>
+      </template>
+    </AuthCard>
 
     <h2>Results</h2>
     <p class="muted">Shared by the public results screens (Phase 6). Made-up drivers.</p>

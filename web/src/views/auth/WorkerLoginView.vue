@@ -7,6 +7,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { ApiError } from '../../api/client.js';
 import * as eventsApi from '../../api/events.js';
 import * as workersApi from '../../api/workers.js';
+import AuthCard from '../../components/AuthCard.vue';
 import EmptyState from '../../components/EmptyState.vue';
 import FormField from '../../components/FormField.vue';
 import SelectField from '../../components/SelectField.vue';
@@ -81,42 +82,32 @@ onMounted(async () => {
 </script>
 
 <template>
-  <section class="stack login">
+  <section v-if="loading || !event" class="stack">
     <p v-if="loading" class="muted">Loading…</p>
-    <EmptyState v-else-if="!event" title="No event here" text="This event doesn’t exist or was deleted." />
-    <template v-else>
-      <h1>Worker login</h1>
-      <p class="muted">{{ event.name }}</p>
-      <p v-if="error" class="alert" role="alert">{{ error }}</p>
-      <p v-if="roles.length === 0" class="muted">No roles have a PIN for this event yet. Ask the event admin.</p>
-      <form v-else class="form" novalidate @submit.prevent="submit">
-        <SelectField v-model="form.role" label="Role" :options="roleOptions" :error="fields.role" />
-        <FormField
-          v-model="form.pin"
-          label="PIN"
-          type="password"
-          autocomplete="one-time-code"
-          :error="fields.pin"
-          hint="6 digits, from your role’s card"
-          required
-        />
-        <div class="form-actions">
-          <button class="btn btn-primary" type="submit" :disabled="busy">
-            {{ busy ? 'Logging in…' : 'Log in' }}
-          </button>
-        </div>
-      </form>
-      <p class="small"><RouterLink :to="{ name: 'login' }">Log in with a username instead</RouterLink></p>
-    </template>
+    <EmptyState v-else title="No event here" text="This event doesn’t exist or was deleted." />
   </section>
+  <AuthCard v-else title="Worker login" :subtitle="event.name">
+    <p v-if="error" class="alert" role="alert">{{ error }}</p>
+    <p v-if="roles.length === 0" class="muted">No roles have a PIN for this event yet. Ask the event admin.</p>
+    <form v-else class="form" novalidate @submit.prevent="submit">
+      <SelectField v-model="form.role" label="Role" :options="roleOptions" :error="fields.role" />
+      <FormField
+        v-model="form.pin"
+        label="PIN"
+        type="password"
+        autocomplete="one-time-code"
+        :error="fields.pin"
+        hint="6 digits, from your role’s card"
+        required
+      />
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit" :disabled="busy">
+          {{ busy ? 'Logging in…' : 'Log in' }}
+        </button>
+      </div>
+    </form>
+    <template #after>
+      <RouterLink :to="{ name: 'login' }">Log in with a username instead</RouterLink>
+    </template>
+  </AuthCard>
 </template>
-
-<style scoped>
-.login {
-  max-width: 28rem;
-  margin: 0 auto;
-}
-.small {
-  font-size: var(--font-size-1);
-}
-</style>

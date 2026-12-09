@@ -3,6 +3,7 @@
 import { reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ApiError } from '../../api/client.js';
+import AuthCard from '../../components/AuthCard.vue';
 import FormField from '../../components/FormField.vue';
 import { safeNext } from '../../router.js';
 import { useAuthStore } from '../../stores/auth.js';
@@ -39,8 +40,7 @@ async function submit() {
 </script>
 
 <template>
-  <section class="stack">
-    <h1>Change password</h1>
+  <AuthCard title="Change password">
     <p v-if="auth.me.user?.mustChangePassword" class="muted">
       You’re using a temporary password. Choose a new one to continue.
     </p>
@@ -76,5 +76,5 @@ async function submit() {
         <button class="btn btn-primary" type="submit" :disabled="busy">Change password</button>
       </div>
     </form>
-  </section>
+  </AuthCard>
 </template>

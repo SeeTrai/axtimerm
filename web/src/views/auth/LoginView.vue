@@ -3,6 +3,7 @@
 import { reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ApiError } from '../../api/client.js';
+import AuthCard from '../../components/AuthCard.vue';
 import FormField from '../../components/FormField.vue';
 import { safeNext } from '../../router.js';
 import { useAuthStore } from '../../stores/auth.js';
@@ -40,8 +41,7 @@ async function submit() {
 </script>
 
 <template>
-  <section class="stack login">
-    <h1>Log in</h1>
+  <AuthCard title="Log in" subtitle="AXti.me RM">
     <p v-if="error" class="alert" role="alert">{{ error }}</p>
     <form class="form" novalidate @submit.prevent="submit">
       <FormField
@@ -72,12 +72,5 @@ async function submit() {
         </button>
       </div>
     </form>
-  </section>
+  </AuthCard>
 </template>
-
-<style scoped>
-.login {
-  max-width: 28rem;
-  margin-inline: auto;
-}
-</style>
