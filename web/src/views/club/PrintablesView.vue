@@ -132,135 +132,169 @@ watch(
     <EmptyState v-else-if="!event" title="No event here" text="This event doesn’t exist or was deleted." />
 
     <template v-else>
-      <div class="no-print stack">
-        <h1>Printables</h1>
-        <div class="choices">
-          <SelectField v-if="entryId === null" v-model="kind" label="Print" :options="kindOptions" />
-          <SelectField v-if="kind !== 'workers'" v-model="sort" label="Order" :options="sortOptions" />
-          <SelectField v-if="kind !== 'workers' && entryId === null" v-model="which" label="Drivers" :options="whichOptions" />
-          <SelectField v-if="kind === 'labels'" v-model="layout" label="Labels" :options="layoutOptions" />
-          <SelectField v-if="kind === 'workers'" v-model="session" label="Session" :options="sessionOptions" />
-        </div>
-        <p v-if="entryId !== null" class="muted">
-          One driver’s label. <RouterLink :to="{ query: { kind: 'labels' } }">All labels</RouterLink>
-        </p>
-        <div class="form-actions">
-          <button class="btn btn-primary" type="button" @click="print">
-            <Printer :size="18" aria-hidden="true" /> Print
-          </button>
-        </div>
-        <p class="muted small">Tip: turn off the browser’s headers and footers in the print dialog, and print labels at 100% scale.</p>
-      </div>
+      <h1 class="no-print">Printables</h1>
+      <div class="print-layout">
+        <aside class="no-print card stack print-options" aria-label="Print options">
+          <div class="choices">
+            <SelectField v-if="entryId === null" v-model="kind" label="Print" :options="kindOptions" />
+            <SelectField v-if="kind !== 'workers'" v-model="sort" label="Order" :options="sortOptions" />
+            <SelectField v-if="kind !== 'workers' && entryId === null" v-model="which" label="Drivers" :options="whichOptions" />
+            <SelectField v-if="kind === 'labels'" v-model="layout" label="Labels" :options="layoutOptions" />
+            <SelectField v-if="kind === 'workers'" v-model="session" label="Session" :options="sessionOptions" />
+          </div>
+          <p v-if="entryId !== null" class="muted">
+            One driver’s label. <RouterLink :to="{ query: { kind: 'labels' } }">All labels</RouterLink>
+          </p>
+          <div class="form-actions">
+            <button class="btn btn-primary" type="button" @click="print">
+              <Printer :size="18" aria-hidden="true" /> Print
+            </button>
+          </div>
+          <p class="muted small">Tip: turn off the browser’s headers and footers in the print dialog, and print labels at 100% scale.</p>
+        </aside>
 
-      <!-- Car labels -->
-      <div v-if="kind === 'labels' || entryId !== null" class="labels" data-testid="labels">
-        <p v-if="labels.length === 0" class="muted">No drivers to print.</p>
-        <div
-          v-for="(page, i) in labelPages"
-          :key="i"
-          class="label-page"
-          :class="layout === 'single' || entryId !== null ? 'single' : 'sheet'"
-        >
-          <div v-for="label in page" :key="label.id" class="label" data-testid="label">
-            <strong>{{ label.lines[0] }}</strong>
-            <span class="big">{{ label.lines[1] }}</span>
-            <span>{{ label.lines[2] }}</span>
+        <div class="print-preview">
+          <!-- Car labels -->
+          <div v-if="kind === 'labels' || entryId !== null" class="labels" data-testid="labels">
+            <p v-if="labels.length === 0" class="muted">No drivers to print.</p>
+            <div
+              v-for="(page, i) in labelPages"
+              :key="i"
+              class="label-page"
+              :class="layout === 'single' || entryId !== null ? 'single' : 'sheet'"
+            >
+              <div v-for="label in page" :key="label.id" class="label" data-testid="label">
+                <strong>{{ label.lines[0] }}</strong>
+                <span class="big">{{ label.lines[1] }}</span>
+                <span>{{ label.lines[2] }}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Registration sheet and check-in list -->
+          <div v-else-if="kind === 'registration' || kind === 'checkin'" class="sheet-page">
+            <header class="sheet-head">
+              <h2>{{ kind === 'registration' ? 'Registration' : 'Check-in' }} · {{ event.name }}</h2>
+              <p>{{ dateText }} · {{ rows.length }} drivers</p>
+            </header>
+            <table class="print-table" data-testid="print-table">
+              <thead>
+                <tr>
+                  <th scope="col">Car</th>
+                  <th scope="col">Driver</th>
+                  <th scope="col">Class</th>
+                  <th scope="col">Vehicle</th>
+                  <th scope="col">Run group</th>
+                  <template v-if="kind === 'registration'">
+                    <th scope="col">Paid</th>
+                    <th scope="col">Worker role</th>
+                  </template>
+                  <template v-else>
+                    <th scope="col">Checked in</th>
+                    <th scope="col">Paid</th>
+                    <th scope="col">Tech</th>
+                    <th scope="col">Signature</th>
+                  </template>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="p in rows" :key="p.id">
+                  <td class="num">{{ p.carNumber }}</td>
+                  <td>{{ p.lastName }}, {{ p.firstName }}</td>
+                  <td>{{ p.className }}</td>
+                  <td>{{ entryCarText(p) }}</td>
+                  <td>{{ groupName(p.runGroupId) }}</td>
+                  <template v-if="kind === 'registration'">
+                    <td>{{ p.paid ? 'Yes' : '' }}</td>
+                    <td>{{ p.workerRole }}</td>
+                  </template>
+                  <template v-else>
+                    <td class="box">{{ p.checkedIn ? '✓' : '' }}</td>
+                    <td class="box">{{ p.paid ? '✓' : '' }}</td>
+                    <td class="box">{{ p.teched ? '✓' : '' }}</td>
+                    <td class="sign" />
+                  </template>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Worker assignments -->
+          <div v-else-if="kind === 'workers'" class="sheet-page">
+            <header class="sheet-head">
+              <h2>Worker assignments · Session {{ session }} · {{ event.name }}</h2>
+              <p>{{ dateText }}</p>
+            </header>
+            <table class="print-table" data-testid="print-table">
+              <thead>
+                <tr>
+                  <th scope="col">Station</th>
+                  <th scope="col">Worker</th>
+                  <th scope="col">Run group</th>
+                  <th scope="col">Here</th>
+                </tr>
+              </thead>
+              <tbody>
+                <template v-for="row in board" :key="row.station">
+                  <tr v-if="row.workers.length === 0">
+                    <th scope="row">{{ row.station }}</th>
+                    <td class="sign" />
+                    <td />
+                    <td class="box" />
+                  </tr>
+                  <template v-else>
+                    <tr v-for="(w, i) in row.workers" :key="w.id">
+                      <th scope="row">{{ i === 0 ? row.station : '' }}</th>
+                      <td>{{ w.name }}</td>
+                      <td>{{ groupName(w.runGroupId) }}</td>
+                      <td class="box">{{ w.checkedIn ? '✓' : '' }}</td>
+                    </tr>
+                  </template>
+                </template>
+              </tbody>
+            </table>
           </div>
         </div>
-      </div>
-
-      <!-- Registration sheet and check-in list -->
-      <div v-else-if="kind === 'registration' || kind === 'checkin'" class="sheet-page">
-        <header class="sheet-head">
-          <h2>{{ kind === 'registration' ? 'Registration' : 'Check-in' }} · {{ event.name }}</h2>
-          <p>{{ dateText }} · {{ rows.length }} drivers</p>
-        </header>
-        <table class="print-table" data-testid="print-table">
-          <thead>
-            <tr>
-              <th scope="col">Car</th>
-              <th scope="col">Driver</th>
-              <th scope="col">Class</th>
-              <th scope="col">Vehicle</th>
-              <th scope="col">Run group</th>
-              <template v-if="kind === 'registration'">
-                <th scope="col">Paid</th>
-                <th scope="col">Worker role</th>
-              </template>
-              <template v-else>
-                <th scope="col">Checked in</th>
-                <th scope="col">Paid</th>
-                <th scope="col">Tech</th>
-                <th scope="col">Signature</th>
-              </template>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="p in rows" :key="p.id">
-              <td class="num">{{ p.carNumber }}</td>
-              <td>{{ p.lastName }}, {{ p.firstName }}</td>
-              <td>{{ p.className }}</td>
-              <td>{{ entryCarText(p) }}</td>
-              <td>{{ groupName(p.runGroupId) }}</td>
-              <template v-if="kind === 'registration'">
-                <td>{{ p.paid ? 'Yes' : '' }}</td>
-                <td>{{ p.workerRole }}</td>
-              </template>
-              <template v-else>
-                <td class="box">{{ p.checkedIn ? '✓' : '' }}</td>
-                <td class="box">{{ p.paid ? '✓' : '' }}</td>
-                <td class="box">{{ p.teched ? '✓' : '' }}</td>
-                <td class="sign" />
-              </template>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <!-- Worker assignments -->
-      <div v-else-if="kind === 'workers'" class="sheet-page">
-        <header class="sheet-head">
-          <h2>Worker assignments · Session {{ session }} · {{ event.name }}</h2>
-          <p>{{ dateText }}</p>
-        </header>
-        <table class="print-table" data-testid="print-table">
-          <thead>
-            <tr>
-              <th scope="col">Station</th>
-              <th scope="col">Worker</th>
-              <th scope="col">Run group</th>
-              <th scope="col">Here</th>
-            </tr>
-          </thead>
-          <tbody>
-            <template v-for="row in board" :key="row.station">
-              <tr v-if="row.workers.length === 0">
-                <th scope="row">{{ row.station }}</th>
-                <td class="sign" />
-                <td />
-                <td class="box" />
-              </tr>
-              <template v-else>
-                <tr v-for="(w, i) in row.workers" :key="w.id">
-                  <th scope="row">{{ i === 0 ? row.station : '' }}</th>
-                  <td>{{ w.name }}</td>
-                  <td>{{ groupName(w.runGroupId) }}</td>
-                  <td class="box">{{ w.checkedIn ? '✓' : '' }}</td>
-                </tr>
-              </template>
-            </template>
-          </tbody>
-        </table>
       </div>
     </template>
   </section>
 </template>
 
 <style scoped>
+/* UI redesign step 15: the options in a card, beside the preview on a laptop and above it below
+   that; the preview sits on its own sheet. Printing shows only the preview, at the page margins. */
+.print-layout {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
 .choices {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3);
+}
+.print-preview {
+  min-width: 0;
+  padding: var(--space-4);
+  overflow-x: auto;
+  border: var(--border-width) solid var(--color-border-subtle);
+  border-radius: var(--radius-2);
+  background: var(--color-surface);
+}
+@media (min-width: 75rem) {
+  .print-layout {
+    grid-template-columns: minmax(0, 1fr) 18rem;
+  }
+  .print-options {
+    position: sticky;
+    top: var(--space-3);
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .print-options .choices {
+    flex-direction: column;
+  }
 }
 .small {
   font-size: var(--font-size-1);
@@ -317,6 +351,16 @@ watch(
 @media print {
   .no-print {
     display: none;
+  }
+  .print-layout {
+    display: block;
+    margin-top: 0;
+  }
+  .print-preview {
+    padding: 0;
+    overflow: visible;
+    border: 0;
+    background: none;
   }
   .label {
     border-color: transparent;

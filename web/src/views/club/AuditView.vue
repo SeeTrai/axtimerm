@@ -127,7 +127,7 @@ const print = () => window.print();
           <button class="btn" type="button" @click="showReport(true)">Printable run report</button>
         </template>
       </PageHeader>
-      <div class="table-wrap">
+      <div class="card table-card">
         <table class="log" data-testid="audit-log">
           <thead>
             <tr>
@@ -139,7 +139,7 @@ const print = () => window.print();
           </thead>
           <tbody>
             <tr v-for="a in entries" :key="a.id">
-              <td class="num">{{ new Date(a.at).toLocaleString() }}</td>
+              <td class="num at">{{ new Date(a.at).toLocaleString() }}</td>
               <td>{{ a.actor ?? 'system' }}</td>
               <td>{{ auditLabel(a.action) }}</td>
               <td>
@@ -202,8 +202,52 @@ const print = () => window.print();
 </template>
 
 <style scoped>
-.table-wrap {
-  overflow-x: auto;
+/* UI redesign step 15: the log is a card whose header row stays in view while the page scrolls.
+   Nothing around it scrolls sideways, which would pin the header to that box instead; long details
+   wrap instead (above phone size). */
+.table-card {
+  padding: 0;
+}
+.log thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-1);
+  font-weight: 600;
+  box-shadow: inset 0 calc(-1 * var(--border-width)) 0 var(--color-border);
+}
+.log tbody tr:last-child > * {
+  border-bottom: 0;
+}
+.log tbody tr:hover > * {
+  background: var(--color-surface-2);
+}
+.log .at {
+  width: 1%;
+  text-align: left;
+}
+.log td:last-child {
+  width: 50%;
+}
+/* A phone is too narrow for four columns: rows keep one line and the card scrolls sideways there, and the header row
+   then stays at the top of the card instead of the window. */
+@media (max-width: 39.99rem) {
+  .table-card {
+    overflow-x: auto;
+  }
+  .log {
+    width: max-content;
+    min-width: 100%;
+  }
+  .log th,
+  .log td {
+    white-space: nowrap;
+  }
+  .log pre {
+    width: 20rem;
+  }
 }
 .log,
 .print-table {
