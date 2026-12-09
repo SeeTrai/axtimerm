@@ -145,7 +145,7 @@ Two AXti.me computers on one network both answer to `axtime.local`. Give one ano
 ```bash
 sudo nano /var/lib/axtime/axtime.config.json
 ```
-Add `"mdnsName": "axtime2",` after the first `{`, save with **Ctrl+O**, Enter, leave with **Ctrl+X**, then `sudo systemctl restart axtime`. It answers at `http://axtime2.local:5181`. The same file holds `"port"` if 5181 must change.
+Change the line `"mdnsName": "axtime",` to `"mdnsName": "axtime2",` (keep the comma), save with **Ctrl+O**, Enter, leave with **Ctrl+X**, then `sudo systemctl restart axtime`. It answers at `http://axtime2.local:5181`. The same file holds `"port"` if 5181 must change.
 
 ## Wi-Fi at the event
 AXti.me needs a network that the Pi and the phones share. It doesn't need the internet.
@@ -220,7 +220,7 @@ Delete the copy on the Pi afterwards (`rm -r ~/axtime-backups`): it holds member
 ```bash
 lsblk                          # find the stick, for example sda with a partition sda1
 sudo mount /dev/sda1 /mnt
-sudo cp /var/lib/axtime/backups/*.axtbak /mnt/
+sudo sh -c 'cp /var/lib/axtime/backups/*.axtbak /mnt/'
 sudo umount /mnt               # wait for it to finish before pulling the stick
 ```
 
@@ -236,7 +236,14 @@ To restore one, use the **Backups** page (**Restore from a file…**).
    This stops the running AXti.me, replaces `/usr/local/bin/axtime` and starts the new one. Your data stays in `/var/lib/axtime`; if the new version upgrades the database, it makes a "before upgrade" backup first.
 4. Check: `axtime --version` prints the new version.
 
-To go back, run `sudo ./axtime install-service` from the old version's folder. If the new version had already upgraded the database, the old one won't open it: restore the "before upgrade" backup from the **Backups** page.
+To go back, run `sudo ./axtime install-service` from the old version's folder. If the new version had already upgraded the database, the old one won't start (`journalctl -u axtime -n 20` says the database is at a newer schema version). Restore the "before upgrade" backup with the old version:
+```bash
+sudo systemctl stop axtime
+sudo ls /var/lib/axtime/backups          # the newest file ending in -before-upgrade.axtbak
+sudo -u axtime axtime restore /var/lib/axtime/backups/<that file> --service
+sudo systemctl start axtime
+```
+Anything recorded after the upgrade is in the backup that restore makes first, which only the new version can open.
 
 When you no longer need old downloads: `rm -r ~/axtime/axtime-<old version>-linux-arm64 ~/axtime/axtime-<old version>-linux-arm64.tar.gz`.
 
