@@ -173,8 +173,10 @@ const print = () => window.print();
     <template v-else>
       <div class="no-print stack">
         <PageHeader title="Worker PINs" description="Volunteers log in on their phones with their role’s PIN. A PIN only works for this event." />
+      </div>
 
-        <form class="card stack" @submit.prevent="make">
+      <div class="pins-layout">
+        <form class="card stack pins-make no-print" @submit.prevent="make">
           <h2>Make PINs</h2>
           <p class="muted">PINs are shown only once, so print the cards right after making them.</p>
           <ul class="roles" data-testid="pin-roles">
@@ -213,25 +215,32 @@ const print = () => window.print();
             </button>
           </div>
         </form>
-      </div>
 
-      <template v-if="cards.length > 0">
-        <div class="no-print form-actions">
-          <button class="btn btn-primary" type="button" @click="print">
-            <Printer :size="18" aria-hidden="true" /> Print cards
-          </button>
+        <div class="pins-out">
+          <template v-if="cards.length > 0">
+            <div class="no-print form-actions">
+              <button class="btn btn-primary" type="button" @click="print">
+                <Printer :size="18" aria-hidden="true" /> Print cards
+              </button>
+            </div>
+            <ul class="cards" data-testid="pin-cards">
+            <li v-for="card in cards" :key="card.role" class="pin-card" :data-role="card.role">
+              <p class="event">{{ event.name }} · {{ formatEventDate(event.date) }}</p>
+              <h2>{{ card.roleName }}</h2>
+              <p class="pin">PIN <strong data-testid="pin">{{ card.pin }}</strong></p>
+              <div class="qr" aria-hidden="true" v-html="qrSvg(cardUrl(card))" />
+              <p class="small">Scan to log in, or open <span class="url">{{ cardUrl(card).split('#')[0] }}</span> and enter the PIN.</p>
+              <p class="small">Works until {{ formatTime(card.expiresAt) }}.</p>
+            </li>
+            </ul>
+          </template>
+          <div v-else class="pins-wait no-print" data-testid="pin-cards-empty">
+            <KeyRound :size="28" aria-hidden="true" />
+            <p><strong>The cards show here</strong></p>
+            <p class="muted">Tick the roles that need a PIN and make them. Each card has the PIN and a QR code that logs the phone in.</p>
+          </div>
         </div>
-        <ul class="cards" data-testid="pin-cards">
-          <li v-for="card in cards" :key="card.role" class="pin-card" :data-role="card.role">
-            <p class="event">{{ event.name }} · {{ formatEventDate(event.date) }}</p>
-            <h2>{{ card.roleName }}</h2>
-            <p class="pin">PIN <strong data-testid="pin">{{ card.pin }}</strong></p>
-            <div class="qr" aria-hidden="true" v-html="qrSvg(cardUrl(card))" />
-            <p class="small">Scan to log in, or open <span class="url">{{ cardUrl(card).split('#')[0] }}</span> and enter the PIN.</p>
-            <p class="small">Works until {{ formatTime(card.expiresAt) }}.</p>
-          </li>
-        </ul>
-      </template>
+      </div>
     </template>
   </section>
 </template>
@@ -250,6 +259,45 @@ const print = () => window.print();
   align-items: center;
   justify-content: space-between;
   border-bottom: var(--border-width) solid var(--color-border);
+}
+/* UI redesign step 15: the form beside the new cards on a laptop, so the cards are in view as
+   soon as they're made; one column below that. */
+.pins-layout {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+.pins-out {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.pins-wait {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: center;
+  padding: var(--space-5) var(--space-4);
+  border: var(--border-width) dashed var(--color-border);
+  border-radius: var(--radius-2);
+  color: var(--color-text-muted);
+  text-align: center;
+}
+.pins-wait p {
+  max-width: 28rem;
+  margin: 0;
+}
+.pins-wait strong {
+  color: var(--color-text);
+}
+@media (min-width: 60rem) {
+  .pins-layout {
+    grid-template-columns: minmax(20rem, 28rem) minmax(0, 1fr);
+  }
+  .pins-make {
+    position: sticky;
+    top: var(--space-3);
+  }
 }
 .check > span {
   display: grid;
@@ -297,6 +345,9 @@ const print = () => window.print();
 @media print {
   .no-print {
     display: none;
+  }
+  .pins-layout {
+    display: block;
   }
   .cards {
     grid-template-columns: repeat(2, 1fr);

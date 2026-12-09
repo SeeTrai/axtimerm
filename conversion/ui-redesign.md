@@ -31,4 +31,5 @@ Chris asked for a redesign of the web app on 2026-12-08: the look was plain, and
 | 12 | Sign-in and help: log in, worker login, setup and change password as one centred card (`AuthCard`); club chooser cards with their address; roles explained as cards with the task names pinned in the table | Done |
 | 13 | Announcer and On course: the announcer fits the window from a tablet up (finishes and the course column scroll on their own, top times across the top, a strip on phones); On course puts the start line and recent finishes beside the cars in bigger type on a laptop or TV | Done |
 | 14 | Leaderboard and season standings: each class a card, the cards in columns on wide screens; course map and print pages unchanged | Done |
+| 15 | Event admin tools: Worker PINs form beside the cards, audit log card with its header in view, Printables options beside the preview | Done |
 | 18 | A run's page: the result in big type with raw, cones, PAX and class place under it; details card beside it | In review |
