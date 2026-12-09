@@ -274,6 +274,8 @@ export function atBaud(reads, sentBaud, readBaud, idleBits = 20) {
  * @typedef {object} CarRun one car's run as it physically happens
  * @property {number} rawMs time from start to finish
  * @property {number} [splitMs] time from start to split 1 (JaCircuits Chrono with a split)
+ * @property {number} [after] index of an earlier car that must have finished before this one
+ *   starts (the same driver: a driver is queued once at a time)
  *
  * @typedef {Step & { car?: number, role?: 'start' | 'finish' }} DayStep a step, tagged with the
  *   car (index into `runs`) when it is that car's real start or finish
@@ -329,6 +331,7 @@ export function eventDay({
         start = Math.max(start, (prev.split ?? prev.finish) + 200 - run.splitMs);
       }
     }
+    if (run.after !== undefined) start = Math.max(start, timeline[run.after].finish + 500);
     // The starter holds the next car while the course is full.
     const ahead = timeline.slice(Math.max(0, i - maxOnCourse), i);
     if (ahead.length === maxOnCourse) start = Math.max(start, ahead[0].finish + 200);
