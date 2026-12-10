@@ -4,6 +4,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 ### Changed
+- CI reports test coverage to Codecov: a coverage comment on each pull request and a badge in the README (`npm run test:coverage` writes the same report locally). It is informational for now and doesn't block merges; the 95% timer coverage gate is unchanged.
 - The project moved to the AXtime GitHub organization: source, releases and issues are now at https://github.com/AXtime/axtime-rm (old SeeTrai/axtimerm links redirect).
 
 ### Added

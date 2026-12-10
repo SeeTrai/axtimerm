@@ -35,6 +35,7 @@ Useful scripts:
 |---|---|
 | `npm run dev` | Server + web app in watch mode |
 | `npm test` | All `node:test` tests |
+| `npm run test:coverage` | The same tests with coverage, written to `coverage/lcov.info` (CI sends it to Codecov) |
 | `npm run test:e2e` | Playwright tests (builds the app first) |
 | `npm run lint` / `npm run format` | Biome |
 | `npm run typecheck` | `tsc --noEmit` over JSDoc types |

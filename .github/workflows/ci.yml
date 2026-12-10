@@ -51,6 +51,32 @@ jobs:
       - run: npm ci
       - run: npm run test:hardware-coverage
 
+  coverage:
+    # Line and branch coverage of the unit and integration tests, uploaded to Codecov for the PR
+    # comment and the README badge. Informational for now (codecov.yml); it doesn't block a merge.
+    name: coverage (Codecov)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write # OIDC upload, so no Codecov token secret is needed
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: npm run test:coverage
+      - uses: codecov/codecov-action@v7
+        with:
+          files: coverage/lcov.info
+          disable_search: true
+          # Pull requests from forks get no OIDC token; Codecov takes those uploads without one
+          # because the repository is public.
+          use_oidc: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork) }}
+          fail_ci_if_error: false
+
   e2e:
     name: e2e (Playwright)
     runs-on: ubuntu-latest

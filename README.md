@@ -1,5 +1,7 @@
 # AXti.me RM
 
+[![codecov](https://codecov.io/gh/AXtime/axtime-rm/graph/badge.svg)](https://codecov.io/gh/AXtime/axtime-rm)
+
 **Open-source registration, timing and results for autocross events.** Runs on a laptop or a Raspberry Pi at the event, needs no internet, and lets every phone on the event Wi-Fi follow live results.
 
 > **Status: being rebuilt.** AXti.me RM 2.x (2014–2017) is being rewritten from scratch on a modern stack as **RM 3**. There is no runnable code in this repository yet. The full plan is in [`/conversion`](conversion/README.md). Contributions are welcome, starting with Phase 0.
