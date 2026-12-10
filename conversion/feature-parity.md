@@ -91,7 +91,7 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 | ID | Feature | RM 3 | Status |
 |---|---|---|---|
 | RG-01 | Lookup member and register | P3.3 | Done (find a member, then register with their dedicated number, class and saved cars) |
-| RG-02 | New driver form: first/last, member #, email, car # , saved car or year/make/model/color, PAX class, class, run group | P3.3 | Done, except member number and email: those are kept on the member page; "Also add to the club’s members" makes the member from the form |
+| RG-02 | New driver form: first/last, member #, email, car # , saved car or year/make/model/color, PAX class, class, run group | P3.3 | Partial: the form has everything but member number and email (kept on the member page; "Also add to the club’s members" makes the member from the form), and registering a member fills in their first saved car with no picker for the others (Driver check-in has the picker) |
 | RG-03 | Paid and Check in flags on the form | P3.3 | Done: Paid on the form and on each row; check-in happens at Driver check-in (shown on each row) |
 | RG-04 | Rookie flag | P3.3 | Done |
 | RG-05 | Worker role on the form ("No role, just having fun" or an event role) | P3.3, P3.7 | Done |
@@ -192,7 +192,7 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 | EA-16 | Sync with RM Live | `/api/event/:eid/rmlive/sync` | P10.3 | Done (Live results online card on the event home: publish, pause, send everything again, status and link) |
 | EA-17 | Print car label | `print_participant_label.jade` | P3.8 | Done (one label per page, or a 30-up sheet) |
 | EA-18 | Live event chosen by today's date | `engine.setLiveEvent` | P3.1 | Changed: explicit Go Live switch |
-| EA-19 | Event home counters (drivers, runs) | `event_home.jade` | P3.2 | Done (registered, checked in, teched and paid on the event home summary) |
+| EA-19 | Event home counters (drivers, runs) | `event_home.jade` | P3.2 | Partial: registered, checked in, teched and paid on the event home summary; no run count there yet |
 
 ## Club administration
 | ID | Feature | rm source | RM 3 | Status |
