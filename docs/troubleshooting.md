@@ -21,4 +21,4 @@ It prints a report to paste when asking for help: version, data folder, database
 `logs/axtime.log` in the data folder (the last few files are kept). Set `"logLevel": "debug"` in `axtime.config.json` for more detail, and back to `"info"` after.
 
 ## Asking for help
-Open an issue at https://github.com/SeeTrai/axtimerm/issues with the `axtime doctor` report and what you did. Don't attach backups or logs with members' details.
+Open an issue at https://github.com/AXtime/axtime-rm/issues with the `axtime doctor` report and what you did. Don't attach backups or logs with members' details.

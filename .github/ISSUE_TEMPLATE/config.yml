@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: Questions and ideas
-    url: https://github.com/SeeTrai/axtimerm/discussions
+    url: https://github.com/AXtime/axtime-rm/discussions
     about: Ask questions and discuss ideas here instead of opening an issue.
   - name: Report a security vulnerability
-    url: https://github.com/SeeTrai/axtimerm/security/advisories/new
+    url: https://github.com/AXtime/axtime-rm/security/advisories/new
     about: Please report security issues privately.

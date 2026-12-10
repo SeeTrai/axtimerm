@@ -11,7 +11,7 @@ const ALLOWED_PREFIXES = [
   'http://www.w3.org/', // XML namespaces (SVG, MathML, XLink) used by Vue and icons
   'https://vuejs.org/error-reference/', // text in Vue's production error messages
   'https://socket.io/docs/', // text in a socket.io-client error message
-  'https://github.com/SeeTrai/axtimerm', // the source link on the About page (AGPL), never fetched
+  'https://github.com/AXtime/axtime-rm', // the source link on the About page (AGPL), never fetched
 ];
 
 const TEXT_EXTENSIONS = new Set([

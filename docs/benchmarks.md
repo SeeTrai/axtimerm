@@ -7,8 +7,8 @@ A Pi 4 stands in for a Pi 5 in the speed checks: it is slower, so if it passes o
 ## Set up (once, on the machine under test)
 
 ```sh
-git clone https://github.com/SeeTrai/axtimerm.git
-cd axtimerm
+git clone https://github.com/AXtime/axtime-rm.git
+cd axtime-rm
 npm ci
 npm run build
 ```
@@ -52,7 +52,7 @@ Record the results in the master plan §8 Pi table.
 Use the same single file people download.
 
 1. Get the build for the machine:
-   - After a release, download it from [Releases](https://github.com/SeeTrai/axtimerm/releases).
+   - After a release, download it from [Releases](https://github.com/AXtime/axtime-rm/releases).
    - Before a release, open the latest **Executables** workflow run on `main` in GitHub Actions and download the artifact, e.g. `axtime-linux-arm64`. You need to be signed in to GitHub, and artifacts expire after 14 days.
    - Unzip it.
 2. From the repository folder:
