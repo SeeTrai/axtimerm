@@ -20,6 +20,7 @@ const MATRIX = {
   'audit.view': '1 1 0 0 0 0 0 0',
   'clubs.create': '0 0 0 0 0 0 0 0',
   'backups.manage': '0 0 0 0 0 0 0 0',
+  'server.manage': '1 0 0 0 0 0 0 0',
 };
 const COLUMNS = [
   'club_admin',

@@ -443,6 +443,7 @@ watch(() => route.params.clubShort, load);
         <RouterLink v-if="canAddClub" to="/clubs/new">Add another club</RouterLink>
         <RouterLink v-if="canAddClub" to="/import-rm">Import from RM 2</RouterLink>
         <RouterLink v-if="auth.can('backups.manage')" to="/backups">Backups</RouterLink>
+        <RouterLink v-if="auth.can('server.manage')" to="/server">Server settings</RouterLink>
         <RouterLink to="/about">About this server</RouterLink>
       </p>
     </template>

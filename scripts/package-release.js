@@ -10,6 +10,8 @@
 import { execFileSync } from 'node:child_process';
 import { chmodSync, copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { releaseArchiveName } from '../server/src/domain/updates/releases.js';
+import { SOURCE_URL } from '../server/src/project.js';
 
 /**
  * @param {string} version
@@ -22,7 +24,7 @@ export function releaseNames(version, target) {
   return {
     folder,
     program: win ? 'axtime.exe' : 'axtime',
-    archive: `${folder}${target.startsWith('linux') ? '.tar.gz' : '.zip'}`,
+    archive: releaseArchiveName(version, target),
   };
 }
 
@@ -63,10 +65,10 @@ computer:            ${service}
 Check this computer: ${run} doctor
 Everything else:     ${run} --help
 
-Guides: https://github.com/AXtime/axtime-rm/tree/main/docs (quick start, event-day network,
+Guides: ${SOURCE_URL}/tree/main/docs (quick start, event-day network,
 timing hardware, backups, troubleshooting). AXti.me never needs the internet at an event.
 
-License: AGPL-3.0-only (LICENSE in this folder). Source: https://github.com/AXtime/axtime-rm
+License: AGPL-3.0-only (LICENSE in this folder). Source: ${SOURCE_URL}
 `.replace(/\n/g, win ? '\r\n' : '\n');
 }
 

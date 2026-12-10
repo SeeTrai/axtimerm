@@ -24,6 +24,10 @@ export const LOG_LEVELS = /** @type {const} */ (['debug', 'info', 'warn', 'error
  * @property {boolean} msrEnabled Whether the MotorsportReg integration can be used at all. Off by
  *   default until it has been checked against MSR's current API; `AXTIME_MSR_ENABLED=1` or
  *   `"msrEnabled": true` turns it on for testing.
+ * @property {string} updatesUrl Where "Check for updates" asks for releases (GitHub's API). Asked
+ *   only when an admin presses the button on the Server settings page, never by itself.
+ * @property {boolean} updatesEnabled False hides the update check on this computer
+ *   (`AXTIME_UPDATES_ENABLED=0` or `"updatesEnabled": false`).
  */
 
 /** The live results server, unless the config file or `AXTIME_LIVE_URL` names another (a test one). */
@@ -31,6 +35,9 @@ export const DEFAULT_LIVE_URL = 'https://live.axti.me';
 
 /** MotorsportReg's REST API, unless the config file or `AXTIME_MSR_URL` names another (a test one). */
 export const DEFAULT_MSR_URL = 'https://api.motorsportreg.com/rest';
+
+/** GitHub's REST API, unless the config file or `AXTIME_UPDATES_URL` names another (a test one). */
+export const DEFAULT_UPDATES_URL = 'https://api.github.com';
 
 /** Values written to a new config file on first run. The data dir is never stored in the file. */
 export const DEFAULTS = Object.freeze({
@@ -81,6 +88,13 @@ const FileSchema = v.object({
     ),
   ),
   msrEnabled: v.optional(v.boolean('must be true or false')),
+  updatesUrl: v.optional(
+    v.pipe(
+      v.string('must be text'),
+      v.regex(/^https?:\/\/[^\s/?#]+\/?$/i, 'must be a web address like https://api.github.com'),
+    ),
+  ),
+  updatesEnabled: v.optional(v.boolean('must be true or false')),
 });
 
 /** Thrown for any config problem; the message is written for the person running the server. */
@@ -135,6 +149,8 @@ export function loadConfig({ env = process.env, cwd = process.cwd(), write = tru
   if (env.AXTIME_MSR_URL) fromEnv.msrUrl = env.AXTIME_MSR_URL;
   if (env.AXTIME_MSR_ENABLED) fromEnv.msrEnabled = flagOf(env.AXTIME_MSR_ENABLED);
   if (env.AXTIME_LIVE_ENABLED) fromEnv.liveEnabled = flagOf(env.AXTIME_LIVE_ENABLED);
+  if (env.AXTIME_UPDATES_URL) fromEnv.updatesUrl = env.AXTIME_UPDATES_URL;
+  if (env.AXTIME_UPDATES_ENABLED) fromEnv.updatesEnabled = flagOf(env.AXTIME_UPDATES_ENABLED);
   const parsedEnv = v.safeParse(FileSchema, fromEnv);
   if (!parsedEnv.success) {
     const issues = describeIssues(parsedEnv.issues, {
@@ -145,6 +161,8 @@ export function loadConfig({ env = process.env, cwd = process.cwd(), write = tru
       msrUrl: 'AXTIME_MSR_URL',
       msrEnabled: 'AXTIME_MSR_ENABLED',
       liveEnabled: 'AXTIME_LIVE_ENABLED',
+      updatesUrl: 'AXTIME_UPDATES_URL',
+      updatesEnabled: 'AXTIME_UPDATES_ENABLED',
     });
     throw new ConfigError(`Invalid environment variables:\n${issues}`);
   }
@@ -155,6 +173,8 @@ export function loadConfig({ env = process.env, cwd = process.cwd(), write = tru
     liveEnabled: true,
     msrUrl: DEFAULT_MSR_URL,
     msrEnabled: false,
+    updatesUrl: DEFAULT_UPDATES_URL,
+    updatesEnabled: true,
     ...parsedFile.output,
     ...parsedEnv.output,
     dataDir,

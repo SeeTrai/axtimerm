@@ -8,6 +8,7 @@ import {
   ConfigError,
   DEFAULT_LIVE_URL,
   DEFAULT_MSR_URL,
+  DEFAULT_UPDATES_URL,
   DEFAULTS,
   loadConfig,
 } from '../src/config.js';
@@ -22,6 +23,8 @@ test('first run creates the config file with defaults in ./data', (t) => {
     liveEnabled: true,
     msrUrl: DEFAULT_MSR_URL,
     msrEnabled: false,
+    updatesUrl: DEFAULT_UPDATES_URL,
+    updatesEnabled: true,
     dataDir: path.join(cwd, 'data'),
   });
   const written = JSON.parse(readFileSync(path.join(cwd, 'data', CONFIG_FILE_NAME), 'utf8'));
@@ -44,6 +47,8 @@ test('the config file overrides defaults and env vars override the file', (t) =>
     liveEnabled: true,
     msrUrl: DEFAULT_MSR_URL,
     msrEnabled: false,
+    updatesUrl: DEFAULT_UPDATES_URL,
+    updatesEnabled: true,
     dataDir,
   });
 
@@ -57,6 +62,8 @@ test('the config file overrides defaults and env vars override the file', (t) =>
       AXTIME_MSR_URL: 'http://127.0.0.1:9001/rest',
       AXTIME_MSR_ENABLED: '1',
       AXTIME_LIVE_ENABLED: 'false',
+      AXTIME_UPDATES_URL: 'http://127.0.0.1:9002',
+      AXTIME_UPDATES_ENABLED: '0',
     },
   });
   assert.deepEqual(overridden, {
@@ -68,6 +75,8 @@ test('the config file overrides defaults and env vars override the file', (t) =>
     liveEnabled: false,
     msrUrl: 'http://127.0.0.1:9001/rest',
     msrEnabled: true,
+    updatesUrl: 'http://127.0.0.1:9002',
+    updatesEnabled: false,
     dataDir,
   });
 });

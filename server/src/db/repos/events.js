@@ -147,6 +147,18 @@ export function eventsRepo(db) {
       return Number(db.prepare('DELETE FROM events WHERE id = ?').run(id).changes) > 0;
     },
 
+    /**
+     * Every club's events on one day (the update check's race-day warning).
+     * @param {string} date YYYY-MM-DD
+     * @returns {Event[]}
+     */
+    listOnDate(date) {
+      return db
+        .prepare(`${SELECT} WHERE date = ? ORDER BY id`)
+        .all(date)
+        .map((row) => /** @type {Event} */ (toEvent(row)));
+    },
+
     /** The live event, if any. @returns {Event | null} */
     getLive() {
       return toEvent(db.prepare(`${SELECT} WHERE is_live = 1`).get());

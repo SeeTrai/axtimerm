@@ -5,13 +5,14 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SOURCE_URL } from '../server/src/project.js';
 
 // Each entry is a URL prefix that appears in the bundle as plain text and is never fetched.
 const ALLOWED_PREFIXES = [
   'http://www.w3.org/', // XML namespaces (SVG, MathML, XLink) used by Vue and icons
   'https://vuejs.org/error-reference/', // text in Vue's production error messages
   'https://socket.io/docs/', // text in a socket.io-client error message
-  'https://github.com/AXtime/axtime-rm', // the source link on the About page (AGPL), never fetched
+  SOURCE_URL, // the source link on the About page (AGPL) and the Releases link, never fetched
 ];
 
 const TEXT_EXTENSIONS = new Set([
