@@ -39,3 +39,17 @@ export function usbWarningText(status) {
   if (status.problem) return `USB backup stopped${since}: ${status.problem.message}`;
   return `USB backup is behind${since}. ${status.message}`;
 }
+
+/**
+ * One line about a USB backup found on a drive (P12.5): whose, which clubs, how fresh.
+ * @param {import('./api/usbBackup.js').UsbBackupInfo} backup
+ */
+export function usbBackupText(backup) {
+  const from = backup.computer ? `from ${backup.computer}` : 'from another computer';
+  const clubs = backup.clubs.length ? ` (${backup.clubs.join(', ')})` : '';
+  const when = new Date(backup.lastWrittenAt).toLocaleString(undefined, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  });
+  return `AXti.me backup ${from}${clubs}, last written ${when}`;
+}

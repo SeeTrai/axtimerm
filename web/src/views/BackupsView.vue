@@ -7,6 +7,7 @@ import { computed, nextTick, onMounted, ref } from 'vue';
 import * as backupsApi from '../api/backups.js';
 import { ApiError } from '../api/client.js';
 import * as cloudApi from '../api/cloudBackups.js';
+import * as usbApi from '../api/usbBackup.js';
 import { CONFIRM_WORD, confirmed, KIND_LABELS, sizeText } from '../backups.js';
 import CloudBackupsCard from '../components/CloudBackupsCard.vue';
 import EmptyState from '../components/EmptyState.vue';
@@ -15,8 +16,10 @@ import PageHeader from '../components/PageHeader.vue';
 import UsbBackupCard from '../components/UsbBackupCard.vue';
 import { useClubsStore } from '../stores/clubs.js';
 import { useToastsStore } from '../stores/toasts.js';
+import { useUsbBackupStore } from '../stores/usbBackup.js';
 
 const toasts = useToastsStore();
+const usb = useUsbBackupStore();
 const clubs = useClubsStore();
 onMounted(() => clubs.load().catch(() => {}));
 
@@ -27,13 +30,18 @@ const loading = ref(true);
 const error = ref('');
 const busy = ref(false);
 
-/** What will be restored: a listed backup, a chosen file or a cloud backup (P10.6). */
-/** @type {import('vue').Ref<{ name: string, file: File | null, cloud?: { clubId: number, id: string } } | null>} */
+/** What will be restored: a listed backup, a chosen file, a cloud backup (P10.6) or the USB
+ * backup on a drive (P12.5, its path). */
+/** @type {import('vue').Ref<{ name: string, file: File | null, cloud?: { clubId: number, id: string }, drive?: string } | null>} */
 const pending = ref(null);
 const typed = ref('');
 const restoreError = ref('');
 /** @type {import('vue').Ref<import('../api/backups.js').Restored | null>} */
 const done = ref(null);
+/** What the restore put back, in words: "the backup made … by AXti.me 3.0" or "the USB backup …". */
+const doneWhat = ref('');
+/** Raised after a restore, so the drive list loads again. */
+const usbGen = ref(0);
 /** Raised after a restore, so the cloud cards load again. */
 const cloudGen = ref(0);
 const canRestore = computed(() => confirmed(typed.value) && !busy.value);
@@ -69,9 +77,12 @@ async function makeOne() {
   }
 }
 
-/** @param {string} name @param {File | null} [file] @param {{ clubId: number, id: string }} [cloud] */
-function choose(name, file = null, cloud = undefined) {
-  pending.value = { name, file, cloud };
+/**
+ * @param {string} name @param {File | null} [file] @param {{ clubId: number, id: string }} [cloud]
+ * @param {string} [drive]
+ */
+function choose(name, file = null, cloud = undefined, drive = undefined) {
+  pending.value = { name, file, cloud, drive };
   typed.value = '';
   restoreError.value = '';
   done.value = null;
@@ -84,8 +95,18 @@ function chooseCloud({ clubId, item }) {
     clubId,
     id: item.id,
   });
-  // The confirm form is at the top of the page, far above the cloud list: take the eyes and the
-  // keyboard (and a screen reader) there.
+  focusForm();
+}
+
+/** @param {import('../api/usbBackup.js').UsbDrive} drive */
+function chooseUsb(drive) {
+  choose(`the USB backup on ${drive.label}`, null, undefined, drive.path);
+  focusForm();
+}
+
+/** The confirm form is at the top of the page, far above the USB and cloud lists: take the eyes
+ * and the keyboard (and a screen reader) there. */
+function focusForm() {
   nextTick(() => {
     const form = document.querySelector('form.restore');
     form?.scrollIntoView({ block: 'center' });
@@ -109,20 +130,30 @@ async function restore() {
   busy.value = true;
   restoreError.value = '';
   try {
-    done.value = target.cloud
-      ? await cloudApi.restoreCloudBackup(target.cloud.clubId, target.cloud.id)
-      : target.file
-        ? await backupsApi.restoreUpload(target.file)
-        : await backupsApi.restoreBackup(target.name);
+    if (target.drive) {
+      const restored = await usbApi.restoreFromUsb(target.drive);
+      // The drive carries on as the live backup, with a fresh copy of the restored data.
+      usb.set(restored.status);
+      done.value = restored;
+      doneWhat.value = `${restored.restored.app}, last written ${new Date(restored.restored.createdAt).toLocaleString()},`;
+    } else {
+      done.value = target.cloud
+        ? await cloudApi.restoreCloudBackup(target.cloud.clubId, target.cloud.id)
+        : target.file
+          ? await backupsApi.restoreUpload(target.file)
+          : await backupsApi.restoreBackup(target.name);
+      doneWhat.value = `backup made ${new Date(done.value.restored.createdAt).toLocaleString()} by AXti.me ${done.value.restored.app}`;
+    }
     pending.value = null;
+    usbGen.value += 1;
     await load().catch(() => {});
     // The restored install may hold other clubs, and the cloud cards depend on which.
     await clubs.load({ force: true }).catch(() => {});
     cloudGen.value += 1;
   } catch (err) {
     restoreError.value =
-      err instanceof ApiError && err.fields?.file
-        ? err.fields.file
+      err instanceof ApiError && (err.fields?.file || err.fields?.drive)
+        ? (err.fields.file ?? err.fields.drive)
         : String(err instanceof Error ? err.message : err);
   } finally {
     busy.value = false;
@@ -153,8 +184,7 @@ async function restore() {
     <div v-if="done" class="card stack" role="status" data-testid="restore-done">
       <h2>Restored</h2>
       <p>
-        The backup made {{ new Date(done.restored.createdAt).toLocaleString() }} by AXti.me
-        {{ done.restored.app }} is back
+        The {{ doneWhat }} is back
         <span v-if="done.restored.clubs.length">({{ done.restored.clubs.map((c) => c.name).join(', ') }})</span>.
       </p>
       <p class="muted">
@@ -210,7 +240,7 @@ async function restore() {
     </table>
     <p v-if="dir" class="muted small">Kept in {{ dir }}. Copy them to a USB stick now and then.</p>
 
-    <UsbBackupCard />
+    <UsbBackupCard :reload="usbGen" :page-busy="busy" @restore="chooseUsb" />
 
     <section class="stack" aria-labelledby="cloud-title">
       <h2 id="cloud-title">Cloud backups on live.axti.me</h2>

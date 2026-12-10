@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import path from 'node:path';
 import { Router } from 'express';
 import { authOf, requireAuth, requirePermission } from '../auth/middleware.js';
 import { auditRepo } from '../db/repos/audit.js';
+import { BACKUP_FOLDER } from '../usb/drives.js';
 import { HttpError } from './errors.js';
 import { NoBodySchema } from './schemas/timing.js';
-import { ChooseDriveSchema } from './schemas/usbBackup.js';
+import { ChooseDriveSchema, RestoreDriveSchema } from './schemas/usbBackup.js';
 import { parseBody } from './validate.js';
 
 /**
@@ -15,9 +17,10 @@ import { parseBody } from './validate.js';
  * @param {object} deps
  * @param {import('../db/sqlite.js').Db} deps.db
  * @param {ReturnType<typeof import('../services/usbBackup.js').createUsbBackupService>} deps.usb
+ * @param {ReturnType<typeof import('../services/backup.js').createBackupService>} [deps.backups]
  * @returns {import('express').Router}
  */
-export function usbBackupRouter({ db, usb }) {
+export function usbBackupRouter({ db, usb, backups }) {
   const router = Router();
   const audit = auditRepo(db);
   const manage = requirePermission('backups.manage');
@@ -57,6 +60,14 @@ export function usbBackupRouter({ db, usb }) {
     res.json({ status: usb.status(), safe });
   });
 
+  // Restore from a stick (P12.5), with the same typed RESTORE on the page as a backup file.
+  if (backups) {
+    router.post('/usb-backup/restore', manage, async (req, res) => {
+      const { drive } = parseBody(RestoreDriveSchema, req.body);
+      res.json(await restoreFromDrive({ usb, backups, drive, actor: actorOf(req) }));
+    });
+  }
+
   router.delete('/usb-backup', manage, async (req, res) => {
     await usb.turnOff();
     audit.record({ actor: actorOf(req), action: 'usb_backup.off' });
@@ -64,4 +75,57 @@ export function usbBackupRouter({ db, usb }) {
   });
 
   return router;
+}
+
+/**
+ * Restores the USB backup on a listed drive, then keeps that drive as this computer's live
+ * backup (its copy is made again from the restored data), so the event carries on protected.
+ * Shared by the Backups page and the setup wizard.
+ * @param {object} input
+ * @param {ReturnType<typeof import('../services/usbBackup.js').createUsbBackupService>} input.usb
+ * @param {ReturnType<typeof import('../services/backup.js').createBackupService>} input.backups
+ * @param {string} input.drive
+ * @param {string | null} input.actor
+ * @param {() => string | null} [input.stillAllowed] Asked again just before the swap.
+ */
+export async function restoreFromDrive({ usb, backups, drive, actor, stillAllowed }) {
+  // Only a drive the server lists itself: a path from the browser is never trusted.
+  const listed = (await usb.drives()).find((d) => d.path === drive);
+  if (!listed) {
+    throw new HttpError('validation', 'That drive is not plugged in any more', {
+      fields: { drive: 'Choose one of the drives listed' },
+    });
+  }
+  if (!listed.backup) {
+    throw new HttpError('validation', 'There is no AXti.me USB backup on that drive', {
+      fields: { drive: 'Choose a drive with a USB backup' },
+    });
+  }
+  // The stick in use holds what is here already; restoring it would only go back a moment.
+  if (usb.status().folder === path.join(listed.path, BACKUP_FOLDER)) {
+    throw new HttpError(
+      'conflict',
+      'That is the USB backup this computer is writing to now: it already holds this data',
+    );
+  }
+  const done = await backups.restoreUsb(listed.path, {
+    actor,
+    source: `USB ${listed.label}`,
+    stillAllowed,
+  });
+  if ('problem' in done) {
+    const fields = done.code === 'validation' ? { drive: done.problem } : undefined;
+    throw new HttpError(done.code, done.problem, { fields });
+  }
+  // The copy on the stick is the restored data's older self: replaced by a fresh one.
+  await usb.choose(listed.path, { replace: true });
+  return {
+    restored: {
+      app: done.manifest.app,
+      createdAt: done.manifest.createdAt,
+      clubs: done.manifest.clubs,
+    },
+    before: done.before,
+    status: usb.status(),
+  };
 }

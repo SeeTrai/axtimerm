@@ -13,6 +13,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { strToU8, unzipSync, zipSync } from 'fflate';
 import { listMigrations, migrate, schemaVersion } from '../../src/db/migrate.js';
+import { makeCopy, readCopyMeta } from '../../src/db/replicaCopy.js';
 import { clubsRepo } from '../../src/db/repos/clubs.js';
 import { replicaLogRepo } from '../../src/db/repos/replicaLog.js';
 import { openDatabase } from '../../src/db/sqlite.js';
@@ -22,6 +23,7 @@ import {
   parseBackupName,
   readBackup,
 } from '../../src/services/backup.js';
+import { BACKUP_FOLDER, COPY_FILE } from '../../src/usb/drives.js';
 import { testDb } from '../helpers/db.js';
 import { memoryLogger } from '../helpers/log.js';
 import { tempDir } from '../helpers/tmp.js';
@@ -404,4 +406,179 @@ test('the daily backup runs when the newest backup is a day old', (t) => {
   // Two in the same second get distinct names.
   assert.equal(service.create('manual').name, 'axtime-20260602-080000-manual.axtbak');
   assert.equal(service.create('manual').name, 'axtime-20260602-080000-2-manual.axtbak');
+});
+
+/**
+ * A USB live backup as the writer leaves it on a stick (P12.5): the copy, its manifest and the
+ * uploads, made from another computer's database.
+ * @param {import('node:test').TestContext} t
+ */
+function aUsbBackup(t) {
+  const other = testDb(t, { clock: () => T0 });
+  clubsRepo(other).create({ name: 'Stick Club', shortName: 'stick' });
+  const drive = tempDir(t);
+  const folder = path.join(drive, BACKUP_FOLDER);
+  mkdirSync(path.join(folder, 'uploads', 'events', '1'), { recursive: true });
+  makeCopy({
+    source: other,
+    target: path.join(folder, COPY_FILE),
+    sourceInstall: 'club-laptop-id',
+    now: T0 + 5_000,
+  });
+  writeFileSync(
+    path.join(folder, 'manifest.json'),
+    JSON.stringify({ installId: 'club-laptop-id', computer: 'club-laptop', clubs: ['stick'] }),
+  );
+  writeFileSync(path.join(folder, 'uploads', 'events', '1', 'map.png'), 'stick map');
+  return { other, drive, folder, dbFile: path.join(folder, COPY_FILE) };
+}
+
+test('a USB backup restores from its folder: data, uploads, a before-restore backup', async (t) => {
+  const { db, dataDir, service, clubs, hooks } = setup(t);
+  clubs.create({ name: 'Here Club', shortName: 'here' });
+  const uploads = path.join(dataDir, 'uploads');
+  mkdirSync(uploads, { recursive: true });
+  writeFileSync(path.join(uploads, 'stray.png'), 'stray');
+  const { folder } = aUsbBackup(t);
+
+  const done = await service.restoreUsb(folder, { actor: 'admin', source: 'USB SANDISK' });
+  assert.ok(done.ok, 'problem' in done ? done.problem : '');
+  assert.equal(done.manifest.app, 'USB backup from club-laptop');
+  assert.equal(done.manifest.createdAt, new Date(T0 + 5_000).toISOString());
+  assert.deepEqual(
+    done.manifest.clubs.map((c) => c.shortName),
+    ['stick'],
+  );
+  assert.deepEqual(
+    clubs.list().map((c) => c.shortName),
+    ['stick'],
+  );
+  assert.equal(readFileSync(path.join(uploads, 'events', '1', 'map.png'), 'utf8'), 'stick map');
+  assert.ok(!existsSync(path.join(uploads, 'stray.png')));
+  assert.deepEqual(hooks, ['pause', 'resume restored']);
+  // The restored database is a live one again: its triggers work and it is no copy.
+  assert.equal(
+    db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name = 'replica_meta'").get()?.n,
+    0,
+  );
+  const before = readBackup(fileIn(dataDir, done.before));
+  assert.ok(before.ok);
+  assert.deepEqual(
+    before.manifest.clubs.map((c) => c.shortName),
+    ['here'],
+  );
+  const audit = db
+    .prepare("SELECT actor, detail_json FROM audit_log WHERE action = 'backup.restore'")
+    .get();
+  assert.equal(audit?.actor, 'admin');
+  assert.match(String(audit?.detail_json), /"source":"USB SANDISK"/);
+});
+
+test('a USB backup is found from the drive or its database file too; the stick is only read', async (t) => {
+  const { service, clubs } = setup(t);
+  const { drive, dbFile } = aUsbBackup(t);
+  const bytes = readFileSync(dbFile);
+  const who = { actor: null, source: 'test' };
+  assert.ok((await service.restoreUsb(drive, who)).ok);
+  clubs.create({ name: 'Between', shortName: 'between' });
+  assert.ok((await service.restoreUsb(dbFile, who)).ok);
+  assert.deepEqual(
+    clubs.list().map((c) => c.shortName),
+    ['stick'],
+  );
+  assert.deepEqual(readFileSync(dbFile), bytes, 'the copy on the stick is unchanged');
+  assert.ok(readCopyMeta(dbFile), 'and still a copy');
+});
+
+test('a USB backup left half written by a pulled stick is rolled back, the stick untouched', async (t) => {
+  const { db, service, clubs } = setup(t);
+  const { dbFile } = aUsbBackup(t);
+  // As in replicaCopy.test.js: a tiny cache writes pages before COMMIT, the originals sit in
+  // the journal; the "pulled" files are copied in that state.
+  const pulledDir = path.join(tempDir(t), BACKUP_FOLDER);
+  mkdirSync(pulledDir);
+  const pulled = path.join(pulledDir, COPY_FILE);
+  const writing = openDatabase(dbFile, { copy: true });
+  try {
+    writing.raw.exec('PRAGMA cache_size = 1');
+    writing.raw.exec('BEGIN IMMEDIATE');
+    const insert = writing.prepare(
+      'INSERT INTO settings (key, value_json, updated_at) VALUES (?, ?, 0)',
+    );
+    for (let i = 0; i < 300; i++) insert.run(`junk${i}`, JSON.stringify('x'.repeat(500)));
+    copyFileSync(dbFile, pulled);
+    copyFileSync(`${dbFile}-journal`, `${pulled}-journal`);
+    writing.raw.exec('ROLLBACK');
+  } finally {
+    writing.close();
+  }
+  const journal = readFileSync(`${pulled}-journal`);
+
+  const done = await service.restoreUsb(pulledDir, { actor: null, source: 'test' });
+  assert.ok(done.ok, 'problem' in done ? done.problem : '');
+  assert.deepEqual(
+    clubs.list().map((c) => c.shortName),
+    ['stick'],
+  );
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM settings WHERE key LIKE 'junk%'").get()?.n, 0);
+  assert.deepEqual(readFileSync(`${pulled}-journal`), journal, 'the journal on the stick stays');
+});
+
+test('a USB restore refuses what is not a USB backup, or one from a newer version', async (t) => {
+  const { service, clubs, hooks } = setup(t);
+  clubs.create({ name: 'Here Club', shortName: 'here' });
+  const who = { actor: null, source: 'test' };
+  /** @param {string} location */
+  const problem = async (location) => {
+    const done = await service.restoreUsb(location, who);
+    assert.equal(done.ok, false);
+    return 'problem' in done ? done.problem : '';
+  };
+  const empty = tempDir(t);
+  assert.match(await problem(empty), /no AXti.me USB backup/);
+  assert.match(await problem(path.join(empty, 'nothing')), /Nothing at/);
+  // A live database (no copy marks) is not a USB backup.
+  const live = path.join(tempDir(t), COPY_FILE);
+  const liveDb = openDatabase(live);
+  migrate(liveDb);
+  liveDb.close();
+  assert.match(await problem(live), /no AXti.me USB backup/);
+
+  const { dbFile } = aUsbBackup(t);
+  const newer = openDatabase(dbFile, { copy: true });
+  try {
+    newer.raw.exec(
+      "INSERT INTO schema_migrations (version, name, applied_at) VALUES (999, 'x', 0)",
+    );
+  } finally {
+    newer.close();
+  }
+  assert.match(await problem(dbFile), /newer version of AXti.me RM/);
+  assert.deepEqual(
+    clubs.list().map((c) => c.shortName),
+    ['here'],
+  );
+  assert.deepEqual(hooks, [], 'nothing was paused for a refused restore');
+});
+
+test('a USB restore asked again just before the swap is refused when no longer allowed', async (t) => {
+  const { service, clubs, hooks } = setup(t);
+  clubs.create({ name: 'Here Club', shortName: 'here' });
+  const { folder } = aUsbBackup(t);
+  const done = await service.restoreUsb(folder, {
+    actor: null,
+    source: 'test',
+    stillAllowed: () => 'This install is already set up',
+  });
+  assert.deepEqual(done, {
+    ok: false,
+    code: 'conflict',
+    problem: 'This install is already set up',
+  });
+  assert.deepEqual(
+    clubs.list().map((c) => c.shortName),
+    ['here'],
+  );
+  assert.deepEqual(hooks, []);
+  assert.ok(!service.restoring);
 });

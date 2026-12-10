@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 // `axtime backup` and `axtime restore <file>` (phase-08 P8.5): the same backups as the web
-// page, for a computer whose server won't start or that has no browser at hand.
+// page, for a computer whose server won't start or that has no browser at hand. `restore` also
+// takes a USB live backup (P12.5): its `AXtime Backup` folder, the drive, or the .db file.
 
-import { copyFileSync, existsSync, readFileSync } from 'node:fs';
+import { copyFileSync, existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { loadConfig } from '../config.js';
 import { DB_FILE_NAME, openDatabase } from '../db/sqlite.js';
@@ -65,15 +66,20 @@ export async function restoreFile({ env, cwd, file }) {
       version: VERSION,
       log: quiet(),
     });
-    const done = await service.restore(readFileSync(source), {
-      actor: 'axtime restore',
-      source: path.basename(source),
-    });
+    // A USB live backup (P12.5) is its folder, the drive, or its database file.
+    const usb = statSync(source).isDirectory() || source.endsWith('.db');
+    const who = { actor: 'axtime restore', source: path.basename(source) };
+    const done = usb
+      ? await service.restoreUsb(source, who)
+      : await service.restore(readFileSync(source), who);
     if ('problem' in done) return { ok: false, message: done.problem };
     const clubs = done.manifest.clubs.map((c) => c.name).join(', ') || 'no clubs';
+    const what = usb
+      ? `the ${done.manifest.app}, last written ${done.manifest.createdAt}`
+      : `the backup made ${done.manifest.createdAt} by AXti.me ${done.manifest.app}`;
     return {
       ok: true,
-      message: `Restored the backup made ${done.manifest.createdAt} by AXti.me ${done.manifest.app} (${clubs}).\nWhat was here before is kept as ${path.join(service.dir, done.before)}.`,
+      message: `Restored ${what} (${clubs}).\nWhat was here before is kept as ${path.join(service.dir, done.before)}.`,
     };
   } finally {
     db.close();
