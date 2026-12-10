@@ -353,6 +353,9 @@ async function removeDownload() {
 .small {
   font-size: var(--font-size-1);
 }
+.facts + .small {
+  margin-top: var(--space-3);
+}
 .status {
   display: flex;
   align-items: flex-start;
