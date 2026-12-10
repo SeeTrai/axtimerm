@@ -255,10 +255,14 @@ export function createHardwareManager({
       timer = applyMessage(timer, { kind: 'resetStart' }).state;
       note('info', 'Newest start reset (Time Keeper).');
     } else if (change.kind === 'reset_finish') {
-      if (timer.finished.length === 0) {
+      // Only the car the timer itself timed: its last finish must be the very start being put
+      // back. A car started or finished by hand (the Manual Timer) isn't the timer's to restore,
+      // and putting back an older car's start would time the next finish from it.
+      const last = timer.finished.at(-1);
+      if (!last || !change.startStamp || last.start !== change.startStamp) {
         note(
           'warn',
-          'A finish was reset, but the timer has no finish of its own to take back. Use Reset all if the next times look wrong.',
+          'A finish was reset, but the timer did not time that car, so its own cars on course stay as they are. Use Reset all if the next times look wrong.',
         );
         return;
       }
