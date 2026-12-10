@@ -66,6 +66,7 @@ It copies the program to a fixed place and starts it now, at every start and aft
 | Settings file | `axtime.config.json` in the data folder: `port`, `host`, `logLevel`, `mdnsName`, and `liveUrl` (the live results server, `https://live.axti.me` unless set; also `AXTIME_LIVE_URL`), `liveEnabled` (`false` hides every live.axti.me prompt and card and sends nothing, for a computer that should stay fully offline; also `AXTIME_LIVE_ENABLED=0`), and `msrEnabled` (MotorsportReg import, off until it is checked against MSR's current API; also `AXTIME_MSR_ENABLED=1`) |
 | Health check | `axtime doctor` ([Troubleshooting](troubleshooting.md)) |
 | Backups | [Backup and restore](backup-restore.md) |
+| A new release | [Upgrading](upgrading.md) |
 | Coming from RM 2.x | [Moving from RM 2.x](moving-from-rm2.md) |
 | Timers | [Timing hardware](timing-hardware.md) |
 | Raspberry Pi | [Raspberry Pi guide](raspberry-pi.md) |
