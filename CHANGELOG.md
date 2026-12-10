@@ -4,6 +4,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+- Race America RA6X80 scoreboard output (P5.6), back from RM 2: choose **Scoreboard** on the Hardware page and each finish time from the timer is sent down the timer's cable to the board, in the same bytes RM 2 sent. Not yet tried on a real board.
+
 ### Changed
 - Raspberry Pi guide rewritten for people new to the Pi: a numbered quick start with every command (check the 64-bit system, make a folder, download and check the release, unpack, try it, install the service, set up), then starting and stopping, finding it on the network, Wi-Fi and hotspot options, the clock, the timer's serial port, running `axtime` commands as the service user, backups, updating, shutting down safely, troubleshooting and removing it. The quick start points Pi users there.
 

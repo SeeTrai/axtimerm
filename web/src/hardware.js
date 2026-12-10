@@ -4,7 +4,8 @@
 
 /**
  * @typedef {'jacircuits-chrono' | 'jacircuits-normal' | 'tlink-direct'} Device
- * @typedef {{ enabled: boolean, port: string, interface: Device | '', recordRaw: boolean }} HardwareSettings
+ * @typedef {'' | 'ra6x80'} Display
+ * @typedef {{ enabled: boolean, port: string, interface: Device | '', recordRaw: boolean, display: Display }} HardwareSettings
  * @typedef {'disabled' | 'stopped' | 'connecting' | 'connected' | 'reconnecting' | 'replaying' | 'error'} HardwareState
  * @typedef {{ at: number, level: 'info' | 'warn' | 'error', text: string }} LogLine
  * @typedef {object} HardwareStatus
@@ -23,6 +24,12 @@ export const INTERFACE_OPTIONS = [
   { value: 'jacircuits-chrono', label: 'JaCircuits Chrono (start, splits, finish)' },
   { value: 'jacircuits-normal', label: 'JaCircuits Normal (finished times only)' },
   { value: 'tlink-direct', label: 'RA TLink, direct to Z' },
+];
+
+/** Scoreboards that show each finish time; rm's settings named the RA6X80 this way. */
+export const DISPLAY_OPTIONS = [
+  { value: '', label: 'None' },
+  { value: 'ra6x80', label: 'Race America RA6X80 (through an AC4 or TLink Direct)' },
 ];
 
 export const SPEED_OPTIONS = [

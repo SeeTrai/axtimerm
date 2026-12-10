@@ -7,6 +7,7 @@ import PageHeader from '../../components/PageHeader.vue';
 import SelectField from '../../components/SelectField.vue';
 import {
   batteryRows,
+  DISPLAY_OPTIONS,
   INTERFACE_OPTIONS,
   logTime,
   portOptions,
@@ -32,7 +33,7 @@ const status = computed(() => reply.value?.status ?? null);
 const state = computed(() => (status.value ? stateLabel(status.value.state) : null));
 
 /** @type {import('vue').Ref<import('../../hardware.js').HardwareSettings>} */
-const form = ref({ enabled: false, port: '', interface: '', recordRaw: true });
+const form = ref({ enabled: false, port: '', interface: '', recordRaw: true, display: '' });
 /** @type {import('vue').Ref<Record<string, string>>} */
 const fields = ref({});
 const busy = ref(false);
@@ -219,6 +220,8 @@ async function startReplay() {
         </div>
         <p v-if="portsNote" class="muted">{{ portsNote }}</p>
         <SelectField v-model="form.interface" label="Interface" :options="INTERFACE_OPTIONS" :error="fields.interface" />
+        <SelectField v-model="form.display" label="Scoreboard" :options="DISPLAY_OPTIONS" :error="fields.display" />
+        <p class="muted">The scoreboard shows each finish time. It is sent down the timer's cable, so the board must hang off the timer's interface.</p>
         <label class="check">
           <input v-model="form.recordRaw" type="checkbox" />
           Keep recordings of what the timer sends (for replaying a problem later)

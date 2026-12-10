@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   batteryRows,
+  DISPLAY_OPTIONS,
   INTERFACE_OPTIONS,
   portOptions,
   sizeText,
@@ -11,9 +12,17 @@ import {
   timerBadge,
 } from '../../../web/src/hardware.js';
 import { DEVICES } from '../../src/hardware/framing.js';
+import { DISPLAYS } from '../../src/hardware/manager.js';
 
 test('the interface picker offers every device the server knows', () => {
   assert.deepEqual(INTERFACE_OPTIONS.map((o) => o.value).filter(Boolean), [...DEVICES]);
+});
+
+test('the scoreboard picker offers every scoreboard the server knows', () => {
+  assert.deepEqual(
+    DISPLAY_OPTIONS.map((o) => o.value),
+    [...DISPLAYS],
+  );
 });
 
 test('port choices keep a saved port that is unplugged right now', () => {

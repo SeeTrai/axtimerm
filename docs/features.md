@@ -420,7 +420,7 @@ RM reads timing equipment over a serial (COM/USB) port.
 - *RM 3:* **recordings and replay.** What the timer sends is kept in the data folder (the newest few files), and any recording can be replayed into the live event at real speed, 5× or all at once, for demos or to look into a problem.
 - **Reset start / reset finish** and **clear all on course** (TLink has no buttons of its own). *RM 3:* on the Hardware page; the Time Keeper shows the timer's status.
 - **Battery levels** for TLink sensors (*RM 3:* on the Hardware page).
-- **Scoreboard output:** send finish times to a Race America RA6X80 display.
+- **Scoreboard output:** send finish times to a Race America RA6X80 display. *RM 3:* **Scoreboard** on the Hardware page; the times go down the timer's own cable, as in rm, so the board hangs off the AC4 or TLink Direct.
 - A finish time always goes to the first car still waiting in the queue. With chrono hardware, starts form a list of cars on course, and each finish pairs with the oldest start.
 
 ---

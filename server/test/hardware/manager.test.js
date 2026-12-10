@@ -23,14 +23,21 @@ const ascii = (/** @type {string} */ s) => Buffer.from(s, 'latin1');
 const ja = (/** @type {string} */ flagAndDigits) =>
   Buffer.concat([ascii(flagAndDigits), Buffer.from([13, 10])]);
 
-/** A serial port stand-in: an EventEmitter with close(). */
+/** A serial port stand-in: an EventEmitter with close(), and write() that keeps what it was sent. */
 function fakePort() {
-  const port = /** @type {EventEmitter & { closed: boolean, close: () => Promise<void> }} */ (
-    new EventEmitter()
-  );
+  const port =
+    /** @type {EventEmitter & { closed: boolean, close: () => Promise<void>, written: number[][], failWrites: boolean, write: (bytes: Uint8Array) => Promise<void> }} */ (
+      new EventEmitter()
+    );
   port.closed = false;
   port.close = async () => {
     port.closed = true;
+  };
+  port.written = [];
+  port.failWrites = false;
+  port.write = async (bytes) => {
+    if (port.failWrites) throw new Error('Writing failed');
+    port.written.push([...bytes]);
   };
   return port;
 }
@@ -750,4 +757,66 @@ test('unreadable data is not shown once the timer is stopped, and a new timer st
   assert.equal(manager.status().battery, null);
   assert.equal(manager.status().garbled, false);
   await manager.stop();
+});
+
+test('with the RA6X80 scoreboard on, each finish is written to the timer port as rm sent it', async () => {
+  const port = fakePort();
+  const { manager, timing } = setup({ ports: [port], settings: { display: 'ra6x80' } });
+  await manager.start();
+  port.emit('data', ja('A100000'));
+  port.emit('data', ja('B145123'));
+  port.emit('data', ja('A200000'));
+  port.emit('data', ja('S250000')); // reset start: nothing to show
+  port.emit('data', ja('A300000'));
+  port.emit('data', ja('B423456'));
+  const digits = (/** @type {string} */ s) => [...s].map((c) => c.charCodeAt(0));
+  assert.deepEqual(port.written, [
+    // 45.123 s: 0x80, digits last first, one pad byte (30), CR LF.
+    [0x80, ...digits('32154'), 30, 13, 10],
+    // 123.456 s: six digits, no pad.
+    [0x80, ...digits('654321'), 13, 10],
+  ]);
+  // Timing itself is unchanged.
+  assert.deepEqual(
+    timing.calls.filter((c) => c[0] === 'finishNext').map((c) => c[2].rawMs),
+    [45123, 123456],
+  );
+});
+
+test('the scoreboard shows times from a timer that sends finished times only', async () => {
+  const port = fakePort();
+  const { manager } = setup({
+    ports: [port],
+    settings: { interface: 'jacircuits-normal', display: 'ra6x80' },
+  });
+  await manager.start();
+  port.emit('data', Buffer.from([128, ...ascii('987650'), 13, 10])); // 56.789 s
+  assert.deepEqual(port.written, [[0x80, ...ascii('98765'), 30, 13, 10]]);
+});
+
+test('without a scoreboard set nothing is written to the timer', async () => {
+  const port = fakePort();
+  const { manager } = setup({ ports: [port] });
+  await manager.start();
+  port.emit('data', ja('A100000'));
+  port.emit('data', ja('B145123'));
+  assert.deepEqual(port.written, []);
+});
+
+test('a scoreboard write that fails is logged and timing goes on', async () => {
+  const port = fakePort();
+  port.failWrites = true;
+  const { manager, timing } = setup({ ports: [port], settings: { display: 'ra6x80' } });
+  await manager.start();
+  port.emit('data', ja('A100000'));
+  port.emit('data', ja('B145123'));
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.ok(timing.calls.some((c) => c[0] === 'finishNext'));
+  assert.ok(
+    manager
+      .status()
+      .log.some(
+        (l) => l.level === 'warn' && /Could not send the time to the scoreboard/.test(l.text),
+      ),
+  );
 });
