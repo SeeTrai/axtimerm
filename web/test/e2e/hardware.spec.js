@@ -32,6 +32,7 @@ test('hardware page: connect to a port, see why it fails, use the timer buttons'
   // No timer is plugged in here: the saved port is kept and the page says what is wrong.
   await page.getByLabel('Use timing hardware').check();
   await page.getByLabel('Interface').selectOption('tlink-direct');
+  await page.getByLabel('Scoreboard').selectOption('ra6x80');
   await page.evaluate(() => {
     const select = /** @type {HTMLSelectElement} */ (document.querySelector('select'));
     const option = new Option('/dev/axtime-e2e-none', '/dev/axtime-e2e-none');
@@ -48,8 +49,13 @@ test('hardware page: connect to a port, see why it fails, use the timer buttons'
     'Cars on course cleared',
   );
 
+  // The scoreboard choice is saved with the rest.
+  await page.reload();
+  await expect(page.getByLabel('Scoreboard')).toHaveValue('ra6x80');
+
   // Back to off, so the install is as the other tests expect.
   await page.getByLabel('Use timing hardware').uncheck();
+  await page.getByLabel('Scoreboard').selectOption('');
   await page.getByRole('button', { name: 'Save and connect' }).click();
   await expect(page.getByTestId('hardware-state')).toHaveText('Off');
   expect(outsideRequests).toEqual([]);

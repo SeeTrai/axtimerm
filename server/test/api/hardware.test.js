@@ -62,6 +62,7 @@ const SETTINGS = {
   port: '/dev/axtime-test-no-such-port',
   interface: 'jacircuits-chrono',
   recordRaw: false,
+  display: 'ra6x80',
 };
 
 test('hardware status and settings: who may, and what is checked', async (t) => {
@@ -85,6 +86,14 @@ test('hardware status and settings: who may, and what is checked', async (t) => 
   assert.equal(bad.status, 400);
   assert.ok(bad.body.error.fields.interface);
   assert.equal((await keeper.put('/hardware', { ...SETTINGS, extra: 1 })).status, 400);
+  const badDisplay = await keeper.put('/hardware', { ...SETTINGS, display: 'daktronics' });
+  assert.equal(badDisplay.status, 400);
+  assert.ok(badDisplay.body.error.fields.display);
+  // A page from before the scoreboard setting leaves it out: saved as no scoreboard.
+  const { display: _display, ...older } = SETTINGS;
+  const olderSaved = await keeper.put('/hardware', older);
+  assert.equal(olderSaved.status, 200, JSON.stringify(olderSaved.body));
+  assert.equal(olderSaved.body.status.settings.display, '');
 
   const saved = await keeper.put('/hardware', SETTINGS);
   assert.equal(saved.status, 200, JSON.stringify(saved.body));
