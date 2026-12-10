@@ -5,6 +5,8 @@
 1. **USB live backup.** Every change is written, as it happens, to a copy of the database on a USB stick (or small USB SSD) plugged into the timing computer. If the computer dies, the stick goes into any other computer with AXti.me installed and it picks up where the dead one stopped.
 2. **Warm standby.** A second laptop or Pi on the same network keeps a live copy of the database over the LAN. If the main computer dies, someone presses **Take over** on the spare and tablets follow it.
 
+**Decided (Chris, 2026-12-10):** the **USB stick is the baseline** every club should use, for peace of mind; the **warm standby is the ideal, for bigger clubs**. Either way a catastrophic failure stops the event for a few minutes (the timer cable has to move), and that is acceptable: restarting fairly easily, with a rerun owed to the couple of drivers caught in it, is far better than standard practice today. Losing the last few milliseconds of changes is acceptable too.
+
 **Restores must be easy in both cases** (Chris, 2026-12-10). Each restore path is one screen with one main button, shows how fresh the copy is before you press it, and ends on the screen the operator needs next (the Time Keeper for today's event).
 
 **Outcome you can demo:** time an event from the demo timer on a Pi with a USB stick in it and a laptop as standby. Pull the Pi's power mid-run. On the laptop, press **Take over**: the Time Keeper and phones carry on within a minute with every finish the laptop had received (normally all of them), and a notice lists any car to check against the timer console. Then, separately: pull the power again, put the stick into a third, freshly installed computer, and choose **Restore from this USB backup** in the setup wizard: the event continues from the stick.
@@ -108,7 +110,7 @@ Phones and tablets loaded the app from the old primary's address; after a takeov
 ### The timer during a switch
 - **The cable moves by hand** (serial is one cable to one computer). While it's off, nothing is timed; the starter holds cars (normal autocross practice for a timing fault).
 - **Cars already on course.** In normal mode the timer sends finished times, and the queue is in the database, so a finish that arrives after the switch still goes to the right car. In chrono mode the on-course start stamps live in the timer state machine in memory; they're also in `timer_events` (replicated). Split times are not stored yet: `hardware/manager.js` only logs a split, and splits reach the database with the finish. So P12.10 also writes each split to `timer_events` (`kind = 'split'`, already allowed) as it arrives. On takeover, the new primary offers to rebuild the on-course list, starts and the splits each car has passed, from what was recorded since the last clear, so a car that started before the switch can still finish with its splits.
-- **Cars that finished during the gap** have their time on the timer console. The Time Keeper notice lists the cars that were on course or queued first at the moment of the switch, with **Enter time** for each (the Phase 4B manual entry).
+- **Cars that finished during the gap** have their time on the timer console. The Time Keeper notice lists the cars that were on course or queued first at the moment of the switch, with **Enter time** (the Phase 4B manual entry) or **Give a rerun** for each. A rerun is the expected outcome for a car caught in a failure, and it doesn't use up the driver's run.
 - Same for a USB restore: the restored computer starts with the notice.
 
 ### Pi hardening (docs, plus small checks)
@@ -185,4 +187,4 @@ Order: P12.1 → P12.2 → (P12.3 → P12.4 → P12.5) and (P12.6 → P12.7 → 
 2. **Who may press Take over?** Recommendation: anyone with `timing.manage` (Time Keeper, event admin, club admin) plus their password, since the install owner is often not at the event. Today `backups.manage` is owner-only.
 3. **Restore from a stick on an install that already has data:** typed RESTORE like Phase 8 (recommended), or a simpler confirmation because it's event day?
 4. **Moving the address itself.** Recommendation: not now. The mDNS name and the app's own move cover it. On a Pi, the new primary could also take the old one's numbered address (an extra IP on its network card), but that needs root and network know-how; possible later as an opt-in.
-5. **Build order:** USB first (recommended: smaller, and the common failure, a dead SD card, needs only it), or both together.
+5. ~~Build order~~ *Answered: USB first (Chris, 2026-12-10: the stick is the baseline for every club, the standby is for bigger clubs).*
