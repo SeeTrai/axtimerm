@@ -7,7 +7,9 @@ import { ApiError } from '../../api/client.js';
 import * as membersApi from '../../api/members.js';
 import EmptyState from '../../components/EmptyState.vue';
 import PageHeader from '../../components/PageHeader.vue';
+import { formatEventDate } from '../../eventForm.js';
 import { fromMemberForm, toMemberForm } from '../../memberForm.js';
+import { historyRow } from '../../memberHistory.js';
 import { useAuthStore } from '../../stores/auth.js';
 import { useClubsStore } from '../../stores/clubs.js';
 import { useConfirmStore } from '../../stores/confirm.js';
@@ -32,6 +34,10 @@ const loading = ref(true);
 const error = ref('');
 /** @type {import('vue').Ref<import('../../api/members.js').Member | null>} */
 const member = ref(null);
+/** @type {import('vue').Ref<import('../../api/members.js').MemberEvent[]>} */
+const history = ref([]);
+const historyError = ref('');
+const historyRows = computed(() => history.value.map((h) => ({ h, row: historyRow(h) })));
 const form = reactive(toMemberForm());
 const saved = ref(JSON.stringify(toMemberForm()));
 const dirty = computed(() => JSON.stringify(form) !== saved.value);
@@ -52,11 +58,21 @@ async function load() {
   loading.value = true;
   error.value = '';
   member.value = null;
+  history.value = [];
+  historyError.value = '';
   try {
     await clubs.load();
-    const { member: found } = await membersApi.getMember(id);
+    const [{ member: found }, events] = await Promise.all([
+      membersApi.getMember(id),
+      // The history is extra: if it fails, the member can still be edited.
+      membersApi.memberEvents(id).catch((/** @type {unknown} */ err) => err),
+    ]);
     // A member of another club only shows under its own club's address.
-    if (count === loadCount && found.clubId === club.value?.id) show(found);
+    if (count === loadCount && found.clubId === club.value?.id) {
+      show(found);
+      history.value = events instanceof Error ? [] : events.items;
+      historyError.value = events instanceof Error ? events.message : '';
+    }
   } catch (err) {
     if (count === loadCount && !(err instanceof ApiError && err.status === 404)) {
       error.value = err instanceof Error ? err.message : String(err);
@@ -123,7 +139,23 @@ const merging = ref(false);
 /** @param {import('../../api/members.js').Member} merged */
 function onMerged(merged) {
   merging.value = false;
-  if (isShown(merged.id)) show(merged);
+  if (!isShown(merged.id)) return;
+  show(merged);
+  // The merged records' events are this member's now.
+  loadHistory(merged.id);
+}
+
+/** Reads the history again, keeping it only while the same member is shown. @param {number} id */
+async function loadHistory(id) {
+  try {
+    const { items } = await membersApi.memberEvents(id);
+    if (isShown(id)) {
+      history.value = items;
+      historyError.value = '';
+    }
+  } catch (err) {
+    if (isShown(id)) historyError.value = err instanceof Error ? err.message : String(err);
+  }
 }
 </script>
 
@@ -170,7 +202,24 @@ function onMerged(merged) {
 
         <section class="card stack" aria-labelledby="history-title">
           <h2 id="history-title">Event history</h2>
-          <EmptyState title="No events yet" text="Events this driver entered will be listed here." />
+          <p v-if="historyError" class="alert" role="alert">{{ historyError }}</p>
+          <EmptyState
+            v-else-if="history.length === 0"
+            title="No events yet"
+            text="Events this driver entered will be listed here."
+          />
+          <ul v-else class="history" data-testid="member-history">
+            <li v-for="{ h, row } in historyRows" :key="h.participantId">
+              <span class="when muted small">{{ formatEventDate(h.date) }}</span>
+              <RouterLink :to="`/c/${club.shortName}/events/${h.eventId}/results`">{{ h.eventName }}</RouterLink>
+              <span class="small">
+                {{ h.className }} #{{ h.carNumber }} · best {{ row.best }}
+                <template v-if="row.classPlace !== '—'"> · {{ row.classPlace }} in class</template>
+                <template v-if="row.points !== '—'"> · {{ row.points }} pts</template>
+              </span>
+              <span class="muted small">{{ row.runs }}</span>
+            </li>
+          </ul>
         </section>
       </div>
 
@@ -194,6 +243,24 @@ function onMerged(merged) {
   .member-grid {
     grid-template-columns: minmax(0, 50rem) minmax(16rem, 1fr);
   }
+}
+/* One event per row, newest first; the column is narrow beside the form on a laptop. */
+.history {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.history li {
+  display: grid;
+  gap: var(--space-1);
+  padding-bottom: var(--space-3);
+  border-bottom: var(--border-width) solid var(--color-border-subtle);
+}
+.history li:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
 }
 /* Save stays in reach at the bottom of the window on a long form. */
 .save-bar {

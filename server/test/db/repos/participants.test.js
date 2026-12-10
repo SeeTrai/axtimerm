@@ -87,3 +87,83 @@ test('getByMember, counts and repointMember', (t) => {
   assert.equal(repo.countByMember(b.id), 1);
   assert.equal(repo.countByMember(a.id), 0);
 });
+
+test('historyOfMember lists the member’s events newest first with their results', (t) => {
+  const { db, club, event, repo } = setup(t);
+  const member = aMember(db, club.id).id;
+  const later = anEvent(db, { clubId: club.id, seasonId: event.seasonId }, { date: '2026-06-01' });
+  const empty = anEvent(db, { clubId: club.id, seasonId: event.seasonId }, { date: '2026-07-01' });
+  const first = aParticipant(db, event.id, { memberId: member, className: 'SS', carNumber: '7' });
+  aParticipant(db, event.id, { className: 'SS' });
+  aParticipant(db, event.id, { className: 'STR' });
+  aParticipant(db, event.id, { className: 'SS', isPlaceholder: true });
+  // Placed in the same group: a class written with a colon, and the same PAX class.
+  aParticipant(db, event.id, { className: 'S:S' });
+  aParticipant(db, later.id, { className: 'CS', paxClass: 'Street' });
+  aParticipant(db, later.id, { className: 'BS' });
+  const second = aParticipant(db, later.id, {
+    memberId: member,
+    className: 'BS',
+    paxClass: 'Street',
+    carNumber: '8',
+  });
+  aParticipant(db, empty.id, { memberId: member, isPlaceholder: true });
+  aParticipant(db, later.id, { memberId: aMember(db, club.id).id });
+  const results = {
+    bestMs: 45678,
+    bestPaxMs: 39146,
+    totalRuns: 4,
+    countedRuns: 3,
+    totalCones: 2,
+    totalDnfs: 1,
+    totalReruns: 0,
+    rankOverall: 5,
+    diffOverallMs: 0,
+    diffPrevOverallMs: 0,
+    rankPax: 3,
+    diffPaxMs: 0,
+    diffPrevPaxMs: 0,
+    paxPointsE3: 97500,
+    rankClass: 2,
+    diffClassMs: 0,
+    diffPrevClassMs: 0,
+    classPointsE3: 98000,
+  };
+  repo.saveResults(first, results);
+
+  const history = repo.historyOfMember(member);
+  assert.deepEqual(
+    history.map((h) => [h.eventId, h.participantId, h.className, h.carNumber, h.classSize]),
+    [
+      [later.id, second, 'BS', '8', 2],
+      [event.id, first, 'SS', '7', 3],
+    ],
+    'newest first; class size counts the class group (PAX class, colons ignored), not placeholders',
+  );
+  assert.deepEqual(
+    { ...history[1], eventName: undefined, date: undefined, seasonId: undefined },
+    {
+      eventId: event.id,
+      eventName: undefined,
+      date: undefined,
+      seasonId: undefined,
+      countsForPoints: true,
+      participantId: first,
+      className: 'SS',
+      carNumber: '7',
+      isFun: false,
+      classSize: 3,
+      bestMs: 45678,
+      bestPaxMs: 39146,
+      totalRuns: 4,
+      totalCones: 2,
+      rankOverall: 5,
+      rankClass: 2,
+      rankPax: 3,
+      classPointsE3: 98000,
+      paxPointsE3: 97500,
+    },
+  );
+  assert.equal(history[0].rankClass, 0, 'no runs yet');
+  assert.deepEqual(repo.historyOfMember(member + 1000), []);
+});

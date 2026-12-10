@@ -65,6 +65,40 @@ const COLUMNS = /** @type {const} */ ([
   ['notes', 'notes'],
 ]);
 
+/**
+ * The class group an entry is placed in, as `classGroupOf` in domain/scoring/rankings.js works it
+ * out: the PAX class when set, otherwise the class without colons. In SQL, so the history's
+ * "2 of 12" counts the same drivers the class place was among.
+ * @param {string} t table alias
+ */
+const CLASS_GROUP = (t) =>
+  `CASE WHEN ${t}.pax_class <> '' THEN ${t}.pax_class ELSE REPLACE(${t}.class_name, ':', '') END`;
+
+/**
+ * One event on a member's history (parity CA-12). Ranks are 0 and times 0 before the driver has a
+ * counted run.
+ * @typedef {object} MemberEventHistory
+ * @property {number} eventId
+ * @property {string} eventName
+ * @property {string} date YYYY-MM-DD
+ * @property {number} seasonId
+ * @property {boolean} countsForPoints
+ * @property {number} participantId
+ * @property {string} className
+ * @property {string} carNumber
+ * @property {boolean} isFun
+ * @property {number} classSize entries in that class group at that event (the class place's field)
+ * @property {number} bestMs
+ * @property {number} bestPaxMs
+ * @property {number} totalRuns
+ * @property {number} totalCones
+ * @property {number} rankOverall
+ * @property {number} rankClass
+ * @property {number} rankPax
+ * @property {number} classPointsE3
+ * @property {number} paxPointsE3
+ */
+
 const SELECT = `SELECT id, event_id, ${COLUMNS.map(([, col]) => col).join(', ')}, created_at,
   updated_at FROM participants`;
 
@@ -240,6 +274,51 @@ export function participantsRepo(db) {
         .prepare(`${SELECT} WHERE ${where.join(' AND ')} ORDER BY id`)
         .all(...params)
         .map((row) => /** @type {Participant} */ (toParticipant(row)));
+    },
+
+    /**
+     * A member's events, newest first, with how each went (parity CA-12): the class and car they
+     * ran, and the results the timing service keeps on the entry. Placeholder entries are left
+     * out.
+     * @param {number} memberId
+     * @returns {MemberEventHistory[]}
+     */
+    historyOfMember(memberId) {
+      return db
+        .prepare(
+          `SELECT e.id AS event_id, e.name, e.date, e.season_id, e.counts_for_points,
+             p.id, p.class_name, p.car_number, p.is_fun, p.best_ms, p.best_pax_ms, p.total_runs,
+             p.total_cones, p.rank_overall, p.rank_class, p.rank_pax, p.class_points_e3,
+             p.pax_points_e3,
+             (SELECT COUNT(*) FROM participants c
+              WHERE c.event_id = p.event_id AND c.is_placeholder = 0
+                AND ${CLASS_GROUP('c')} = ${CLASS_GROUP('p')}) AS class_size
+           FROM participants p JOIN events e ON e.id = p.event_id
+           WHERE p.member_id = ? AND p.is_placeholder = 0
+           ORDER BY e.date DESC, e.id DESC`,
+        )
+        .all(memberId)
+        .map((row) => ({
+          eventId: Number(row.event_id),
+          eventName: String(row.name),
+          date: String(row.date),
+          seasonId: Number(row.season_id),
+          countsForPoints: Number(row.counts_for_points) === 1,
+          participantId: Number(row.id),
+          className: String(row.class_name),
+          carNumber: String(row.car_number),
+          isFun: Number(row.is_fun) === 1,
+          classSize: Number(row.class_size),
+          bestMs: Number(row.best_ms),
+          bestPaxMs: Number(row.best_pax_ms),
+          totalRuns: Number(row.total_runs),
+          totalCones: Number(row.total_cones),
+          rankOverall: Number(row.rank_overall),
+          rankClass: Number(row.rank_class),
+          rankPax: Number(row.rank_pax),
+          classPointsE3: Number(row.class_points_e3),
+          paxPointsE3: Number(row.pax_points_e3),
+        }));
     },
 
     /**

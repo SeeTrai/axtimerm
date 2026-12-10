@@ -208,7 +208,7 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 | CA-09 | Member newsletter flags (mail, email) | `member.jade` | P2.4 | Partial: P2 open question 3; check PR #20 |
 | CA-10 | Member extra emails, phones, addresses, sponsors | `member.jade` | P2.4 (`contact_json`) | PR #20 |
 | CA-11 | Member cars | `member.jade` | P2.4 (`member_cars`) | PR #20 |
-| CA-12 | Member event history | `member.jade` | P2.5, P7.3 | Partial: history lands once events and runs exist |
+| CA-12 | Member event history | `member.jade` | P2.5, P7.3 | Done: member page lists each event entered, newest first, with class and car, best time, class place of class size, points and runs (`GET /members/:id/events`) |
 | CA-13 | Delete member | `member.jade` | P2.4 | PR #20 |
 | CA-14 | Merge duplicate members | `member_merge.jade` | P2.4, P2.5 | PR #20, #21 |
 | CA-15 | Member import from CSV | `memberimport.jade` | P2.6 | PR #22 |

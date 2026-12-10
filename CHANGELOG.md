@@ -7,6 +7,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - Removing a driver from an event no longer deletes their finished runs without warning. Registration now refuses it once the driver has finished runs; an event manager can still remove them after a second confirmation, and the audit log notes how many runs went (parity RG-08).
 
 ### Added
+- Member page: event history, newest first, with the class and car, best time, class place ("2 of 12"), points and runs for each event, linked to its results (`GET /members/:id/events`, parity CA-12).
 - Registration: sort the entries by car number, name, run group or class, filter by paid, checked in or teched (either way), and a Clear filters button (parity RG-11, RG-12).
 - Race America RA6X80 scoreboard output (P5.6), back from RM 2: choose **Scoreboard** on the Hardware page and each finish time from the timer is sent down the timer's cable to the board, in the same bytes RM 2 sent. Not yet tried on a real board.
 

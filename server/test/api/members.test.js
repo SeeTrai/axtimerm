@@ -2,7 +2,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { hashPassword } from '../../src/auth/password.js';
-import { aClub, aMember, aUser, TEST_HASH_PARAMS } from '../builders.js';
+import {
+  aClub,
+  aMember,
+  anEvent,
+  aParticipant,
+  aSeason,
+  aUser,
+  TEST_HASH_PARAMS,
+} from '../builders.js';
 import { apiClient } from '../helpers/client.js';
 import { startTestServer } from '../helpers/server.js';
 
@@ -350,4 +358,23 @@ test('import: apply saves every row or none', async (t) => {
   assert.equal(res.status, 500);
   assert.equal((await reg.get(`/clubs/${club.id}/members`)).body.total, 0);
   assert.equal(audits('member.import'), 0);
+});
+
+test('a member’s event history, for members.manage in their club', async (t) => {
+  const { url, db, club, loginAs } = await setup(t);
+  const member = aMember(db, club.id);
+  const season = aSeason(db, club.id);
+  const event = anEvent(db, { clubId: club.id, seasonId: season.id }, { name: 'Spring Solo' });
+  aParticipant(db, event.id, { memberId: member.id, carNumber: '7' });
+  const path = `/members/${member.id}/events`;
+  assert.equal((await apiClient(url).get(path)).status, 401);
+  assert.equal((await (await loginAs('tech')).get(path)).status, 403);
+  assert.equal((await (await loginAs('away')).get(path)).status, 403);
+  assert.equal((await (await loginAs('admin')).get('/members/99999/events')).status, 404);
+  const res = await (await loginAs('reg')).get(path);
+  assert.equal(res.status, 200);
+  assert.deepEqual(
+    res.body.items.map((/** @type {any} */ h) => [h.eventName, h.carNumber]),
+    [['Spring Solo', '7']],
+  );
 });
