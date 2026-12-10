@@ -7,7 +7,7 @@ import { getClub, updateClub } from '../../api/clubs.js';
 import { fromClubForm, toClubForm } from '../../clubForm.js';
 import ClubForm from '../../components/ClubForm.vue';
 import EmptyState from '../../components/EmptyState.vue';
-import LiveKeyCard from '../../components/LiveKeyCard.vue';
+import LiveConnectCard from '../../components/LiveConnectCard.vue';
 import MsrCard from '../../components/MsrCard.vue';
 import PageHeader from '../../components/PageHeader.vue';
 import { useClubsStore } from '../../stores/clubs.js';
@@ -132,7 +132,7 @@ async function save() {
           <button class="btn btn-primary" type="submit" :disabled="stationsBusy">Save stations</button>
         </div>
       </form>
-      <LiveKeyCard :club-id="summary.id" />
+      <LiveConnectCard :club-id="summary.id" />
       <MsrCard :club-id="summary.id" />
     </div>
   </section>

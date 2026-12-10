@@ -164,16 +164,40 @@ test('a club key for live results, and an event published while offline', async 
   outsideRequests,
 }) => {
   await logInAsAdmin(page);
+  // The club home offers to put the results online until told not to.
+  await page.goto(`/c/${CLUB.shortName}`);
+  const banner = page.getByTestId('live-banner');
+  await expect(banner).toContainText('Put your results online');
+  await banner.getByRole('button', { name: 'Don’t ask again' }).click();
+  await expect(banner).toHaveCount(0);
+
   await page.goto(`/c/${CLUB.shortName}/admin/settings`);
-  const card = page.getByTestId('live-key');
-  await expect(card).toContainText('No club key yet.');
-  await card.getByLabel('Club key').fill('short');
-  await card.getByRole('button', { name: 'Save key' }).click();
-  await expect(card.getByRole('alert')).toContainText('The club key is longer than that');
-  await card.getByLabel('Club key').fill('e2e-club-key-0123456789');
-  await card.getByRole('button', { name: 'Save key' }).click();
-  await expect(card).toContainText('A club key is saved.');
-  // The test server sends to a closed local port, so the check says it can't be reached.
+  const card = page.getByTestId('live-connect');
+  // The test server sends to a closed local port: pairing can't start, so the connect code
+  // is offered instead.
+  await card.getByRole('button', { name: 'Connect to live.axti.me' }).click();
+  await expect(card.getByRole('alert').first()).toContainText('connect code');
+  await expect(card.getByTestId('live-offline')).toBeVisible();
+  await card.getByLabel('Connect code').fill('x');
+  await card.getByRole('button', { name: 'Use the code' }).click();
+  await expect(card.getByTestId('live-code-form').getByRole('alert')).toContainText(
+    '8 letters and digits',
+  );
+  await card.getByLabel('Connect code').fill('abcd-2345');
+  await card.getByRole('button', { name: 'Use the code' }).click();
+  await expect(card.getByTestId('live-link-status')).toContainText('can’t reach live.axti.me');
+  await card.getByRole('button', { name: 'Cancel' }).click();
+  await expect(card.getByRole('button', { name: 'Connect to live.axti.me' })).toBeVisible();
+
+  // Advanced: paste a key by hand.
+  await card.getByText('Advanced: paste a club key').click();
+  const keyForm = page.getByTestId('live-key');
+  await keyForm.getByLabel('Club key').fill('short');
+  await keyForm.getByRole('button', { name: 'Save key' }).click();
+  await expect(keyForm.getByRole('alert')).toContainText('The club key is longer than that');
+  await keyForm.getByLabel('Club key').fill('e2e-club-key-0123456789');
+  await keyForm.getByRole('button', { name: 'Save key' }).click();
+  await expect(page.getByTestId('live-connected')).toContainText('A club key is saved.');
   await expect(page.getByTestId('live-key-result')).toContainText('could not be reached');
 
   const clubs = await (await page.request.get('/api/v1/clubs')).json();
@@ -201,8 +225,10 @@ test('a club key for live results, and an event published while offline', async 
   await page.request.delete(`/api/v1/events/${eventId}`, { data: {} });
   await page.request.delete(`/api/v1/seasons/${seasonId}`, { data: {} });
   await page.goto(`/c/${CLUB.shortName}/admin/settings`);
-  await card.getByRole('button', { name: 'Remove' }).click();
-  await expect(card).toContainText('No club key yet.');
+  await card.getByText('Advanced: paste a club key').click();
+  await card.getByRole('button', { name: 'Remove the key' }).click();
+  await expect(card.getByRole('button', { name: 'Connect to live.axti.me' })).toBeVisible();
+  await page.request.put(`/api/v1/clubs/${clubId}/sync/prompt`, { data: { hidden: false } });
   expect(outsideRequests).toEqual([]);
 });
 

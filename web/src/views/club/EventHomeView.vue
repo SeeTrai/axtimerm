@@ -314,7 +314,11 @@ async function toggleLive() {
               <RouterLink :to="`${base}/course-map`"><MapIcon :size="16" aria-hidden="true" /> Course map</RouterLink>
             </li>
           </ul>
-          <LiveSyncCard v-if="may('results.publish')" :event-id="event.id" />
+          <LiveSyncCard
+            v-if="may('results.publish')"
+            :event-id="event.id"
+            :settings-path="club && auth.can('club.manage', { clubId: club.id }) ? `/c/${club.shortName}/admin/settings#live` : ''"
+          />
           <DemoTimerCard v-if="demoTimerShown" />
           <PhoneQrCard :path="base" title="Open this event on a phone" />
         </aside>

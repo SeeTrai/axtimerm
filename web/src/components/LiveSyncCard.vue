@@ -10,6 +10,8 @@ import { useToastsStore } from '../stores/toasts.js';
 
 const props = defineProps({
   eventId: { type: Number, required: true },
+  /** Club settings, for someone who can connect the club (P10.7b); empty otherwise. */
+  settingsPath: { type: String, default: '' },
 });
 
 const POLL_MS = 5000;
@@ -57,6 +59,9 @@ onBeforeUnmount(() => clearInterval(poll));
     <h3 id="live-sync-title"><Cloud :size="18" aria-hidden="true" /> Live results online</h3>
     <p role="status" :class="{ alert: sync.status === 'error' }" data-testid="live-sync-status">
       {{ syncStatusText(sync, now) }}
+    </p>
+    <p v-if="sync.status === 'no_key' && settingsPath">
+      <RouterLink :to="settingsPath" data-testid="live-sync-connect">Connect this club first</RouterLink>
     </p>
     <p v-if="sync.liveUrl">
       <a :href="sync.liveUrl" target="_blank" rel="noopener noreferrer">

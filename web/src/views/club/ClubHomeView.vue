@@ -18,6 +18,7 @@ import * as eventsApi from '../../api/events.js';
 import * as seasonsApi from '../../api/seasons.js';
 import { FEATURED_LABELS, featuredEvent, screenCards } from '../../clubHome.js';
 import EmptyState from '../../components/EmptyState.vue';
+import LiveBanner from '../../components/LiveBanner.vue';
 import PhoneQrCard from '../../components/PhoneQrCard.vue';
 import { useEventResults } from '../../composables/useEventResults.js';
 import { formatEventDate, splitByDate } from '../../eventForm.js';
@@ -230,6 +231,8 @@ watch(() => route.params.clubShort, load);
           <CalendarPlus :size="18" aria-hidden="true" /> New event
         </RouterLink>
       </div>
+
+      <LiveBanner v-if="canManage" :club-id="club.id" :short-name="club.shortName" />
 
       <div class="home-grid">
         <section v-if="featured" class="hero" :class="`is-${featured.kind}`" aria-labelledby="featured-heading" data-testid="featured-event">
