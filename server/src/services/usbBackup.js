@@ -215,8 +215,8 @@ export function createUsbBackupService({
     } finally {
       probing = null;
     }
-    // Chosen again or turned off meanwhile.
-    if (folder() !== target) return;
+    // Chosen again, turned off or paused for a restore meanwhile.
+    if (folder() !== target || paused) return;
     if (ejected) {
       // Removed safely: once the drive is gone, the next time it's plugged in it carries on.
       if (!present) ejected = false;

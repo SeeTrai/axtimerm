@@ -125,7 +125,6 @@ test('USB restore from the Backups page: owner only, a listed drive with a backu
   const found = listed.body.drives.find((/** @type {{ path: string }} */ d) => d.path === drive);
   assert.equal(found.backup.computer, 'club-laptop');
   assert.deepEqual(found.backup.clubs, ['stick']);
-  assert.equal(typeof listed.body.lastChangeAt, 'number', 'when the data here last changed');
   assert.equal((await owner.post('/usb-backup/restore', {})).status, 400);
   assert.equal((await owner.post('/usb-backup/restore', { drive, x: 1 })).status, 400);
   assert.equal((await owner.post('/usb-backup/restore', { drive: '/etc' })).status, 400);

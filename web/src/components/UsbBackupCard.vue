@@ -10,13 +10,7 @@ import { sizeText } from '../backups.js';
 import { useConfirmStore } from '../stores/confirm.js';
 import { useToastsStore } from '../stores/toasts.js';
 import { useUsbBackupStore } from '../stores/usbBackup.js';
-import {
-  BACKUP_FOLDER,
-  compareUsbBackup,
-  usbBackupText,
-  usbStatusText,
-  usbWarningText,
-} from '../usbBackup.js';
+import { BACKUP_FOLDER, usbBackupText, usbStatusText, usbWarningText } from '../usbBackup.js';
 
 const props = defineProps({
   /** Raise it to look for drives again (after a restore). */
@@ -30,8 +24,6 @@ const toasts = useToastsStore();
 const confirm = useConfirmStore();
 /** @type {import('vue').Ref<import('../api/usbBackup.js').UsbDrive[]>} */
 const drives = ref([]);
-/** @type {import('vue').Ref<number | null>} */
-const lastChangeAt = ref(null);
 const loadingDrives = ref(false);
 const busy = ref(false);
 
@@ -47,9 +39,7 @@ const inUsePath = computed(() => {
 async function loadDrives() {
   loadingDrives.value = true;
   try {
-    const listed = await usbApi.listUsbDrives();
-    drives.value = listed.drives;
-    lastChangeAt.value = listed.lastChangeAt;
+    drives.value = (await usbApi.listUsbDrives()).drives;
   } catch (err) {
     toasts.error(err instanceof Error ? err.message : String(err));
   } finally {
@@ -183,18 +173,13 @@ const when = (/** @type {number} */ ms) =>
             <template v-if="d.freeBytes !== null"> {{ sizeText(d.freeBytes) }} free</template>
           </span>
           <span v-if="d.backup" class="muted small" data-testid="usb-drive-backup">{{ usbBackupText(d.backup) }}</span>
-          <strong
-            v-if="d.backup && inUsePath !== d.path && compareUsbBackup(d.backup, lastChangeAt) === 'newer'"
-            class="small newer"
-            data-testid="usb-drive-newer"
-          >Newer than the data on this computer: another computer may have carried on from it.</strong>
         </span>
         <button
           v-if="d.backup && inUsePath !== d.path"
           class="btn"
           type="button"
           :disabled="busy || props.pageBusy"
-          @click="emit('restore', d, d.backup && compareUsbBackup(d.backup, lastChangeAt))"
+          @click="emit('restore', d)"
         >
           <RotateCcw :size="16" aria-hidden="true" /> Restore<span class="visually-hidden"> the backup on {{ d.label }}</span>
         </button>
@@ -249,9 +234,5 @@ const when = (/** @type {number} */ ms) =>
 }
 .small {
   font-size: var(--font-size-1);
-}
-.newer {
-  padding: 0 var(--space-1);
-  background: var(--color-warn-soft);
 }
 </style>

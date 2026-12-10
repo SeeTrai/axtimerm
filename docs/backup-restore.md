@@ -33,7 +33,7 @@ On a Raspberry Pi without a desktop, `axtime install-service` sets up the Pi to 
 ### Carry on from the drive on another computer
 If the computer running the event dies, plug its drive into another computer with AXti.me on it:
 - **A new install** (nothing set up yet): the setup page says **Found a USB backup**. Choose **Restore it**, then sign in with an account from the backup. Or choose **Start fresh instead**.
-- **A computer already in use**: on the **Backups** page, under **USB live backup**, choose **Restore** next to the drive, then type RESTORE. What is there now is saved as a "Before a restore" backup first. The page says when the drive's backup is older than the data on this computer (restoring it goes back in time), and marks a drive whose backup is newer.
+- **A computer already in use**: on the **Backups** page, under **USB live backup**, choose **Restore** next to the drive, then type RESTORE. What is there now is saved as a "Before a restore" backup first. Each drive says which computer wrote its backup and when, so check it is the one you mean.
 - **From a command line**, with AXti.me stopped: `axtime restore <drive>` (or the `AXtime Backup` folder, or the `axtime-live.db` in it).
 
 The drive is only read: if it was pulled out in the middle of a write, the copy taken off it is rolled back to the last whole change. After a restore from the page or the setup, the drive carries on as this computer's live backup (with a fresh copy). Runs timed in the last moment before the failure may need a rerun; a notice for them comes in a later release.

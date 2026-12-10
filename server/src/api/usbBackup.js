@@ -3,7 +3,6 @@ import path from 'node:path';
 import { Router } from 'express';
 import { authOf, requireAuth, requirePermission } from '../auth/middleware.js';
 import { auditRepo } from '../db/repos/audit.js';
-import { replicaLogRepo } from '../db/repos/replicaLog.js';
 import { BACKUP_FOLDER } from '../usb/drives.js';
 import { HttpError } from './errors.js';
 import { NoBodySchema } from './schemas/timing.js';
@@ -34,10 +33,7 @@ export function usbBackupRouter({ db, usb, backups }) {
   });
 
   router.get('/usb-backup/drives', manage, async (_req, res) => {
-    // When this computer's data last changed, so the page can tell a stick's backup that is
-    // newer than what is here (a computer that carried on without this one) from an older one.
-    const lastChangeAt = replicaLogRepo(db).exists() ? replicaLogRepo(db).lastAt() : null;
-    res.json({ drives: await usb.drives(), lastChangeAt });
+    res.json({ drives: await usb.drives() });
   });
 
   router.put('/usb-backup', manage, async (req, res) => {
@@ -90,8 +86,9 @@ export function usbBackupRouter({ db, usb, backups }) {
  * @param {ReturnType<typeof import('../services/backup.js').createBackupService>} input.backups
  * @param {string} input.drive
  * @param {string | null} input.actor
+ * @param {() => string | null} [input.stillAllowed] Asked again just before the swap.
  */
-export async function restoreFromDrive({ usb, backups, drive, actor }) {
+export async function restoreFromDrive({ usb, backups, drive, actor, stillAllowed }) {
   // Only a drive the server lists itself: a path from the browser is never trusted.
   const listed = (await usb.drives()).find((d) => d.path === drive);
   if (!listed) {
@@ -111,7 +108,11 @@ export async function restoreFromDrive({ usb, backups, drive, actor }) {
       'That is the USB backup this computer is writing to now: it already holds this data',
     );
   }
-  const done = await backups.restoreUsb(listed.path, { actor, source: `USB ${listed.label}` });
+  const done = await backups.restoreUsb(listed.path, {
+    actor,
+    source: `USB ${listed.label}`,
+    stillAllowed,
+  });
   if ('problem' in done) {
     const fields = done.code === 'validation' ? { drive: done.problem } : undefined;
     throw new HttpError(done.code, done.problem, { fields });

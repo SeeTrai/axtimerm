@@ -32,7 +32,7 @@ const busy = ref(false);
 
 /** What will be restored: a listed backup, a chosen file, a cloud backup (P10.6) or the USB
  * backup on a drive (P12.5, its path). */
-/** @type {import('vue').Ref<{ name: string, file: File | null, cloud?: { clubId: number, id: string }, drive?: string, older?: boolean } | null>} */
+/** @type {import('vue').Ref<{ name: string, file: File | null, cloud?: { clubId: number, id: string }, drive?: string } | null>} */
 const pending = ref(null);
 const typed = ref('');
 const restoreError = ref('');
@@ -98,13 +98,9 @@ function chooseCloud({ clubId, item }) {
   focusForm();
 }
 
-/**
- * @param {import('../api/usbBackup.js').UsbDrive} drive
- * @param {'newer' | 'older' | null} compared With the data here.
- */
-function chooseUsb(drive, compared) {
+/** @param {import('../api/usbBackup.js').UsbDrive} drive */
+function chooseUsb(drive) {
   choose(`the USB backup on ${drive.label}`, null, undefined, drive.path);
-  if (pending.value) pending.value.older = compared === 'older';
   focusForm();
 }
 
@@ -203,10 +199,6 @@ async function restore() {
       <p>
         This replaces <strong>everything</strong> on this computer (every club, event, result and
         member) with what is in the backup. What is here now is saved as a backup first.
-      </p>
-      <p v-if="pending.older" class="alert" data-testid="usb-older">
-        This USB backup is older than the data on this computer: changes made here since it was
-        last written will be gone (they stay in the backup made first).
       </p>
       <FormField v-model="typed" :label="`Type ${CONFIRM_WORD} to confirm`" autocomplete="off" />
       <p v-if="restoreError" class="alert" role="alert">{{ restoreError }}</p>

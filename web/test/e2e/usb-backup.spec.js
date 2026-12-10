@@ -76,8 +76,6 @@ test('USB live backup: choose a drive, pull it and see the bar, restore from it'
   const form = page.locator('form.restore');
   await expect(form.getByRole('heading')).toHaveText('Restore the USB backup on E2ESTICK?');
   await expect(form.getByRole('button', { name: 'Restore' })).toBeDisabled();
-  // Turning it off was a change after the stick's last write: going back is said plainly.
-  await expect(form.getByTestId('usb-older')).toBeVisible();
   await form.getByLabel('Type RESTORE to confirm').fill('RESTORE');
   await form.getByRole('button', { name: 'Restore' }).click();
   await expect(page.getByTestId('restore-done')).toContainText('USB backup from');

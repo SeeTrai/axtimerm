@@ -441,7 +441,7 @@ export function createBackupService({
    * pulled stick or a power cut left half written is rolled back in the copy; the drive itself is
    * only read.
    * @param {string} location The folder, or the database file in it.
-   * @param {{ actor: string | null, source: string }} who
+   * @param {{ actor: string | null, source: string, stillAllowed?: () => string | null }} who
    * @returns {Promise<{ ok: true, manifest: RestoredInfo, before: string } | { ok: false, code: 'validation' | 'conflict', problem: string }>}
    */
   async function restoreUsb(location, who) {
@@ -451,8 +451,11 @@ export function createBackupService({
     return restoreFrom(
       async (incoming, staged) => {
         await copyFile(found.dbFile, incoming);
-        if (existsSync(`${found.dbFile}-journal`)) {
+        // Async: a drive that stops answering must not hold up the server's thread.
+        try {
           await copyFile(`${found.dbFile}-journal`, `${incoming}-journal`);
+        } catch (err) {
+          if (/** @type {NodeJS.ErrnoException} */ (err).code !== 'ENOENT') throw err;
         }
         const meta = readCopyMetaRecovering(incoming);
         if (!meta) return 'There is no AXti.me USB backup there.';
@@ -462,8 +465,12 @@ export function createBackupService({
           return `The USB backup can't be used: ${/** @type {Error} */ (err).message}`;
         }
         const uploads = path.join(found.folder, 'uploads');
-        if (existsSync(uploads)) await cp(uploads, staged, { recursive: true });
-        else mkdirSync(staged, { recursive: true });
+        try {
+          await cp(uploads, staged, { recursive: true });
+        } catch (err) {
+          if (/** @type {NodeJS.ErrnoException} */ (err).code !== 'ENOENT') throw err;
+        }
+        mkdirSync(staged, { recursive: true });
         const manifest = await readUsbManifest(found.folder);
         return {
           app: `USB backup from ${manifest?.computer ?? 'another computer'}`,
@@ -480,10 +487,12 @@ export function createBackupService({
    * backup of what is here, swap the database and the uploads, upgrade, and undo on failure.
    * @param {(incoming: string, staged: string) => Promise<RestoredInfo | string>} prepare Puts the
    *   database at `incoming` and the uploads in `staged`; a string is the problem.
-   * @param {{ actor: string | null, source: string, what: string }} who
+   * @param {{ actor: string | null, source: string, what: string, stillAllowed?: () => string | null }} who
+   *   `stillAllowed` is asked again once other requests have finished, just before the swap
+   *   (the setup wizard: nobody set the install up meanwhile); a string is why not.
    * @returns {Promise<{ ok: true, manifest: RestoredInfo, before: string } | { ok: false, code: 'validation' | 'conflict', problem: string }>}
    */
-  async function restoreFrom(prepare, { actor, source, what }) {
+  async function restoreFrom(prepare, { actor, source, what, stillAllowed }) {
     if (restoring) return { ok: false, code: 'conflict', problem: 'A restore is already running.' };
     const known = listMigrations(migrationsDir).at(-1)?.version ?? 0;
     mkdirSync(dir, { recursive: true });
@@ -515,6 +524,8 @@ export function createBackupService({
           problem: 'Other changes are still being saved. Try the restore again in a moment.',
         };
       }
+      const refused = stillAllowed?.();
+      if (refused) return { ok: false, code: 'conflict', problem: refused };
       await beforeSwap();
       paused = true;
       // What is here now, as a backup people can restore, and as a file to undo a failed swap.

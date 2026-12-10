@@ -560,3 +560,25 @@ test('a USB restore refuses what is not a USB backup, or one from a newer versio
   );
   assert.deepEqual(hooks, [], 'nothing was paused for a refused restore');
 });
+
+test('a USB restore asked again just before the swap is refused when no longer allowed', async (t) => {
+  const { service, clubs, hooks } = setup(t);
+  clubs.create({ name: 'Here Club', shortName: 'here' });
+  const { folder } = aUsbBackup(t);
+  const done = await service.restoreUsb(folder, {
+    actor: null,
+    source: 'test',
+    stillAllowed: () => 'This install is already set up',
+  });
+  assert.deepEqual(done, {
+    ok: false,
+    code: 'conflict',
+    problem: 'This install is already set up',
+  });
+  assert.deepEqual(
+    clubs.list().map((c) => c.shortName),
+    ['here'],
+  );
+  assert.deepEqual(hooks, []);
+  assert.ok(!service.restoring);
+});

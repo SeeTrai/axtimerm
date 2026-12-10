@@ -40,8 +40,7 @@ import { del, get, post, put } from './client.js';
 /** @returns {Promise<{ status: UsbBackupStatus }>} */
 export const getUsbBackup = () => get('/usb-backup');
 
-/** @returns {Promise<{ drives: UsbDrive[], lastChangeAt: number | null }>} `lastChangeAt`: when
- * the data on this computer last changed. */
+/** @returns {Promise<{ drives: UsbDrive[] }>} */
 export const listUsbDrives = () => get('/usb-backup/drives');
 
 /**

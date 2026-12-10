@@ -53,15 +53,3 @@ export function usbBackupText(backup) {
   });
   return `AXti.me backup ${from}${clubs}, last written ${when}`;
 }
-
-/**
- * How a stick's backup compares with the data here (P12.5): a newer one is worth a look (a
- * computer carried on without this one); restoring an older one goes back in time.
- * @param {import('./api/usbBackup.js').UsbBackupInfo} backup
- * @param {number | null} lastChangeAt When the data here last changed.
- * @returns {'newer' | 'older' | null}
- */
-export function compareUsbBackup(backup, lastChangeAt) {
-  if (lastChangeAt === null) return null;
-  return backup.lastWrittenAt > lastChangeAt ? 'newer' : 'older';
-}

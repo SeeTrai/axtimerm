@@ -56,7 +56,9 @@ export function setupRouter({ db, getLanUrls, backups, usb }) {
       alreadySetUp();
       const { drive } = parseBody(RestoreDriveSchema, req.body);
       // Nothing here to lose, so no typed RESTORE; the restored accounts sign in afterwards.
-      res.json(await restoreFromDrive({ usb, backups, drive, actor: null }));
+      // A setup finished while the copy came off the stick wins: checked again before the swap.
+      const stillAllowed = () => (users.count() > 0 ? 'This install is already set up' : null);
+      res.json(await restoreFromDrive({ usb, backups, drive, actor: null, stillAllowed }));
     });
   }
 
