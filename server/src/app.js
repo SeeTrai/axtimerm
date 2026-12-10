@@ -216,6 +216,7 @@ export function createApp({
           link: liveLink,
           install,
           enabled: liveEnabled,
+          demoClubId: () => demo?.status()?.clubId ?? null,
         }),
       );
     }

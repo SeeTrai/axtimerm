@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router';
 import { ApiError } from '../../api/client.js';
 import AuthCard from '../../components/AuthCard.vue';
 import FormField from '../../components/FormField.vue';
+import LiveConnectCard from '../../components/LiveConnectCard.vue';
 import { useAuthStore } from '../../stores/auth.js';
 
 const auth = useAuthStore();
@@ -17,8 +18,10 @@ const error = ref('');
 const fields = ref({});
 const club = reactive({ name: '', shortName: '' });
 const admin = reactive({ username: '', displayName: '', email: '', password: '', confirm: '' });
-/** @type {import('vue').Ref<{ club: { name: string, shortName: string }, urls: string[] } | null>} */
+/** @type {import('vue').Ref<{ club: { id: number, name: string, shortName: string }, urls: string[] } | null>} */
 const result = ref(null);
+/** "Not now" on the live.axti.me offer (P10.7b): it just goes away. */
+const liveDismissed = ref(false);
 
 // Suggest a short name from the club name until the person edits it themselves.
 let shortNameEdited = false;
@@ -161,6 +164,13 @@ function printCard() {
         </ul>
         <p class="muted">Admin username: <span class="mono">{{ admin.username }}</span></p>
       </div>
+      <LiveConnectCard
+        v-if="!liveDismissed"
+        class="live-offer"
+        :club-id="result.club.id"
+        variant="setup"
+        @dismiss="liveDismissed = true"
+      />
       <div class="card stack demo-offer">
         <h2>Want to look around first?</h2>
         <p class="muted">
@@ -202,6 +212,7 @@ function printCard() {
 }
 @media print {
   .demo-offer,
+  .live-offer,
   .steps,
   .form-actions {
     display: none;

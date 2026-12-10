@@ -215,3 +215,26 @@ test('with live turned off on this computer, club live settings can be read but 
   assert.equal((await owner.get(`/clubs/${club.id}/cloud-backups`)).status, 503);
   assert.equal(live.state.requests.length, 0, 'nothing was sent');
 });
+
+test('the club home asks to go online until connected or told not to, never for the demo club', async (t) => {
+  const { club, loginAs, live } = await setup(t);
+  const admin = await loginAs('admin');
+  assert.equal((await admin.get(`/clubs/${club.id}/sync`)).body.prompt, true);
+  assert.equal(
+    (await (await loginAs('tk')).put(`/clubs/${club.id}/sync/prompt`, { hidden: true })).status,
+    403,
+  );
+  assert.equal((await admin.put(`/clubs/${club.id}/sync/prompt`, {})).status, 400);
+  const hidden = await admin.put(`/clubs/${club.id}/sync/prompt`, { hidden: true });
+  assert.equal(hidden.body.prompt, false);
+  assert.equal(
+    (await admin.put(`/clubs/${club.id}/sync/prompt`, { hidden: false })).body.prompt,
+    true,
+  );
+  // A code live refused ends the attempt: the banner comes back.
+  const refused = await admin.post(`/clubs/${club.id}/sync/link/code`, { code: 'ZZZZ-ZZZZ' });
+  assert.equal(refused.body.link.status, 'refused');
+  assert.equal(refused.body.prompt, true);
+  await admin.post(`/clubs/${club.id}/sync/link/code`, { code: live.makeConnectCode('home') });
+  assert.equal((await admin.get(`/clubs/${club.id}/sync`)).body.prompt, false, 'connected');
+});

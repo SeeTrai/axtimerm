@@ -26,6 +26,11 @@ test('a fresh install runs the setup wizard, then logs out and back in', async (
   const done = page.getByTestId('setup-done');
   await expect(done).toContainText(`${CLUB.name} is ready`);
   await expect(done).toContainText('http://');
+  // The offer to put the results online goes away with "Not now"; nothing is sent to live.
+  const offer = page.getByTestId('live-connect');
+  await expect(offer).toContainText('Put your results online');
+  await offer.getByRole('button', { name: 'Not now' }).click();
+  await expect(offer).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page).toHaveURL(`/c/${CLUB.shortName}`);

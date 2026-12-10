@@ -38,3 +38,8 @@ export const ConnectCodeSchema = v.strictObject({
     ),
   ),
 });
+
+/** "Don't ask again" for the club home's live banner. */
+export const PromptSchema = v.strictObject({
+  hidden: v.boolean('Say whether to hide the prompt'),
+});

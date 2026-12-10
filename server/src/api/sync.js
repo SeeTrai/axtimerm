@@ -10,9 +10,15 @@ import { authOf, requirePermission } from '../auth/middleware.js';
 import { auditRepo } from '../db/repos/audit.js';
 import { clubsRepo } from '../db/repos/clubs.js';
 import { eventsRepo } from '../db/repos/events.js';
+import { settingsRepo } from '../db/repos/settings.js';
 import { LiveLinkError } from '../services/liveLink.js';
 import { HttpError } from './errors.js';
-import { ClubKeySchema, ConnectCodeSchema, SyncActionSchema } from './schemas/sync.js';
+import {
+  ClubKeySchema,
+  ConnectCodeSchema,
+  PromptSchema,
+  SyncActionSchema,
+} from './schemas/sync.js';
 import { NoBodySchema } from './schemas/timing.js';
 import { parseBody } from './validate.js';
 
@@ -60,12 +66,26 @@ export function syncStatusOf({ state, pending, hasKey }) {
  * @param {import('../install.js').Install} [deps.install] This computer, as live lists it.
  * @param {boolean} [deps.enabled] False when the config turns live.axti.me off on this computer:
  *   the club's live settings can be read but not changed, and nothing is sent.
+ * @param {() => number | null} [deps.demoClubId] The demo club is never asked to go online.
  */
-export function syncRouter({ db, sync, sender, client, liveUrl, link, install, enabled = true }) {
+export function syncRouter({
+  db,
+  sync,
+  sender,
+  client,
+  liveUrl,
+  link,
+  install,
+  enabled = true,
+  demoClubId = () => null,
+}) {
   const router = Router();
   const events = eventsRepo(db);
   const clubs = clubsRepo(db);
   const audit = auditRepo(db);
+  const settings = settingsRepo(db);
+  /** Where "Don't ask again" for a club is kept (P10.7b). @param {number} clubId */
+  const promptKey = (clubId) => `live.prompt.${clubId}`;
 
   /** @param {import('express').Request} req */
   const actorOf = (req) => {
@@ -143,14 +163,27 @@ export function syncRouter({ db, sync, sender, client, liveUrl, link, install, e
   }
 
   /** What the club settings card shows. The key itself is never in it. @param {number} clubId */
-  const clubStatus = (clubId) => ({
-    enabled,
-    hasKey: sync.clubKey(clubId) !== null,
-    server: new URL(liveUrl).host,
-    club: sync.liveClub(clubId),
-    install: install ? { name: install.name } : null,
-    link: link?.view(clubId) ?? null,
-  });
+  const clubStatus = (clubId) => {
+    const hasKey = sync.clubKey(clubId) !== null;
+    const linkView = link?.view(clubId) ?? null;
+    return {
+      enabled,
+      hasKey,
+      server: new URL(liveUrl).host,
+      club: sync.liveClub(clubId),
+      install: install ? { name: install.name } : null,
+      link: linkView,
+      // The club home's "put your results online" banner (P10.7b): not for the demo club, not
+      // once connected or under way, and not after "Don't ask again".
+      prompt:
+        enabled &&
+        !hasKey &&
+        // A pairing or code still going; an expired, refused or cancelled one asks again.
+        !(linkView && (linkView.status === 'waiting' || linkView.status === 'review')) &&
+        clubId !== demoClubId() &&
+        settings.get(promptKey(clubId), null) !== 'hidden',
+    };
+  };
 
   router.get('/clubs/:clubId/sync', onClub, (req, res) => {
     res.json(clubStatus(clubOf(req).id));
@@ -236,6 +269,15 @@ export function syncRouter({ db, sync, sender, client, liveUrl, link, install, e
     if (service.cancel(club.id)) {
       audit.record({ actor: actorOf(req), clubId: club.id, action: 'sync.link.cancel' });
     }
+    res.json(clubStatus(club.id));
+  });
+
+  // "Don't ask again" for the club home banner; club settings keep the card either way.
+  router.put('/clubs/:clubId/sync/prompt', onClub, (req, res) => {
+    const { hidden } = parseBody(PromptSchema, req.body);
+    const club = clubOf(req);
+    if (hidden) settings.set(promptKey(club.id), 'hidden');
+    else settings.remove(promptKey(club.id));
     res.json(clubStatus(club.id));
   });
 

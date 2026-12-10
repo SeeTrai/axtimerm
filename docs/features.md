@@ -325,7 +325,7 @@ For Club Admins.
 ### First-time setup
 
 - Club name, abbreviation, whether car numbers are unique per class, admin password, and an optional cloud key for the online services.
-- *RM 3:* the club key goes in **Club settings**, **Live results online**. RM never shows it again; **Check the key** asks the live server which club it belongs to.
+- *RM 3:* nobody copies the key any more. **Club settings**, **Live results online** has **Connect to live.axti.me**: RM shows a pairing code with a **Continue on live.axti.me** button and a QR code (to finish on a phone). Someone signs up or logs in on live, creates the club (filled in from RM) or picks one where they're an Admin, and approves; RM's server collects the key by itself, even if the page was closed. With no internet, **I have a code from live** takes a connect code made on the club's admin page on live.axti.me, and RM uses it as soon as it can reach live. Once connected, the card names the club on live and this computer, with **Check the connection** and **Disconnect** (this computer only; the club's other computers stay connected). Pasting a key by hand stays under **Advanced**. The setup wizard ends with the same offer (**Not now** skips it), the club home shows a slim **Put your results online** banner to club admins until the club is connected or someone presses **Don't ask again** (never for the demo club), and an event's live card links to club settings while the club isn't connected. A club imported from RM 2.3 sends its old cloud key along, so approving the pairing on live also claims its old cloud backups. `liveEnabled: false` in the settings file hides all of it and sends nothing.
 
 ### Club home
 
