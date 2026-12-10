@@ -3,6 +3,8 @@
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+### Changed
+- The project moved to the AXtime GitHub organization: source, releases and issues are now at https://github.com/AXtime/axtime-rm (old SeeTrai/axtimerm links redirect).
 
 ## [3.0.0-alpha.2] - 2026-12-10
 Second alpha of RM 3. Still for testing only: keep RM 2 for race day. New since alpha.1: the event-day USB live backup and restore, season standings on live.axti.me, the member's event history, registration sorting and filters, the RA6X80 scoreboard output, an upgrading guide, and fixes for the Time Keeper, registration and the club home layout.

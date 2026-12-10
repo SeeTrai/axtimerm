@@ -3,7 +3,7 @@
 AXti.me RM is one program. It runs on a Windows or Mac laptop or a Raspberry Pi at the event, and phones open it over the event Wi-Fi. It never needs the internet.
 
 ## 1. Download
-From the [Releases page](https://github.com/SeeTrai/axtimerm/releases), download the file for your computer:
+From the [Releases page](https://github.com/AXtime/axtime-rm/releases), download the file for your computer:
 
 | Computer | File |
 |---|---|

@@ -45,7 +45,7 @@ cd ~/axtime
 ```
 `~` is your home folder (for example `/home/pi`). This folder only holds the downloads; step 8 copies the program to where it runs from.
 
-**3. Say which version to download.** The newest is at the top of the [Releases page](https://github.com/SeeTrai/axtimerm/releases); use its number without the `v`.
+**3. Say which version to download.** The newest is at the top of the [Releases page](https://github.com/AXtime/axtime-rm/releases); use its number without the `v`.
 ```bash
 VERSION=3.0.0-alpha.1
 ```
@@ -53,8 +53,8 @@ This sets `VERSION` for the commands below, in this SSH window only. If you sign
 
 **4. Download AXti.me and its checksum list.**
 ```bash
-curl -fLO https://github.com/SeeTrai/axtimerm/releases/download/v$VERSION/axtime-$VERSION-linux-arm64.tar.gz
-curl -fLO https://github.com/SeeTrai/axtimerm/releases/download/v$VERSION/SHA256SUMS
+curl -fLO https://github.com/AXtime/axtime-rm/releases/download/v$VERSION/axtime-$VERSION-linux-arm64.tar.gz
+curl -fLO https://github.com/AXtime/axtime-rm/releases/download/v$VERSION/SHA256SUMS
 ```
 The first is about 45 MB. `curl: (22) ... 404` means the version number in step 3 is wrong.
 
@@ -111,7 +111,7 @@ That's it. From now on, plugging in the Pi starts AXti.me; give it about a minut
 > **Rather start it by hand each time?** Skip step 8 and run `./axtime` from the folder in step 6 whenever you need it. AXti.me stops when you press Ctrl+C or close the SSH window, and its data is in `~/.local/share/axtime`. For the timer's serial port, run `sudo usermod -aG dialout $USER` once, then sign out and back in.
 
 ### Installing without internet on the Pi
-Download `axtime-<version>-linux-arm64.tar.gz` and `SHA256SUMS` from the [Releases page](https://github.com/SeeTrai/axtimerm/releases) on your laptop, then copy them to the Pi. On your laptop, in the folder you downloaded them to:
+Download `axtime-<version>-linux-arm64.tar.gz` and `SHA256SUMS` from the [Releases page](https://github.com/AXtime/axtime-rm/releases) on your laptop, then copy them to the Pi. On your laptop, in the folder you downloaded them to:
 ```bash
 scp axtime-*-linux-arm64.tar.gz SHA256SUMS <user>@<pi-name>.local:
 ```

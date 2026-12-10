@@ -15,7 +15,7 @@ This guide takes AXti.me RM 3 from one release to the next, on Windows, a Mac, a
 
 ## Before you start
 - **Never upgrade on race day**, or the night before. Upgrade early in the week after an event, so there is time to try it, and to go back if something is wrong.
-- **Read the release notes** on the [Releases page](https://github.com/SeeTrai/axtimerm/releases) for every version between yours and the new one. They say what changed and anything to do before or after.
+- **Read the release notes** on the [Releases page](https://github.com/AXtime/axtime-rm/releases) for every version between yours and the new one. They say what changed and anything to do before or after.
 - **You can skip versions.** Going from 3.0.0 straight to 3.2.0 is fine: the new version brings the database up to date in one go.
 - **Upgrade every computer the club uses at events** (the timing laptop, the Pi, a spare), together. A backup or a USB live backup made by a newer version can't be opened by an older one.
 - **Copy a backup off the computer first.** Sign in as the install owner, open **Backups**, choose **Make a backup now**, then **Download**, and keep the file on another computer or a USB stick. AXti.me also makes one by itself during the upgrade (see below), but that one stays on the same computer.
@@ -49,7 +49,7 @@ Type these in a terminal (on a Pi, the SSH window). They match the [Raspberry Pi
 
 **1. Make a backup and copy it off** ([Before you start](#before-you-start)).
 
-**2. Go to the downloads folder and say which version to download.** Use the number at the top of the [Releases page](https://github.com/SeeTrai/axtimerm/releases), without the `v`.
+**2. Go to the downloads folder and say which version to download.** Use the number at the top of the [Releases page](https://github.com/AXtime/axtime-rm/releases), without the `v`.
 ```bash
 mkdir -p ~/axtime
 cd ~/axtime
@@ -61,8 +61,8 @@ TARGET=linux-arm64
 **3. Download it and its checksum list.**
 ```bash
 rm -f SHA256SUMS
-curl -fLO https://github.com/SeeTrai/axtimerm/releases/download/v$VERSION/axtime-$VERSION-$TARGET.tar.gz
-curl -fLO https://github.com/SeeTrai/axtimerm/releases/download/v$VERSION/SHA256SUMS
+curl -fLO https://github.com/AXtime/axtime-rm/releases/download/v$VERSION/axtime-$VERSION-$TARGET.tar.gz
+curl -fLO https://github.com/AXtime/axtime-rm/releases/download/v$VERSION/SHA256SUMS
 ```
 
 **4. Check the download.**
@@ -94,7 +94,7 @@ cd axtime-$VERSION-$TARGET
 ## Windows
 **1. Make a backup and copy it off** ([Before you start](#before-you-start)).
 
-**2. Download** `axtime-<version>-win-x64.zip` and `SHA256SUMS` from the [Releases page](https://github.com/SeeTrai/axtimerm/releases) into your Downloads folder.
+**2. Download** `axtime-<version>-win-x64.zip` and `SHA256SUMS` from the [Releases page](https://github.com/AXtime/axtime-rm/releases) into your Downloads folder.
 
 **3. Check the download.** Open **Command Prompt** (Start menu, type `cmd`) and type, with your version number in place of `3.0.1`:
 ```bat
@@ -139,8 +139,8 @@ TARGET=darwin-$(uname -m | sed s/x86_64/x64/)
 **3. Download it and its checksum list.**
 ```bash
 rm -f SHA256SUMS
-curl -fLO https://github.com/SeeTrai/axtimerm/releases/download/v$VERSION/axtime-$VERSION-$TARGET.zip
-curl -fLO https://github.com/SeeTrai/axtimerm/releases/download/v$VERSION/SHA256SUMS
+curl -fLO https://github.com/AXtime/axtime-rm/releases/download/v$VERSION/axtime-$VERSION-$TARGET.zip
+curl -fLO https://github.com/AXtime/axtime-rm/releases/download/v$VERSION/SHA256SUMS
 ```
 
 **4. Check the download.**

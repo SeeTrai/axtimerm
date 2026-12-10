@@ -63,10 +63,10 @@ computer:            ${service}
 Check this computer: ${run} doctor
 Everything else:     ${run} --help
 
-Guides: https://github.com/SeeTrai/axtimerm/tree/main/docs (quick start, event-day network,
+Guides: https://github.com/AXtime/axtime-rm/tree/main/docs (quick start, event-day network,
 timing hardware, backups, troubleshooting). AXti.me never needs the internet at an event.
 
-License: AGPL-3.0-only (LICENSE in this folder). Source: https://github.com/SeeTrai/axtimerm
+License: AGPL-3.0-only (LICENSE in this folder). Source: https://github.com/AXtime/axtime-rm
 `.replace(/\n/g, win ? '\r\n' : '\n');
 }
 

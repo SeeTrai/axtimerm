@@ -4,7 +4,7 @@
 // over the network too, is offered its source (license section 13), so the About page links
 // here. A link only: the app never fetches it (offline rule). Change it when the repository
 // moves, and in scripts/check-offline.js's allowlist with it.
-export const SOURCE_URL = 'https://github.com/SeeTrai/axtimerm';
+export const SOURCE_URL = 'https://github.com/AXtime/axtime-rm';
 
 /**
  * The source of this exact copy: a built executable (release, prerelease or not) knows the commit

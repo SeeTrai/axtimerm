@@ -24,8 +24,8 @@ The rebuild is planned in [`/conversion`](conversion/README.md):
 Requirements: Node.js (version in `.node-version`; use [fnm](https://github.com/Schniz/fnm), nvm or Volta), Git. No database to install.
 
 ```bash
-git clone https://github.com/SeeTrai/axtimerm.git
-cd axtimerm
+git clone https://github.com/AXtime/axtime-rm.git
+cd axtime-rm
 npm ci
 npm run dev      # server on :5181 and the Vite dev server with hot reload
 ```

@@ -26,7 +26,7 @@ test('the about page shows server health with no outside requests', async ({
   // AGPL: the source is offered to everyone who uses the server.
   await expect(page.getByTestId('source').getByRole('link')).toHaveAttribute(
     'href',
-    /^https:\/\/github\.com\/SeeTrai\/axtimerm/,
+    /^https:\/\/github\.com\/AXtime\/axtime-rm/,
   );
   expect(outsideRequests).toEqual([]);
 });
