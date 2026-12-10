@@ -43,12 +43,12 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 | TK-10 | Swap the car/driver of a run (recomputes PAX for the new class) | P4B.1, P4B.3, P4B.5 | Done |
 | TK-11 | Someone tripped the finish: erase time, back to front of queue, restore last start | P4B.1, P4B.3, P4B.5 | Done (Reset finish on the console; it always undoes the latest finish) |
 | TK-12 | Change this driver's time and move times up | P4B.1, P4B.3, P4B.5 | Done |
-| TK-13 | TLink menu: reset finish, reset start | P5.5, P4B.5 | Partial: Reset finish / Reset start / Clear course buttons on the console (P4B.5); sending them to TLink hardware is P5.5 |
+| TK-13 | TLink menu: reset finish, reset start | P5.5, P4B.5 | Done: Reset finish / Reset start / Clear course buttons on the console (P4B.5) also reset the hardware timer's state (P5.5; TLink has no buttons of its own) |
 | TK-14 | TLink battery levels in the header | P5.5 | Done: battery levels on the Hardware page; the Time Keeper's timer badge names the weakest sensor when one is low (3 bars or fewer) |
 | TK-15 | Banner after 5 failed uploads to RM Live, dismissable | P10.3 | Planned |
 | TK-16 | Cone and penalty updates from Cone Counter appear instantly | P4B.2, P4B.5 | Done (`runs` stream) |
 | TK-17 | New registrations appear in the add-driver list live | P3.3 `reg` stream, P4B.5 | Done |
-| TK-18 | Every change audited with role | P4B.2 | Partial: every timing operation writes an audit entry with its actor (P4B.2); the API passes the user or worker role in P4B.3 |
+| TK-18 | Every change audited with role | P4B.2 | Done: every timing operation writes an audit entry with its actor, the user or `worker:<role>` for a PIN login |
 | TK-19 | Keyboard shortcuts | P4B.5 | Changed: in the edit dialog, c / C cone ±1, d DNF, o off, r rerun, n none, Enter saves; rm had none on this screen |
 | TK-20 | A car on course drives off without finishing | P5 (after P5.5) | New: **Left course** on each car on course gives it a DNF and takes its start off course in the timing service and the timer (rm had none; Chris chose this 2026-12-07) |
 
@@ -98,12 +98,12 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 | RG-06 | Apply class change to existing runs | P3.3 + P4B rescore | Changed: always rescored once Phase 4 exists |
 | RG-07 | Save and print label | P3.8 | Done ("Register & print label" / "Save & print label" on the registration form) |
 | RG-08 | Delete registration (confirm) | P3.3 | Planned (blocked once runs exist unless forced) |
-| RG-09 | Car number unique per event, or per class when set | P3.3 | Planned |
+| RG-09 | Car number unique per event, or per class when set | P3.3 | Done |
 | RG-10 | Run group auto-picked from class assignment | P3.3, P3.5 | Done |
-| RG-11 | Sort by car #, name, run group | P3.3 | Partial: not stated |
-| RG-12 | Filters: checked in/not, paid/not, teched/not, each run group, clear | P3.3 | Partial: plan lists unpaid, not checked in, by run group; add teched and the positive filters |
-| RG-13 | Type-ahead search and count | P3.3 | Planned |
-| RG-14 | Live updates to other registration devices | P3.3 | Planned |
+| RG-11 | Sort by car #, name, run group | P3.3 | Done: sort by car number, name, run group (event order) or class (`sortEntries`) |
+| RG-12 | Filters: checked in/not, paid/not, teched/not, each run group, clear | P3.3 | Done: status chips (unpaid/paid, not checked in/checked in, not teched/teched) combine with the run group and the search box; Clear filters resets them |
+| RG-13 | Type-ahead search and count | P3.3 | Done |
+| RG-14 | Live updates to other registration devices | P3.3 | Done |
 
 ## Registration import (`csvimport.jade`, `event_registrationimport.jade`, `event_importmsr.jade`, `event_registration_import_confirm.jade`)
 | ID | Feature | RM 3 | Status |
