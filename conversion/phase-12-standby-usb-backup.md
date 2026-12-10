@@ -94,7 +94,7 @@ Refusing write routes isn't enough on its own: today `loadSession` (`app.js`) to
 
 **Take over** (manual only, never automatic, so two computers never both think they are in charge):
 - Enabled only when the standby is **In sync** with the last entry it received, and the primary has been silent for 10 s (or the operator says it's off).
-- One screen with a checklist and one button: "1. Tell the starter to hold cars. 2. Make sure the old computer is off or unplugged. 3. Move the timer cable to this computer." Then **Take over**, with an admin's password (or a role allowed by open decision 2).
+- One screen with a checklist and one button: "1. Tell the starter to hold cars. 2. Make sure the old computer is off or unplugged. 3. Move the timer cable to this computer." Then **Take over**, signed in with `timing.manage` (Time Keeper, event admin, club admin) and their password typed again.
 - It raises the term, re-arms the triggers, switches to Primary, starts the hardware manager with this computer's own timer settings (asks for the port the first time), starts the sync sender, advertises the shared mDNS name, and opens the Time Keeper with a notice about the timer gap (below).
 
 **Hand over** (planned, from the primary): stops accepting writes, waits until the standby confirms the last `seq`, and tells the standby to take over; the old primary becomes the standby. No gap in data at all.
@@ -105,7 +105,7 @@ Refusing write routes isn't enough on its own: today `loadSession` (`app.js`) to
 Phones and tablets loaded the app from the old primary's address; after a takeover they must reach the new one, ideally without signing in again.
 - **The name moves.** Only the primary answers the shared mDNS name (`axtime.local`, from P8.4); a standby advertises `axtime-standby.local`. Devices that opened `http://axtime.local:5181` reconnect to the same name, so the browser keeps its cookie and service worker, and nothing changes for them.
 - **Devices on a numbered address** (QR codes, typed IPs): the app learns both computers' addresses from `GET /api/v1/lan` (now with `peers`). When its socket drops and stays down, it checks the peer; only when the peer says it is Primary (a higher term), it moves there: `http://<new>/<same page>?handoff=<token>`. The handoff token is a short-lived token the old primary issued for the device's session (sessions replicate, so the new primary knows it), which sets the session cookie on the new address. Public pages (results, announcer, TV) just move. A device never moves only because the primary is unreachable: the peer has to confirm it took over.
-- **Printed QR codes** point at one address. The docs suggest a DHCP reservation for both computers and printing the mDNS name; open decision 4 covers moving the address itself.
+- **Printed QR codes** point at one address. The docs suggest a DHCP reservation for both computers and printing the mDNS name; moving the address itself is not planned for now (open question 4).
 
 ### The timer during a switch
 - **The cable moves by hand** (serial is one cable to one computer). While it's off, nothing is timed; the starter holds cars (normal autocross practice for a timing fault).
@@ -184,7 +184,7 @@ Order: P12.1 → P12.2 → (P12.3 → P12.4 → P12.5) and (P12.6 → P12.7 → 
 
 ## Open questions
 1. ~~Should timing writes wait for a copy?~~ *Answered: no (Chris, 2026-12-10). Nothing in the primary's flow waits for the stick or the standby; both copies are shipped in the background.*
-2. **Who may press Take over?** Recommendation: anyone with `timing.manage` (Time Keeper, event admin, club admin) plus their password, since the install owner is often not at the event. Today `backups.manage` is owner-only.
-3. **Restore from a stick on an install that already has data:** typed RESTORE like Phase 8 (recommended), or a simpler confirmation because it's event day?
-4. **Moving the address itself.** Recommendation: not now. The mDNS name and the app's own move cover it. On a Pi, the new primary could also take the old one's numbered address (an extra IP on its network card), but that needs root and network know-how; possible later as an opt-in.
+2. ~~Who may press Take over?~~ *Answered (Chris, 2026-12-10): anyone with `timing.manage` (Time Keeper, event admin, club admin), with their password typed again, since the install owner is often not at the event.*
+3. ~~Restore from a stick on an install that already has data~~ *Answered (Chris, 2026-12-10): typed RESTORE, as in Phase 8. A fresh install needs no typing.*
+4. ~~Moving the address itself~~ *Answered (Chris, 2026-12-10): not now.* The mDNS name and the app's own move cover it. On a Pi, the new primary could also take the old one's numbered address (an extra IP on its network card), but that needs root and network know-how; possible later as an opt-in.
 5. ~~Build order~~ *Answered: USB first (Chris, 2026-12-10: the stick is the baseline for every club, the standby is for bigger clubs).*
