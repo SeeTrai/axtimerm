@@ -137,8 +137,43 @@ test('download, check against SHA256SUMS, keep it across a restart, then delete 
 
   const again = make();
   assert.equal(again.status().download.state, 'ready', 'kept after a restart');
+  assert.equal(again.status().download.state, 'ready', 'checked once, still ready');
   assert.equal(again.remove().download.state, 'idle');
   assert.deepEqual(readdirSync(path.join(dataDir, UPDATES_DIR)), []);
+});
+
+test('a download changed while AXti.me was stopped is not offered as checked', async (t) => {
+  const { updates, dataDir, make } = await setup(t);
+  await updates.check({ includePrereleases: false });
+  updates.start('3.0.0');
+  const { download } = await settled(updates);
+  assert.equal(download.state, 'ready');
+  writeFileSync(/** @type {string} */ (download.file), 'something else');
+  const after = make().status();
+  assert.equal(after.download.state, 'failed');
+  assert.match(String(after.download.problem), /changed since it was checked/);
+  assert.deepEqual(after.steps, []);
+  assert.deepEqual(readdirSync(path.join(dataDir, UPDATES_DIR)), []);
+});
+
+test('a refused replacement keeps the download already here', async (t) => {
+  let free = 10 ** 12;
+  const { gh, updates, dataDir, tick } = await setup(t, { freeBytes: () => free });
+  await updates.check({ includePrereleases: false });
+  updates.start('3.0.0');
+  assert.equal((await settled(updates)).download.state, 'ready');
+  // A bigger release arrives, and the disk can't hold it even with the old one gone.
+  gh.state.releases.push({
+    tag: 'v3.0.1',
+    files: { 'axtime-3.0.1-linux-arm64.tar.gz': Buffer.alloc(400_000, 1) },
+  });
+  free = 0;
+  tick(5 * 60 * 1000);
+  await updates.check({ includePrereleases: false });
+  const refused = updates.start('3.0.1');
+  assert.match(/** @type {any} */ (refused).problem, /free space/);
+  assert.ok(existsSync(path.join(dataDir, UPDATES_DIR, 'axtime-3.0.0-linux-arm64.tar.gz')));
+  assert.equal(updates.status().download.state, 'ready');
 });
 
 test('a damaged download is deleted and nothing is kept', async (t) => {

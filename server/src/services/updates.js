@@ -19,6 +19,7 @@ import {
   renameSync,
   rmSync,
   statfsSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
@@ -157,12 +158,22 @@ export function createUpdates({
   };
   /** @type {Map<boolean, { at: number, result: CheckResult, releases: Release[] }>} */
   const cache = new Map();
+  /** Whether the download.json's file still has the digest it had when it was checked. */
+  let rechecked = false;
+
+  /** The SHA-256 the ready download had when it was checked. @type {string | null} */
+  let expectedDigest = null;
+
   /** @type {DownloadState} */
   let download = restore();
   /** @type {AbortController | null} */
   let running = null;
 
-  /** A verified download kept from before a restart. @returns {DownloadState} */
+  /**
+   * A verified download kept from before a restart. Its digest is checked again on first use
+   * (`status()`), so a file changed or damaged while AXti.me was stopped isn't offered as checked.
+   * @returns {DownloadState}
+   */
   function restore() {
     /** @type {DownloadState} */
     const idle = {
@@ -177,10 +188,22 @@ export function createUpdates({
     try {
       const done = JSON.parse(readFileSync(path.join(dir, DONE_FILE), 'utf8'));
       const file = path.join(dir, path.basename(String(done.name)));
-      if (typeof done.version !== 'string' || !existsSync(file)) return idle;
+      if (typeof done.version !== 'string' || typeof done.sha256 !== 'string') return idle;
+      if (!existsSync(file)) return idle;
+      rechecked = false;
+      expectedDigest = done.sha256;
       return { ...idle, state: 'ready', version: done.version, name: done.name, file };
     } catch {
       return idle;
+    }
+  }
+
+  /** Bytes the files in the updates folder take (freed when a new download replaces them). */
+  function usedBytes() {
+    try {
+      return readdirSync(dir).reduce((sum, name) => sum + statSync(path.join(dir, name)).size, 0);
+    } catch {
+      return 0;
     }
   }
 
@@ -302,15 +325,18 @@ export function createUpdates({
       };
     }
     try {
-      clearDir();
-      if (freeBytes(dir) < asset.size + SPARE_BYTES) {
+      mkdirSync(dir, { recursive: true });
+      // Checked before anything is deleted, so a refused download keeps the one already here.
+      if (freeBytes(dir) + usedBytes() < asset.size + SPARE_BYTES) {
         return {
           ok: false,
           code: 'conflict',
           problem: `Not enough free space on this computer's disk for the ${Math.ceil(asset.size / 1e6)} MB download.`,
         };
       }
+      clearDir();
     } catch (err) {
+      download = restore();
       return { ok: false, code: 'conflict', problem: `Cannot use ${dir}: ${messageOf(err)}` };
     }
     download = {
@@ -326,13 +352,15 @@ export function createUpdates({
     running = controller;
     const run = async () => {
       try {
-        const file = await fetchChecked(asset, sums.url, controller);
+        const { file, sha256 } = await fetchChecked(asset, sums.url, controller);
         if (running !== controller) return;
         writeFileSync(
           path.join(dir, DONE_FILE),
-          `${JSON.stringify({ version: release.version, name, at: clock() })}\n`,
+          `${JSON.stringify({ version: release.version, name, sha256, at: clock() })}\n`,
         );
         download = { ...download, state: 'ready', file, received: asset.size };
+        expectedDigest = sha256;
+        rechecked = true;
         log.info('Update downloaded and checked', { version: release.version, file });
       } catch (err) {
         if (running !== controller) return;
@@ -358,7 +386,7 @@ export function createUpdates({
    * @param {import('../domain/updates/releases.js').ReleaseAsset} asset
    * @param {string} sumsUrl
    * @param {AbortController} controller
-   * @returns {Promise<string>} The checked file.
+   * @returns {Promise<{ file: string, sha256: string }>} The checked file and its digest.
    */
   async function fetchChecked(asset, sumsUrl, controller) {
     const sumsRes = await get(sumsUrl);
@@ -411,7 +439,7 @@ export function createUpdates({
     }
     const file = path.join(dir, asset.name);
     renameSync(part, file);
-    return file;
+    return { file, sha256: expected };
   }
 
   return {
@@ -422,6 +450,34 @@ export function createUpdates({
 
     /** The download, with this computer's steps once it is ready. */
     status() {
+      if (download.state === 'ready' && !rechecked && download.file) {
+        rechecked = true;
+        let ok = false;
+        try {
+          ok =
+            createHash('sha256').update(readFileSync(download.file)).digest('hex') ===
+            expectedDigest;
+        } catch {
+          // Gone or unreadable: not offered.
+        }
+        if (!ok) {
+          log.warn('The downloaded update changed since it was checked; deleting it', {
+            file: download.file,
+          });
+          try {
+            clearDir();
+          } catch {
+            // Left for the next download, which empties the folder.
+          }
+          download = {
+            ...download,
+            state: 'failed',
+            file: null,
+            problem:
+              'The downloaded file changed since it was checked, so it was deleted. Download it again.',
+          };
+        }
+      }
       const steps =
         download.state === 'ready' && download.file && download.version
           ? upgradeSteps(install, { version: download.version, file: download.file })
