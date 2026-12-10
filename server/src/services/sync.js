@@ -186,6 +186,9 @@ export function createSync({ db, clock = Date.now, newId = randomUUID, newEpoch 
       );
     },
 
+    /** This install's sync epoch (made on first use); a restore renews it. */
+    epoch: currentEpoch,
+
     /** Sends an event whole next time (the Resync button). @param {number} eventId */
     resync(eventId) {
       sync.needFull(eventId);

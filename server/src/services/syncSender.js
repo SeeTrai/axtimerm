@@ -175,6 +175,33 @@ export function liveClient({
       }),
 
     /**
+     * A season's standings, whole (live L14).
+     * @param {string} key
+     * @param {import('../domain/sync/standings.js').StandingsBody & { seq: number }} body
+     * @returns {Promise<{ ok: boolean, applied: boolean, url?: string }>}
+     */
+    postStandings: (key, body) =>
+      call('/api/v1/standings', key, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'content-encoding': 'gzip' },
+        body: gzipSync(JSON.stringify(body)),
+      }),
+
+    /**
+     * Takes a season's standings off live.
+     * @param {string} key
+     * @param {number} year
+     * @param {{ protocol: number, epoch: string, seq: number }} body
+     * @returns {Promise<{ ok: boolean, applied: boolean }>}
+     */
+    deleteStandings: (key, year, body) =>
+      call(`/api/v1/standings/${year}`, key, {
+        method: 'DELETE',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      }),
+
+    /**
      * Which club a key belongs to.
      * @param {string} key
      * @returns {Promise<{ protocol: number, club: { name: string, slug: string, url: string }, install?: { name: string } | null }>}

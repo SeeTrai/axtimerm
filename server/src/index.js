@@ -31,6 +31,7 @@ import { createBackupService } from './services/backup.js';
 import { createDemoService } from './services/demo.js';
 import { createDemoTimer } from './services/demoTimer.js';
 import { createLiveLink } from './services/liveLink.js';
+import { createStandingsSender } from './services/standingsSender.js';
 import { createSync } from './services/sync.js';
 import { createSyncSender, liveClient } from './services/syncSender.js';
 import { createTimingService } from './services/timing.js';
@@ -158,6 +159,8 @@ export async function startServer({
   });
   usbBackup = usb;
   const syncSender = createSyncSender({ sync, client: live, log });
+  // Season standings for live.axti.me (live L14): each season with a published event.
+  const standingsSender = createStandingsSender({ db: openDb, sync, client: live, log });
   // Linking a club to live.axti.me (P10.7a): polls only while a pairing or code is under way.
   const liveLink = createLiveLink({
     db: openDb,
@@ -186,6 +189,7 @@ export async function startServer({
       demoTimer.stop();
       // A send under way would ack changes into the database being swapped.
       await syncSender.pause();
+      await standingsSender.pause();
       await liveLink.pause();
       return hardware.stop();
     },
@@ -204,6 +208,7 @@ export async function startServer({
       }
       // Done or rolled back, sending goes on.
       syncSender.resume();
+      standingsSender.resume();
       liveLink.resume();
       // Reads the (restored) hardware settings again.
       await hardware.start();
@@ -290,6 +295,7 @@ export async function startServer({
   // With live.axti.me turned off in the config, nothing is sent (P10.7).
   if (config.liveEnabled) {
     syncSender.start();
+    standingsSender.start();
     liveLink.start();
   }
 
@@ -305,6 +311,7 @@ export async function startServer({
       responder?.stop();
       demoTimer.stop();
       await syncSender.stop();
+      await standingsSender.stop();
       await liveLink.stop();
       await hardware.stop();
       await usb.stop();
