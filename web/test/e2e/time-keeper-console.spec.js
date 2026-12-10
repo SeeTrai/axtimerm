@@ -78,6 +78,8 @@ test('time keeper console: one-key fixes, shortcuts, drag to reorder, fits the w
   // Check the cone count itself: the raw time (50.000) is always in the row, so a total such as
   // 50.000 matches before a cone change lands and lets the next key press race it.
   const cones1 = runs.locator('[data-run="1"] .cones-n');
+  // The result shows in the total; the row's Rerun and DNF buttons carry those words too.
+  const total1 = runs.locator('[data-run="1"] .total');
   await expect(queue.locator('li')).toHaveCount(4);
 
   // Finish the first car with a typed time.
@@ -92,12 +94,45 @@ test('time keeper console: one-key fixes, shortcuts, drag to reorder, fits the w
   await runs.getByRole('button', { name: 'One cone more on run 1' }).click();
   await expect(cones1).toHaveText('1');
   await lastCard.getByRole('button', { name: /^DNF/ }).click();
-  await expect(runs.locator('[data-run="1"]')).toContainText('DNF');
+  await expect(total1).toContainText('DNF');
   await lastCard.getByRole('button', { name: /^DNF/ }).click();
-  await expect(runs.locator('[data-run="1"]')).not.toContainText('DNF');
+  await expect(total1).not.toContainText('DNF');
   await expect(cones1).toHaveText('1');
   await runs.getByRole('button', { name: 'One cone less on run 1' }).click();
   await expect(cones1).toHaveText('0');
+
+  // The run's options: what the run is, and its result in one tap (None takes it back).
+  await runs.getByRole('button', { name: 'Options for run 1' }).click();
+  const options = page.getByTestId('tk-run-options');
+  await expect(options.locator('.run-summary')).toContainText('50.000');
+  await options.getByRole('button', { name: 'Rerun', exact: true }).click();
+  await expect(total1).toContainText('Rerun');
+  await expect(options.getByRole('button', { name: 'Rerun', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await options.getByRole('button', { name: 'None', exact: true }).click();
+  await expect(total1).not.toContainText('Rerun');
+  await options.getByRole('button', { name: 'Close' }).click();
+
+  // Rerun and DNF on the row itself, where there is room (a phone has them in the options).
+  if (phone) {
+    await expect(runs.getByRole('button', { name: 'DNF for run 1' })).toBeHidden();
+  } else {
+    await runs.getByRole('button', { name: 'DNF for run 1' }).click();
+    await expect(total1).toContainText('DNF');
+    await expect(runs.getByRole('button', { name: 'DNF for run 1' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    // Undo in the toast (the newest one: the last-finish card's DNF left toasts too).
+    await page.getByRole('button', { name: 'Undo' }).last().click();
+    await expect(total1).not.toContainText('DNF');
+    await runs.getByRole('button', { name: 'Rerun for run 1' }).click();
+    await expect(total1).toContainText('Rerun');
+    await runs.getByRole('button', { name: 'Rerun for run 1' }).click();
+    await expect(total1).not.toContainText('Rerun');
+  }
 
   // Finishing out of turn waits in the row's menu.
   await expect(queue.getByRole('button', { name: 'Finish #43 now' })).toHaveCount(0);
@@ -143,7 +178,7 @@ test('time keeper console: one-key fixes, shortcuts, drag to reorder, fits the w
   await page.locator('body').press('m');
   await page.locator('body').press('d');
   await expect(cones1).toHaveText('0');
-  await expect(runs.locator('[data-run="1"]')).not.toContainText('DNF');
+  await expect(total1).not.toContainText('DNF');
 
   // Drag #44 by its grip to the front of the queue.
   await expect(queue.locator('li').first()).toHaveAttribute('data-car', '42');

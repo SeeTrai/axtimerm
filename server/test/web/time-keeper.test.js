@@ -9,6 +9,7 @@ import {
   parseTime,
   quickFix,
   removeRuns,
+  resultChange,
   upsertRuns,
 } from '../../../web/src/timeKeeper.js';
 
@@ -182,4 +183,21 @@ test('quickFix: a cone more or less, and DNF or rerun that a second press takes 
   assert.deepEqual(quickFix({ cones: 0, penalty: 'dnf' }, 'dnf'), { penalty: '' });
   assert.deepEqual(quickFix({ cones: 0, penalty: 'dnf' }, 'rerun'), { penalty: 'rerun' });
   assert.deepEqual(quickFix({ cones: 0, penalty: 'rerun' }, 'rerun'), { penalty: '' });
+  assert.deepEqual(quickFix(run, 'off'), { penalty: 'off' });
+  assert.deepEqual(quickFix({ cones: 0, penalty: 'off' }, 'off'), { penalty: '' });
+});
+
+test('resultChange: says what changed and undoes back to the result before', () => {
+  assert.deepEqual(resultChange({ runNumber: 7, penalty: '' }, 'dnf'), {
+    message: 'Run 7: DNF',
+    undo: { penalty: '' },
+  });
+  assert.deepEqual(resultChange({ runNumber: 7, penalty: 'rerun' }, ''), {
+    message: 'Run 7: Rerun taken off',
+    undo: { penalty: 'rerun' },
+  });
+  assert.deepEqual(resultChange({ runNumber: 7, penalty: 'dnf' }, 'rerun'), {
+    message: 'Run 7: Rerun',
+    undo: { penalty: 'dnf' },
+  });
 });

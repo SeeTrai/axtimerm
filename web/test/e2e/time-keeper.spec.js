@@ -100,7 +100,7 @@ test('time keeper: queue cars, finish, edit, fix mistakes, all live', async ({
   await expect(tk.getByTestId('tk-cones')).toHaveText('2');
   await edit.getByPlaceholder('45.123').press('d');
   await edit.getByPlaceholder('45.123').press('Enter');
-  await expect(runs.locator('[data-run="2"]')).toContainText('DNF');
+  await expect(runs.locator('[data-run="2"] .total')).toContainText('DNF');
   await expect(runs.locator('[data-run="2"]')).toContainText('2');
 
   // Someone tripped the finish: the latest finish goes back to the front of the queue.
@@ -111,13 +111,13 @@ test('time keeper: queue cars, finish, edit, fix mistakes, all live', async ({
 
   // Swap the driver of run 1 to Casey.
   await runs.getByRole('button', { name: 'Options for run 1' }).click();
-  await tk.getByRole('button', { name: 'Swap the car/driver of this run' }).click();
+  await tk.getByRole('button', { name: 'Swap driver' }).click();
   await tk.getByTestId('tk-swap-matches').getByRole('button', { name: /Casey/ }).click();
   await expect(runs.locator('[data-run="1"]')).toContainText('Casey');
 
   // Delete it for good.
   await runs.getByRole('button', { name: 'Options for run 1' }).click();
-  await tk.getByRole('button', { name: 'Permanently delete run' }).click();
+  await tk.getByRole('button', { name: 'Delete run' }).click();
   await tk.getByRole('dialog').getByRole('button', { name: 'Delete run' }).click();
   await expect(runs.locator('tbody tr')).toHaveCount(0);
 
@@ -131,7 +131,7 @@ test('time keeper: queue cars, finish, edit, fix mistakes, all live', async ({
   await expect(tk.getByTestId('on-course')).toContainText('1 on course');
   await expect(queue.locator('li')).toHaveCount(1);
   await expect(queue.locator('li').first()).toHaveAttribute('data-car', '33');
-  await expect(runs.locator('tbody tr').first()).toContainText('DNF');
+  await expect(runs.locator('tbody tr').first().locator('.total')).toContainText('DNF');
   await expect(queue.getByRole('button', { name: '#33 left the course (DNF)' })).toBeVisible();
 
   // Switch session.

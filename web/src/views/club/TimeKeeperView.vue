@@ -6,7 +6,15 @@
      configurable (left- or right-hand presets), and the queue reorders by drag and drop. Writes are
      blocked while the connection is down (open question 2). -->
 <script setup>
-import { CircleHelp, Ellipsis, Flag, GripVertical, Keyboard, UserRoundPlus } from '@lucide/vue';
+import {
+  CircleHelp,
+  Ellipsis,
+  Flag,
+  GripVertical,
+  Keyboard,
+  Trash2,
+  UserRoundPlus,
+} from '@lucide/vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import * as eventsApi from '../../api/events.js';
 import { getHardware } from '../../api/hardware.js';
@@ -57,6 +65,7 @@ import {
   RESULTS_MESSAGES,
   RUNS_MESSAGES,
   removeRuns,
+  resultChange,
   sortRuns,
   upsertRuns,
 } from '../../timeKeeper.js';
@@ -565,15 +574,39 @@ function onEditKey(e) {
 // --- Run options (TK-08 to TK-12) ------------------------------------------------------------
 
 const optionsOpen = ref(false);
-/** @type {import('vue').Ref<RunItem | null>} */
-const chosen = ref(null);
+/** The run whose options are open, by id: the summary follows the stream while the dialog is open. */
+const chosenId = ref(/** @type {number | null} */ (null));
+/** The chosen run when it was opened, for the dialogs that follow if the stream removes it. */
+const chosenSnapshot = ref(/** @type {RunItem | null} */ (null));
+const chosen = computed(
+  () => runs.value.find((r) => r.id === chosenId.value) ?? chosenSnapshot.value,
+);
+// Another screen deleted the run while its options were open: nothing left to act on.
+watch(
+  () => chosenId.value !== null && !runs.value.some((r) => r.id === chosenId.value),
+  (gone) => {
+    if (gone && optionsOpen.value) optionsOpen.value = false;
+  },
+);
 /** @param {RunItem} r */
 function openOptions(r) {
-  chosen.value = r;
+  chosenId.value = r.id;
+  chosenSnapshot.value = r;
   optionsOpen.value = true;
 }
 /** @param {RunItem} r */
-const runTitle = (r) => `Run ${r.runNumber}: #${driverOf(r.participantId)?.carNumber ?? '?'} ${nameOf(r.participantId)}`;
+const runTitle = (r) => `Run ${r.runNumber} · #${driverOf(r.participantId)?.carNumber ?? '?'} ${nameOf(r.participantId)}`;
+/** The chosen run's driver line: class, car and which of the driver's runs it is. */
+const chosenFacts = computed(() => {
+  const r = chosen.value;
+  if (!r) return '';
+  const p = driverOf(r.participantId);
+  return [p?.className, p ? entryCarText(p) : '', `their run ${r.driverRunNumber}`]
+    .filter(Boolean)
+    .join(' · ');
+});
+/** The cone penalty, for "2 cones (+4.000)". */
+const conePenaltyMs = computed(() => event.value?.conePenaltyMs ?? 0);
 
 async function deleteForGood() {
   const r = chosen.value;
@@ -696,15 +729,36 @@ async function courseAction(action) {
  * A cone more or less, or a DNF or rerun toggled, straight from the run's row or the last-finish
  * card: the most common corrections at the timing table, without opening the edit dialog.
  * @param {RunItem} r
- * @param {'coneUp' | 'coneDown' | 'dnf' | 'rerun'} fix
+ * @param {import('../../timeKeeper.js').QuickFix} fix
  */
 async function applyFix(r, fix) {
   const body = quickFix(r, fix);
   if (!body) return;
   // Cones go through the cone call as a delta, like the Cone Counter's +/-: an edit would replace
   // every station's count with one total, and a station's later correction would then add up wrong.
-  if ('delta' in body) await run(() => timingApi.setCones(r.id, body));
-  else await run(() => timingApi.editRun(r.id, body));
+  if ('delta' in body) {
+    await run(() => timingApi.setCones(r.id, body));
+    return;
+  }
+  // A result change says what it did, with Undo: a tap beside the cone buttons is easy to miss.
+  const change = resultChange(r, body.penalty);
+  if (await run(() => timingApi.editRun(r.id, body))) {
+    toasts.push(change.message, {
+      kind: 'success',
+      timeoutMs: 8000,
+      action: { label: 'Undo', run: () => run(() => timingApi.editRun(r.id, change.undo)) },
+    });
+  }
+}
+/**
+ * A result picked in the run's options. No Undo toast: the dialog is modal, so a toast behind it
+ * can't be pressed, and the picker itself shows the result and takes it back in one tap.
+ * @param {RunItem} r
+ * @param {Penalty} penalty
+ */
+async function setResult(r, penalty) {
+  if (r.penalty === penalty) return;
+  await run(() => timingApi.editRun(r.id, { penalty }));
 }
 
 // --- Drag and drop in the queue -------------------------------------------------------------
@@ -1001,6 +1055,7 @@ function saveKeys() {
                   <th scope="col" class="right col-raw">Raw</th>
                   <th scope="col" class="center">Cones</th>
                   <th scope="col" class="right">Total</th>
+                  <th scope="col" class="center col-result">Result</th>
                   <th scope="col"><span class="visually-hidden">Options</span></th>
                 </tr>
               </thead>
@@ -1026,6 +1081,13 @@ function saveKeys() {
                       <span v-if="r.penalty" class="pill" :class="`pill-${r.penalty}`">{{ PENALTY_LABELS[r.penalty] }}</span>
                       <template v-else>{{ totalText(r) }}</template>
                     </button>
+                  </td>
+                  <td class="col-result">
+                    <!-- One tap each, with Undo in the toast; pressed again takes it back off. -->
+                    <span class="result-toggles">
+                      <button class="chip chip-rerun" :class="{ on: r.penalty === 'rerun' }" type="button" :aria-pressed="r.penalty === 'rerun'" :disabled="busy || offline" :aria-label="`Rerun for run ${r.runNumber}`" @click="applyFix(r, 'rerun')">Rerun</button>
+                      <button class="chip chip-dnf" :class="{ on: r.penalty === 'dnf' }" type="button" :aria-pressed="r.penalty === 'dnf'" :disabled="busy || offline" :aria-label="`DNF for run ${r.runNumber}`" @click="applyFix(r, 'dnf')">DNF</button>
+                    </span>
                   </td>
                   <td>
                     <button class="icon-btn" type="button" :disabled="offline" :aria-label="`Options for run ${r.runNumber}`" @click="openOptions(r)">
@@ -1119,14 +1181,63 @@ function saveKeys() {
         </form>
       </AppDialog>
 
-      <AppDialog v-model:open="optionsOpen" :title="chosen ? runTitle(chosen) : 'Run options'">
-        <div class="stack options">
-          <button class="btn" type="button" @click="editChosen">Edit time, cones and result</button>
-          <button class="btn" type="button" @click="openSwap">Swap the car/driver of this run</button>
-          <button class="btn" type="button" @click="openMoveUp">Change this driver’s time and move the times up</button>
-          <button class="btn" type="button" @click="removeKeepTimes">Remove driver but keep times</button>
-          <button class="btn btn-danger" type="button" @click="deleteForGood">Permanently delete run</button>
-          <div class="form-actions">
+      <AppDialog v-model:open="optionsOpen" class="options-dialog" :title="chosen ? runTitle(chosen) : 'Run'">
+        <div v-if="chosen" class="options" data-testid="tk-run-options">
+          <p class="muted options-facts">{{ chosenFacts }}</p>
+          <dl class="run-summary">
+            <div>
+              <dt>Raw</dt>
+              <dd>{{ chosen.rawMs > 0 ? formatMs(chosen.rawMs) : '—' }}</dd>
+            </div>
+            <div>
+              <dt>Cones</dt>
+              <dd>{{ chosen.cones }}<span v-if="chosen.cones > 0 && conePenaltyMs > 0" class="muted plus"> +{{ formatMs(chosen.cones * conePenaltyMs) }}</span></dd>
+            </div>
+            <div>
+              <dt>Total</dt>
+              <dd class="strong" :class="{ struck: chosen.penalty }">{{ totalText(chosen) }}</dd>
+            </div>
+          </dl>
+
+          <fieldset class="result-pick">
+            <legend>Result</legend>
+            <div class="segmented">
+              <button v-for="(label, key) in PENALTY_LABELS" :key="key" class="seg" :class="[`seg-${key || 'none'}`, { on: chosen.penalty === key }]" type="button" :aria-pressed="chosen.penalty === key" :disabled="busy || offline" @click="setResult(chosen, key)">{{ label }}</button>
+            </div>
+          </fieldset>
+
+          <section class="option-group" aria-labelledby="opt-time">
+            <h3 id="opt-time" class="label">Fix the time</h3>
+            <div class="option-grid">
+              <button class="btn option" type="button" @click="editChosen">
+                <strong>Edit run</strong>
+                <span>Time, cones or result</span>
+              </button>
+              <button class="btn option" type="button" @click="openMoveUp">
+                <strong>Timer missed a time</strong>
+                <span>Type the real time, later times move up</span>
+              </button>
+            </div>
+          </section>
+
+          <section class="option-group" aria-labelledby="opt-driver">
+            <h3 id="opt-driver" class="label">Wrong car</h3>
+            <div class="option-grid">
+              <button class="btn option" type="button" @click="openSwap">
+                <strong>Swap driver</strong>
+                <span>Give this run to another driver</span>
+              </button>
+              <button class="btn option" type="button" @click="removeKeepTimes">
+                <strong>Car queued by mistake</strong>
+                <span>Remove the driver, later times move down</span>
+              </button>
+            </div>
+          </section>
+
+          <div class="options-foot">
+            <button class="btn btn-danger-quiet" type="button" @click="deleteForGood">
+              <Trash2 :size="16" aria-hidden="true" /> Delete run
+            </button>
             <button class="btn" type="button" @click="optionsOpen = false">Close</button>
           </div>
         </div>
@@ -1661,6 +1772,43 @@ function saveKeys() {
   background: var(--color-warn-soft);
   color: var(--color-warn);
 }
+/* Rerun and DNF on each run, at the right: small, so the cone buttons keep their room. */
+.result-toggles {
+  display: inline-flex;
+  gap: var(--space-1);
+}
+.chip {
+  min-width: 3.5em;
+  height: var(--space-6);
+  padding: 0 var(--space-2);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-0);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.chip:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.chip:hover:not(:disabled) {
+  background: var(--color-surface-2);
+  color: var(--color-text);
+}
+.chip-dnf.on {
+  border-color: var(--color-danger);
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+.chip-rerun.on {
+  border-color: var(--color-warn);
+  background: var(--color-warn-soft);
+  color: var(--color-warn);
+}
 /* Narrow: the raw time stays on the last-finish card and in the run's options (Edit time). */
 @container (max-width: 30rem) {
   .col-run,
@@ -1668,10 +1816,32 @@ function saveKeys() {
   .driver .meta {
     display: none;
   }
+  /* Tighter cells, and the name under the car number, so the number is never cut off. */
+  .runs th,
+  .runs td {
+    padding-inline: var(--space-1);
+  }
+  .driver .driver-name {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: var(--font-size-1);
+    color: var(--color-text-muted);
+  }
+}
+/* A phone: the result moves into the run's options (and the last-finish card) so the driver
+   keeps room for a name. */
+@container (max-width: 24rem) {
+  .col-result {
+    display: none;
+  }
 }
 @media (pointer: coarse) {
   .step {
     width: var(--tap-target);
+    height: var(--tap-target);
+  }
+  .chip {
     height: var(--tap-target);
   }
 }
@@ -1781,8 +1951,162 @@ kbd {
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-1);
 }
-.options .btn {
-  justify-content: flex-start;
+/* Run options: what the run is, its result, then the fixes in two groups at even widths. The
+   delete sits apart at the bottom, and still asks first. */
+.app-dialog.options-dialog {
+  width: min(36rem, calc(100vw - 2 * var(--space-4)));
+}
+.options {
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-1);
+}
+.options-facts {
+  margin-top: calc(var(--space-3) * -1);
+}
+.run-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-2);
+  background: var(--color-surface-2);
+}
+.run-summary > div {
+  padding: var(--space-2) var(--space-3);
+}
+.run-summary > div + div {
+  border-inline-start: var(--border-width) solid var(--color-border-subtle);
+}
+.run-summary dt {
+  font-size: var(--font-size-0);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+.run-summary dd {
+  margin: 0;
+  font-size: var(--font-size-4);
+  font-variant-numeric: tabular-nums;
+}
+.run-summary .strong {
+  font-weight: 700;
+}
+.run-summary .struck {
+  color: var(--color-text-muted);
+  text-decoration: line-through;
+}
+.run-summary .plus {
+  font-size: var(--font-size-1);
+}
+.result-pick {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.result-pick legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+  font-size: var(--font-size-0);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+.segmented {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-2);
+  overflow: hidden;
+}
+.seg {
+  min-height: var(--tap-target);
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-weight: 600;
+  cursor: pointer;
+}
+.seg + .seg {
+  border-inline-start: var(--border-width) solid var(--color-border);
+}
+.seg:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.seg:hover:not(:disabled) {
+  background: var(--color-surface-2);
+}
+.seg.on {
+  background: var(--color-accent-soft);
+  box-shadow: inset 0 0 0 calc(var(--border-width) * 2) var(--color-accent);
+  font-weight: 700;
+}
+.seg-dnf.on,
+.seg-off.on {
+  background: var(--color-danger-soft);
+  box-shadow: inset 0 0 0 calc(var(--border-width) * 2) var(--color-danger);
+  color: var(--color-danger);
+}
+.seg-rerun.on {
+  background: var(--color-warn-soft);
+  box-shadow: inset 0 0 0 calc(var(--border-width) * 2) var(--color-warn);
+  color: var(--color-warn);
+}
+.option-group {
+  display: grid;
+  gap: var(--space-2);
+}
+.option-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.btn.option {
+  display: grid;
+  justify-content: stretch;
+  justify-items: start;
+  align-content: start;
+  gap: var(--space-1);
+  height: 100%;
+  padding: var(--space-2) var(--space-3);
+  text-align: start;
+  white-space: normal;
+}
+.btn.option span {
+  font-size: var(--font-size-1);
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
+.options-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: var(--border-width) solid var(--color-border-subtle);
+}
+.btn-danger-quiet {
+  border-color: var(--color-danger);
+  background: transparent;
+  color: var(--color-danger);
+}
+.btn-danger-quiet:hover:not(:disabled) {
+  background: var(--color-danger-soft);
+}
+@media (max-width: 29.99rem) {
+  .option-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .run-summary dd {
+    font-size: var(--font-size-3);
+  }
+  .seg {
+    font-size: var(--font-size-1);
+    white-space: nowrap;
+  }
 }
 .swap-list {
   max-height: 50vh;
