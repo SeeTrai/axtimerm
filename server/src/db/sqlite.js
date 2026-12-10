@@ -15,6 +15,12 @@ const PRAGMAS = [
   'PRAGMA busy_timeout = 5000',
 ];
 const READ_ONLY_PRAGMAS = ['PRAGMA foreign_keys = ON', 'PRAGMA busy_timeout = 5000'];
+const COPY_PRAGMAS = [
+  'PRAGMA journal_mode = DELETE',
+  'PRAGMA synchronous = FULL',
+  'PRAGMA foreign_keys = OFF',
+  'PRAGMA busy_timeout = 5000',
+];
 
 /**
  * @typedef {object} Db
@@ -75,12 +81,18 @@ const WRAPPED_CALLS = new Set(['run', 'get', 'all']);
  * @param {() => number} [options.clock]
  * @param {boolean} [options.readOnly] Opens without write access and leaves the journal mode
  *   alone (`axtime doctor` must not change the file).
+ * @param {boolean} [options.copy] A copy of the database kept up to date from the change log
+ *   (phase 12): rollback journal instead of WAL, so a USB stick holds one file plus a short-lived
+ *   journal, and foreign keys off, because the changesets already hold every row a cascade
+ *   changed on the original.
  * @returns {Db}
  */
-export function openDatabase(file, { clock = Date.now, readOnly = false } = {}) {
+export function openDatabase(file, { clock = Date.now, readOnly = false, copy = false } = {}) {
   const raw = new DatabaseSync(file, { readOnly });
   try {
-    for (const pragma of readOnly ? READ_ONLY_PRAGMAS : PRAGMAS) raw.exec(pragma);
+    for (const pragma of readOnly ? READ_ONLY_PRAGMAS : copy ? COPY_PRAGMAS : PRAGMAS) {
+      raw.exec(pragma);
+    }
   } catch (err) {
     // The caller never gets a handle to close, so close it here (for example when the file
     // can't be switched to WAL).
