@@ -148,15 +148,17 @@ export function runsRepo(db) {
     },
 
     /**
-     * How many finished runs (not queued ones) a driver has.
+     * The ids of a driver's finished runs (not queued ones), in run order.
      * @param {number} participantId
-     * @returns {number}
+     * @returns {number[]}
      */
-    countFinished(participantId) {
-      const row = db
-        .prepare("SELECT COUNT(*) AS n FROM runs WHERE participant_id = ? AND status = 'F'")
-        .get(participantId);
-      return Number(row?.n ?? 0);
+    finishedIds(participantId) {
+      return db
+        .prepare(
+          "SELECT id FROM runs WHERE participant_id = ? AND status = 'F' ORDER BY run_number",
+        )
+        .all(participantId)
+        .map((row) => Number(row.id));
     },
 
     /**

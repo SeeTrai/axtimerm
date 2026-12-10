@@ -329,7 +329,7 @@ test('an entry with finished runs is removed only on purpose, by an event manage
   const forced = await reg.del(`/participants/${ran}?force=1`);
   assert.equal(forced.status, 403);
   assert.match(forced.body.error.message, /Only an event manager/);
-  assert.equal(runsRepo(db).countFinished(ran), 2, 'the times are still there');
+  assert.equal(runsRepo(db).finishedIds(ran).length, 2, 'the times are still there');
   // Anything but 1 isn't a force.
   const boss = await loginAs('boss');
   assert.equal((await boss.del(`/participants/${ran}?force=true`)).status, 409);

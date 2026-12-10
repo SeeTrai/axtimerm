@@ -65,8 +65,9 @@ const REQUIRED_MISSING = 'Choose the first name, last name, car number and class
  * @param {object} deps
  * @param {import('../db/sqlite.js').Db} deps.db
  * @param {import('../realtime/hub.js').Hub} deps.hub
- * @param {{ publishResults: (eventId: number) => void }} [deps.timing] Refreshes public results
- *   viewers after a change to who is entered (names, numbers, classes, run groups).
+ * @param {Pick<ReturnType<typeof import('../services/timing.js').createTimingService>, 'publishResults' | 'afterDriverRemoved'>} [deps.timing]
+ *   Refreshes public results viewers after a change to who is entered (names, numbers, classes,
+ *   run groups), and rescores after a driver is removed.
  * @returns {import('express').Router}
  */
 export function participantsRouter({ db, hub, timing }) {
@@ -601,10 +602,11 @@ export function participantsRouter({ db, hub, timing }) {
   // RG-08). A slip at the registration desk can't wipe a driver's times.
   router.delete('/participants/:id', onParticipant, (req, res) => {
     const force = req.query.force === '1';
-    const { id, eventId } = db.transaction(() => {
+    const { id, eventId, removedRunIds } = db.transaction(() => {
       const current = participantOf(req);
       const event = eventById(current.eventId);
-      const finished = runs.countFinished(current.id);
+      const finishedIds = runs.finishedIds(current.id);
+      const finished = finishedIds.length;
       if (finished > 0) {
         const runsText = finished === 1 ? '1 finished run' : `${finished} finished runs`;
         if (!force) {
@@ -635,10 +637,11 @@ export function participantsRouter({ db, hub, timing }) {
           ...(finished > 0 ? { finishedRuns: finished } : {}),
         },
       });
-      return { id: current.id, eventId: event.id };
+      return { id: current.id, eventId: event.id, removedRunIds: finishedIds };
     });
     const seq = hub.publish(eventId, STREAMS.REG, EVENTS.REG_REMOVE, { id });
-    timing?.publishResults(eventId);
+    // Places, stats, the runs list and the queue all change without the driver.
+    timing?.afterDriverRemoved(eventId, { removedRunIds, actor: actorOf(req) });
     res.json({ id, seq });
   });
 
