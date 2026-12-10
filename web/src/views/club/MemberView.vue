@@ -139,7 +139,23 @@ const merging = ref(false);
 /** @param {import('../../api/members.js').Member} merged */
 function onMerged(merged) {
   merging.value = false;
-  if (isShown(merged.id)) show(merged);
+  if (!isShown(merged.id)) return;
+  show(merged);
+  // The merged records' events are this member's now.
+  loadHistory(merged.id);
+}
+
+/** Reads the history again, keeping it only while the same member is shown. @param {number} id */
+async function loadHistory(id) {
+  try {
+    const { items } = await membersApi.memberEvents(id);
+    if (isShown(id)) {
+      history.value = items;
+      historyError.value = '';
+    }
+  } catch (err) {
+    if (isShown(id)) historyError.value = err instanceof Error ? err.message : String(err);
+  }
 }
 </script>
 

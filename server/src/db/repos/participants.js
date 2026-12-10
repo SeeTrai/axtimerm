@@ -66,6 +66,15 @@ const COLUMNS = /** @type {const} */ ([
 ]);
 
 /**
+ * The class group an entry is placed in, as `classGroupOf` in domain/scoring/rankings.js works it
+ * out: the PAX class when set, otherwise the class without colons. In SQL, so the history's
+ * "2 of 12" counts the same drivers the class place was among.
+ * @param {string} t table alias
+ */
+const CLASS_GROUP = (t) =>
+  `CASE WHEN ${t}.pax_class <> '' THEN ${t}.pax_class ELSE REPLACE(${t}.class_name, ':', '') END`;
+
+/**
  * One event on a member's history (parity CA-12). Ranks are 0 and times 0 before the driver has a
  * counted run.
  * @typedef {object} MemberEventHistory
@@ -78,7 +87,7 @@ const COLUMNS = /** @type {const} */ ([
  * @property {string} className
  * @property {string} carNumber
  * @property {boolean} isFun
- * @property {number} classSize entries in that class at that event
+ * @property {number} classSize entries in that class group at that event (the class place's field)
  * @property {number} bestMs
  * @property {number} bestPaxMs
  * @property {number} totalRuns
@@ -282,8 +291,8 @@ export function participantsRepo(db) {
              p.total_cones, p.rank_overall, p.rank_class, p.rank_pax, p.class_points_e3,
              p.pax_points_e3,
              (SELECT COUNT(*) FROM participants c
-              WHERE c.event_id = p.event_id AND c.class_name = p.class_name
-                AND c.is_placeholder = 0) AS class_size
+              WHERE c.event_id = p.event_id AND c.is_placeholder = 0
+                AND ${CLASS_GROUP('c')} = ${CLASS_GROUP('p')}) AS class_size
            FROM participants p JOIN events e ON e.id = p.event_id
            WHERE p.member_id = ? AND p.is_placeholder = 0
            ORDER BY e.date DESC, e.id DESC`,

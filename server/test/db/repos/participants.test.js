@@ -97,7 +97,16 @@ test('historyOfMember lists the member’s events newest first with their result
   aParticipant(db, event.id, { className: 'SS' });
   aParticipant(db, event.id, { className: 'STR' });
   aParticipant(db, event.id, { className: 'SS', isPlaceholder: true });
-  const second = aParticipant(db, later.id, { memberId: member, className: 'STR', carNumber: '8' });
+  // Placed in the same group: a class written with a colon, and the same PAX class.
+  aParticipant(db, event.id, { className: 'S:S' });
+  aParticipant(db, later.id, { className: 'CS', paxClass: 'Street' });
+  aParticipant(db, later.id, { className: 'BS' });
+  const second = aParticipant(db, later.id, {
+    memberId: member,
+    className: 'BS',
+    paxClass: 'Street',
+    carNumber: '8',
+  });
   aParticipant(db, empty.id, { memberId: member, isPlaceholder: true });
   aParticipant(db, later.id, { memberId: aMember(db, club.id).id });
   const results = {
@@ -126,10 +135,10 @@ test('historyOfMember lists the member’s events newest first with their result
   assert.deepEqual(
     history.map((h) => [h.eventId, h.participantId, h.className, h.carNumber, h.classSize]),
     [
-      [later.id, second, 'STR', '8', 1],
-      [event.id, first, 'SS', '7', 2],
+      [later.id, second, 'BS', '8', 2],
+      [event.id, first, 'SS', '7', 3],
     ],
-    'newest first; placeholders neither listed nor counted',
+    'newest first; class size counts the class group (PAX class, colons ignored), not placeholders',
   );
   assert.deepEqual(
     { ...history[1], eventName: undefined, date: undefined, seasonId: undefined },
@@ -143,7 +152,7 @@ test('historyOfMember lists the member’s events newest first with their result
       className: 'SS',
       carNumber: '7',
       isFun: false,
-      classSize: 2,
+      classSize: 3,
       bestMs: 45678,
       bestPaxMs: 39146,
       totalRuns: 4,
