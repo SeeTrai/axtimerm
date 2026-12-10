@@ -182,6 +182,11 @@ The heart of the app. This phase is usable **without timing hardware**.
 **rm reference:** `lib/msr.js`, `club_msrimport`, `event_importmsr`
 **Done when:** a club can pull an event's registration from MSR into Phase 3 registration.
 
+### Phase 12 — Event-day standby and USB live backup
+**Detailed plan:** [phase-12-standby-usb-backup.md](phase-12-standby-usb-backup.md)
+**Scope:** one change log (SQLite sessions through `node:sqlite`) feeding a live copy of the database on a USB stick in the timing computer, and a warm standby laptop or Pi on the LAN that can take over by hand. Easy restores: from a stick in the setup wizard, or Take over on the standby, with tablets following. Online backup beyond Phase 10 comes later.
+**Done when:** nothing in timing waits for either copy; restoring a stick after a power cut loses at most the last few milliseconds of changes, a standby in sync at most the last second, and the timer-gap notice lists the cars to check.
+
 ---
 
 ## 5. Cross-cutting practices
