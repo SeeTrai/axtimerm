@@ -29,7 +29,7 @@ import path from 'node:path';
 import { strToU8, unzipSync, zipSync } from 'fflate';
 import * as v from 'valibot';
 import { inspectDatabase, replaceDatabase, snapshotDatabase } from '../db/backup.js';
-import { listMigrations, migrate, schemaVersion } from '../db/migrate.js';
+import { listMigrations, migrate, resumeChangeLog, schemaVersion } from '../db/migrate.js';
 import { auditRepo } from '../db/repos/audit.js';
 import { clubsRepo } from '../db/repos/clubs.js';
 
@@ -442,6 +442,8 @@ export function createBackupService({
         // Put everything back as it was.
         await replaceDatabase(db, previous);
         swapped = false;
+        // The failed migration turned logging off; the previous database carries on logging.
+        resumeChangeLog(db);
         if (movedAside) {
           rmSync(uploadsDir, { recursive: true, force: true });
           renameSync(aside, uploadsDir);
