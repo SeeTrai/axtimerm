@@ -5,7 +5,9 @@ import { syncLinksRepo } from '../../src/db/repos/syncLinks.js';
 import {
   CODE_RETRY_MS,
   createLiveLink,
+  GIVE_UP_MS,
   LiveLinkError,
+  MAX_SERVER_WAIT_MS,
   REVIEW_MS,
   REVIEW_POLL_MS,
   tidyCode,
@@ -134,17 +136,42 @@ test('a pairing turned down on live, or one that ran out, says so and stops aski
   assert.equal(cancelled?.status, 'cancelled');
   assert.match(String(cancelled?.message), /turned down/);
 
+  // Live says when a pairing has run out.
   await link.startPairing(club.id, PREFILL);
-  tick(31 * 60_000);
-  const polls = live.state.requests.filter((r) => r.path === '/api/v1/link/poll').length;
+  live.expire('PAIR-0002');
+  tick(5000);
   await link.passNow();
   assert.equal(link.view(club.id)?.status, 'expired');
+  const polls = live.state.requests.filter((r) => r.path === '/api/v1/link/poll').length;
+  tick(60_000);
+  await link.passNow();
   assert.equal(
     live.state.requests.filter((r) => r.path === '/api/v1/link/poll').length,
     polls,
-    'an expired code is not asked about',
+    'an expired pairing is not asked about again',
   );
-  tick(60_000);
+});
+
+test('a pairing approved for review while RM was offline is still collected; RM gives up only after 8 days', async (t) => {
+  const { club, sync, live, link, tick } = await setup(t);
+  await link.startPairing(club.id, PREFILL);
+  live.state.down = true;
+  tick(5000);
+  await link.passNow();
+  // An Admin approves it for review while RM is offline, past the 30-minute code life.
+  live.approve('PAIR-0001', 'home', { review: true });
+  tick(2 * 60 * 60_000);
+  live.state.down = false;
+  await link.passNow();
+  assert.equal(link.view(club.id)?.status, 'review');
+  live.finishReview('PAIR-0001');
+  tick(REVIEW_POLL_MS);
+  await link.passNow();
+  assert.equal(sync.clubKey(club.id), KEY);
+
+  await link.startPairing(club.id, PREFILL);
+  live.state.down = true;
+  tick(GIVE_UP_MS);
   await link.passNow();
   assert.equal(link.view(club.id)?.status, 'expired');
 });
@@ -171,6 +198,39 @@ test('while live can’t be reached a pairing keeps waiting and says why; “slo
   tick(1000);
   await link.passNow();
   assert.equal(sync.clubKey(club.id), KEY);
+});
+
+test('a long Retry-After from live is waited out in full, up to a day', async (t) => {
+  const { club, sync, live, link, tick } = await setup(t);
+  const code = live.makeConnectCode('home');
+  live.state.linkFailWith.push({ status: 429, retryAfter: '3600' });
+  await link.saveCode(club.id, code, 'admin');
+  tick(3599_000);
+  await link.passNow();
+  assert.equal(sync.clubKey(club.id), null);
+  tick(1000);
+  await link.passNow();
+  assert.equal(sync.clubKey(club.id), KEY);
+  assert.equal(MAX_SERVER_WAIT_MS, 24 * 60 * 60_000);
+});
+
+test('cancelling while live is still answering the start leaves nothing behind', async (t) => {
+  const { club, link } = await setup(t);
+  const starting = link.startPairing(club.id, PREFILL);
+  link.cancel(club.id);
+  await assert.rejects(starting, LiveLinkError);
+  assert.equal(link.view(club.id), null);
+});
+
+test('a pairing from a database restored off another computer is dropped, not polled', async (t) => {
+  const { db, club, live, link, tick } = await setup(t);
+  await link.startPairing(club.id, PREFILL);
+  db.prepare("UPDATE sync_links SET install_id = 'another-computer'").run();
+  tick(5000);
+  const polls = live.state.requests.filter((r) => r.path === '/api/v1/link/poll').length;
+  await link.passNow();
+  assert.equal(live.state.requests.filter((r) => r.path === '/api/v1/link/poll').length, polls);
+  assert.equal(link.view(club.id), null);
 });
 
 test('starting a pairing with no internet says to use a connect code', async (t) => {

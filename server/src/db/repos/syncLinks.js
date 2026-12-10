@@ -13,6 +13,7 @@
  * @property {string} code The pairing code RM shows, or the connect code someone typed.
  * @property {string | null} pollSecret Pairing only; never leaves RM's server.
  * @property {string | null} url Pairing only: the page on live that approves it.
+ * @property {string | null} installId Pairing only: the computer that started it.
  * @property {LinkStatus} status
  * @property {string | null} message What went wrong, in words for the person.
  * @property {boolean} offline The last try couldn't reach live.
@@ -22,8 +23,8 @@
  * @property {number} startedAt
  */
 
-const COLUMNS = `club_id, kind, code, poll_secret, url, status, message, offline, interval_ms,
-  next_at, expires_at, started_at`;
+const COLUMNS = `club_id, kind, code, poll_secret, url, install_id, status, message, offline,
+  interval_ms, next_at, expires_at, started_at`;
 
 /** @param {Record<string, unknown> | undefined} row @returns {SyncLink | null} */
 const toLink = (row) =>
@@ -34,6 +35,7 @@ const toLink = (row) =>
         code: String(row.code),
         pollSecret: row.poll_secret === null ? null : String(row.poll_secret),
         url: row.url === null ? null : String(row.url),
+        installId: row.install_id === null ? null : String(row.install_id),
         status: /** @type {LinkStatus} */ (row.status),
         message: row.message === null ? null : String(row.message),
         offline: row.offline === 1,
@@ -77,13 +79,14 @@ export function syncLinksRepo(db) {
     put(link) {
       db.prepare(
         `INSERT OR REPLACE INTO sync_links (${COLUMNS})
-         VALUES (?, ?, ?, ?, ?, 'waiting', NULL, 0, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, 'waiting', NULL, 0, ?, ?, ?, ?)`,
       ).run(
         link.clubId,
         link.kind,
         link.code,
         link.pollSecret,
         link.url,
+        link.installId,
         link.intervalMs,
         link.nextAt,
         link.expiresAt,
@@ -130,6 +133,22 @@ export function syncLinksRepo(db) {
          ON CONFLICT (club_id) DO UPDATE SET cloud_key = excluded.cloud_key,
            updated_at = excluded.updated_at`,
       ).run(clubId, key, db.clock());
+    },
+
+    /**
+     * Drops pairings another computer started (a database restored from its backup).
+     * @param {string} installId This computer's.
+     * @returns {number} How many went.
+     */
+    dropOtherInstalls(installId) {
+      return Number(
+        db
+          .prepare(
+            `DELETE FROM sync_links WHERE kind = 'pairing'
+             AND (install_id IS NULL OR install_id <> ?)`,
+          )
+          .run(installId).changes,
+      );
     },
 
     /** @param {number} clubId @returns {boolean} */

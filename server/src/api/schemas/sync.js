@@ -30,8 +30,10 @@ export const ConnectCodeSchema = v.strictObject({
   code: v.pipe(
     v.string('Type the connect code'),
     v.trim(),
-    v.regex(
-      /^[A-Za-z0-9][A-Za-z0-9 -]{6,18}[A-Za-z0-9]$/,
+    v.maxLength(20, 'A connect code is 8 letters and digits'),
+    // Spaces and dashes are only for reading: exactly 8 letters and digits must be left.
+    v.check(
+      (code) => /^[A-Za-z0-9]{8}$/.test(code.replace(/[\s-]+/g, '')),
       'A connect code is 8 letters and digits',
     ),
   ),

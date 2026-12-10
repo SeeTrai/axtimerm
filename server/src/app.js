@@ -228,7 +228,7 @@ export function createApp({
         client: live,
         demoClubId: () => demo?.status()?.clubId ?? null,
       });
-      api.use(cloudBackupsRouter({ db, cloud }));
+      api.use(cloudBackupsRouter({ db, cloud, enabled: liveEnabled }));
     }
     if (timing) api.use(rmImportRouter({ db, timing, importsDir, backups, clock }));
     if (demo && demoTimer) {
