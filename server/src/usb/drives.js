@@ -3,7 +3,7 @@
 // Finding USB drives for the live backup (phase 12, P12.3). Only mounted drives that the OS
 // shows as separate volumes are offered; nothing here mounts, formats or writes.
 
-import { existsSync, readdirSync, statfsSync, statSync } from 'node:fs';
+import { access, readdir, stat, statfs } from 'node:fs/promises';
 import path from 'node:path';
 
 /** The folder made on a drive chosen for the live backup. */
@@ -24,10 +24,14 @@ export const USB_LABEL = 'AXTIME';
  * @property {boolean} hasBackup Whether it already holds an `AXtime Backup` folder.
  */
 
-/** @param {string} dir @returns {string[]} */
-function subfolders(dir) {
+// Everything here is asynchronous: a drive that stopped answering must not hold up the server
+// (file system calls on a dead mount can hang).
+
+/** @param {string} dir @returns {Promise<string[]>} */
+async function subfolders(dir) {
   try {
-    return readdirSync(dir, { withFileTypes: true })
+    const entries = await readdir(dir, { withFileTypes: true });
+    return entries
       .filter((entry) => entry.isDirectory() || entry.isSymbolicLink())
       .map((entry) => path.join(dir, entry.name));
   } catch {
@@ -36,21 +40,45 @@ function subfolders(dir) {
 }
 
 /** @param {string} dir */
-function isDir(dir) {
+async function isDir(dir) {
   try {
-    return statSync(dir).isDirectory();
+    return (await stat(dir)).isDirectory();
   } catch {
     return false;
   }
 }
 
 /**
- * Folders where a removable drive may be mounted, per OS.
+ * Whether a folder is where a drive is mounted, not just an empty folder on this computer's own
+ * disk (an unmounted `/mnt/usb`, or the folder a pulled stick left behind): a mount point sits
+ * on another device than its parent.
+ * @param {string} dir
+ */
+async function isMountPoint(dir) {
+  try {
+    const [own, parent] = await Promise.all([stat(dir), stat(path.dirname(dir))]);
+    return own.isDirectory() && own.dev !== parent.dev;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * @param {string[]} dirs
+ * @param {(dir: string) => Promise<boolean>} keep
+ */
+async function filterAsync(dirs, keep) {
+  const kept = await Promise.all(dirs.map(keep));
+  return dirs.filter((_, i) => kept[i]);
+}
+
+/**
+ * Folders where a removable drive is mounted now, per OS.
  * @param {NodeJS.Platform} platform
  * @param {NodeJS.ProcessEnv} env
- * @returns {string[]}
+ * @returns {Promise<string[]>}
  */
-export function candidateMounts(platform, env) {
+export async function candidateMounts(platform, env) {
   if (platform === 'win32') {
     const system = (env.SystemDrive ?? 'C:').toUpperCase();
     /** @type {string[]} */
@@ -59,27 +87,29 @@ export function candidateMounts(platform, env) {
       const drive = `${String.fromCharCode(code)}:`;
       if (drive !== system) letters.push(`${drive}\\`);
     }
-    return letters.filter(isDir);
+    // A drive letter is a volume of its own.
+    return filterAsync(letters, isDir);
   }
-  if (platform === 'darwin') {
-    // /Volumes also lists the startup disk, as a link to /.
-    return subfolders('/Volumes').filter((dir) => {
-      try {
-        return statSync(dir).dev !== statSync('/').dev;
-      } catch {
-        return false;
-      }
-    });
-  }
-  return [
-    ...(isDir(LINUX_SERVICE_MOUNT) ? [LINUX_SERVICE_MOUNT] : []),
-    // Desktop Linux mounts drives at /media/<user>/<label> or /run/media/<user>/<label>.
-    ...subfolders('/media')
-      .filter((dir) => dir !== LINUX_SERVICE_MOUNT)
-      .flatMap(subfolders),
-    ...subfolders('/run/media').flatMap(subfolders),
-    ...subfolders('/mnt'),
-  ];
+  // macOS: /Volumes also lists the startup disk, as a link to /; the mount check drops it.
+  const dirs =
+    platform === 'darwin'
+      ? await subfolders('/Volumes')
+      : [
+          LINUX_SERVICE_MOUNT,
+          // Desktop Linux mounts drives at /media/<user>/<label> or /run/media/<user>/<label>.
+          ...(
+            await Promise.all(
+              (
+                await subfolders('/media')
+              )
+                .filter((dir) => dir !== LINUX_SERVICE_MOUNT)
+                .map(subfolders),
+            )
+          ).flat(),
+          ...(await Promise.all((await subfolders('/run/media')).map(subfolders))).flat(),
+          ...(await subfolders('/mnt')),
+        ];
+  return filterAsync(dirs, isMountPoint);
 }
 
 /**
@@ -88,45 +118,46 @@ export function candidateMounts(platform, env) {
  * @param {object} [options]
  * @param {NodeJS.Platform} [options.platform]
  * @param {NodeJS.ProcessEnv} [options.env]
- * @param {string[]} [options.extraRoots] Folders whose subfolders count as drives too
- *   (`AXTIME_USB_ROOTS`, for tests, the e2e suite and the executable smoke test).
+ * @param {string[]} [options.extraRoots] Folders whose subfolders count as drives too, without
+ *   the mount check (`AXTIME_USB_ROOTS`, for tests, the e2e suite and the executable smoke test).
  * @param {boolean} [options.systemMounts] Also look where the OS mounts drives (off in tests).
- * @returns {Drive[]}
+ * @returns {Promise<Drive[]>}
  */
-export function listDrives({
+export async function listDrives({
   platform = process.platform,
   env = process.env,
   extraRoots = (env.AXTIME_USB_ROOTS ?? '').split(path.delimiter).filter(Boolean),
   systemMounts = true,
 } = {}) {
   const mounts = [
-    ...extraRoots.flatMap(subfolders),
-    ...(systemMounts ? candidateMounts(platform, env) : []),
+    ...(await Promise.all(extraRoots.map(subfolders))).flat(),
+    ...(systemMounts ? await candidateMounts(platform, env) : []),
   ];
-  const seen = new Set();
-  /** @type {Drive[]} */
-  const drives = [];
-  for (const mount of mounts) {
-    if (seen.has(mount)) continue;
-    seen.add(mount);
-    let freeBytes = null;
-    let totalBytes = null;
-    try {
-      const fs = statfsSync(mount);
-      freeBytes = fs.bavail * fs.bsize;
-      totalBytes = fs.blocks * fs.bsize;
-    } catch {
-      // Some mounts (network shares, odd file systems) don't say; still offered.
-    }
-    drives.push({
-      path: mount,
-      label: path.basename(mount.replace(/[\\/]+$/, '')) || mount,
-      freeBytes,
-      totalBytes,
-      hasBackup: existsSync(path.join(mount, BACKUP_FOLDER, COPY_FILE)),
-    });
-  }
-  return drives;
+  const unique = [...new Set(mounts)];
+  return Promise.all(
+    unique.map(async (mount) => {
+      let freeBytes = null;
+      let totalBytes = null;
+      try {
+        const fs = await statfs(mount);
+        freeBytes = fs.bavail * fs.bsize;
+        totalBytes = fs.blocks * fs.bsize;
+      } catch {
+        // Some mounts (network shares, odd file systems) don't say; still offered.
+      }
+      const hasBackup = await access(path.join(mount, BACKUP_FOLDER, COPY_FILE)).then(
+        () => true,
+        () => false,
+      );
+      return {
+        path: mount,
+        label: path.basename(mount.replace(/[\\/]+$/, '')) || mount,
+        freeBytes,
+        totalBytes,
+        hasBackup,
+      };
+    }),
+  );
 }
 
 /**

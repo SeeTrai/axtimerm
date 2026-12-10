@@ -76,7 +76,17 @@ async function replace() {
 }
 
 async function removeSafely() {
-  if (await act(usbApi.removeUsbSafely)) toasts.success('Everything is on the drive. You can pull it out now.');
+  busy.value = true;
+  try {
+    const { status: next, safe } = await usbApi.removeUsbSafely();
+    usb.set(next);
+    if (safe) toasts.success('Everything is on the drive. You can pull it out now.');
+    else toasts.error(next.message);
+  } catch (err) {
+    toasts.error(err instanceof Error ? err.message : String(err));
+  } finally {
+    busy.value = false;
+  }
 }
 
 async function turnOff() {

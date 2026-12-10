@@ -38,10 +38,14 @@ import { COPY_FILE } from './drives.js';
 /**
  * @typedef {{ type: 'heartbeat' }
  *   | { type: 'snapshotting' }
- *   | { type: 'status', seq: number, copiedAt: number, snapshotted: boolean }
+ *   | { type: 'busy' }
+ *   | { type: 'status', seq: number, copiedAt: number, snapshotted: boolean, bytes: number | null }
  *   | { type: 'problem', code: 'removed' | 'full' | 'foreign' | 'error', message: string }
- *   | { type: 'stopped' }} WriterMessage
+ *   | { type: 'stopped', ok: boolean, message?: string }} WriterMessage
  */
+
+/** Log entries applied per step; between steps the helper answers messages and heartbeats. */
+const BATCH = 200;
 
 const README = `This is a live copy of AXti.me data, kept up to date while AXti.me runs.
 
@@ -103,7 +107,7 @@ export function runWriter(options, port) {
     // The server is shutting down (or its data folder moved): nothing to copy from.
     const detail = err instanceof Error ? err.message : String(err);
     port.postMessage({ type: 'problem', code: 'error', message: `Can't read the data: ${detail}` });
-    port.postMessage({ type: 'stopped' });
+    port.postMessage({ type: 'stopped', ok: false, message: `can't read the data: ${detail}` });
     return;
   }
   const log = replicaLogRepo(source);
@@ -165,29 +169,64 @@ export function runWriter(options, port) {
     copy = openCopy(target);
   }
 
-  function syncUploads() {
-    if (!existsSync(uploadsDir)) return;
-    const to = path.join(folder, 'uploads');
+  /**
+   * Mirrors the uploads folder (course maps live in subfolders such as `events/<id>/`) onto the
+   * drive: new or changed files copied, removed ones removed.
+   * @param {string} from
+   * @param {string} to
+   */
+  function mirror(from, to) {
     mkdirSync(to, { recursive: true });
-    const wanted = new Set(readdirSync(uploadsDir));
-    for (const name of wanted) {
-      const from = path.join(uploadsDir, name);
-      const dest = path.join(to, name);
-      const stat = statSync(from);
-      if (!stat.isFile()) continue;
-      if (existsSync(dest) && statSync(dest).size === stat.size) continue;
-      copyFileSync(from, dest);
+    const wanted = new Set();
+    for (const entry of readdirSync(from, { withFileTypes: true })) {
+      const src = path.join(from, entry.name);
+      const dest = path.join(to, entry.name);
+      if (entry.isDirectory()) {
+        wanted.add(entry.name);
+        mirror(src, dest);
+      } else if (entry.isFile()) {
+        wanted.add(entry.name);
+        const stat = statSync(src);
+        if (existsSync(dest)) {
+          const there = statSync(dest);
+          if (there.isFile() && there.size === stat.size && there.mtimeMs >= stat.mtimeMs) {
+            continue;
+          }
+        }
+        send({ type: 'busy' });
+        copyFileSync(src, dest);
+      }
     }
-    for (const name of readdirSync(to)) {
-      if (!wanted.has(name)) rmSync(path.join(to, name), { force: true });
+    for (const entry of readdirSync(to, { withFileTypes: true })) {
+      if (!wanted.has(entry.name))
+        rmSync(path.join(to, entry.name), { recursive: true, force: true });
     }
   }
 
+  function syncUploads() {
+    if (existsSync(uploadsDir)) mirror(uploadsDir, path.join(folder, 'uploads'));
+  }
+
+  /** @returns {number | null} */
+  function copyBytes() {
+    try {
+      return statSync(target).size;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * One step: open (or make) the copy, apply up to BATCH log entries, and once caught up, the
+   * uploads. Returns 'more' when entries are still waiting, so the next step comes after the
+   * helper has had a chance to answer messages.
+   * @returns {'done' | 'more' | 'failed'}
+   */
   function pass() {
-    if (blocked) return;
+    if (blocked) return 'failed';
     if (!existsSync(folder)) {
       problem('removed', 'The USB drive was removed.');
-      return;
+      return 'failed';
     }
     let snapshotted = false;
     try {
@@ -210,7 +249,7 @@ export function runWriter(options, port) {
               'foreign',
               'This drive holds a backup from another computer. Choose it again to replace that backup.',
             );
-            return;
+            return 'failed';
           }
         } catch (err) {
           if (!(err instanceof CopyNeedsSnapshot)) throw err;
@@ -219,20 +258,31 @@ export function runWriter(options, port) {
         }
       }
       const open = /** @type {NonNullable<typeof copy>} */ (copy);
-      for (;;) {
-        const entries = log.after(open.meta().seq, 500);
-        if (entries.length === 0) break;
+      const at = open.meta().seq;
+      // A copy ahead of the database (an older backup was restored here) has a history the
+      // database no longer has: start again. Otherwise the batch starts with the copy's own
+      // entry, so apply() checks it is the same one.
+      const newest = log.last()?.seq ?? 0;
+      let more = false;
+      if (at > newest) {
+        snapshot();
+        snapshotted = true;
+      } else {
+        const entries = log.after(Math.max(at - 1, 0), BATCH + 1);
+        if (entries.length > 1 || at === 0) send({ type: 'busy' });
         try {
-          copy?.apply(entries, { schemaVersion: sourceSchema.schemaVersion() });
+          // Also with no new entries: apply() checks the schema version first.
+          open.apply(entries, { schemaVersion: sourceSchema.schemaVersion() });
+          more = (copy?.meta().seq ?? 0) < newest;
         } catch (err) {
           if (!(err instanceof CopyNeedsSnapshot)) throw err;
           // The log no longer reaches back far enough, the original went another way (a
           // restore), or the schema changed: start the copy again.
           snapshot();
           snapshotted = true;
-          break;
         }
       }
+      if (more) return 'more';
       syncUploads();
       lastProblem = '';
       send({
@@ -240,7 +290,9 @@ export function runWriter(options, port) {
         seq: copy?.meta().seq ?? 0,
         copiedAt: Date.now(),
         snapshotted,
+        bytes: copyBytes(),
       });
+      return 'done';
     } catch (err) {
       const code = /** @type {NodeJS.ErrnoException} */ (err)?.code;
       if (code === 'ENOSPC' || /full/i.test(String(err))) {
@@ -253,6 +305,7 @@ export function runWriter(options, port) {
           `The USB drive can't be written: ${err instanceof Error ? err.message : String(err)}`,
         );
       }
+      return 'failed';
     }
   }
 
@@ -265,7 +318,7 @@ export function runWriter(options, port) {
     running = true;
     setImmediate(() => {
       try {
-        pass();
+        if (pass() === 'more') again = true;
       } finally {
         running = false;
         if (again) {
@@ -285,15 +338,26 @@ export function runWriter(options, port) {
       stopping = true;
       clearInterval(heartbeat);
       clearInterval(timer);
+      // Whatever is waiting goes to the stick first, so a safe removal is complete.
+      let result = blocked ? 'failed' : 'more';
       try {
-        // Whatever is waiting goes to the stick first, so a safe removal is complete.
-        if (!blocked) pass();
-        closeCopy();
-        source.close();
-      } catch {
-        // The database or the drive is already gone; nothing more to write.
+        while (result === 'more') result = pass();
       } finally {
-        send({ type: 'stopped' });
+        closeCopy();
+        try {
+          source.close();
+        } catch {
+          // Already closed.
+        }
+        send(
+          result === 'done'
+            ? { type: 'stopped', ok: true }
+            : {
+                type: 'stopped',
+                ok: false,
+                message: lastProblem.replace(/^[a-z]+:/, '') || 'it could not be written',
+              },
+        );
       }
     }
   });

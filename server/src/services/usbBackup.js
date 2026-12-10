@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { existsSync, mkdirSync, statSync } from 'node:fs';
+import { access, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { changeLogOf } from '../db/changeLog.js';
 import { machineSettingsRepo } from '../db/repos/settings.js';
-import { BACKUP_FOLDER, COPY_FILE, listDrives as listMountedDrives } from '../usb/drives.js';
+import { BACKUP_FOLDER, listDrives as listMountedDrives } from '../usb/drives.js';
 import { startWriterProcess } from '../usb/writerProcess.js';
 
 /** Machine setting (per computer): `{ folder: string | null }`. */
@@ -29,12 +29,13 @@ export const WATCH_MS = 2000;
  * @property {{ code: string, message: string, at: number } | null} problem
  * @property {boolean} warning Whether operators should see the red bar.
  * @property {string} message One line for people.
- * @property {number | null} bytes The copy's size on the drive, when there is one.
+ * @property {number | null} bytes The copy's size on the drive, as the writer last saw it.
  */
 
 /**
  * The USB live backup (phase 12, P12.3): keeps a copy of the database on a chosen USB drive up
- * to date, in a worker thread, and says loudly when it can't. Nothing in timing waits for it.
+ * to date, in a helper process, and says loudly when it can't. Nothing in timing waits for it,
+ * and nothing here touches the drive synchronously (a dead mount can hang a file system call).
  *
  * @param {object} deps
  * @param {import('../db/sqlite.js').Db} deps.db
@@ -43,7 +44,7 @@ export const WATCH_MS = 2000;
  * @param {import('../log.js').Logger} [deps.log]
  * @param {() => number} [deps.clock]
  * @param {typeof listMountedDrives} [deps.listDrives]
- * @param {(folder: string) => boolean} [deps.exists] Whether the drive's folder is there.
+ * @param {(folder: string) => Promise<boolean>} [deps.exists] Whether the drive's folder is there.
  * @param {(options: import('../usb/writer.js').WriterOptions) => import('../usb/writerProcess.js').WriterHandle} [deps.createWorker]
  */
 export function createUsbBackupService({
@@ -54,7 +55,11 @@ export function createUsbBackupService({
   clock = Date.now,
   listDrives = listMountedDrives,
   createWorker = startWriterProcess,
-  exists = existsSync,
+  exists = (dir) =>
+    access(dir).then(
+      () => true,
+      () => false,
+    ),
 }) {
   const settings = machineSettingsRepo(db, install.id);
   /** @type {import('../usb/writerProcess.js').WriterHandle | null} */
@@ -62,7 +67,14 @@ export function createUsbBackupService({
   let lastSign = 0;
   let spawnedAt = 0;
   let snapshotting = false;
+  /** A long step (a big catch-up, course maps) is under way: no heartbeats meanwhile. */
+  let busy = false;
   let seq = 0;
+  /** @type {number | null} */
+  let bytes = null;
+  /** @type {Promise<boolean> | null} */
+  let probing = null;
+  let probeStartedAt = 0;
   /** @type {number | null} */
   let copiedAt = null;
   /** @type {{ code: string, message: string, at: number } | null} */
@@ -73,7 +85,7 @@ export function createUsbBackupService({
   let watcher = null;
   /** @type {(() => void) | null} */
   let unlisten = null;
-  /** @type {((value?: unknown) => void) | null} */
+  /** @type {((result: { ok: boolean, message?: string }) => void) | null} */
   let onStopped = null;
 
   /** @returns {string | null} */
@@ -101,13 +113,18 @@ export function createUsbBackupService({
    * @param {number} waitMs
    */
   async function finishWriting(current, waitMs) {
-    await new Promise((resolve) => {
+    /** @type {{ ok: boolean, message?: string }} */
+    const result = await new Promise((resolve) => {
       onStopped = resolve;
-      current.once('exit', resolve);
+      current.once('exit', () => resolve({ ok: false, message: 'the USB writer stopped' }));
       current.postMessage({ type: 'stop' });
-      setTimeout(resolve, waitMs).unref();
+      setTimeout(
+        () => resolve({ ok: false, message: 'the drive did not answer in time' }),
+        waitMs,
+      ).unref();
     });
     onStopped = null;
+    return result;
   }
 
   async function stopWorker() {
@@ -123,6 +140,7 @@ export function createUsbBackupService({
     lastSign = clock();
     spawnedAt = lastSign;
     snapshotting = false;
+    busy = false;
     const current = createWorker({
       sourceFile: db.path,
       folder: target,
@@ -138,10 +156,14 @@ export function createUsbBackupService({
       lastSign = clock();
       if (m.type === 'snapshotting') {
         snapshotting = true;
+      } else if (m.type === 'busy') {
+        busy = true;
       } else if (m.type === 'status') {
         snapshotting = false;
+        busy = false;
         seq = m.seq;
         copiedAt = m.copiedAt;
+        bytes = m.bytes;
         if (problem) log?.info('USB backup: writing again');
         problem = null;
       } else if (m.type === 'problem') {
@@ -150,7 +172,7 @@ export function createUsbBackupService({
         // The writer can't go on with a drive that's gone; a new one starts when it's back.
         if (m.code === 'removed') void stopWorker();
       } else if (m.type === 'stopped') {
-        onStopped?.();
+        onStopped?.({ ok: m.ok, message: m.message });
       }
     });
     current.on('error', (err) => {
@@ -165,10 +187,34 @@ export function createUsbBackupService({
     });
   }
 
-  function watch() {
+  /** watch() from a timer or in the background: a failure is logged, never left unhandled. */
+  function watchSoon() {
+    watch().catch((err) => {
+      log?.warn(`USB backup: ${err instanceof Error ? err.message : String(err)}`);
+    });
+  }
+
+  async function watch() {
     const target = folder();
     if (!target) return;
-    const present = exists(target);
+    if (probing) {
+      // The drive hasn't even said whether the folder is there: it has stopped answering.
+      if (clock() - probeStartedAt > STUCK_AFTER_MS && problem?.code !== 'stuck') {
+        setProblem('stuck', 'The USB drive stopped answering. Check it, or plug in another.');
+        void stopWorker();
+      }
+      return;
+    }
+    probeStartedAt = clock();
+    probing = exists(target);
+    let present;
+    try {
+      present = await probing;
+    } finally {
+      probing = null;
+    }
+    // Chosen again or turned off meanwhile.
+    if (folder() !== target) return;
     if (ejected) {
       // Removed safely: once the drive is gone, the next time it's plugged in it carries on.
       if (!present) ejected = false;
@@ -180,7 +226,9 @@ export function createUsbBackupService({
       if (worker) void stopWorker();
       return;
     }
-    const patience = snapshotting ? STUCK_WHILE_COPYING_MS : STUCK_AFTER_MS;
+    // During a long step the writer can't send heartbeats; a slow drive still shows as behind
+    // after BEHIND_AFTER_MS, so the red bar comes on in time either way.
+    const patience = snapshotting || busy ? STUCK_WHILE_COPYING_MS : STUCK_AFTER_MS;
     if (worker && clock() - lastSign > patience) {
       setProblem('stuck', 'The USB drive stopped answering. Check it, or plug in another.');
       void stopWorker();
@@ -193,9 +241,9 @@ export function createUsbBackupService({
     start() {
       if (watcher) return;
       unlisten = changeLogOf(db)?.onAppend(() => worker?.postMessage({ type: 'appended' })) ?? null;
-      watcher = setInterval(watch, WATCH_MS);
+      watcher = setInterval(watchSoon, WATCH_MS);
       watcher.unref();
-      watch();
+      watchSoon();
     },
 
     /** @returns {UsbBackupStatus} */
@@ -209,7 +257,8 @@ export function createUsbBackupService({
       else if (ejected) state = 'removed-safely';
       else if (problem) state = 'problem';
       else if (copiedAt === null) state = 'waiting';
-      else if (seq < latest) state = 'copying';
+      // Ahead of the database too (an older backup restored here): the writer starts again.
+      else if (seq !== latest) state = 'copying';
       else state = 'ok';
       const behind = state === 'copying' && copiedAt !== null && now - copiedAt > BEHIND_AFTER_MS;
       // Starting takes a moment (a first copy can take a while on a slow drive): only red once
@@ -241,13 +290,13 @@ export function createUsbBackupService({
         problem,
         warning,
         message,
-        bytes: target ? copySize(target) : null,
+        bytes: target ? bytes : null,
       };
     },
 
     /** Looks for the drive and checks the writer now (also every WATCH_MS once started). */
     check() {
-      watch();
+      return watch();
     },
 
     /** Drives that can be chosen. */
@@ -262,30 +311,45 @@ export function createUsbBackupService({
      * @returns {Promise<boolean>} False when it isn't a drive listed now.
      */
     async choose(drivePath, { replace = false } = {}) {
-      const drive = listDrives().find((d) => d.path === drivePath);
+      const drive = (await listDrives()).find((d) => d.path === drivePath);
       if (!drive) return false;
       await stopWorker();
       const target = path.join(drive.path, BACKUP_FOLDER);
-      mkdirSync(target, { recursive: true });
+      await mkdir(target, { recursive: true });
       settings.set(USB_SETTINGS_KEY, { folder: target });
       problem = null;
       seq = 0;
       copiedAt = null;
+      bytes = null;
       ejected = false;
       replaceNext = replace;
-      watch();
+      await watch();
       return true;
     },
 
-    /** Finishes the waiting writes and closes the copy, so the drive can be pulled out. */
+    /**
+     * Finishes the waiting writes and closes the copy, so the drive can be pulled out.
+     * @returns {Promise<boolean>} False when not everything reached the drive (the problem says
+     *   why, and it is not called safe to remove).
+     */
     async removeSafely() {
       const current = worker;
-      if (current) {
-        await finishWriting(current, 15_000);
-      }
+      const result = current ? await finishWriting(current, 15_000) : null;
       await stopWorker();
-      if (folder()) ejected = true;
+      if (!folder()) return true;
+      // Without a writer there is nothing waiting only if the drive was already up to date.
+      const ok = result ? result.ok : !problem && seq >= latestSeq();
+      if (!ok) {
+        setProblem(
+          'error',
+          `Not everything reached the USB drive: ${result?.message ?? 'it was not up to date'}. Don't pull it out yet.`,
+        );
+        watchSoon();
+        return false;
+      }
+      ejected = true;
       problem = null;
+      return true;
     },
 
     /** Stops using a drive on this computer. */
@@ -295,6 +359,7 @@ export function createUsbBackupService({
       problem = null;
       ejected = false;
       copiedAt = null;
+      bytes = null;
       seq = 0;
     },
 
@@ -315,16 +380,4 @@ export function createUsbBackupService({
       await stopWorker();
     },
   };
-}
-
-/**
- * @param {string} folder
- * @returns {number | null}
- */
-function copySize(folder) {
-  try {
-    return statSync(path.join(folder, COPY_FILE)).size;
-  } catch {
-    return null;
-  }
 }

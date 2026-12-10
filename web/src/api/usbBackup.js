@@ -36,7 +36,7 @@ export const listUsbDrives = () => get('/usb-backup/drives');
  */
 export const chooseUsbDrive = (drive, replace = false) => put('/usb-backup', { drive, replace });
 
-/** @returns {Promise<{ status: UsbBackupStatus }>} */
+/** @returns {Promise<{ status: UsbBackupStatus, safe: boolean }>} */
 export const removeUsbSafely = () => post('/usb-backup/remove', {});
 
 /** @returns {Promise<{ status: UsbBackupStatus }>} */
