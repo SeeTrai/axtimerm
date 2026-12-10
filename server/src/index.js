@@ -218,10 +218,13 @@ export async function startServer({
   firstDaily.unref();
   hourly.unref();
   const events = eventsRepo(openDb);
+  const machineSettings = machineSettingsRepo(openDb, install.id);
+  // Timer settings saved before phase 12 become this computer's own (P12.1).
+  machineSettings.adoptShared();
   const hardware = createHardwareManager({
     timing,
     getLiveEvent: () => events.getLive(),
-    settings: machineSettingsRepo(openDb, install.id),
+    settings: machineSettings,
     log,
     createRecorder: ({ device, splits }) => createRecorder({ dir: capturesDir, device, splits }),
   });

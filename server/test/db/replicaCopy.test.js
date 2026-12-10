@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { copyFileSync, existsSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { changeLogOf } from '../../src/db/changeLog.js';
@@ -152,6 +152,14 @@ test('a copy that can no longer carry on says why, and changes nothing', (t) => 
     'diverged',
   );
   assert.equal(copy.meta().seq, 1);
+  // A batch that starts at the copy's own change must carry the same change.
+  const fromCurrent = replicaLogRepo(db).after(0);
+  const otherCurrent = [{ ...fromCurrent[0], hash: new Uint8Array(32) }, ...fromCurrent.slice(1)];
+  assert.equal(
+    reason(() => copy.apply(otherCurrent, { schemaVersion: schema(db) })),
+    'diverged',
+  );
+  assert.equal(copy.meta().seq, 1);
 
   // A row changed by hand on the copy makes the change not fit.
   copy.close();
@@ -214,4 +222,80 @@ test('a promoted copy is an ordinary database again: triggers armed, ready to lo
   aParticipant(promoted, event.id);
   assert.notEqual(events.dataRev(event.id), before);
   assert.equal(replicaLogRepo(promoted).after(0).length > 0, true);
+});
+
+test('a promotion that finds broken rows leaves the copy a copy, to try again', (t) => {
+  const { db, file } = setup(t);
+  const club = aClub(db);
+  const season = aSeason(db, club.id);
+  anEvent(db, { clubId: club.id, seasonId: season.id });
+  makeCopy({ source: db, target: file, sourceInstall: 'pi', now: NOW });
+  // Foreign keys are off in a copy, so a damaged one can hold a row whose parent is gone.
+  const byHand = openDatabase(file, { copy: true });
+  byHand.prepare('DELETE FROM seasons').run();
+  byHand.close();
+  assert.throws(() => promoteCopy(file), /point at rows that don't exist/);
+  assert.ok(readCopyMeta(file), 'still a copy');
+  const disarmed = openDatabase(file, { copy: true });
+  try {
+    assert.equal(
+      disarmed.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'trigger'").get()?.n,
+      0,
+    );
+  } finally {
+    disarmed.close();
+  }
+});
+
+test('a copy left half written (a pulled stick) is rolled back and opens again', (t) => {
+  const { db, file, catchUp } = setup(t);
+  settingsRepo(db).set('a', 1);
+  makeCopy({ source: db, target: file, sourceInstall: 'pi', now: NOW });
+  const pulled = path.join(tempDir(t), 'pulled.db');
+  // Freeze a copy in the middle of a big write: a tiny cache makes SQLite write pages to the
+  // file before COMMIT, with the originals in the journal, as on a stick pulled at that moment.
+  const writing = openDatabase(file, { copy: true });
+  try {
+    writing.raw.exec('PRAGMA cache_size = 1');
+    writing.raw.exec('BEGIN IMMEDIATE');
+    const insert = writing.prepare(
+      'INSERT INTO settings (key, value_json, updated_at) VALUES (?, ?, 0)',
+    );
+    for (let i = 0; i < 300; i++) insert.run(`junk${i}`, JSON.stringify('x'.repeat(500)));
+    assert.ok(existsSync(`${file}-journal`));
+    copyFileSync(file, pulled);
+    copyFileSync(`${file}-journal`, `${pulled}-journal`);
+    writing.raw.exec('ROLLBACK');
+  } finally {
+    writing.close();
+  }
+  assert.equal(readCopyMeta(pulled), null, 'read-only, the half-written copy cannot be read');
+  settingsRepo(db).set('b', 2);
+  const copy = openCopy(pulled);
+  try {
+    assert.equal(catchUp(copy), 2);
+  } finally {
+    copy.close();
+  }
+  const reopened = openDatabase(pulled, { copy: true });
+  try {
+    assert.equal(
+      reopened.prepare("SELECT COUNT(*) AS n FROM settings WHERE key LIKE 'junk%'").get()?.n,
+      0,
+    );
+  } finally {
+    reopened.close();
+  }
+});
+
+test("a new copy in place of an old one never picks up the old one's journal", (t) => {
+  const { db, file } = setup(t);
+  settingsRepo(db).set('a', 1);
+  makeCopy({ source: db, target: file, sourceInstall: 'pi', now: NOW });
+  writeFileSync(`${file}-journal`, 'left from an old copy');
+  settingsRepo(db).set('b', 2);
+  makeCopy({ source: db, target: file, sourceInstall: 'pi', now: NOW });
+  assert.ok(!existsSync(`${file}-journal`));
+  assert.ok(!existsSync(`${file}.old`));
+  assert.equal(readCopyMeta(file)?.seq, 2);
 });

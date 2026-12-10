@@ -127,8 +127,17 @@ export function migrate(db, { dir = MIGRATIONS_DIR, log } = {}) {
     log?.info(`Applied migration ${path.basename(migration.file)}`);
     applied.push(migration);
   }
-  if (!changeLogOf(db) && replicaLogRepo(db).exists()) startChangeLog(db);
+  resumeChangeLog(db);
   return { applied, version: schemaVersion(db) };
+}
+
+/**
+ * Turns the change log on again if the database has one and it isn't running: after migrating,
+ * and after a restore that put the previous database back because migrating the new one failed.
+ * @param {import('./sqlite.js').Db} db
+ */
+export function resumeChangeLog(db) {
+  if (!changeLogOf(db) && replicaLogRepo(db).exists()) startChangeLog(db);
 }
 
 /**

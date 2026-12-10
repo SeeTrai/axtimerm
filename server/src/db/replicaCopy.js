@@ -88,9 +88,48 @@ export function makeCopy({ source, target, sourceInstall, now }) {
   } finally {
     copy.close();
   }
-  rmSync(`${target}-journal`, { force: true });
-  renameSync(temp, target);
+  replaceFile(temp, target);
   return meta;
+}
+
+/**
+ * Puts the new copy in place of an old one. The old copy and its rollback journal are moved
+ * aside together, journal first, before the new one takes the name: a journal left beside the
+ * target would be played into the new copy, and one deleted early could be the only way to
+ * recover the old copy if this is interrupted.
+ * @param {string} temp
+ * @param {string} target
+ */
+function replaceFile(temp, target) {
+  const aside = `${target}.old`;
+  rmSync(aside, { force: true });
+  rmSync(`${aside}-journal`, { force: true });
+  if (existsSync(`${target}-journal`)) renameSync(`${target}-journal`, `${aside}-journal`);
+  if (existsSync(target)) renameSync(target, aside);
+  renameSync(temp, target);
+  rmSync(aside, { force: true });
+  rmSync(`${aside}-journal`, { force: true });
+}
+
+/**
+ * Rolls back a transaction a crash or a pulled stick left half written (a "hot" journal), so the
+ * copy reads as it was before it. Only a file with a rollback journal and no WAL is opened for
+ * this: the live database is in WAL mode and never has one, so it is never touched.
+ * @param {string} file
+ */
+function recoverHotJournal(file) {
+  if (!existsSync(file) || !existsSync(`${file}-journal`) || existsSync(`${file}-wal`)) return;
+  /** @type {import('./sqlite.js').Db | undefined} */
+  let copy;
+  try {
+    copy = openDatabase(file, { copy: true });
+    // The first read takes the lock that plays the journal back.
+    replicaCopyRepo(copy).isCopy();
+  } catch {
+    // Not a database we can open; readCopyMeta says so next.
+  } finally {
+    copy?.close();
+  }
 }
 
 /**
@@ -113,6 +152,7 @@ export function makeCopy({ source, target, sourceInstall, now }) {
  */
 export function openCopy(file, { clock = Date.now } = {}) {
   if (!existsSync(file)) throw new CopyNeedsSnapshot('missing', 'There is no copy yet.');
+  recoverHotJournal(file);
   // Checked read-only first: opening an ordinary database the copy's way would switch it out of
   // WAL, which the live database must never be.
   if (!readCopyMeta(file)) {
@@ -137,6 +177,15 @@ export function openCopy(file, { clock = Date.now } = {}) {
         throw new CopyNeedsSnapshot(
           'schema',
           `The original is now at schema version ${schemaVersion}, the copy at ${meta.schemaVersion}.`,
+        );
+      }
+      // The entry the copy ends on must be the same one, or the original went another way (a
+      // restore that wrote new changes up to the same number).
+      const current = entries.find((entry) => entry.seq === meta.seq);
+      if (current && !sameBytes(current.hash, meta.hash)) {
+        throw new CopyNeedsSnapshot(
+          'diverged',
+          `Change ${meta.seq} isn't the one the copy has: the original went a different way (a restore?).`,
         );
       }
       const fresh = entries.filter((entry) => entry.seq > meta.seq);
@@ -213,16 +262,20 @@ export function readCopyMeta(file) {
  * @param {string} file
  */
 export function promoteCopy(file) {
+  recoverHotJournal(file);
   if (!readCopyMeta(file)) throw new Error('This file is not a copy made by AXti.me.');
   const copy = openDatabase(file, { copy: true });
   try {
     const repo = replicaCopyRepo(copy);
     if (!repo.isCopy()) throw new Error('This file is not a copy made by AXti.me.');
-    copy.transaction(() => repo.armTriggersAndForget());
-    const broken = repo.foreignKeyProblems();
-    if (broken > 0) {
-      throw new Error(`The copy has ${broken} rows that point at rows that don't exist.`);
-    }
+    // Checked before COMMIT, so a copy that fails stays a copy and can be tried again.
+    copy.transaction(() => {
+      repo.armTriggersAndForget();
+      const broken = repo.foreignKeyProblems();
+      if (broken > 0) {
+        throw new Error(`The copy has ${broken} rows that point at rows that don't exist.`);
+      }
+    });
   } finally {
     copy.close();
   }
