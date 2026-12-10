@@ -135,7 +135,22 @@ test('register drivers, edit them inline, and see changes live on a second scree
   );
   await expect(page.locator('tr[data-car="7"]')).toHaveCount(0);
   await expect(page.locator('tr[data-car="41"]')).toBeVisible();
-  await show.getByRole('button', { name: /All/ }).click();
+  await show.getByRole('button', { name: /^Paid/ }).click();
+  await expect(page.locator('tr[data-car="41"]')).toHaveCount(0);
+  await expect(page.locator('tr[data-car="7"]')).toBeVisible();
+  await show.getByRole('button', { name: /^Not teched/ }).click();
+  await expect(page.locator('tr[data-car]')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await expect(show.getByRole('button', { name: /All/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Clear filters' })).toHaveCount(0);
+
+  // Sort: car number first (7, 41), then by name (Mia before Noah).
+  const cars = page.locator('tr[data-car]');
+  await expect(cars).toHaveCount(2);
+  await expect(cars.first()).toHaveAttribute('data-car', '7');
+  await page.getByLabel('Sort').selectOption('name');
+  await expect(cars.first()).toHaveAttribute('data-car', '41');
+  await page.getByLabel('Sort').selectOption('car');
 
   // Edit through the dialog, then remove.
   await page.getByRole('button', { name: 'Edit car 7' }).click();

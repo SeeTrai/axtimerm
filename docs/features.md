@@ -155,8 +155,8 @@ For the registration table (Registrar, Event Admin, Club Admin, Time Keeper).
 
 **The participant list**
 - How many drivers are paid and checked in, with a progress bar. On a laptop the register panel sits beside the list (with a count per run group) and the page fits the window, with only the list scrolling under a header row that stays in view; on a tablet the panel is one row above the list.
-- **Sort by** car number, name or run group.
-- **Filters:** checked in / not checked in, paid / not paid, teched / not teched, and each run group. Combine filters; clear them with one button.
+- **Sort by** car number, name, run group or class.
+- **Filters:** checked in / not checked in, paid / not paid, teched / not teched (chips with a count each), and each run group. They combine with the search box; **Clear filters** resets them.
 - Type-ahead search box.
 - **Import** registrations from a file or MotorsportReg (see [Registration import](#registration-import)).
 - **Assign Run Groups by Class** (admins).
@@ -421,7 +421,7 @@ RM reads timing equipment over a serial (COM/USB) port.
 - *RM 3:* **recordings and replay.** What the timer sends is kept in the data folder (the newest few files), and any recording can be replayed into the live event at real speed, 5× or all at once, for demos or to look into a problem.
 - **Reset start / reset finish** and **clear all on course** (TLink has no buttons of its own). *RM 3:* on the Hardware page; the Time Keeper shows the timer's status.
 - **Battery levels** for TLink sensors (*RM 3:* on the Hardware page).
-- **Scoreboard output:** send finish times to a Race America RA6X80 display.
+- **Scoreboard output:** send finish times to a Race America RA6X80 display. *RM 3:* **Scoreboard** on the Hardware page; the times go down the timer's own cable, as in rm, so the board hangs off the AC4 or TLink Direct.
 - A finish time always goes to the first car still waiting in the queue. With chrono hardware, starts form a list of cars on course, and each finish pairs with the oldest start.
 
 ---

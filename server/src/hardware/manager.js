@@ -6,6 +6,7 @@
 // timer is unplugged. Status (state, last error, battery, a log of recent messages) goes out
 // through `onStatus` for the Hardware page (P5.5).
 
+import { encodeTime as ra6x80Bytes } from './display/ra6x80.js';
 import { DEVICES, emptyFramer } from './framing.js';
 import { decodeChunk } from './parsers/index.js';
 import {
@@ -27,6 +28,10 @@ import { applyMessage, createTimer } from './timer.js';
  * @property {string} port serial port path, e.g. COM3 or /dev/ttyUSB0
  * @property {Device | ''} interface
  * @property {boolean} recordRaw keep rotating raw recordings in the data folder
+ * @property {Display} display scoreboard that shows each finish time, written on the timer's
+ *   own port as rm did ('' for none)
+ *
+ * @typedef {'' | 'ra6x80'} Display
  *
  * @typedef {'disabled' | 'stopped' | 'connecting' | 'connected' | 'reconnecting' | 'replaying'
  *   | 'error'} HardwareState
@@ -47,7 +52,15 @@ import { applyMessage, createTimer } from './timer.js';
 
 export const SETTINGS_KEY = 'hardware';
 /** @type {HardwareSettings} */
-export const DEFAULT_SETTINGS = { enabled: false, port: '', interface: '', recordRaw: true };
+export const DEFAULT_SETTINGS = {
+  enabled: false,
+  port: '',
+  interface: '',
+  recordRaw: true,
+  display: '',
+};
+/** @type {Display[]} */
+export const DISPLAYS = ['', 'ra6x80'];
 export const LOG_SIZE = 50;
 /** Reconnect waits, in ms; the last one repeats. */
 export const BACKOFF_MS = [1000, 2000, 5000, 10000, 30000];
@@ -332,6 +345,7 @@ export function createHardwareManager({
    * @returns {boolean} whether the timing service took it (or it needed nothing from it)
    */
   function route(event) {
+    if (event.type === 'finish') showOnScoreboard(event.rawMs);
     if (event.type === 'battery') {
       battery = event.levels;
       note('info', 'Battery levels updated.');
@@ -405,6 +419,33 @@ export function createHardwareManager({
       note('error', `${describe(event)} failed: ${/** @type {Error} */ (err).message}`);
       return false;
     }
+  }
+
+  /**
+   * Sends a finish time to the scoreboard, if one is set. Like rm, every finish the timer sends is
+   * shown, whether or not a car was queued for it, on the port the timer is on. A replay has no
+   * port to write to, and a failed write never stops the timing.
+   * @param {number} rawMs
+   */
+  function showOnScoreboard(rawMs) {
+    if (current.display !== 'ra6x80' || replaying || !port?.write) return;
+    const mine = generation;
+    try {
+      Promise.resolve(port.write(ra6x80Bytes(rawMs))).catch((err) => {
+        if (mine === generation) scoreboardFailed(err);
+      });
+    } catch (err) {
+      scoreboardFailed(err);
+    }
+  }
+
+  /** @param {unknown} err */
+  function scoreboardFailed(err) {
+    note(
+      'warn',
+      `Could not send the time to the scoreboard: ${/** @type {Error} */ (err)?.message ?? err}`,
+    );
+    changed();
   }
 
   /** @param {TimingEvent} event */
