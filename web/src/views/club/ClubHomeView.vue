@@ -19,7 +19,6 @@ import * as seasonsApi from '../../api/seasons.js';
 import { FEATURED_LABELS, featuredEvent, screenCards } from '../../clubHome.js';
 import EmptyState from '../../components/EmptyState.vue';
 import LiveBanner from '../../components/LiveBanner.vue';
-import PhoneQrCard from '../../components/PhoneQrCard.vue';
 import { useEventResults } from '../../composables/useEventResults.js';
 import { formatEventDate, splitByDate } from '../../eventForm.js';
 import { localDate } from '../../memberForm.js';
@@ -27,8 +26,17 @@ import { useConnectionStatus } from '../../realtime/socket.js';
 import { bestText, loadStarred, paxOrder, statCards } from '../../results.js';
 import { useAuthStore } from '../../stores/auth.js';
 import { useClubsStore } from '../../stores/clubs.js';
+import ClubHomeExtras from './ClubHomeExtras.vue';
 
 const route = useRoute();
+/** The wide layout (75rem, as in the styles below): the standings and QR code join the right-hand
+    column. Below it they follow the events, in the page's own order for keyboards and readers. */
+const wideQuery = typeof window === 'undefined' ? null : window.matchMedia('(min-width: 75rem)');
+const wide = ref(wideQuery?.matches ?? false);
+/** @param {MediaQueryListEvent} e */
+const onWide = (e) => {
+  wide.value = e.matches;
+};
 const auth = useAuthStore();
 const clubs = useClubsStore();
 const loaded = ref(false);
@@ -207,11 +215,13 @@ watch(status, (now, before) => {
   if (now === 'connected' && before && before !== 'connected') refresh();
 });
 onMounted(() => {
+  wideQuery?.addEventListener('change', onWide);
   load();
   timer = setInterval(refresh, REFRESH_MS);
   document.addEventListener('visibilitychange', refresh);
 });
 onBeforeUnmount(() => {
+  wideQuery?.removeEventListener('change', onWide);
   loadCount++;
   clearInterval(timer);
   document.removeEventListener('visibilitychange', refresh);
@@ -261,6 +271,9 @@ watch(() => route.params.clubShort, load);
           </dl>
         </section>
 
+        <!-- The right-hand column on a wide screen: the leaders, then the standings and the QR code,
+             from the top. On smaller screens its parts take their own places in the one column. -->
+        <div class="rail" data-testid="home-rail">
         <aside v-if="hasResults || myDrivers.length || standings.length" class="side" aria-label="Leaders">
           <section v-if="myDrivers.length" class="card panel" aria-labelledby="mine-heading">
             <div class="panel-head">
@@ -322,6 +335,10 @@ watch(() => route.params.clubShort, load);
             </ol>
           </section>
         </aside>
+
+        <!-- Only here on a wide screen: smaller screens show it after the events. -->
+        <ClubHomeExtras v-if="wide" :short-name="club.shortName" :seasons="seasons" :event-base="eventBase" />
+        </div>
 
         <section v-if="featured" class="screens" aria-labelledby="screens-heading" data-testid="screens">
           <div class="section-head">
@@ -385,19 +402,7 @@ watch(() => route.params.clubShort, load);
           </div>
         </section>
 
-        <div class="extras">
-          <section class="card panel" aria-labelledby="standings-heading" data-testid="standings-links">
-            <h2 id="standings-heading">Season standings</h2>
-            <p v-if="seasons.length === 0" class="muted">Standings appear once the club has a season.</p>
-            <p v-else>
-              <template v-for="(s, i) in seasons.slice(0, 3)" :key="s.id">
-                <template v-if="i > 0"> · </template>
-                <RouterLink :to="`/c/${club.shortName}/seasons/${s.year}/standings`">{{ s.year }}</RouterLink>
-              </template>
-            </p>
-          </section>
-          <PhoneQrCard v-if="featured" class="home-qr" :path="`${eventBase}/results`" title="Results on phones" />
-        </div>
+        <ClubHomeExtras v-if="!wide" :short-name="club.shortName" :seasons="seasons" :event-base="eventBase" />
       </div>
 
       <template v-if="canManage || canManageMembers">
@@ -446,8 +451,10 @@ watch(() => route.params.clubShort, load);
 
 <style scoped>
 /* One column on phones and tablets: the lead event, then the leaders and the screens (leaders
-   first on a phone, screens first on a tablet) and the events. From 75rem the leaders move to a
-   column on the right. */
+   first on a phone, screens first on a tablet), the events, the standings and the QR code. A
+   flex column, so a part that isn't shown (no leaders yet) leaves no empty gap. From 75rem the
+   right-hand column (.rail) holds the leaders, standings and QR code, from the top (the script's
+   `wide` moves the standings and QR code there, so the page's order still matches the screen). */
 .home {
   display: flex;
   flex-direction: column;
@@ -461,43 +468,62 @@ watch(() => route.params.clubShort, load);
   justify-content: space-between;
 }
 .home-grid {
-  display: grid;
-  grid-template-areas: 'hero' 'side' 'screens' 'events' 'extras';
-  grid-template-columns: minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
   gap: var(--space-4);
-  align-items: start;
+}
+.rail {
+  display: contents;
+}
+.hero {
+  order: 1;
+}
+.side {
+  order: 2;
+}
+.screens {
+  order: 3;
+}
+.events-panel {
+  order: 4;
+}
+.extras {
+  order: 5;
 }
 /* A tablet runs the event: the screens come before the leaders. */
 @media (min-width: 40rem) {
-  .home-grid {
-    grid-template-areas: 'hero' 'screens' 'side' 'events' 'extras';
+  .side {
+    order: 3;
+  }
+  .screens {
+    order: 2;
   }
 }
 @media (min-width: 75rem) {
   .home-grid {
-    grid-template-areas: 'hero side' 'screens side' 'events side' 'events extras';
+    display: grid;
+    grid-template-areas: 'hero rail' 'screens rail' 'events rail';
     grid-template-columns: minmax(0, 1fr) minmax(20rem, 26rem);
-    /* The leaders column is often the tallest: its extra height goes to the flexible third row,
-       so the lead event and the screens keep their own heights. */
-    grid-template-rows: auto auto 1fr auto;
+    /* The right column is often the tallest: its extra height goes to the last row, so the lead
+       event and the screens keep their own heights. */
+    grid-template-rows: auto auto 1fr;
+    align-items: start;
   }
-}
-.hero {
-  grid-area: hero;
-}
-.side {
-  grid-area: side;
-}
-.screens {
-  grid-area: screens;
-}
-.events-panel {
-  grid-area: events;
-}
-.extras {
-  grid-area: extras;
-  display: grid;
-  gap: var(--space-3);
+  .hero {
+    grid-area: hero;
+  }
+  .screens {
+    grid-area: screens;
+  }
+  .events-panel {
+    grid-area: events;
+  }
+  .rail {
+    display: flex;
+    grid-area: rail;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
 }
 
 /* The lead event: a strong block in every theme, built from the theme's own tokens. */
@@ -642,12 +668,6 @@ watch(() => route.params.clubShort, load);
   flex: none;
   width: 4.5rem;
 }
-/* A phone is already the phone: no code to scan. */
-@media (max-width: 40rem) {
-  .home-qr {
-    display: none;
-  }
-}
 .time {
   font-family: var(--font-mono);
 }
@@ -661,13 +681,20 @@ watch(() => route.params.clubShort, load);
   flex-direction: column;
   gap: var(--space-2);
 }
+/* Two across on a phone, four from a tablet up: the four public screens fill one row and the
+   twelve staff screens three, with no card left alone on a row. */
 .screen-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(13rem, 45%), 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-2);
   padding: 0;
   margin: 0;
   list-style: none;
+}
+@media (min-width: 40rem) {
+  .screen-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 .screen {
   display: flex;
@@ -757,7 +784,7 @@ watch(() => route.params.clubShort, load);
 .sections {
   display: grid;
   gap: var(--space-3);
-  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
   padding: 0;
   list-style: none;
 }
