@@ -178,7 +178,8 @@ export function syncRouter({
       prompt:
         enabled &&
         !hasKey &&
-        linkView === null &&
+        // A pairing or code still going; an expired, refused or cancelled one asks again.
+        !(linkView && (linkView.status === 'waiting' || linkView.status === 'review')) &&
         clubId !== demoClubId() &&
         settings.get(promptKey(clubId), null) !== 'hidden',
     };

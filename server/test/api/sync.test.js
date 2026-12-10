@@ -231,6 +231,10 @@ test('the club home asks to go online until connected or told not to, never for 
     (await admin.put(`/clubs/${club.id}/sync/prompt`, { hidden: false })).body.prompt,
     true,
   );
+  // A code live refused ends the attempt: the banner comes back.
+  const refused = await admin.post(`/clubs/${club.id}/sync/link/code`, { code: 'ZZZZ-ZZZZ' });
+  assert.equal(refused.body.link.status, 'refused');
+  assert.equal(refused.body.prompt, true);
   await admin.post(`/clubs/${club.id}/sync/link/code`, { code: live.makeConnectCode('home') });
   assert.equal((await admin.get(`/clubs/${club.id}/sync`)).body.prompt, false, 'connected');
 });

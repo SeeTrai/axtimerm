@@ -232,7 +232,7 @@ watch(() => route.params.clubShort, load);
         </RouterLink>
       </div>
 
-      <LiveBanner v-if="canManage" :club-id="club.id" :short-name="club.shortName" />
+      <LiveBanner v-if="canManage" :key="club.id" :club-id="club.id" :short-name="club.shortName" />
 
       <div class="home-grid">
         <section v-if="featured" class="hero" :class="`is-${featured.kind}`" aria-labelledby="featured-heading" data-testid="featured-event">

@@ -10,6 +10,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { ApiError } from '../api/client.js';
 import * as syncApi from '../api/sync.js';
 import { linkActive, linkStatusText } from '../liveSync.js';
+import { useConfirmStore } from '../stores/confirm.js';
 import { useToastsStore } from '../stores/toasts.js';
 
 const props = defineProps({
@@ -21,6 +22,14 @@ const emit = defineEmits(['dismiss']);
 
 const POLL_MS = 3000;
 const toasts = useToastsStore();
+const confirm = useConfirmStore();
+/**
+ * Raised by every change this card makes: a status read that started before one is dropped, so
+ * it can't undo a Cancel or a Start again.
+ */
+let version = 0;
+/** The first read failed: the card shows the error and a Retry. */
+const loadFailed = ref(false);
 /** @type {import('vue').Ref<import('../api/sync.js').ClubSync | null>} */
 const state = ref(null);
 const busy = ref(false);
@@ -47,15 +56,22 @@ const setup = computed(() => props.variant === 'setup');
 const messageOf = (err) => (err instanceof Error ? err.message : String(err));
 
 async function load() {
+  if (busy.value) return;
+  const started = version;
   try {
     const was = state.value;
-    state.value = await syncApi.getClubSync(props.clubId);
+    const read = await syncApi.getClubSync(props.clubId);
+    if (started !== version) return;
+    state.value = read;
+    loadFailed.value = false;
     now.value = Date.now();
     if (was && !was.hasKey && state.value.hasKey) {
       toasts.success(`Connected to ${state.value.club?.name ?? 'the club'} on live.axti.me`);
     }
   } catch (err) {
+    if (started !== version) return;
     error.value = messageOf(err);
+    loadFailed.value = state.value === null;
   }
 }
 
@@ -64,6 +80,7 @@ async function load() {
  * @returns {Promise<boolean>}
  */
 async function act(call) {
+  version += 1;
   busy.value = true;
   error.value = '';
   try {
@@ -89,6 +106,7 @@ async function connect() {
 }
 
 async function sendCode() {
+  version += 1;
   codeError.value = '';
   busy.value = true;
   try {
@@ -105,6 +123,7 @@ async function sendCode() {
 
 /** @param {string | null} value */
 async function saveKey(value) {
+  version += 1;
   keyError.value = '';
   result.value = '';
   busy.value = true;
@@ -137,6 +156,15 @@ async function test() {
 }
 
 async function disconnect() {
+  const ok = await confirm.ask({
+    title: 'Disconnect from live.axti.me?',
+    message:
+      'This computer forgets the club key and stops sending results online. The club’s other computers stay connected; connecting again takes a new pairing.',
+    confirmLabel: 'Disconnect',
+    danger: true,
+  });
+  if (!ok) return;
+  version += 1;
   busy.value = true;
   error.value = '';
   try {
@@ -186,7 +214,7 @@ onBeforeUnmount(() => clearInterval(poll));
       <p v-if="result" role="status" data-testid="live-key-result">{{ result }}</p>
       <div class="row">
         <button class="btn" type="button" :disabled="busy" @click="test">Check the connection</button>
-        <button class="btn" type="button" :disabled="busy" data-testid="live-disconnect" @click="disconnect">Disconnect</button>
+        <button class="btn btn-danger" type="button" :disabled="busy" data-testid="live-disconnect" @click="disconnect">Disconnect</button>
       </div>
     </template>
 
@@ -246,7 +274,9 @@ onBeforeUnmount(() => clearInterval(poll));
       </form>
     </template>
 
-    <details v-if="!setup" class="advanced">
+    <!-- Saving a key also ends a link under way (the server cancels it), but hide the form
+         meanwhile so the choice isn't made by accident. -->
+    <details v-if="!setup && !linkActive(link)" class="advanced">
       <summary>Advanced: paste a club key</summary>
       <form class="form" novalidate data-testid="live-key" @submit.prevent="saveKey(key.trim())">
         <p class="muted">For a test server, or a key made by hand on live.axti.me.</p>
@@ -262,6 +292,11 @@ onBeforeUnmount(() => clearInterval(poll));
         </div>
       </form>
     </details>
+  </section>
+  <section v-else-if="loadFailed" class="card stack" data-testid="live-connect">
+    <h2>{{ setup ? 'Put your results online' : 'Live results online' }}</h2>
+    <p class="alert" role="alert">{{ error }}</p>
+    <p><button class="btn" type="button" @click="load">Try again</button></p>
   </section>
   <section v-else-if="state && !setup" class="card stack" data-testid="live-connect">
     <h2>Live results online</h2>
