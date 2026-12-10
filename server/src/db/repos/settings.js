@@ -46,7 +46,7 @@ export function settingsRepo(db) {
  * id>`; until this computer saves its own, it reads the shared `<key>` (what versions before
  * phase 12 saved), so an existing install keeps its timer settings.
  */
-export const MACHINE_SETTING_KEYS = Object.freeze(['hardware']);
+export const MACHINE_SETTING_KEYS = Object.freeze(['hardware', 'usbBackup']);
 
 /**
  * The settings repo, with the keys in MACHINE_SETTING_KEYS kept per computer.

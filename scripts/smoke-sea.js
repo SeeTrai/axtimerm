@@ -3,13 +3,14 @@
 // Smoke test of a built single executable (phase-08 P8.1), run in CI on every platform:
 // start it on a fresh data folder, wait for /api/v1/health, check the version and commit, load
 // the web app and one of its scripts, run the setup wizard and list serial ports (serialport
-// loads inside the executable, ADR 002), check it is still running, stop it, and check it stopped
-// cleanly. Prints cold start
+// loads inside the executable, ADR 002), choose a pretend USB stick and wait for the live
+// copy (its writer thread loads from inside the executable, Phase 12), check it is still running,
+// stop it, and check it stopped cleanly. Prints cold start
 // and resident memory for ADR 001's budget (cold start under 2 s, idle RSS under 120 MB).
 //
 //   node scripts/smoke-sea.js dist/release/axtime-<version>-<target>[.exe]
 import { spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -18,6 +19,10 @@ const exe = path.resolve(process.argv[2] ?? '');
 const port = 4600 + Math.floor(Math.random() * 300);
 const base = `http://127.0.0.1:${port}`;
 const dataDir = mkdtempSync(path.join(tmpdir(), 'axtime-smoke-'));
+// AXTIME_USB_ROOTS lists folders whose subfolders count as drives.
+const usbRoot = mkdtempSync(path.join(tmpdir(), 'axtime-smoke-usb-'));
+const stick = path.join(usbRoot, 'STICK');
+mkdirSync(stick);
 const version = JSON.parse(
   readFileSync(path.join(import.meta.dirname, '../package.json'), 'utf8'),
 ).version;
@@ -41,6 +46,7 @@ const server = spawn(exe, [], {
     AXTIME_DATA_DIR: dataDir,
     AXTIME_PORT: String(port),
     AXTIME_HOST: '127.0.0.1',
+    AXTIME_USB_ROOTS: usbRoot,
   },
 });
 server.stdout.on('data', (d) => {
@@ -110,6 +116,31 @@ try {
     const rss = await rssMb(server.pid);
     if (rss !== null) report('idle RSS', `${rss.toFixed(1)} MB`);
   }
+
+  // USB live backup: the writer runs in a worker thread, loaded from inside the executable.
+  const chosen = await fetch(`${base}/api/v1/usb-backup`, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json', cookie },
+    body: JSON.stringify({ drive: stick }),
+  });
+  check(chosen.status === 200, `choosing the USB stick answered ${chosen.status}`);
+  /** @type {{ state?: string, message?: string }} */
+  let usb = {};
+  for (let i = 0; i < 100 && usb.state !== 'ok'; i++) {
+    await sleep(100);
+    const res = await fetch(`${base}/api/v1/usb-backup`, { headers: { cookie } });
+    usb = (await res.json().catch(() => ({}))).status ?? {};
+  }
+  report('USB live copy', `${usb.state}${usb.message ? `: ${usb.message}` : ''}`);
+  check(usb.state === 'ok', `USB live copy is ${usb.state}`);
+  check(
+    existsSync(path.join(stick, 'AXtime Backup', 'axtime-live.db')),
+    'no live copy on the stick',
+  );
+  if (process.platform !== 'win32') {
+    const rss = await rssMb(server.pid);
+    if (rss !== null) report('RSS with the USB copy running', `${rss.toFixed(1)} MB`);
+  }
 } catch (err) {
   failures.push(err instanceof Error ? err.message : String(err));
 } finally {
@@ -132,6 +163,7 @@ if (process.platform !== 'win32') check(code === 0, `did not stop cleanly (${cod
 if (signal === 'timeout') server.kill('SIGKILL');
 
 rmSync(dataDir, { recursive: true, force: true });
+rmSync(usbRoot, { recursive: true, force: true });
 if (failures.length > 0) {
   console.error(`\nFAILED:\n- ${failures.join('\n- ')}\n\nServer log:\n${log}`);
   process.exitCode = 1;

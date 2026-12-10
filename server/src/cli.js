@@ -125,6 +125,13 @@ export async function runCli(argv, io) {
   const env = { ...io.env, AXTIME_DATA_DIR: dataDir };
 
   switch (command) {
+    // Not in the help: the USB backup's helper process (usb/writerProcess.js), started by the
+    // server. It runs until the server tells it to stop or goes away.
+    case 'usb-writer': {
+      const { runWriterProcess } = await import('./usb/writer.js');
+      runWriterProcess();
+      return 0;
+    }
     case 'start': {
       if (rest.length > 0) return usage(io, `start takes no arguments`);
       const { main } = await import('./index.js');
