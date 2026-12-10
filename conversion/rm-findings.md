@@ -68,7 +68,7 @@ Red, Blue, Green, Yellow, Orange, Purple, Cyan (each with a display color).
 - **Season `timeCalcMethod`** has the options `default`, `multiheatsumbest` and `sumallruns` in `models/config.js`, but **no code implements them**. Only `default` (best single run) works. The new engine implements `best` first. The other two are a later chunk (P4A.6) if Chris wants them: "sum of best run per heat (session)" and "sum of all runs".
 - **`timePaxCalcMethod`**: only `default` exists.
 - **TTOD `showroomStock`**: never computed.
-- **`hardwareEvents.js`** has a half-written display mode for the RA6X80 scoreboard (`convertTimeToHexForRA6880Display`). Phase 5 includes it as optional.
+- **`hardwareEvents.js`** writes each finish time to an RA6X80 scoreboard on the timer's own port (`sendTimeToDisplay`, `convertTimeToHexForRA6880Display`; set in Settings as "Display Hardware"). Built in RM 3 as P5.6 with the same bytes.
 - **Chrono mode splits** have TODOs saying only one split is supported in places, though the JaCircuits parser handles two (`C` and `D` codes).
 
 ## 4. Hardware protocols (from `lib/hardwareEvents.js` comments and parsers)

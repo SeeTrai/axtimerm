@@ -13,6 +13,8 @@ import path from 'node:path';
  * @typedef {object} PortLike
  * @property {(event: 'data' | 'close' | 'error', listener: (arg?: any) => void) => unknown} on
  * @property {() => Promise<void>} close
+ * @property {(bytes: Uint8Array) => Promise<void> | void} [write] bytes to the device (the RA6X80
+ *   scoreboard on the timer's line); a replay has none
  *
  * @typedef {{ path: string, manufacturer?: string, serialNumber?: string, vendorId?: string, productId?: string }} PortInfo
  */
@@ -119,6 +121,12 @@ export async function openPort(portPath) {
   });
   return {
     on: (event, listener) => port.on(event, listener),
+    write: (bytes) =>
+      new Promise((resolve, reject) => {
+        port.write(Buffer.from(bytes), (/** @type {Error | null | undefined} */ err) =>
+          err ? reject(err) : resolve(undefined),
+        );
+      }),
     close: () =>
       new Promise((resolve) => {
         if (!port.isOpen) return resolve();

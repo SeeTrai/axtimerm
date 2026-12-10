@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import * as v from 'valibot';
 import { DEVICES } from '../../hardware/framing.js';
+import { DISPLAYS } from '../../hardware/manager.js';
 
 // Bodies for the hardware API (phase 5, P5.5).
 
@@ -12,6 +13,8 @@ export const HardwareSettingsSchema = v.strictObject({
     'Choose JaCircuits Chrono, JaCircuits Normal or TLink Direct',
   ),
   recordRaw: v.boolean('Choose on or off'),
+  // Optional, so a page saved before the scoreboard setting existed still saves.
+  display: v.optional(v.picklist(DISPLAYS, 'Choose no scoreboard or the RA6X80'), ''),
 });
 
 /** Recordings and captures are plain file names in the captures folder, never paths. */
