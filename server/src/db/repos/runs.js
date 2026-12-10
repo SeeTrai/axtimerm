@@ -148,6 +148,18 @@ export function runsRepo(db) {
     },
 
     /**
+     * How many finished runs (not queued ones) a driver has.
+     * @param {number} participantId
+     * @returns {number}
+     */
+    countFinished(participantId) {
+      const row = db
+        .prepare("SELECT COUNT(*) AS n FROM runs WHERE participant_id = ? AND status = 'F'")
+        .get(participantId);
+      return Number(row?.n ?? 0);
+    },
+
+    /**
      * One run (without its cone hits), or null.
      * @param {number} id
      * @returns {{ id: number, eventId: number, status: 'Q' | 'F' } | null}

@@ -45,8 +45,14 @@ export const register = (eventId, body) => post(`/events/${eventId}/participants
 /** @param {number} id @param {object} changes @returns {Promise<{ participant: Participant, seq: number }>} */
 export const updateParticipant = (id, changes) => patch(`/participants/${id}`, changes);
 
-/** @param {number} id @returns {Promise<{ id: number, seq: number }>} */
-export const deleteParticipant = (id) => del(`/participants/${id}`);
+/**
+ * Removes an entry. A driver with finished runs needs `force` (and an event manager): their runs
+ * go too.
+ * @param {number} id @param {{ force?: boolean }} [options]
+ * @returns {Promise<{ id: number, seq: number }>}
+ */
+export const deleteParticipant = (id, { force = false } = {}) =>
+  del(`/participants/${id}${force ? '?force=1' : ''}`);
 
 /**
  * @typedef {object} NumberCheck

@@ -7,6 +7,7 @@ import { eventsRepo } from '../db/repos/events.js';
 import { membersRepo } from '../db/repos/members.js';
 import { participantsRepo } from '../db/repos/participants.js';
 import { runGroupsRepo } from '../db/repos/runGroups.js';
+import { runsRepo } from '../db/repos/runs.js';
 import { seasonClassesRepo } from '../db/repos/seasonClasses.js';
 import { parseCsv } from '../domain/importers/csv.js';
 import {
@@ -76,6 +77,7 @@ export function participantsRouter({ db, hub, timing }) {
   const runGroups = runGroupsRepo(db);
   const seasonClasses = seasonClassesRepo(db);
   const audit = auditRepo(db);
+  const runs = runsRepo(db);
   const regSnapshot = regSnapshotOf(db);
 
   /** @param {import('express').Request} req */
@@ -594,12 +596,31 @@ export function participantsRouter({ db, hub, timing }) {
     res.json({ items: member?.cars ?? [] });
   });
 
-  // TODO(P4B): refuse once the driver has finished runs, unless `?force=1` by events.manage
-  // (phase-03 P3.3). There are no runs before Phase 4.
+  // Removing a driver takes their runs with them (foreign key cascade), so once they have
+  // finished runs it needs `?force=1`, and only an event manager may (phase-03 P3.3, parity
+  // RG-08). A slip at the registration desk can't wipe a driver's times.
   router.delete('/participants/:id', onParticipant, (req, res) => {
+    const force = req.query.force === '1';
     const { id, eventId } = db.transaction(() => {
       const current = participantOf(req);
       const event = eventById(current.eventId);
+      const finished = runs.countFinished(current.id);
+      if (finished > 0) {
+        const runsText = finished === 1 ? '1 finished run' : `${finished} finished runs`;
+        if (!force) {
+          throw new HttpError(
+            'conflict',
+            `Car ${current.carNumber} has ${runsText}. Removing the entry deletes them too.`,
+          );
+        }
+        const scope = { clubId: event.clubId, eventId: event.id };
+        if (!can(authOf(req), 'events.manage', scope)) {
+          throw new HttpError(
+            'forbidden',
+            `Car ${current.carNumber} has ${runsText}. Only an event manager can remove it.`,
+          );
+        }
+      }
       participants.remove(current.id);
       audit.record({
         actor: actorOf(req),
@@ -611,6 +632,7 @@ export function participantsRouter({ db, hub, timing }) {
           memberId: current.memberId,
           carNumber: current.carNumber,
           className: current.className,
+          ...(finished > 0 ? { finishedRuns: finished } : {}),
         },
       });
       return { id: current.id, eventId: event.id };

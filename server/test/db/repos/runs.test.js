@@ -72,6 +72,25 @@ test('saveChanges inserts runs with their cone hits and maps temporary ids', (t)
   assert.deepEqual([stored[1].status, stored[1].finishedAt], ['Q', null]);
 });
 
+test('countFinished counts only a driver’s finished runs', (t) => {
+  const { db, event, driver } = setup(t);
+  const other = aParticipant(db, event.id, { carNumber: '77' });
+  const runs = runsRepo(db);
+  assert.equal(runs.countFinished(driver), 0);
+  runs.saveChanges(event.id, {
+    inserted: [
+      row(-1, driver, 1, event.id),
+      row(-2, driver, 2, event.id),
+      row(-3, other, 3, event.id),
+      row(-4, driver, 4, event.id, { status: 'Q', rawMs: 0, finishedAt: null }),
+    ],
+    updated: [],
+    deleted: [],
+  });
+  assert.equal(runs.countFinished(driver), 2);
+  assert.equal(runs.countFinished(other), 1);
+});
+
 test('listPage pages and filters in SQL and reads only the page’s cone hits', (t) => {
   const { db, event, driver } = setup(t);
   const runs = runsRepo(db);

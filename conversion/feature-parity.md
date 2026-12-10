@@ -97,7 +97,7 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 | RG-05 | Worker role on the form ("No role, just having fun" or an event role) | P3.3, P3.7 | Planned (added 2026-12-06) |
 | RG-06 | Apply class change to existing runs | P3.3 + P4B rescore | Changed: always rescored once Phase 4 exists |
 | RG-07 | Save and print label | P3.8 | Done ("Register & print label" / "Save & print label" on the registration form) |
-| RG-08 | Delete registration (confirm) | P3.3 | Planned (blocked once runs exist unless forced) |
+| RG-08 | Delete registration (confirm) | P3.3 | Done: confirm first; once the driver has finished runs the server refuses (409) unless `?force=1` from an event manager, who gets a second confirm naming the runs |
 | RG-09 | Car number unique per event, or per class when set | P3.3 | Done |
 | RG-10 | Run group auto-picked from class assignment | P3.3, P3.5 | Done |
 | RG-11 | Sort by car #, name, run group | P3.3 | Done: sort by car number, name, run group (event order) or class (`sortEntries`) |
