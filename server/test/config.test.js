@@ -19,6 +19,7 @@ test('first run creates the config file with defaults in ./data', (t) => {
   assert.deepEqual(config, {
     ...DEFAULTS,
     liveUrl: DEFAULT_LIVE_URL,
+    liveEnabled: true,
     msrUrl: DEFAULT_MSR_URL,
     msrEnabled: false,
     dataDir: path.join(cwd, 'data'),
@@ -40,6 +41,7 @@ test('the config file overrides defaults and env vars override the file', (t) =>
     logLevel: 'warn',
     mdnsName: '',
     liveUrl: DEFAULT_LIVE_URL,
+    liveEnabled: true,
     msrUrl: DEFAULT_MSR_URL,
     msrEnabled: false,
     dataDir,
@@ -54,6 +56,7 @@ test('the config file overrides defaults and env vars override the file', (t) =>
       AXTIME_LIVE_URL: 'http://127.0.0.1:9000',
       AXTIME_MSR_URL: 'http://127.0.0.1:9001/rest',
       AXTIME_MSR_ENABLED: '1',
+      AXTIME_LIVE_ENABLED: 'false',
     },
   });
   assert.deepEqual(overridden, {
@@ -62,6 +65,7 @@ test('the config file overrides defaults and env vars override the file', (t) =>
     logLevel: 'debug',
     mdnsName: '',
     liveUrl: 'http://127.0.0.1:9000',
+    liveEnabled: false,
     msrUrl: 'http://127.0.0.1:9001/rest',
     msrEnabled: true,
     dataDir,
@@ -88,6 +92,12 @@ test('invalid settings fail with a readable message', async (t) => {
       file: {},
       env: { AXTIME_MSR_URL: 'api.motorsportreg.com' },
       match: /AXTIME_MSR_URL must be a web address/,
+    },
+    {
+      name: 'live switch not on or off',
+      file: {},
+      env: { AXTIME_LIVE_ENABLED: 'maybe' },
+      match: /AXTIME_LIVE_ENABLED must be true or false/,
     },
     {
       name: 'unknown log level',

@@ -9,7 +9,7 @@ How RM sends results to the live server and keeps cloud backups there (Phase 10)
 - RM never depends on the server: everything works offline, and changes wait in the outbox until they can go.
 
 ## Check a key
-`GET /api/v1/hello` → `{ protocol: 1, club: { name, slug, url } }`. RM's settings use it to test a key and show which club it belongs to.
+`GET /api/v1/hello` → `{ protocol: 1, club: { name, slug, url }, install }`. RM's settings use it to test a key and show which club it belongs to. RM sends its install id in `X-RM-Install` on `hello` and `ingest`; `install` is `{ name }` when that computer is on the club's list (see Linking an install), else `null`.
 
 ## Ingest
 `POST /api/v1/ingest`, JSON, gzip-compressed (`Content-Encoding: gzip`), at most 5 MB compressed and 50 MB once decompressed (413 if either is exceeded). RM sends each whole event in a request of its own and at most 2,000 single changes in one request, which keeps requests far below that.
@@ -61,6 +61,29 @@ Same key; the server only ever shows the key's own club's backups.
 - `GET /api/v1/backups/:id` → the file. `DELETE /api/v1/backups/:id` → `200 { ok: true }` (RM reads the JSON body).
 
 An RM 3 backup holds every club on the install, but a key covers one club, so RM only uploads when the install holds just that club (the demo club aside). RM checks a download against the listed `size` and `sha256` before restoring it.
+
+## Linking an install
+How RM gets its club key without anyone copying it (the pairing plan, 2026-12-09). One key per club: every computer the club connects gets the same key, which live keeps sealed with its server secret, so connecting a computer never cuts off another. A club whose key live never kept (made before this) gets a new one on its first connection, and its Admins are emailed that the old one stopped working. Every connection is emailed to all the club's Admins. Making a new key on the club admin page cuts off every computer.
+
+The **install** is `{ id, name }`: `id` a UUID RM makes once and keeps in its data folder, `name` the computer's name (at most 60 characters), shown on the club's list of computers.
+
+### A. RM is online: pairing
+1. `POST /api/v1/link/start`, no key: `{ protocol: 1, rmVersion, install, club?: { name, shortName }, contact?: { name, email }, rm2CloudKey? }` → `201 { code, pollSecret, url, interval, expiresIn }`. `club` and `contact` only fill in live's forms, and only once the person presses Connect in RM; live deletes them when the pairing ends. `code` is 8 characters of Crockford base32 shown as `XXXX-XXXX`; `url` is `https://live.axti.me/link/<code>`, which RM opens in the browser. The code lasts 30 minutes (`expiresIn`, seconds). 30 starts an hour per IP. Only RM's server holds `pollSecret`, never the browser.
+   - `rm2CloudKey` (optional, at most 64 characters): the RM 2.3 cloud key RM kept from an RM 2.3 import. Live keeps only its hash and first 6 characters. When the pairing is approved it is checked as an Admin entering the old key would be: if it belongs to a club brought from the old site that nobody has claimed, approving for that club claims it (the approver becomes its Admin; the page asks for a time zone) with its old backups and old-site data; otherwise the RM 2.3 backups made with it go to the chosen club, and it becomes that club's RM 2.3 key unless another club holds it. Starts that carry it are limited to 10 an hour per IP.
+2. `POST /api/v1/link/poll` with `Authorization: Bearer <pollSecret>`, every `interval` seconds → `{ status }`:
+   - `waiting` (with `interval`): nobody has approved it yet.
+   - `review` (with `interval`, 600): an Admin approved it for a club that waits for the site admin's approval; the pairing lasts 7 days.
+   - `linked`, with `key` and `club: { name, slug, url }`: store the key as for a pasted one. Given once; the next poll answers `expired`.
+   - `expired`: the code ran out (or the key was already given). Start again.
+   - `cancelled`: turned down on live, or the club was suspended.
+   Polling faster than `interval` is answered `429` with `Retry-After` (`slow_down`). `401` for an unknown secret.
+3. On live, a signed-in Admin of the club opens the page and approves it for one of their clubs. Only Admins can approve.
+
+### B. RM is offline: a connect code
+An Admin makes a connect code on the club admin page (`POST /api/v1/club/link-codes` → `{ code, expiresAt }`; 7 days, one use) and types it into RM. When RM can reach live: `POST /api/v1/link/redeem`, no key: `{ protocol: 1, rmVersion, code, install }` → `{ key, club }`. `404` unknown or used, `410` expired, `403` the club isn't active, `429` after 10 failed tries an hour per IP. Codes forgive case, spaces, dashes and the look-alikes I, L and O.
+
+### Disconnecting
+`DELETE /api/v1/link/install` with the club key and `{ installId }` → `{ ok: true }`: takes the computer off the club's list. The key keeps working on the club's other computers; RM forgets it locally.
 
 ## The RM side
 - Migration `010_live_sync.sql`: `sync_clubs` (key per club), `sync_state` (one row per published event: liveId, on or paused, whole event needed, public URL, last send and error) and `sync_outbox`.

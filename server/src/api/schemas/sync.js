@@ -21,3 +21,18 @@ export const ClubKeySchema = v.strictObject({
     ),
   ),
 });
+
+/**
+ * A connect code made on live.axti.me (8 letters and digits, shown as `XXXX-XXXX`). Live forgives
+ * case, spaces, dashes and look-alike letters, so RM only checks it looks like one.
+ */
+export const ConnectCodeSchema = v.strictObject({
+  code: v.pipe(
+    v.string('Type the connect code'),
+    v.trim(),
+    v.regex(
+      /^[A-Za-z0-9][A-Za-z0-9 -]{6,18}[A-Za-z0-9]$/,
+      'A connect code is 8 letters and digits',
+    ),
+  ),
+});

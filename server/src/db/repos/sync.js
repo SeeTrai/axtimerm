@@ -35,6 +35,11 @@
  * @property {boolean} lastErrorOffline The last failure was "could not reach the server".
  */
 
+/**
+ * The club on live.axti.me that a key belongs to.
+ * @typedef {{ name: string, url: string }} LiveClub
+ */
+
 /** @param {Record<string, unknown>} row @returns {OutboxRow} */
 const toOutboxRow = (row) => ({
   id: Number(row.id),
@@ -75,17 +80,46 @@ export function syncRepo(db) {
       return row ? String(row.club_key) : null;
     },
 
-    /** Sets or (with null) removes a club's key. @param {number} clubId @param {string | null} key */
-    setClubKey(clubId, key) {
+    /**
+     * Sets or (with null) removes a club's key, with the live club it belongs to when known
+     * (a new key forgets the old one's club).
+     * @param {number} clubId
+     * @param {string | null} key
+     * @param {LiveClub | null} [liveClub]
+     */
+    setClubKey(clubId, key, liveClub = null) {
       if (key === null) {
         db.prepare('DELETE FROM sync_clubs WHERE club_id = ?').run(clubId);
         return;
       }
       db.prepare(
-        `INSERT INTO sync_clubs (club_id, club_key, updated_at) VALUES (?, ?, ?)
+        `INSERT INTO sync_clubs (club_id, club_key, updated_at, live_name, live_url)
+         VALUES (?, ?, ?, ?, ?)
          ON CONFLICT (club_id) DO UPDATE SET club_key = excluded.club_key,
-           updated_at = excluded.updated_at`,
-      ).run(clubId, key, db.clock());
+           updated_at = excluded.updated_at, live_name = excluded.live_name,
+           live_url = excluded.live_url`,
+      ).run(clubId, key, db.clock(), liveClub?.name ?? null, liveClub?.url ?? null);
+    },
+
+    /** The live club a club's key belongs to, when known. @param {number} clubId @returns {LiveClub | null} */
+    liveClub(clubId) {
+      const row = db
+        .prepare('SELECT live_name, live_url FROM sync_clubs WHERE club_id = ?')
+        .get(clubId);
+      if (!row || row.live_name === null) return null;
+      return {
+        name: String(row.live_name),
+        url: row.live_url === null ? '' : String(row.live_url),
+      };
+    },
+
+    /** Notes which live club the key belongs to (after a test). @param {number} clubId @param {LiveClub} liveClub */
+    setLiveClub(clubId, liveClub) {
+      db.prepare('UPDATE sync_clubs SET live_name = ?, live_url = ? WHERE club_id = ?').run(
+        liveClub.name,
+        liveClub.url,
+        clubId,
+      );
     },
 
     /** @param {number} eventId @returns {SyncState | null} */

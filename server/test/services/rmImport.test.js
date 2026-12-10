@@ -14,6 +14,7 @@ import { runGroupsRepo } from '../../src/db/repos/runGroups.js';
 import { runsRepo } from '../../src/db/repos/runs.js';
 import { seasonClassesRepo } from '../../src/db/repos/seasonClasses.js';
 import { seasonsRepo } from '../../src/db/repos/seasons.js';
+import { syncLinksRepo } from '../../src/db/repos/syncLinks.js';
 import { usersRepo } from '../../src/db/repos/users.js';
 import { readRmBackup } from '../../src/domain/importers/rm/read.js';
 import { createHub } from '../../src/realtime/hub.js';
@@ -393,4 +394,17 @@ test('a failure rolls back the whole club', (t) => {
   for (const table of ['clubs', 'users', 'members', 'seasons', 'events', 'participants', 'runs']) {
     assert.equal(countOf(db, table), 0, table);
   }
+});
+
+test('the club’s RM 2.3 cloud key is kept, to claim its old cloud backups when it links to live', (t) => {
+  const { db } = setup(t);
+  const b = aSmallRmBackup();
+  b.docs.clubs[0].cloudKey = ' old-cloud-key-123 ';
+  const [club] = importRmModel(db, modelOf(b)).clubs;
+  assert.equal(syncLinksRepo(db).rm2Key(club.clubId), 'old-cloud-key-123');
+
+  const { db: other } = setup(t);
+  const none = aSmallRmBackup();
+  const [plain] = importRmModel(other, modelOf(none)).clubs;
+  assert.equal(syncLinksRepo(other).rm2Key(plain.clubId), null);
 });

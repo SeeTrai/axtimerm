@@ -42,6 +42,28 @@ export const BACKUP_TIMEOUT_MS = 15 * 60_000;
  * @typedef {{ id: string, label: string, format: 'axtbak' | 'rm2', createdAt: string, size: number, sha256: string }} CloudBackup
  */
 
+/**
+ * @typedef {{ name: string, slug: string, url: string }} LiveClubInfo
+ * @typedef {{ status: 'waiting' | 'review', interval?: number }
+ *   | { status: 'linked', key: string, club: LiveClubInfo }
+ *   | { status: 'expired' | 'cancelled' }} LinkPollReply
+ * @typedef {{
+ *   protocol: number,
+ *   rmVersion: string,
+ *   install: import('../install.js').Install,
+ *   club?: { name: string, shortName: string },
+ *   contact?: { name: string, email: string },
+ *   rm2CloudKey?: string,
+ * }} LinkStartBody
+ */
+
+/** @param {unknown} body @returns {RequestInit} */
+const jsonPost = (body) => ({
+  method: 'POST',
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify(body),
+});
+
 /** The fewest single changes per request after the server said a request was too large. */
 export const MIN_CHANGES = 50;
 
@@ -87,13 +109,20 @@ function retryAfterMs(header, now) {
  * @param {string} deps.baseUrl e.g. `https://live.axti.me`
  * @param {typeof globalThis.fetch} [deps.fetch]
  * @param {() => number} [deps.clock]
+ * @param {string} [deps.installId] Sent as `X-RM-Install` with the key, so live knows which of
+ *   the club's computers is talking.
  */
-export function liveClient({ baseUrl, fetch: doFetch = globalThis.fetch, clock = Date.now }) {
+export function liveClient({
+  baseUrl,
+  fetch: doFetch = globalThis.fetch,
+  clock = Date.now,
+  installId,
+}) {
   const base = baseUrl.replace(/\/+$/, '');
 
   /**
    * @param {string} path
-   * @param {string} key
+   * @param {string | null} key The club key (or a pairing's poll secret); null sends none.
    * @param {RequestInit} [init]
    * @param {{ timeoutMs?: number, raw?: boolean }} [options] `raw` returns the body's bytes.
    * @returns {Promise<any>}
@@ -104,7 +133,11 @@ export function liveClient({ baseUrl, fetch: doFetch = globalThis.fetch, clock =
     try {
       res = await doFetch(`${base}${path}`, {
         ...init,
-        headers: { authorization: `Bearer ${key}`, ...init.headers },
+        headers: {
+          ...(key === null ? {} : { authorization: `Bearer ${key}` }),
+          ...(key !== null && installId ? { 'x-rm-install': installId } : {}),
+          ...init.headers,
+        },
         signal: AbortSignal.timeout(timeoutMs),
       });
     } catch {
@@ -144,7 +177,8 @@ export function liveClient({ baseUrl, fetch: doFetch = globalThis.fetch, clock =
     /**
      * Which club a key belongs to.
      * @param {string} key
-     * @returns {Promise<{ protocol: number, club: { name: string, slug: string, url: string } }>}
+     * @returns {Promise<{ protocol: number, club: { name: string, slug: string, url: string }, install?: { name: string } | null }>}
+     *   `install` names this computer when it is on the club's list on live.
      */
     hello: (key) => call('/api/v1/hello', key),
 
@@ -193,6 +227,39 @@ export function liveClient({ baseUrl, fetch: doFetch = globalThis.fetch, clock =
     /** @param {string} key @param {string} id */
     deleteBackup: (key, id) =>
       call(`/api/v1/backups/${encodeURIComponent(id)}`, key, { method: 'DELETE' }),
+
+    /**
+     * Starts a pairing (P10.7a).
+     * @param {LinkStartBody} body
+     * @returns {Promise<{ code: string, pollSecret: string, url: string, interval: number, expiresIn: number }>}
+     */
+    linkStart: (body) => call('/api/v1/link/start', null, jsonPost(body)),
+
+    /**
+     * Asks whether a pairing was approved.
+     * @param {string} pollSecret
+     * @returns {Promise<LinkPollReply>}
+     */
+    linkPoll: (pollSecret) => call('/api/v1/link/poll', pollSecret, { method: 'POST' }),
+
+    /**
+     * Trades a connect code for the club's key.
+     * @param {{ protocol: number, rmVersion: string, code: string, install: import('../install.js').Install }} body
+     * @returns {Promise<{ key: string, club: LiveClubInfo }>}
+     */
+    linkRedeem: (body) => call('/api/v1/link/redeem', null, jsonPost(body)),
+
+    /**
+     * Takes this computer off the club's list on live.
+     * @param {string} key
+     * @param {string} id This install's id.
+     */
+    unlinkInstall: (key, id) =>
+      call('/api/v1/link/install', key, {
+        method: 'DELETE',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ installId: id }),
+      }),
   };
 }
 

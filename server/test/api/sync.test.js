@@ -17,6 +17,8 @@ async function setup(t) {
   const { db } = running;
   // Tests send with sendNow(), so the background sender must not race them.
   await running.syncSender.stop();
+  // Link tests run passes themselves too.
+  await running.liveLink.stop();
   const club = aClub(db, { shortName: 'home' });
   const other = aClub(db, { shortName: 'away' });
   const season = aSeason(db, club.id);
@@ -118,4 +120,80 @@ test('publish, send, pause and resync an event', async (t) => {
   await tk.post(`/events/${event.id}/sync`, { action: 'publish' });
   assert.equal(await running.syncSender.sendNow(), false);
   assert.equal((await tk.get(`/events/${event.id}/sync`)).body.sync.status, 'offline');
+});
+
+test('only a club admin links the club to live, and the poll secret never leaves the server', async (t) => {
+  const { club, live, loginAs } = await setup(t);
+  for (const who of ['tk', 'away']) {
+    const api = await loginAs(who);
+    assert.equal((await api.post(`/clubs/${club.id}/sync/link`)).status, 403);
+    assert.equal(
+      (await api.post(`/clubs/${club.id}/sync/link/code`, { code: 'ABCD-2345' })).status,
+      403,
+    );
+    assert.equal((await api.del(`/clubs/${club.id}/sync/link`)).status, 403);
+    assert.equal((await api.post(`/clubs/${club.id}/sync/disconnect`)).status, 403);
+  }
+  const admin = await loginAs('admin');
+  assert.equal((await admin.post(`/clubs/${club.id}/sync/link`, { extra: 1 })).status, 400);
+  assert.equal((await admin.post(`/clubs/${club.id}/sync/link/code`, {})).status, 400);
+  assert.equal((await admin.post(`/clubs/${club.id}/sync/link/code`, { code: 'x' })).status, 400);
+  assert.equal((await admin.post('/clubs/9999/sync/link')).status, 404);
+
+  const started = await admin.post(`/clubs/${club.id}/sync/link`);
+  assert.equal(started.status, 201);
+  assert.equal(started.body.link.status, 'waiting');
+  assert.equal(started.body.link.code, 'PAIR-0001');
+  assert.equal(started.body.enabled, true);
+  assert.ok(started.body.install.name.length > 0);
+  assert.ok(!JSON.stringify(started.body).includes('poll-secret'));
+  const sent = live.state.pairings.get('poll-secret-1')?.start;
+  assert.equal(sent.club.shortName, 'home');
+  assert.match(sent.install.id, /^[0-9a-f-]{36}$/);
+
+  const cancelled = await admin.del(`/clubs/${club.id}/sync/link`);
+  assert.equal(cancelled.body.link, null);
+
+  const code = live.makeConnectCode('home');
+  const linked = await admin.post(`/clubs/${club.id}/sync/link/code`, { code });
+  assert.equal(linked.status, 200);
+  assert.equal(linked.body.hasKey, true);
+  assert.equal(linked.body.link, null);
+  assert.deepEqual(linked.body.club, { name: 'Club home', url: 'https://home.test' });
+  assert.ok(!JSON.stringify(linked.body).includes(KEY));
+
+  const gone = await admin.post(`/clubs/${club.id}/sync/disconnect`);
+  assert.equal(gone.body.hasKey, false);
+  assert.equal(gone.body.toldLive, true);
+});
+
+test('starting a pairing with live out of reach is a 502 with what to do instead', async (t) => {
+  const { club, live, loginAs } = await setup(t);
+  live.state.down = true;
+  const admin = await loginAs('admin');
+  const res = await admin.post(`/clubs/${club.id}/sync/link`);
+  assert.equal(res.status, 502);
+  assert.match(res.body.error.message, /connect code/);
+});
+
+test('with live turned off on this computer, club live settings can be read but not changed', async (t) => {
+  const live = await startFakeLive(t, { keys: { [KEY]: 'home' } });
+  const { url, running } = await startTestServer(t, {
+    env: { AXTIME_LIVE_URL: live.url, AXTIME_LIVE_ENABLED: '0' },
+  });
+  const club = aClub(running.db, { shortName: 'home' });
+  const passwordHash = await hashPassword(PASSWORD, TEST_HASH_PARAMS);
+  aUser(running.db, { clubId: club.id, username: 'admin', role: 'club_admin', passwordHash });
+  const admin = apiClient(url);
+  await admin.post('/auth/login', { username: 'admin', password: PASSWORD });
+  const read = await admin.get(`/clubs/${club.id}/sync`);
+  assert.equal(read.status, 200);
+  assert.equal(read.body.enabled, false);
+  assert.equal((await admin.post(`/clubs/${club.id}/sync/link`)).status, 503);
+  assert.equal((await admin.put(`/clubs/${club.id}/sync`, { key: KEY })).status, 503);
+  assert.equal(
+    (await admin.post(`/clubs/${club.id}/sync/link/code`, { code: 'ABCD-2345' })).status,
+    503,
+  );
+  assert.equal(live.state.requests.length, 0, 'nothing was sent');
 });
