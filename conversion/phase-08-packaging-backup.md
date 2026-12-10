@@ -128,6 +128,18 @@ Optional mDNS advertisement so phones can use `http://axtime.local:<port>`. Use 
 - Run a full event on a Pi with the packaged build.
 - Fix blocking issues, then tag `3.0.0`.
 
+### P8.8 — Check for updates (Server settings)
+Not in the first plan: Chris asked for it on 2026-12-10, after the first alpha releases and the upgrading guide (P8.6). It answers open question 3 (notify only, never auto-install).
+
+**As built:**
+- **Server settings page** (`/server`, permission `server.manage`: the owner and club admins): the data folder, the version, the computer and whether AXti.me runs as a service (`describeInstall` in `services/updates.js`: packaged when `build-info.json` exists; a service when the process is the program `install-service` copied, or has `--service`).
+- **Check for updates** (`POST /server/updates/check`): asks `GET /repos/{GITHUB_REPO}/releases?per_page=100` on GitHub's API (one page: a hundred releases back) (config `updatesUrl`, `AXTIME_UPDATES_URL` for tests) only when pressed; 10 s time limit; an answer is reused for 5 minutes (GitHub allows 60 unauthenticated requests an hour). Offline, rate-limited or failed checks answer `{ ok: false, problem }`, never an error. Pre-releases are optional (on by default when this copy is one). The notes of every newer release are shown. `domain/updates/releases.js` compares versions (semver, pre-releases before their release) and picks the archive (`releaseArchiveName`, shared with `scripts/package-release.js`).
+- **Download** (`POST /server/updates/download {version}`, a version the check found): only for a packaged copy, into `<data>/updates/` (one download kept; refuses without the size plus 200 MB free). It reads `SHA256SUMS`, streams the archive while hashing it, stops after 30 s without data, and keeps it only if size and SHA-256 match. Progress is polled (`GET /server/updates/download`); `DELETE` cancels or deletes. A verified download survives a restart (`download.json`).
+- **Next steps** (`domain/updates/steps.js`): the upgrading guide's steps for Windows, macOS and Linux, as a service or by hand, with the downloaded file's path filled in, and `--data-dir` when this copy runs on another data folder than its usual one (the Linux service's folder is read with `sudo cat … | tar`, so the unpacked folder is yours). A source checkout gets git steps and no download.
+- **Race day:** the page always says never to upgrade on race day, and names any event dated today or live.
+- **Repository name** in one place, `server/src/project.js` (`GITHUB_REPO`), also used by the About page link, START-HERE.txt and the offline check.
+- **Offline rule:** GitHub is asked only on the button; `updatesEnabled: false` (`AXTIME_UPDATES_ENABLED=0`) hides it.
+
 ---
 
 ## Done when
@@ -139,4 +151,4 @@ Optional mDNS advertisement so phones can use `http://axtime.local:<port>`. Use 
 ## Open questions
 1. Code signing: is a Windows certificate and an Apple Developer ID available (about $100–400/year each)? Unsigned builds work but show scary warnings. **Decided (Chris, 2026-12-08): no paid accounts for now.** macOS builds are signed ad hoc (`codesign --sign -`); `AXTIME_CODESIGN_IDENTITY` stays optional and is used only if set, and notarization would be added only then. The quick start and each archive's START-HERE.txt explain the one-time Open Anyway / Run anyway step.
 2. Should there be a ready-made Raspberry Pi SD-card image later, or is "Pi OS + install command" enough?
-3. Auto-update: rm had one (through live.axti.me). Keep it out of 3.0 and just show "a new version is available" when online? **Recommendation: yes, notify only, never auto-install during an event.**
+3. Auto-update: rm had one (through live.axti.me). Keep it out of 3.0 and just show "a new version is available" when online? **Recommendation: yes, notify only, never auto-install during an event.** **Built (P8.8, 2026-12-10):** Check for updates on Server settings, when pressed; it downloads and verifies the file and shows the steps, and never installs.

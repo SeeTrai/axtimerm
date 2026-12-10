@@ -42,7 +42,7 @@ Dropped features are also explained in [rm-findings.md](rm-findings.md) or the p
 | `/api/:clubname/restore` | POST | P8.5 | ☑ |
 | `/api/:clubname/settings` | POST | P1.4 | ☑ |
 | `/api/announcer/:runid` | GET | P6 | ☑ P6.3 (the run's snapshot fields arrive on the public runs stream; no separate route) |
-| `/api/checkLatestVersion` | GET | Drop (auto-upgrade); notify-only in P8 | ☐ |
+| `/api/checkLatestVersion` | GET | Drop (auto-upgrade); notify-only in P8 | ☑ P8.8 (Server settings → Check for updates asks GitHub's releases; downloads and checks the file, never installs) |
 | `/api/club/:clubname/events` | GET | P3.1 | ☑ |
 | `/api/club/:clubname/getliveevent` | GET | P10 (live.axti.me); interim HTML export P6.6 | ☐ |
 | `/api/club/:clubname/importmsr` | POST | P11 | ☑ P11.3 (`POST /clubs/:clubId/msr/members` + the P2.6 import) |

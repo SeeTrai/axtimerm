@@ -3,6 +3,7 @@
 This guide takes AXti.me RM 3 from one release to the next, on Windows, a Mac, a Raspberry Pi or a Linux PC, whether you start it by hand or installed it to start with the computer (`axtime install-service`). Coming from RM 2.x instead? See [Moving from RM 2.x](#moving-from-rm-2x).
 
 - [Before you start](#before-you-start)
+- [The easy way: from Server settings](#the-easy-way-from-server-settings)
 - [What happens when the new version starts](#what-happens-when-the-new-version-starts)
 - [Raspberry Pi and Linux](#raspberry-pi-and-linux)
 - [Windows](#windows)
@@ -30,6 +31,16 @@ Your data is never in the program's folder. It stays where it is, so replacing t
 | Windows | `%LOCALAPPDATA%\AXtime` | `C:\ProgramData\AXtime` |
 | Mac | `~/Library/Application Support/AXtime` | the same |
 | Raspberry Pi, Linux | `~/.local/share/axtime` | `/var/lib/axtime` |
+
+## The easy way: from Server settings
+AXti.me can find and download the new version for you. Signed in as the install owner or a club admin, open **Server settings** (on the club list, or at the bottom of the club home):
+
+1. Press **Check for updates**. It needs the internet; at an event without it, it just says so. Tick **Include test versions** to see pre-releases too (it is ticked when you already run one).
+2. Read the notes of every version since yours, shown under **What's new**.
+3. Press **Download**. The file for this computer goes into the data folder's `updates` folder and is checked against the release's `SHA256SUMS` (step 4 below is done for you). Only the latest download is kept; **Delete the download** removes it.
+4. Follow the **Next steps on this computer** the page then shows: they are the steps below for your computer and the way AXti.me runs on it, with the downloaded file's place filled in. You still type them at the computer (or over SSH): AXti.me never installs itself.
+
+The steps below do the same by hand.
 
 ## What happens when the new version starts
 The first time the new version starts on your data, it:

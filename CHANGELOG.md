@@ -6,6 +6,9 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Changed
 - The project moved to the AXtime GitHub organization: source, releases and issues are now at https://github.com/AXtime/axtime-rm (old SeeTrai/axtimerm links redirect).
 
+### Added
+- **Server settings** page for the install owner and club admins: where the data lives (the data folder), the version, the computer and how AXti.me runs on it. **Check for updates** compares this version with the latest GitHub release (pre-releases optional), shows the release notes, downloads the file for this computer into the data folder, checks it against `SHA256SUMS` and shows the next steps for this computer from the upgrading guide. Nothing is installed by itself; it warns against upgrading on race day, and without internet it just says so. Turn it off with `AXTIME_UPDATES_ENABLED=0` or `"updatesEnabled": false`.
+
 ## [3.0.0-alpha.2] - 2026-12-10
 Second alpha of RM 3. Still for testing only: keep RM 2 for race day. New since alpha.1: the event-day USB live backup and restore, season standings on live.axti.me, the member's event history, registration sorting and filters, the RA6X80 scoreboard output, an upgrading guide, and fixes for the Time Keeper, registration and the club home layout.
 

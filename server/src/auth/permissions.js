@@ -38,6 +38,9 @@ export const PERMISSIONS = Object.freeze({
   // A backup holds every club's data, members' contact details included, so only the owner of
   // the install makes, downloads or restores them (P8.5).
   'backups.manage': [],
+  // Server settings: this computer's data folder and version, and checking for and downloading
+  // updates. The owner and club admins (Chris, 2026-12-10: "admins only").
+  'server.manage': ['club_admin'],
 });
 
 /** @typedef {keyof typeof PERMISSIONS} Permission */

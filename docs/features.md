@@ -400,6 +400,7 @@ For Club Admins.
 - Timing hardware (see below).
 - Cloud key for the online services.
 - **System upgrade:** download and install a newer RM version, keeping a backup and the old version.
+- *RM 3:* the **Server settings** page (install owner and club admins; linked from the club list and the club home) shows where the data lives (the data folder), the version, the computer and whether AXti.me runs as a service. **Check for updates** asks GitHub for the latest release (tick **Include test versions** for pre-releases), and shows the notes of every version since yours. **Download** puts this computer's file in the data folder's `updates` folder and checks it against the release's checksum list; the page then lists the steps for this computer (Windows, Mac, Pi or Linux; service or by hand) from the [upgrading guide](upgrading.md). It never installs anything by itself, warns never to upgrade on race day (and names any event on today), and with no internet just says so. `"updatesEnabled": false` in the config file (or `AXTIME_UPDATES_ENABLED=0`) hides the check.
 
 ### Help
 

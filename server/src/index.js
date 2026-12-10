@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { once } from 'node:events';
 import http from 'node:http';
+import os from 'node:os';
 import path from 'node:path';
 import { createApp } from './app.js';
 import { sessionStore } from './auth/sessions.js';
 import { ConfigError, loadConfig } from './config.js';
+import { defaultDataDir } from './dataDir.js';
 import { changeLogOf } from './db/changeLog.js';
 import {
   schemaVersion as currentSchema,
@@ -25,6 +27,7 @@ import { loadSecretKey, secretBox } from './integrations/secretBox.js';
 import { lanUrls } from './lan.js';
 import { createLogger } from './log.js';
 import { startMdns } from './mdns.js';
+import { GITHUB_REPO } from './project.js';
 import { createHub } from './realtime/hub.js';
 import { attachRealtime } from './realtime/index.js';
 import { createBackupService } from './services/backup.js';
@@ -35,6 +38,7 @@ import { createStandingsSender } from './services/standingsSender.js';
 import { createSync } from './services/sync.js';
 import { createSyncSender, liveClient } from './services/syncSender.js';
 import { createTimingService } from './services/timing.js';
+import { createUpdates, describeInstall } from './services/updates.js';
 import { createUsbBackupService } from './services/usbBackup.js';
 import { listDrives } from './usb/drives.js';
 import { BUILD, VERSION } from './version.js';
@@ -148,6 +152,33 @@ export async function startServer({
   const sync = createSync({ db: openDb });
   const install = loadInstall(config.dataDir);
   const live = liveClient({ baseUrl: config.liveUrl, installId: install.id });
+  // "Check for updates" (Server settings): asks GitHub only when an admin presses the button.
+  const machine = describeInstall({
+    platform: process.platform,
+    arch: process.arch,
+    packaged: BUILD !== null,
+    execPath: process.execPath,
+    argv: process.argv,
+    home: os.homedir(),
+    env: process.env,
+  });
+  const usualDataDir = defaultDataDir({
+    platform: process.platform,
+    env: process.env,
+    home: os.homedir(),
+    cwd,
+    packaged: machine.packaged,
+    service: machine.service,
+  });
+  const updates = createUpdates({
+    apiUrl: config.updatesUrl,
+    repo: GITHUB_REPO,
+    dataDir: config.dataDir,
+    version: VERSION,
+    install: machine,
+    log,
+    customDataDir: path.resolve(usualDataDir) === config.dataDir ? null : config.dataDir,
+  });
   // The USB live backup (phase 12, P12.3): off until the owner chooses a drive.
   const usb = createUsbBackupService({
     db: openDb,
@@ -273,6 +304,12 @@ export async function startServer({
     msrEnabled: config.msrEnabled,
     msr,
     usbBackup: usb,
+    server: {
+      dataDir: config.dataDir,
+      install: machine,
+      updates,
+      updatesEnabled: config.updatesEnabled,
+    },
   });
   const server = http.createServer(app);
   const io = attachRealtime(server, { log, version: VERSION, db: openDb, hub, timing });
@@ -313,6 +350,7 @@ export async function startServer({
       clearInterval(hourly);
       responder?.stop();
       demoTimer.stop();
+      updates.stop();
       await syncSender.stop();
       await standingsSender.stop();
       await liveLink.stop();

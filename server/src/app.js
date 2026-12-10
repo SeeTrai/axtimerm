@@ -23,6 +23,7 @@ import { msrRouter } from './api/msr.js';
 import { participantsRouter } from './api/participants.js';
 import { rmImportRouter } from './api/rmImport.js';
 import { seasonsRouter } from './api/seasons.js';
+import { serverRouter } from './api/server.js';
 import { setupRouter } from './api/setup.js';
 import { standingsRouter } from './api/standings.js';
 import { syncRouter } from './api/sync.js';
@@ -45,6 +46,7 @@ import { createLiveLink } from './services/liveLink.js';
 import { createSync } from './services/sync.js';
 import { createSyncSender, liveClient } from './services/syncSender.js';
 import { createTimingService } from './services/timing.js';
+import { BUILD } from './version.js';
 
 // The restore requests themselves (local and cloud, P10.6): the restore waits for every other
 // request. Matched the way the router matches (any case, an optional trailing slash), or a
@@ -109,6 +111,8 @@ const CONTENT_SECURITY_POLICY = [
  *   the integration is checked against MSR's current API.
  * @param {import('./integrations/msr/index.js').MsrIntegration} [deps.msr] The MotorsportReg
  *   integration; made here when not given, with a key that lasts only while the app runs.
+ * @param {{ dataDir: string, install: import('./services/updates.js').InstallInfo, updates: ReturnType<typeof import('./services/updates.js').createUpdates>, updatesEnabled: boolean }} [deps.server]
+ *   Server settings and the update check; `index.js` passes them.
  * @param {(api: import('express').Router) => void} [deps.mountApi] Hook for later chunks and tests
  *   to add routes under `/api/v1`.
  * @returns {import('express').Express}
@@ -153,6 +157,7 @@ export function createApp({
         clock,
       })
     : undefined,
+  server,
   mountApi,
 }) {
   const startedAt = clock();
@@ -209,6 +214,7 @@ export function createApp({
     if (timing) api.use(timingRouter({ db, timing }));
     if (hardware) api.use(hardwareRouter({ db, hardware, capturesDir, installId: install.id }));
     if (backups) api.use(backupsRouter({ db, backups }));
+    if (server) api.use(serverRouter({ db, version, build: BUILD, clock, ...server }));
     if (usbBackup) api.use(usbBackupRouter({ db, usb: usbBackup, backups }));
     if (sync && syncSender) {
       api.use(

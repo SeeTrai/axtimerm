@@ -34,7 +34,7 @@ onMounted(async () => {
     </ul>
     <EmptyState v-if="!error && clubs.items.length === 0" title="No clubs yet" />
     <section
-      v-if="auth.can('clubs.create') || auth.can('backups.manage')"
+      v-if="auth.can('clubs.create') || auth.can('backups.manage') || auth.can('server.manage')"
       class="card stack owner"
       aria-labelledby="owner-title"
     >
@@ -42,6 +42,7 @@ onMounted(async () => {
       <p class="owner-links">
         <RouterLink v-if="auth.can('clubs.create')" class="btn" to="/clubs/new">Add a club</RouterLink>
         <RouterLink v-if="auth.can('backups.manage')" class="btn" to="/backups">Backups</RouterLink>
+        <RouterLink v-if="auth.can('server.manage')" class="btn" to="/server">Server settings</RouterLink>
         <RouterLink v-if="auth.can('clubs.create')" class="btn" to="/import-rm">Import from RM 2</RouterLink>
         <RouterLink v-if="auth.can('clubs.create')" class="btn" to="/demo">Demo club</RouterLink>
       </p>
