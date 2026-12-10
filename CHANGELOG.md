@@ -3,6 +3,8 @@
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+### Added
+- Registration: sort the entries by car number, name, run group or class, filter by paid, checked in or teched (either way), and a Clear filters button (parity RG-11, RG-12).
 
 ### Added
 - Race America RA6X80 scoreboard output (P5.6), back from RM 2: choose **Scoreboard** on the Hardware page and each finish time from the timer is sent down the timer's cable to the board, in the same bytes RM 2 sent. Not yet tried on a real board.

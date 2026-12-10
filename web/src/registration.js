@@ -43,23 +43,39 @@ export function upsertEntry(items, participant) {
 export const removeEntry = (items, id) => items.filter((p) => p.id !== id);
 
 /**
+ * Which entries the status chips show (RG-12): everything, or one side of paid, checked in or
+ * teched.
+ * @typedef {'all' | 'unpaid' | 'paid' | 'todo' | 'checkedIn' | 'notTeched' | 'teched'} RegShow
+ */
+
+/**
  * @typedef {object} RegFilter
  * @property {string} text Name, car number or class.
- * @property {boolean} unpaid
- * @property {boolean} notCheckedIn
+ * @property {RegShow} show
  * @property {string} runGroupId '' = any, 'none' = no run group, otherwise an id.
  */
+
+/** @type {Record<RegShow, (p: Participant) => boolean>} */
+const SHOW = {
+  all: () => true,
+  unpaid: (p) => !p.paid,
+  paid: (p) => p.paid,
+  todo: (p) => !p.checkedIn,
+  checkedIn: (p) => p.checkedIn,
+  notTeched: (p) => !p.teched,
+  teched: (p) => p.teched,
+};
 
 /**
  * @param {readonly Participant[]} items
  * @param {RegFilter} filter
  * @returns {Participant[]}
  */
-export function filterEntries(items, { text, unpaid, notCheckedIn, runGroupId }) {
+export function filterEntries(items, { text, show, runGroupId }) {
   const words = text.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const keep = SHOW[show] ?? SHOW.all;
   return items.filter((p) => {
-    if (unpaid && p.paid) return false;
-    if (notCheckedIn && p.checkedIn) return false;
+    if (!keep(p)) return false;
     if (runGroupId === 'none' && p.runGroupId !== null) return false;
     if (runGroupId !== '' && runGroupId !== 'none' && p.runGroupId !== Number(runGroupId)) {
       return false;
@@ -67,6 +83,33 @@ export function filterEntries(items, { text, unpaid, notCheckedIn, runGroupId })
     const haystack = `${p.firstName} ${p.lastName} ${p.carNumber} ${p.className}`.toLowerCase();
     return words.every((word) => haystack.includes(word));
   });
+}
+
+/** @typedef {'car' | 'name' | 'runGroup' | 'class'} RegSort */
+
+const byText = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' }).compare;
+
+/**
+ * Sorts the entries list (RG-11): by car number (the server's order, byCarNumber), name (last,
+ * first), run group (in the event's order, none last) or class. Ties fall back to car number.
+ * @param {readonly Participant[]} items
+ * @param {RegSort} by
+ * @param {readonly { id: number }[]} [runGroups] the event's run groups, in their order
+ * @returns {Participant[]}
+ */
+export function sortEntries(items, by, runGroups = []) {
+  const groupPlace = new Map(runGroups.map((g, i) => [g.id, i]));
+  const place = (/** @type {Participant} */ p) =>
+    p.runGroupId === null ? runGroups.length : (groupPlace.get(p.runGroupId) ?? runGroups.length);
+  /** @type {(a: Participant, b: Participant) => number} */
+  const first =
+    {
+      car: () => 0,
+      name: (a, b) => byText(a.lastName, b.lastName) || byText(a.firstName, b.firstName),
+      runGroup: (a, b) => place(a) - place(b),
+      class: (a, b) => byText(a.className, b.className),
+    }[by] ?? (() => 0);
+  return [...items].sort((a, b) => first(a, b) || byCarNumber(a, b));
 }
 
 /**
