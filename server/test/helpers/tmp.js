@@ -18,20 +18,27 @@ let sweepQueued = false;
  */
 export function tempDir(t) {
   const dir = mkdtempSync(path.join(tmpdir(), 'axtime-test-'));
-  t.after(() => {
-    try {
-      rmSync(dir, { recursive: true, force: true });
-    } catch (err) {
-      const code = /** @type {NodeJS.ErrnoException} */ (err).code ?? '';
-      if (!['EPERM', 'EBUSY'].includes(code)) throw err;
-      leftOver.add(dir);
-      if (!sweepQueued) {
-        sweepQueued = true;
-        process.once('beforeExit', sweep);
-      }
-    }
-  });
+  t.after(() => removeWhenFree(dir));
   return dir;
+}
+
+/**
+ * Deletes a temp folder now, or, when Windows still holds a file in it (EPERM/EBUSY), once the
+ * test file has finished.
+ * @param {string} dir
+ */
+export function removeWhenFree(dir) {
+  try {
+    rmSync(dir, { recursive: true, force: true });
+  } catch (err) {
+    const code = /** @type {NodeJS.ErrnoException} */ (err).code ?? '';
+    if (!['EPERM', 'EBUSY'].includes(code)) throw err;
+    leftOver.add(dir);
+    if (!sweepQueued) {
+      sweepQueued = true;
+      process.once('beforeExit', sweep);
+    }
+  }
 }
 
 function sweep() {
