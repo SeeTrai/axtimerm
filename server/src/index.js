@@ -5,6 +5,7 @@ import path from 'node:path';
 import { createApp } from './app.js';
 import { sessionStore } from './auth/sessions.js';
 import { ConfigError, loadConfig } from './config.js';
+import { changeLogOf } from './db/changeLog.js';
 import {
   schemaVersion as currentSchema,
   listMigrations,
@@ -12,7 +13,7 @@ import {
   migrate,
 } from './db/migrate.js';
 import { eventsRepo } from './db/repos/events.js';
-import { settingsRepo } from './db/repos/settings.js';
+import { machineSettingsRepo } from './db/repos/settings.js';
 import { usersRepo } from './db/repos/users.js';
 import { DB_FILE_NAME, openDatabase } from './db/sqlite.js';
 import { createHardwareManager } from './hardware/manager.js';
@@ -105,12 +106,15 @@ export async function startServer({
   }
   const openDb = db;
 
-  // Expired sessions are only removed on use; sweep the rest hourly.
+  // Expired sessions are only removed on use; sweep the rest hourly, with the old change log.
   const sessions = sessionStore(openDb);
   const purge = setInterval(
     () => {
       const removed = sessions.purgeExpired();
       if (removed > 0) log.debug(`Removed ${removed} expired sessions`);
+      // The change log (phase 12) keeps a day; no copy reads it yet (P12.3 passes keepFromSeq).
+      const pruned = changeLogOf(openDb)?.prune() ?? 0;
+      if (pruned > 0) log.debug(`Removed ${pruned} old change log entries`);
     },
     60 * 60 * 1000,
   );
@@ -200,7 +204,7 @@ export async function startServer({
   const hardware = createHardwareManager({
     timing,
     getLiveEvent: () => events.getLive(),
-    settings: settingsRepo(openDb),
+    settings: machineSettingsRepo(openDb, install.id),
     log,
     createRecorder: ({ device, splits }) => createRecorder({ dir: capturesDir, device, splits }),
   });

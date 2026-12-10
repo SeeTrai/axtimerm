@@ -2,6 +2,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { changeLogOf, startChangeLog } from './changeLog.js';
+import { replicaLogRepo } from './repos/replicaLog.js';
 
 export const MIGRATIONS_DIR = fileURLToPath(new URL('./migrations', import.meta.url));
 
@@ -102,6 +104,10 @@ export function migrate(db, { dir = MIGRATIONS_DIR, log } = {}) {
   );
   /** @type {Migration[]} */
   const applied = [];
+  // What a migration changes is not logged: a copy on another schema version takes a fresh
+  // snapshot instead (phase 12). Logging starts again below, also for a database migrated
+  // again after a restore.
+  if (migrations.some((m) => !done.has(m.version))) changeLogOf(db)?.stop();
   for (const migration of migrations) {
     if (done.has(migration.version)) continue;
     const sql = readFileSync(migration.file, 'utf8');
@@ -121,6 +127,7 @@ export function migrate(db, { dir = MIGRATIONS_DIR, log } = {}) {
     log?.info(`Applied migration ${path.basename(migration.file)}`);
     applied.push(migration);
   }
+  if (!changeLogOf(db) && replicaLogRepo(db).exists()) startChangeLog(db);
   return { applied, version: schemaVersion(db) };
 }
 

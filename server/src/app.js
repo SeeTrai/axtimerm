@@ -203,7 +203,7 @@ export function createApp({
     api.use(classRunGroupsRouter({ db, hub, timing }));
     api.use(workersRouter({ db, hub, throttle: createLoginThrottle({ clock }), log, getLanUrls }));
     if (timing) api.use(timingRouter({ db, timing }));
-    if (hardware) api.use(hardwareRouter({ db, hardware, capturesDir }));
+    if (hardware) api.use(hardwareRouter({ db, hardware, capturesDir, installId: install.id }));
     if (backups) api.use(backupsRouter({ db, backups }));
     if (sync && syncSender) {
       api.use(
