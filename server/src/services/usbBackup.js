@@ -81,6 +81,8 @@ export function createUsbBackupService({
   let problem = null;
   let replaceNext = false;
   let ejected = false;
+  /** A restore is swapping the database: no writer meanwhile (P12.5). */
+  let paused = false;
   /** @type {ReturnType<typeof setInterval> | null} */
   let watcher = null;
   /** @type {(() => void) | null} */
@@ -196,7 +198,7 @@ export function createUsbBackupService({
 
   async function watch() {
     const target = folder();
-    if (!target) return;
+    if (!target || paused) return;
     if (probing) {
       // The drive hasn't even said whether the folder is there: it has stopped answering.
       if (clock() - probeStartedAt > STUCK_AFTER_MS && problem?.code !== 'stuck') {
@@ -243,6 +245,33 @@ export function createUsbBackupService({
       unlisten = changeLogOf(db)?.onAppend(() => worker?.postMessage({ type: 'appended' })) ?? null;
       watcher = setInterval(watchSoon, WATCH_MS);
       watcher.unref();
+      watchSoon();
+    },
+
+    /**
+     * Stops the writer while a restore swaps the database (P12.5): it reads the database file.
+     */
+    async pause() {
+      paused = true;
+      await stopWorker();
+    },
+
+    /**
+     * Carries on after a restore. The database may be another one now (with its own log, and
+     * its own per-computer settings), so the copy is checked again from the start, and the log
+     * is listened to again (a restore that upgraded the database started a new one).
+     */
+    resume() {
+      paused = false;
+      seq = 0;
+      copiedAt = null;
+      bytes = null;
+      problem = null;
+      if (watcher) {
+        unlisten?.();
+        unlisten =
+          changeLogOf(db)?.onAppend(() => worker?.postMessage({ type: 'appended' })) ?? null;
+      }
       watchSoon();
     },
 

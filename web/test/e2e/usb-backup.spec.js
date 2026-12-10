@@ -8,7 +8,7 @@ import { expect, test } from './fixtures.js';
 const root = /** @type {string} */ (process.env.AXTIME_E2E_USB_ROOT);
 const stick = path.join(root, 'E2ESTICK');
 
-test('USB live backup: choose a drive, see it up to date, pull it and see the bar', async ({
+test('USB live backup: choose a drive, pull it and see the bar, restore from it', async ({
   page,
   outsideRequests,
 }) => {
@@ -62,13 +62,40 @@ test('USB live backup: choose a drive, see it up to date, pull it and see the ba
   renameSync(`${stick}-out`, stick);
   await expect(bar).toBeHidden({ timeout: 20_000 });
 
-  // Removed safely, then turned off, leaving nothing running for later runs.
+  // Removed safely, then turned off.
   await page.goto('/backups');
   await card.getByRole('button', { name: 'Stop and remove safely' }).click();
   await expect(card.getByTestId('usb-backup-status')).toContainText('Removed safely');
-  await card.getByRole('button', { name: 'Turn off' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Turn off' }).click();
-  await expect(card.getByTestId('usb-backup-status')).toContainText('Off');
+  await turnOff(page);
+
+  // Restore from the stick (P12.5). It holds this same data as of a moment ago (this session
+  // too), so later specs and this page carry on; the stick then carries on as the live backup.
+  await card.getByRole('button', { name: 'Check again' }).click();
+  await expect(card.getByTestId('usb-drive-backup')).toContainText('AXti.me backup from');
+  await card.getByRole('button', { name: 'Restore the backup on E2ESTICK' }).click();
+  const form = page.locator('form.restore');
+  await expect(form.getByRole('heading')).toHaveText('Restore the USB backup on E2ESTICK?');
+  await expect(form.getByRole('button', { name: 'Restore' })).toBeDisabled();
+  // Turning it off was a change after the stick's last write: going back is said plainly.
+  await expect(form.getByTestId('usb-older')).toBeVisible();
+  await form.getByLabel('Type RESTORE to confirm').fill('RESTORE');
+  await form.getByRole('button', { name: 'Restore' }).click();
+  await expect(page.getByTestId('restore-done')).toContainText('USB backup from');
+  await expect(card.getByTestId('usb-backup-status')).toContainText('Up to date', {
+    timeout: 15_000,
+  });
+  await expect(card.getByRole('button', { name: 'In use E2ESTICK' })).toBeDisabled();
+
+  // Off again, leaving nothing running for later runs.
+  await turnOff(page);
 
   expect(outsideRequests).toEqual([]);
 });
+
+/** @param {import('@playwright/test').Page} page */
+async function turnOff(page) {
+  const card = page.getByTestId('usb-backup');
+  await card.getByRole('button', { name: 'Turn off' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Turn off' }).click();
+  await expect(card.getByTestId('usb-backup-status')).toContainText('Off');
+}

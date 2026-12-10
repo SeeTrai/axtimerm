@@ -8,18 +8,24 @@ import { usersRepo } from '../db/repos/users.js';
 import { HttpError } from './errors.js';
 import { meFor } from './me.js';
 import { SetupSchema } from './schemas/auth.js';
+import { RestoreDriveSchema } from './schemas/usbBackup.js';
+import { restoreFromDrive } from './usbBackup.js';
 import { parseBody } from './validate.js';
 
 /**
- * First-run setup: create the first club and the owner account, then log them in.
- * Only allowed while there are no users at all.
+ * First-run setup: create the first club and the owner account, then log them in. Or, on a
+ * computer brought in to replace one that failed, restore the USB backup plugged into it
+ * (P12.5). Only allowed while there are no users at all: whoever holds the stick and the empty
+ * computer could set it up anyway.
  *
  * @param {object} deps
  * @param {import('../db/sqlite.js').Db} deps.db
  * @param {() => string[]} deps.getLanUrls
+ * @param {ReturnType<typeof import('../services/backup.js').createBackupService>} [deps.backups]
+ * @param {ReturnType<typeof import('../services/usbBackup.js').createUsbBackupService>} [deps.usb]
  * @returns {import('express').Router}
  */
-export function setupRouter({ db, getLanUrls }) {
+export function setupRouter({ db, getLanUrls, backups, usb }) {
   const router = Router();
   const users = usersRepo(db);
   const clubs = clubsRepo(db);
@@ -29,6 +35,30 @@ export function setupRouter({ db, getLanUrls }) {
   router.get('/setup/status', (_req, res) => {
     res.json({ needsSetup: users.count() === 0 });
   });
+
+  const alreadySetUp = () => {
+    if (users.count() > 0) throw new HttpError('conflict', 'This install is already set up');
+  };
+
+  if (backups && usb) {
+    // USB backups on the drives plugged in now, to offer instead of starting fresh.
+    router.get('/setup/usb-backups', async (_req, res) => {
+      alreadySetUp();
+      const drives = await usb.drives();
+      res.json({
+        backups: drives.flatMap((d) =>
+          d.backup ? [{ drive: d.path, label: d.label, backup: d.backup }] : [],
+        ),
+      });
+    });
+
+    router.post('/setup/usb-restore', async (req, res) => {
+      alreadySetUp();
+      const { drive } = parseBody(RestoreDriveSchema, req.body);
+      // Nothing here to lose, so no typed RESTORE; the restored accounts sign in afterwards.
+      res.json(await restoreFromDrive({ usb, backups, drive, actor: null }));
+    });
+  }
 
   router.post('/setup', async (req, res) => {
     if (users.count() > 0) throw new HttpError('conflict', 'This install is already set up');

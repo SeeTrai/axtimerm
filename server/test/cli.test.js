@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -8,10 +8,12 @@ import { verifyPassword } from '../src/auth/password.js';
 import { resetPassword } from '../src/cli/resetPassword.js';
 import { HELP, runCli } from '../src/cli.js';
 import { migrate } from '../src/db/migrate.js';
+import { makeCopy } from '../src/db/replicaCopy.js';
 import { clubsRepo } from '../src/db/repos/clubs.js';
 import { sessionsRepo } from '../src/db/repos/sessions.js';
 import { usersRepo } from '../src/db/repos/users.js';
 import { DB_FILE_NAME, openDatabase } from '../src/db/sqlite.js';
+import { BACKUP_FOLDER, COPY_FILE } from '../src/usb/drives.js';
 import { VERSION } from '../src/version.js';
 import { aClub, aUser, TEST_HASH_PARAMS } from './builders.js';
 import { aSmallRmBackup, rmBackupZip } from './helpers/rmBackup.js';
@@ -226,6 +228,43 @@ test('backup and restore from the command line', async (t) => {
   });
   assert.equal((await run(['restore'], dir)).code, 2);
   assert.match((await run(['restore', 'nope.axtbak'], dir)).err, /No such file/);
+});
+
+test('restore takes a USB live backup: the drive, its folder or the .db', async (t) => {
+  const dir = tempDir(t);
+  writeFileSync(path.join(dir, 'axtime.config.json'), JSON.stringify({ port: 0 }));
+  withDb(dir, (db) => {
+    aClub(db, { shortName: 'here' });
+  });
+  const drive = tempDir(t);
+  const folder = path.join(drive, BACKUP_FOLDER);
+  mkdirSync(folder);
+  const source = openDatabase(path.join(tempDir(t), 'other.db'));
+  try {
+    migrate(source);
+    aClub(source, { shortName: 'stick' });
+    makeCopy({ source, target: path.join(folder, COPY_FILE), sourceInstall: 'x', now: 0 });
+  } finally {
+    source.close();
+  }
+  writeFileSync(path.join(folder, 'manifest.json'), JSON.stringify({ computer: 'club-laptop' }));
+  for (const [i, where] of [drive, folder, path.join(folder, COPY_FILE)].entries()) {
+    withDb(dir, (db) => {
+      aClub(db, { shortName: `between${i}` });
+    });
+    const restored = await run(['restore', where], dir);
+    assert.equal(restored.code, 0, restored.err);
+    assert.match(restored.out, /Restored the USB backup from club-laptop, last written/);
+    withDb(dir, (db) => {
+      assert.deepEqual(
+        clubsRepo(db)
+          .list()
+          .map((c) => c.shortName),
+        ['stick'],
+      );
+    });
+  }
+  assert.match((await run(['restore', tempDir(t)], dir)).err, /no AXti.me USB backup/);
 });
 
 test('import-rm: a dry run shows the backup; then it imports, into a chosen club if asked', async (t) => {

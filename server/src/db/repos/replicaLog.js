@@ -86,6 +86,12 @@ export function replicaLogRepo(db) {
         : null;
     },
 
+    /** @returns {number | null} When the newest entry was written (epoch ms). */
+    lastAt() {
+      const row = db.prepare('SELECT at FROM replica_log ORDER BY seq DESC LIMIT 1').get();
+      return row ? Number(row.at) : null;
+    },
+
     /** @returns {string | null} The newest entry's counters JSON, as stored. */
     lastCounters() {
       const row = db.prepare('SELECT counters FROM replica_log ORDER BY seq DESC LIMIT 1').get();

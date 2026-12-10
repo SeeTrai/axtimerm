@@ -117,7 +117,7 @@ function replaceFile(temp, target) {
  * this: the live database is in WAL mode and never has one, so it is never touched.
  * @param {string} file
  */
-function recoverHotJournal(file) {
+export function recoverHotJournal(file) {
   if (!existsSync(file) || !existsSync(`${file}-journal`) || existsSync(`${file}-wal`)) return;
   /** @type {import('./sqlite.js').Db | undefined} */
   let copy;

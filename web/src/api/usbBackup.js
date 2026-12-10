@@ -22,12 +22,26 @@ import { del, get, post, put } from './client.js';
  * @property {number | null} freeBytes
  * @property {number | null} totalBytes
  * @property {boolean} hasBackup
+ * @property {UsbBackupInfo | null} backup The AXti.me USB backup on it (P12.5).
+ */
+
+/**
+ * @typedef {object} UsbBackupInfo
+ * @property {string | null} installId The computer that wrote it.
+ * @property {string | null} computer Its name.
+ * @property {string[]} clubs Short names of its clubs.
+ * @property {number} lastWrittenAt Epoch ms.
+ */
+
+/**
+ * @typedef {import('./backups.js').Restored & { status: UsbBackupStatus }} UsbRestored
  */
 
 /** @returns {Promise<{ status: UsbBackupStatus }>} */
 export const getUsbBackup = () => get('/usb-backup');
 
-/** @returns {Promise<{ drives: UsbDrive[] }>} */
+/** @returns {Promise<{ drives: UsbDrive[], lastChangeAt: number | null }>} `lastChangeAt`: when
+ * the data on this computer last changed. */
 export const listUsbDrives = () => get('/usb-backup/drives');
 
 /**
@@ -42,3 +56,19 @@ export const removeUsbSafely = () => post('/usb-backup/remove', {});
 
 /** @returns {Promise<{ status: UsbBackupStatus }>} */
 export const turnOffUsbBackup = () => del('/usb-backup');
+
+/**
+ * Restores the USB backup on a drive (P12.5); the drive then carries on as the live backup.
+ * @param {string} drive A path from listUsbDrives.
+ * @returns {Promise<UsbRestored>}
+ */
+export const restoreFromUsb = (drive) => post('/usb-backup/restore', { drive });
+
+/**
+ * USB backups on the drives plugged in, offered by the setup wizard of a fresh install.
+ * @returns {Promise<{ backups: { drive: string, label: string, backup: UsbBackupInfo }[] }>}
+ */
+export const listSetupUsbBackups = () => get('/setup/usb-backups');
+
+/** @param {string} drive @returns {Promise<UsbRestored>} */
+export const restoreSetupUsb = (drive) => post('/setup/usb-restore', { drive });

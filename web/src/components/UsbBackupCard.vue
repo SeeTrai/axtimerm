@@ -1,21 +1,37 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- USB live backup (phase 12, P12.4): choose a drive, see how it's going, remove it safely or
-     turn it off. A drive that holds another computer's backup is only overwritten after asking. -->
+     turn it off. A drive that holds another computer's backup is only overwritten after asking.
+     A drive with a backup on it can be restored from (P12.5): the page asks for RESTORE. -->
 <script setup>
-import { HardDrive, RefreshCw, Usb } from '@lucide/vue';
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { HardDrive, RefreshCw, RotateCcw, Usb } from '@lucide/vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import * as usbApi from '../api/usbBackup.js';
 import { sizeText } from '../backups.js';
 import { useConfirmStore } from '../stores/confirm.js';
 import { useToastsStore } from '../stores/toasts.js';
 import { useUsbBackupStore } from '../stores/usbBackup.js';
-import { BACKUP_FOLDER, usbStatusText, usbWarningText } from '../usbBackup.js';
+import {
+  BACKUP_FOLDER,
+  compareUsbBackup,
+  usbBackupText,
+  usbStatusText,
+  usbWarningText,
+} from '../usbBackup.js';
+
+const props = defineProps({
+  /** Raise it to look for drives again (after a restore). */
+  reload: { type: Number, default: 0 },
+  pageBusy: { type: Boolean, default: false },
+});
+const emit = defineEmits(['restore']);
 
 const usb = useUsbBackupStore();
 const toasts = useToastsStore();
 const confirm = useConfirmStore();
 /** @type {import('vue').Ref<import('../api/usbBackup.js').UsbDrive[]>} */
 const drives = ref([]);
+/** @type {import('vue').Ref<number | null>} */
+const lastChangeAt = ref(null);
 const loadingDrives = ref(false);
 const busy = ref(false);
 
@@ -31,7 +47,9 @@ const inUsePath = computed(() => {
 async function loadDrives() {
   loadingDrives.value = true;
   try {
-    drives.value = (await usbApi.listUsbDrives()).drives;
+    const listed = await usbApi.listUsbDrives();
+    drives.value = listed.drives;
+    lastChangeAt.value = listed.lastChangeAt;
   } catch (err) {
     toasts.error(err instanceof Error ? err.message : String(err));
   } finally {
@@ -46,6 +64,7 @@ onMounted(() => {
   loadDrives();
 });
 onBeforeUnmount(() => stop?.());
+watch(() => props.reload, loadDrives);
 
 /** @param {() => Promise<{ status: import('../api/usbBackup.js').UsbBackupStatus }>} call */
 async function act(call) {
@@ -162,13 +181,27 @@ const when = (/** @type {number} */ ms) =>
           <strong>{{ d.label }}</strong>
           <span class="muted small">
             <template v-if="d.freeBytes !== null"> {{ sizeText(d.freeBytes) }} free</template>
-            <template v-if="d.hasBackup"> · has an AXti.me backup</template>
           </span>
+          <span v-if="d.backup" class="muted small" data-testid="usb-drive-backup">{{ usbBackupText(d.backup) }}</span>
+          <strong
+            v-if="d.backup && inUsePath !== d.path && compareUsbBackup(d.backup, lastChangeAt) === 'newer'"
+            class="small newer"
+            data-testid="usb-drive-newer"
+          >Newer than the data on this computer: another computer may have carried on from it.</strong>
         </span>
+        <button
+          v-if="d.backup && inUsePath !== d.path"
+          class="btn"
+          type="button"
+          :disabled="busy || props.pageBusy"
+          @click="emit('restore', d, d.backup && compareUsbBackup(d.backup, lastChangeAt))"
+        >
+          <RotateCcw :size="16" aria-hidden="true" /> Restore<span class="visually-hidden"> the backup on {{ d.label }}</span>
+        </button>
         <button
           class="btn"
           type="button"
-          :disabled="busy || inUsePath === d.path"
+          :disabled="busy || props.pageBusy || inUsePath === d.path"
           @click="use(d)"
         >
           {{ inUsePath === d.path ? 'In use' : 'Use this drive' }}<span class="visually-hidden"> {{ d.label }}</span>
@@ -216,5 +249,9 @@ const when = (/** @type {number} */ ms) =>
 }
 .small {
   font-size: var(--font-size-1);
+}
+.newer {
+  padding: 0 var(--space-1);
+  background: var(--color-warn-soft);
 }
 </style>

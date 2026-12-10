@@ -39,3 +39,29 @@ export function usbWarningText(status) {
   if (status.problem) return `USB backup stopped${since}: ${status.problem.message}`;
   return `USB backup is behind${since}. ${status.message}`;
 }
+
+/**
+ * One line about a USB backup found on a drive (P12.5): whose, which clubs, how fresh.
+ * @param {import('./api/usbBackup.js').UsbBackupInfo} backup
+ */
+export function usbBackupText(backup) {
+  const from = backup.computer ? `from ${backup.computer}` : 'from another computer';
+  const clubs = backup.clubs.length ? ` (${backup.clubs.join(', ')})` : '';
+  const when = new Date(backup.lastWrittenAt).toLocaleString(undefined, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  });
+  return `AXti.me backup ${from}${clubs}, last written ${when}`;
+}
+
+/**
+ * How a stick's backup compares with the data here (P12.5): a newer one is worth a look (a
+ * computer carried on without this one); restoring an older one goes back in time.
+ * @param {import('./api/usbBackup.js').UsbBackupInfo} backup
+ * @param {number | null} lastChangeAt When the data here last changed.
+ * @returns {'newer' | 'older' | null}
+ */
+export function compareUsbBackup(backup, lastChangeAt) {
+  if (lastChangeAt === null) return null;
+  return backup.lastWrittenAt > lastChangeAt ? 'newer' : 'older';
+}

@@ -25,13 +25,17 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
+import { copyFile, cp } from 'node:fs/promises';
 import path from 'node:path';
 import { strToU8, unzipSync, zipSync } from 'fflate';
 import * as v from 'valibot';
 import { inspectDatabase, replaceDatabase, snapshotDatabase } from '../db/backup.js';
 import { listMigrations, migrate, resumeChangeLog, schemaVersion } from '../db/migrate.js';
+import { promoteCopy, readCopyMeta, recoverHotJournal } from '../db/replicaCopy.js';
 import { auditRepo } from '../db/repos/audit.js';
 import { clubsRepo } from '../db/repos/clubs.js';
+import { openDatabase } from '../db/sqlite.js';
+import { findUsbBackup, readUsbManifest } from '../usb/drives.js';
 
 export const BACKUP_EXT = '.axtbak';
 export const KEEP_AUTOMATIC = 14;
@@ -219,6 +223,31 @@ function filesUnder(dir, prefix = '') {
 }
 
 /**
+ * A copy's position, after rolling back a transaction a pulled stick left half written.
+ * @param {string} file A copy already copied off the drive.
+ */
+function readCopyMetaRecovering(file) {
+  recoverHotJournal(file);
+  return readCopyMeta(file);
+}
+
+/**
+ * The clubs in a database file, read-only.
+ * @param {string} file
+ * @returns {{ shortName: string, name: string }[]}
+ */
+function clubsIn(file) {
+  const other = openDatabase(file, { readOnly: true });
+  try {
+    return clubsRepo(other)
+      .list()
+      .map((c) => ({ shortName: c.shortName, name: c.name }));
+  } finally {
+    other.close();
+  }
+}
+
+/**
  * @param {object} deps
  * @param {import('../db/sqlite.js').Db} deps.db
  * @param {string} deps.dataDir
@@ -365,12 +394,17 @@ export function createBackupService({
   }
 
   /**
+   * What a restore puts back, for the screen and the audit log.
+   * @typedef {{ app: string, createdAt: string, clubs: { shortName: string, name: string }[] }} RestoredInfo
+   */
+
+  /**
    * Restores a backup over the current data.
    * @param {Uint8Array} bytes
    * @param {{ actor: string | null, source: string }} who `source` names the file in the audit log.
-   * @returns {Promise<{ ok: true, manifest: Manifest, before: string } | { ok: false, code: 'validation' | 'conflict', problem: string }>}
+   * @returns {Promise<{ ok: true, manifest: RestoredInfo, before: string } | { ok: false, code: 'validation' | 'conflict', problem: string }>}
    */
-  async function restore(bytes, { actor, source }) {
+  async function restore(bytes, who) {
     if (restoring) return { ok: false, code: 'conflict', problem: 'A restore is already running.' };
     const read = readBackup(bytes);
     if ('problem' in read) return { ok: false, code: 'validation', problem: read.problem };
@@ -382,6 +416,76 @@ export function createBackupService({
         problem: `This backup is from a newer version of AXti.me RM (${read.manifest.app}). Install that version or newer to restore it.`,
       };
     }
+    return restoreFrom(
+      async (incoming, staged) => {
+        writeFileSync(incoming, read.files['axtime.db']);
+        // Unpacked to the side first, so a problem here changes nothing.
+        try {
+          stageUploads(read.files, staged);
+        } catch (err) {
+          return `The backup's files can't be unpacked: ${/** @type {Error} */ (err).message}`;
+        }
+        return {
+          app: read.manifest.app,
+          createdAt: read.manifest.createdAt,
+          clubs: read.manifest.clubs,
+        };
+      },
+      { ...who, what: "The backup's database" },
+    );
+  }
+
+  /**
+   * Restores a USB live backup (phase 12, P12.5): the `AXtime Backup` folder on a drive, or its
+   * `axtime-live.db`. Copied off the drive first, with its rollback journal, so a transaction a
+   * pulled stick or a power cut left half written is rolled back in the copy; the drive itself is
+   * only read.
+   * @param {string} location The folder, or the database file in it.
+   * @param {{ actor: string | null, source: string }} who
+   * @returns {Promise<{ ok: true, manifest: RestoredInfo, before: string } | { ok: false, code: 'validation' | 'conflict', problem: string }>}
+   */
+  async function restoreUsb(location, who) {
+    if (restoring) return { ok: false, code: 'conflict', problem: 'A restore is already running.' };
+    const found = await findUsbBackup(location);
+    if ('problem' in found) return { ok: false, code: 'validation', problem: found.problem };
+    return restoreFrom(
+      async (incoming, staged) => {
+        await copyFile(found.dbFile, incoming);
+        if (existsSync(`${found.dbFile}-journal`)) {
+          await copyFile(`${found.dbFile}-journal`, `${incoming}-journal`);
+        }
+        const meta = readCopyMetaRecovering(incoming);
+        if (!meta) return 'There is no AXti.me USB backup there.';
+        try {
+          promoteCopy(incoming);
+        } catch (err) {
+          return `The USB backup can't be used: ${/** @type {Error} */ (err).message}`;
+        }
+        const uploads = path.join(found.folder, 'uploads');
+        if (existsSync(uploads)) await cp(uploads, staged, { recursive: true });
+        else mkdirSync(staged, { recursive: true });
+        const manifest = await readUsbManifest(found.folder);
+        return {
+          app: `USB backup from ${manifest?.computer ?? 'another computer'}`,
+          createdAt: new Date(meta.updatedAt).toISOString(),
+          clubs: clubsIn(incoming),
+        };
+      },
+      { ...who, what: 'The USB backup' },
+    );
+  }
+
+  /**
+   * The part every restore shares: check the incoming database, wait for running changes, keep a
+   * backup of what is here, swap the database and the uploads, upgrade, and undo on failure.
+   * @param {(incoming: string, staged: string) => Promise<RestoredInfo | string>} prepare Puts the
+   *   database at `incoming` and the uploads in `staged`; a string is the problem.
+   * @param {{ actor: string | null, source: string, what: string }} who
+   * @returns {Promise<{ ok: true, manifest: RestoredInfo, before: string } | { ok: false, code: 'validation' | 'conflict', problem: string }>}
+   */
+  async function restoreFrom(prepare, { actor, source, what }) {
+    if (restoring) return { ok: false, code: 'conflict', problem: 'A restore is already running.' };
+    const known = listMigrations(migrationsDir).at(-1)?.version ?? 0;
     mkdirSync(dir, { recursive: true });
     const work = path.join(dir, `.work-${randomUUID()}`);
     mkdirSync(work);
@@ -391,26 +495,17 @@ export function createBackupService({
     let swapped = false;
     try {
       const incoming = path.join(work, 'incoming.db');
-      writeFileSync(incoming, read.files['axtime.db']);
+      const info = await prepare(incoming, staged);
+      if (typeof info === 'string') return { ok: false, code: 'validation', problem: info };
       const inspected = inspectDatabase(incoming);
       if ('problem' in inspected) {
-        return {
-          ok: false,
-          code: 'validation',
-          problem: `The backup's database: ${inspected.problem}`,
-        };
+        return { ok: false, code: 'validation', problem: `${what}: ${inspected.problem}` };
       }
       if (inspected.schemaVersion > known) {
-        return { ok: false, code: 'validation', problem: 'This backup is from a newer version.' };
-      }
-      // Unpacked to the side first, so a problem here changes nothing.
-      try {
-        stageUploads(read.files, staged);
-      } catch (err) {
         return {
           ok: false,
           code: 'validation',
-          problem: `The backup's files can't be unpacked: ${/** @type {Error} */ (err).message}`,
+          problem: `${what} is from a newer version of AXti.me RM. Install that version or newer to restore it.`,
         };
       }
       if (!(await drained())) {
@@ -454,15 +549,10 @@ export function createBackupService({
       auditRepo(db).record({
         actor,
         action: 'backup.restore',
-        detail: {
-          source,
-          app: read.manifest.app,
-          createdAt: read.manifest.createdAt,
-          before: before.name,
-        },
+        detail: { source, app: info.app, createdAt: info.createdAt, before: before.name },
       });
-      log.info(`Restored ${source} (made ${read.manifest.createdAt} by ${read.manifest.app})`);
-      return { ok: true, manifest: read.manifest, before: before.name };
+      log.info(`Restored ${source} (made ${info.createdAt} by ${info.app})`);
+      return { ok: true, manifest: info, before: before.name };
     } finally {
       try {
         if (paused) await afterSwap(swapped);
@@ -503,6 +593,7 @@ export function createBackupService({
     fileOf,
     create,
     restore,
+    restoreUsb,
     dailyIfDue,
     holdRequest,
     /** True while a restore swaps the data: other requests wait. */
