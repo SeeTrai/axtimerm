@@ -81,8 +81,8 @@ export function standingsBody({ rmVersion, epoch, season, events, standings }) {
     epoch,
     year: season.year,
     season: {
-      // RM seasons have no name of their own; the year is what RM's pages show.
-      name: String(season.year),
+      // RM seasons have no name of their own: empty, and live shows the year.
+      name: '',
       classMaxEvents: season.classMaxEvents,
       paxMaxEvents: season.paxMaxEvents,
       eventsToQualify: season.eventsToQualify,

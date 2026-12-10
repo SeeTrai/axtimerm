@@ -56,7 +56,7 @@ test('a season goes out in event order, points lined up with events, without mem
     rmVersion: '3.1.0',
     epoch: 'ep-1',
     year: 2027,
-    season: { name: '2027', classMaxEvents: 1, paxMaxEvents: 2, eventsToQualify: 1 },
+    season: { name: '', classMaxEvents: 1, paxMaxEvents: 2, eventsToQualify: 1 },
     events: [
       { liveId: 'live-11', date: '2027-04-11', name: 'Opener', eventNumber: 1 },
       { liveId: null, date: '2027-05-02', name: 'Round 2', eventNumber: 2 },
