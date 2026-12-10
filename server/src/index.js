@@ -34,6 +34,8 @@ import { createLiveLink } from './services/liveLink.js';
 import { createSync } from './services/sync.js';
 import { createSyncSender, liveClient } from './services/syncSender.js';
 import { createTimingService } from './services/timing.js';
+import { createUsbBackupService } from './services/usbBackup.js';
+import { listDrives } from './usb/drives.js';
 import { BUILD, VERSION } from './version.js';
 
 /**
@@ -108,12 +110,17 @@ export async function startServer({
 
   // Expired sessions are only removed on use; sweep the rest hourly, with the old change log.
   const sessions = sessionStore(openDb);
+  /** @type {ReturnType<typeof createUsbBackupService> | null} */
+  let usbBackup = null;
   const purge = setInterval(
     () => {
       const removed = sessions.purgeExpired();
       if (removed > 0) log.debug(`Removed ${removed} expired sessions`);
-      // The change log (phase 12) keeps a day; no copy reads it yet (P12.3 passes keepFromSeq).
-      const pruned = changeLogOf(openDb)?.prune() ?? 0;
+      // The change log (phase 12) keeps a day, and what the USB drive still needs for a week.
+      const pruned =
+        changeLogOf(openDb)?.prune({
+          keepFromSeq: usbBackup?.keepFromSeq() ?? Number.POSITIVE_INFINITY,
+        }) ?? 0;
       if (pruned > 0) log.debug(`Removed ${pruned} old change log entries`);
     },
     60 * 60 * 1000,
@@ -140,6 +147,16 @@ export async function startServer({
   const sync = createSync({ db: openDb });
   const install = loadInstall(config.dataDir);
   const live = liveClient({ baseUrl: config.liveUrl, installId: install.id });
+  // The USB live backup (phase 12, P12.3): off until the owner chooses a drive.
+  const usb = createUsbBackupService({
+    db: openDb,
+    dataDir: config.dataDir,
+    install,
+    log,
+    // AXTIME_USB_ROOTS adds folders whose subfolders count as drives (tests, e2e, smoke test).
+    listDrives: () => listDrives({ env }),
+  });
+  usbBackup = usb;
   const syncSender = createSyncSender({ sync, client: live, log });
   // Linking a club to live.axti.me (P10.7a): polls only while a pairing or code is under way.
   const liveLink = createLiveLink({
@@ -247,6 +264,7 @@ export async function startServer({
     msrUrl: config.msrUrl,
     msrEnabled: config.msrEnabled,
     msr,
+    usbBackup: usb,
   });
   const server = http.createServer(app);
   const io = attachRealtime(server, { log, version: VERSION, db: openDb, hub, timing });
@@ -268,6 +286,7 @@ export async function startServer({
   // Hardware connects last in the boot order (after listening): the app works without it, so a
   // timer problem only shows up on the Hardware page and in the log.
   await hardware.start();
+  usb.start();
   // With live.axti.me turned off in the config, nothing is sent (P10.7).
   if (config.liveEnabled) {
     syncSender.start();
@@ -288,6 +307,7 @@ export async function startServer({
       await syncSender.stop();
       await liveLink.stop();
       await hardware.stop();
+      await usb.stop();
       const closed = once(server, 'close');
       // Closes every socket.io connection, then the HTTP server.
       io.close();

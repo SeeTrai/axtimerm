@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import {
   LINUX_PROGRAM,
   LINUX_UNIT,
+  LINUX_USB_RULE,
   launchdPlist,
   planInstall,
   planUninstall,
@@ -14,6 +15,7 @@ import {
   runSteps,
   systemdArg,
   systemdUnit,
+  usbMountRule,
   windowsTask,
 } from '../../src/cli/service.js';
 
@@ -45,13 +47,14 @@ test('linux install creates the axtime user in dialout, copies the program and s
     'useradd --system --user-group --home-dir /var/lib/axtime --no-create-home --shell /usr/sbin/nologin --groups dialout axtime',
     'chown -R axtime:axtime /var/lib/axtime',
     'chmod 0700 /var/lib/axtime',
+    'udevadm control --reload-rules',
     'systemctl daemon-reload',
     'systemctl enable axtime',
     'systemctl restart axtime',
   ]);
   const copy = steps.find((s) => s.kind === 'copy');
   assert.deepEqual(copy && [copy.from, copy.to], [exe.path, LINUX_PROGRAM]);
-  const unit = steps.find((s) => s.kind === 'write');
+  const unit = steps.find((s) => s.kind === 'write' && s.path === LINUX_UNIT);
   assert.equal(unit?.kind === 'write' && unit.path, LINUX_UNIT);
   assert.match(
     unit?.kind === 'write' ? unit.content : '',
@@ -171,7 +174,7 @@ test('windows registers a boot task as SYSTEM with no time limit, on battery too
 test('uninstall removes only the files install wrote, never the data folder', () => {
   /** @type {Record<string, string[]>} */
   const allowed = {
-    linux: [LINUX_UNIT, LINUX_PROGRAM],
+    linux: [LINUX_UNIT, LINUX_USB_RULE, LINUX_PROGRAM],
     darwin: [
       '/home/pi/Library/LaunchAgents/me.axti.rm.plist',
       '/home/pi/Applications/AXtime/axtime',
@@ -253,4 +256,15 @@ test('runSteps writes, copies and removes, skips ignorable failures and stops at
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('linux install writes the udev rule that mounts the AXTIME backup stick for the service', () => {
+  const steps = planInstall(aMachine(), exe, '/var/lib/axtime');
+  const rule = steps.find((s) => s.kind === 'write' && s.path === LINUX_USB_RULE);
+  assert.equal(rule?.kind === 'write' && rule.content, usbMountRule());
+  const text = usbMountRule();
+  assert.match(text, /ENV\{ID_FS_LABEL\}=="AXTIME"/);
+  assert.match(text, /--owner=axtime \$devnode \/media\/axtime-backup"/);
+  // One rule line plus a comment; udev reads each line as a rule.
+  assert.equal(text.trim().split('\n').length, 2);
 });

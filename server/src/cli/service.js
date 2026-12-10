@@ -22,9 +22,12 @@ import {
   writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
+import { LINUX_SERVICE_MOUNT, USB_LABEL } from '../usb/drives.js';
 
 export const LINUX_USER = 'axtime';
 export const LINUX_UNIT = '/etc/systemd/system/axtime.service';
+/** Mounts a stick labelled AXTIME where the service (no desktop session) can write to it (Phase 12). */
+export const LINUX_USB_RULE = '/etc/udev/rules.d/99-axtime-usb.rules';
 export const LINUX_PROGRAM = '/usr/local/bin/axtime';
 export const MAC_LABEL = 'me.axti.rm';
 export const WIN_TASK = 'AXti.me RM';
@@ -269,6 +272,20 @@ export function refusal(machine) {
 }
 
 /**
+ * The udev rule for the USB backup stick. A Pi running the service has no desktop to mount
+ * sticks, so a stick labelled AXTIME (exFAT or FAT) mounts at /media/axtime-backup, owned
+ * by the axtime user. Desktop automounting is skipped for it so it isn't mounted twice.
+ * @returns {string}
+ */
+export function usbMountRule() {
+  return [
+    '# AXti.me RM: mount the USB backup stick for the axtime service. Written by `axtime service install`.',
+    `ACTION=="add", SUBSYSTEM=="block", ENV{ID_FS_LABEL}=="${USB_LABEL}", ENV{ID_FS_TYPE}=="exfat|vfat", ENV{UDISKS_IGNORE}="1", RUN{program}+="/usr/bin/systemd-mount --no-block --automount=yes --collect --owner=${LINUX_USER} $devnode ${LINUX_SERVICE_MOUNT}"`,
+    '',
+  ].join('\n');
+}
+
+/**
  * @param {Machine} machine
  * @param {Program} program
  * @param {string} dataDir
@@ -331,6 +348,14 @@ export function planInstall(machine, program, dataDir) {
       content: systemdUnit({ command, dataDir }),
       title: `Wrote ${LINUX_UNIT}`,
     });
+    steps.push({
+      kind: 'write',
+      path: LINUX_USB_RULE,
+      content: usbMountRule(),
+      title: `Wrote ${LINUX_USB_RULE} (a stick labelled ${USB_LABEL} mounts at ${LINUX_SERVICE_MOUNT})`,
+    });
+    // Without a udev daemon (some containers) the rule just waits for the next boot.
+    steps.push(run('udevadm', ['control', '--reload-rules'], '', true));
     steps.push(run('systemctl', ['daemon-reload'], ''));
     steps.push(run('systemctl', ['enable', 'axtime'], 'Starts when the computer starts'));
     steps.push(run('systemctl', ['restart', 'axtime'], 'Started'));
@@ -417,6 +442,8 @@ export function planUninstall(machine, program) {
   if (machine.platform === 'linux') {
     steps.push(run('systemctl', ['disable', '--now', 'axtime'], 'Stopped and disabled', true));
     steps.push({ kind: 'remove', path: LINUX_UNIT, title: `Removed ${LINUX_UNIT}` });
+    steps.push({ kind: 'remove', path: LINUX_USB_RULE, title: `Removed ${LINUX_USB_RULE}` });
+    steps.push(run('udevadm', ['control', '--reload-rules'], '', true));
     steps.push(run('systemctl', ['daemon-reload'], ''));
   } else if (machine.platform === 'darwin') {
     const plist = path.posix.join(machine.home, 'Library', 'LaunchAgents', `${MAC_LABEL}.plist`);

@@ -27,6 +27,7 @@ import { setupRouter } from './api/setup.js';
 import { standingsRouter } from './api/standings.js';
 import { syncRouter } from './api/sync.js';
 import { timingRouter } from './api/timing.js';
+import { usbBackupRouter } from './api/usbBackup.js';
 import { usersRouter } from './api/users.js';
 import { requireJsonWrites } from './api/validate.js';
 import { workersRouter } from './api/workers.js';
@@ -88,6 +89,8 @@ const CONTENT_SECURITY_POLICY = [
  * @param {string} [deps.capturesDir] Hardware recordings and files to replay.
  * @param {string} [deps.importsDir] RM 2 backups waiting to be imported, and import reports (P9.4).
  * @param {ReturnType<typeof import('./services/backup.js').createBackupService>} [deps.backups]
+ * @param {ReturnType<typeof import('./services/usbBackup.js').createUsbBackupService>} [deps.usbBackup]
+ *   The USB live backup (phase 12); `index.js` makes and starts it.
  *   Backups (P8.5); the backup API is only mounted with it.
  * @param {ReturnType<typeof createDemoService>} [deps.demo] The demo club; made here when not given.
  * @param {ReturnType<typeof createDemoTimer>} [deps.demoTimer] The demo timer; made here when not
@@ -126,6 +129,7 @@ export function createApp({
   capturesDir = path.join(tmpdir(), 'axtime-captures'),
   importsDir = path.join(tmpdir(), 'axtime-imports'),
   backups,
+  usbBackup,
   demo = db && timing ? createDemoService({ db, timing, clock, uploadsDir }) : undefined,
   demoTimer = db && timing && demo
     ? createDemoTimer({ db, timing, demoClubId: () => demo.status()?.clubId ?? null, log })
@@ -205,6 +209,7 @@ export function createApp({
     if (timing) api.use(timingRouter({ db, timing }));
     if (hardware) api.use(hardwareRouter({ db, hardware, capturesDir, installId: install.id }));
     if (backups) api.use(backupsRouter({ db, backups }));
+    if (usbBackup) api.use(usbBackupRouter({ db, usb: usbBackup }));
     if (sync && syncSender) {
       api.use(
         syncRouter({

@@ -5,16 +5,21 @@
 // passwords, names or member data, only versions, paths and yes/no checks.
 
 import { execFileSync } from 'node:child_process';
-import { accessSync, constants, existsSync, statSync } from 'node:fs';
+import { accessSync, constants, existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { loadConfig } from '../config.js';
 import { listMigrations, storedSchemaVersion } from '../db/migrate.js';
+import { readCopyMeta } from '../db/replicaCopy.js';
+import { replicaLogRepo } from '../db/repos/replicaLog.js';
+import { machineSettingsRepo } from '../db/repos/settings.js';
 import { usersRepo } from '../db/repos/users.js';
 import { DB_FILE_NAME, openDatabase } from '../db/sqlite.js';
 import { listPorts } from '../hardware/ports.js';
+import { INSTALL_ID_FILE } from '../install.js';
 import { lanUrls } from '../lan.js';
+import { COPY_FILE } from '../usb/drives.js';
 import { BUILD, VERSION } from '../version.js';
 
 /**
@@ -125,6 +130,7 @@ export async function runDoctor({ env, cwd }, deps = {}) {
             'Setup wizard',
             admins > 0 ? 'done' : 'not done yet: open AXti.me in a browser',
           );
+          if (replicaLogRepo(db).exists()) usbCheck(db, config.dataDir, add);
         }
       } finally {
         db.close();
@@ -192,6 +198,47 @@ export async function runDoctor({ env, cwd }, deps = {}) {
   }
 
   return { checks, failed: checks.some((c) => c.status === 'fail') };
+}
+
+/**
+ * The USB live backup (phase 12): which drive, and whether its copy has every change.
+ * @param {import('../db/sqlite.js').Db} db Read-only.
+ * @param {string} dataDir
+ * @param {(status: Status, label: string, detail: string) => void} add
+ */
+function usbCheck(db, dataDir, add) {
+  let installId = '';
+  try {
+    installId = readFileSync(path.join(dataDir, INSTALL_ID_FILE), 'utf8').trim();
+  } catch {
+    // Not made yet: nothing chosen on this computer either.
+  }
+  const saved = /** @type {{ folder?: string | null } | undefined} */ (
+    installId ? machineSettingsRepo(db, installId).get('usbBackup') : undefined
+  );
+  const folder = saved?.folder;
+  if (!folder) {
+    add('info', 'USB backup', 'off (choose a drive on the Backups page)');
+    return;
+  }
+  if (!existsSync(folder)) {
+    add('warn', 'USB backup', `the drive is not plugged in (${folder})`);
+    return;
+  }
+  const meta = readCopyMeta(path.join(folder, COPY_FILE));
+  const latest = replicaLogRepo(db).last()?.seq ?? 0;
+  if (!meta) add('warn', 'USB backup', `no copy on the drive yet (${folder})`);
+  else if (meta.sourceInstall !== installId) {
+    // Its change numbers count another computer's changes: comparing them says nothing.
+    add('warn', 'USB backup', `the drive holds another computer's backup (${folder})`);
+  } else if (meta.seq > latest) {
+    add(
+      'warn',
+      'USB backup',
+      `the drive is ahead of this database (a restore?); it starts again (${folder})`,
+    );
+  } else if (meta.seq === latest) add('ok', 'USB backup', `up to date (${folder})`);
+  else add('warn', 'USB backup', `${latest - meta.seq} changes behind (${folder})`);
 }
 
 /**

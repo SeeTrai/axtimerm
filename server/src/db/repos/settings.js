@@ -47,7 +47,7 @@ export function settingsRepo(db) {
  * over as its own at startup (`adoptShared`), so its timer settings stay and a copy made from
  * then on carries no shared value for another computer to inherit.
  */
-export const MACHINE_SETTING_KEYS = Object.freeze(['hardware']);
+export const MACHINE_SETTING_KEYS = Object.freeze(['hardware', 'usbBackup']);
 
 /**
  * The settings repo, with the keys in MACHINE_SETTING_KEYS kept per computer.
