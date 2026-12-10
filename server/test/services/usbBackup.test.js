@@ -4,6 +4,8 @@ import { EventEmitter } from 'node:events';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
+import { replaceDatabase, snapshotDatabase } from '../../src/db/backup.js';
+import { resumeChangeLog } from '../../src/db/migrate.js';
 import { makeCopy, readCopyMeta } from '../../src/db/replicaCopy.js';
 import { replicaLogRepo } from '../../src/db/repos/replicaLog.js';
 import { settingsRepo } from '../../src/db/repos/settings.js';
@@ -21,7 +23,7 @@ import { tempDir } from '../helpers/tmp.js';
 const INSTALL = { id: 'this-computer', name: 'Timing laptop' };
 
 /**
- * Waits for the real writer thread (a few milliseconds normally).
+ * Waits for the real writer (a few milliseconds normally).
  * @param {() => boolean} ready
  * @param {string} what
  */
@@ -70,7 +72,7 @@ test('off until a drive is chosen; only a listed drive can be', async (t) => {
   assert.equal(usb.status().state, 'off');
   assert.equal(usb.status().warning, false);
   assert.deepEqual(
-    usb.drives().map((d) => d.label),
+    (await usb.drives()).map((d) => d.label),
     ['SANDISK'],
   );
   assert.equal(await usb.choose(path.join(root, 'not-a-drive')), false);
@@ -81,8 +83,10 @@ test('off until a drive is chosen; only a listed drive can be', async (t) => {
 test('a chosen drive gets a copy that follows every write', async (t) => {
   const { db, usb, stick, folder, copyFile, dataDir, upToDate } = setup(t);
   settingsRepo(db).set('before', 1);
-  mkdirSync(path.join(dataDir, 'uploads'));
+  mkdirSync(path.join(dataDir, 'uploads', 'events', '7'), { recursive: true });
   writeFileSync(path.join(dataDir, 'uploads', 'map.png'), 'png');
+  // Course maps live in a folder per event.
+  writeFileSync(path.join(dataDir, 'uploads', 'events', '7', 'course-map-1.png'), 'map');
   usb.start();
   assert.equal(await usb.choose(stick), true);
   await until(upToDate, 'the first copy');
@@ -93,6 +97,10 @@ test('a chosen drive gets a copy that follows every write', async (t) => {
     'Timing laptop',
   );
   assert.equal(readFileSync(path.join(folder, 'uploads', 'map.png'), 'utf8'), 'png');
+  assert.equal(
+    readFileSync(path.join(folder, 'uploads', 'events', '7', 'course-map-1.png'), 'utf8'),
+    'map',
+  );
 
   for (let i = 0; i < 20; i++) settingsRepo(db).set(`k${i}`, i);
   await until(upToDate, 'the new changes');
@@ -115,13 +123,13 @@ test('a pulled drive raises the warning; plugged back in, it catches up', async 
 
   pulled = true;
   settingsRepo(db).set('while-away', 1);
-  usb.check();
+  await usb.check();
   await until(() => usb.status().state === 'problem', 'the warning');
   assert.equal(usb.status().warning, true);
   assert.match(usb.status().message, /removed/);
 
   pulled = false;
-  usb.check();
+  await usb.check();
   await until(upToDate, 'catching up');
   assert.equal(usb.status().warning, false);
   assert.deepEqual(copyTables(copyFile), dumpTables(db));
@@ -140,9 +148,9 @@ test('removed safely: everything written, then it waits for the drive to come ba
 
   // Pulled out, then plugged in again later: it carries on by itself.
   rmSync(stick, { recursive: true, force: true });
-  usb.check();
+  await usb.check();
   mkdirSync(path.join(stick, BACKUP_FOLDER), { recursive: true });
-  usb.check();
+  await usb.check();
   await until(upToDate, 'carrying on');
 });
 
@@ -186,10 +194,10 @@ test('a writer that stops answering is reported and replaced', async (t) => {
   await usb.choose(stick);
   assert.equal(workers.length, 1);
   now += STUCK_AFTER_MS + 1;
-  usb.check();
+  await usb.check();
   assert.equal(usb.status().problem?.code, 'stuck');
   assert.equal(usb.status().warning, true);
-  usb.check();
+  await usb.check();
   assert.equal(workers.length, 2);
 });
 
@@ -230,4 +238,80 @@ test('turned off, the drive is left as it is', async (t) => {
   assert.equal(usb.status().state, 'off');
   assert.ok(existsSync(copyFile));
   assert.equal(usb.keepFromSeq(), Number.POSITIVE_INFINITY);
+});
+
+test('a drive that stops answering is reported, and the server never waits for it', async (t) => {
+  let now = 1_000_000;
+  /** @type {(value: boolean) => void} */
+  let answer = () => {};
+  let hang = false;
+  const { usb, stick, upToDate } = setup(t, {
+    clock: () => now,
+    exists: (/** @type {string} */ dir) =>
+      hang
+        ? new Promise((resolve) => {
+            answer = resolve;
+          })
+        : Promise.resolve(existsSync(dir)),
+  });
+  usb.start();
+  await usb.choose(stick);
+  await until(upToDate, 'the first copy');
+  hang = true;
+  const first = usb.check(); // asks, and the drive doesn't answer
+  now += STUCK_AFTER_MS + 1;
+  await usb.check(); // still no answer: stuck
+  assert.equal(usb.status().problem?.code, 'stuck');
+  assert.equal(usb.status().warning, true);
+  answer(true);
+  await first;
+});
+
+test('removing safely is only called safe when everything reached the drive', async (t) => {
+  /** @type {EventEmitter & { postMessage: (m: { type: string }) => void, terminate: () => Promise<void>, once: any }} */
+  let fake = /** @type {any} */ (null);
+  const { db, usb, stick } = setup(t, {
+    createWorker: () => {
+      fake = Object.assign(new EventEmitter(), {
+        postMessage(/** @type {{ type: string }} */ m) {
+          if (m.type === 'stop') {
+            fake.emit('message', { type: 'stopped', ok: false, message: 'the drive is full' });
+          }
+        },
+        async terminate() {},
+      });
+      return fake;
+    },
+  });
+  usb.start();
+  await usb.choose(stick);
+  settingsRepo(db).set('a', 1);
+  assert.equal(await usb.removeSafely(), false);
+  assert.notEqual(usb.status().state, 'removed-safely');
+  assert.equal(usb.status().warning, true);
+  assert.match(usb.status().message, /Not everything reached the USB drive: the drive is full/);
+});
+
+test('a copy ahead of the database (an older backup restored here) starts again', async (t) => {
+  const { db, usb, stick, copyFile } = setup(t);
+  settingsRepo(db).set('a', 1);
+  const older = path.join(tempDir(t), 'older.db');
+  snapshotDatabase(db, older);
+  usb.start();
+  await usb.choose(stick);
+  for (let i = 0; i < 5; i++) settingsRepo(db).set(`later${i}`, i);
+  await until(
+    () => readCopyMeta(copyFile)?.seq === replicaLogRepo(db).last()?.seq,
+    'the copy of the newer data',
+  );
+  await replaceDatabase(db, older);
+  resumeChangeLog(db);
+  settingsRepo(db).set('after-restore', 1);
+  await until(() => {
+    try {
+      return JSON.stringify(copyTables(copyFile)) === JSON.stringify(dumpTables(db));
+    } catch {
+      return false;
+    }
+  }, 'a fresh copy of the restored data');
 });

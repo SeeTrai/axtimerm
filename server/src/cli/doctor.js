@@ -228,7 +228,16 @@ function usbCheck(db, dataDir, add) {
   const meta = readCopyMeta(path.join(folder, COPY_FILE));
   const latest = replicaLogRepo(db).last()?.seq ?? 0;
   if (!meta) add('warn', 'USB backup', `no copy on the drive yet (${folder})`);
-  else if (meta.seq >= latest) add('ok', 'USB backup', `up to date (${folder})`);
+  else if (meta.sourceInstall !== installId) {
+    // Its change numbers count another computer's changes: comparing them says nothing.
+    add('warn', 'USB backup', `the drive holds another computer's backup (${folder})`);
+  } else if (meta.seq > latest) {
+    add(
+      'warn',
+      'USB backup',
+      `the drive is ahead of this database (a restore?); it starts again (${folder})`,
+    );
+  } else if (meta.seq === latest) add('ok', 'USB backup', `up to date (${folder})`);
   else add('warn', 'USB backup', `${latest - meta.seq} changes behind (${folder})`);
 }
 

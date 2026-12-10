@@ -29,8 +29,8 @@ export function usbBackupRouter({ db, usb }) {
     res.json({ status: usb.status() });
   });
 
-  router.get('/usb-backup/drives', manage, (_req, res) => {
-    res.json({ drives: usb.drives() });
+  router.get('/usb-backup/drives', manage, async (_req, res) => {
+    res.json({ drives: await usb.drives() });
   });
 
   router.put('/usb-backup', manage, async (req, res) => {
@@ -51,9 +51,10 @@ export function usbBackupRouter({ db, usb }) {
 
   router.post('/usb-backup/remove', manage, async (req, res) => {
     parseBody(NoBodySchema, req.body);
-    await usb.removeSafely();
-    audit.record({ actor: actorOf(req), action: 'usb_backup.remove' });
-    res.json({ status: usb.status() });
+    const safe = await usb.removeSafely();
+    audit.record({ actor: actorOf(req), action: 'usb_backup.remove', detail: { safe } });
+    // Not safe: the status says why (and keeps the warning), so the screen can say so.
+    res.json({ status: usb.status(), safe });
   });
 
   router.delete('/usb-backup', manage, async (req, res) => {
