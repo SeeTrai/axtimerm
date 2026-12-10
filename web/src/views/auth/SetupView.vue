@@ -1,12 +1,18 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- First-run setup: the club and the owner account. A USB live backup plugged in is offered
+     first (P12.5): on a computer brought in to replace one that failed, restoring it carries on
+     where the other stopped. -->
 <script setup>
-import { computed, reactive, ref, watch } from 'vue';
+import { RotateCcw, Usb } from '@lucide/vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { ApiError } from '../../api/client.js';
+import * as usbApi from '../../api/usbBackup.js';
 import AuthCard from '../../components/AuthCard.vue';
 import FormField from '../../components/FormField.vue';
 import LiveConnectCard from '../../components/LiveConnectCard.vue';
 import { useAuthStore } from '../../stores/auth.js';
+import { usbBackupText } from '../../usbBackup.js';
 
 const auth = useAuthStore();
 const router = useRouter();
@@ -22,6 +28,41 @@ const admin = reactive({ username: '', displayName: '', email: '', password: '',
 const result = ref(null);
 /** "Not now" on the live.axti.me offer (P10.7b): it just goes away. */
 const liveDismissed = ref(false);
+
+/** USB backups found on the drives plugged in (P12.5). */
+/** @type {import('vue').Ref<{ drive: string, label: string, backup: import('../../api/usbBackup.js').UsbBackupInfo }[]>} */
+const usbFound = ref([]);
+const startFresh = ref(false);
+/** @type {import('vue').Ref<import('../../api/usbBackup.js').UsbRestored | null>} */
+const usbRestored = ref(null);
+
+onMounted(async () => {
+  try {
+    usbFound.value = (await usbApi.listSetupUsbBackups()).backups;
+  } catch {
+    // Nothing to offer; setup goes on as usual.
+  }
+});
+
+/** @param {string} drive */
+async function restoreUsb(drive) {
+  error.value = '';
+  busy.value = true;
+  try {
+    usbRestored.value = await usbApi.restoreSetupUsb(drive);
+    // The restored data has its accounts: sign in with one of them.
+    auth.needsSetup = false;
+  } catch (err) {
+    error.value =
+      err instanceof ApiError && err.fields?.drive
+        ? err.fields.drive
+        : err instanceof Error
+          ? err.message
+          : String(err);
+  } finally {
+    busy.value = false;
+  }
+}
 
 // Suggest a short name from the club name until the person edits it themselves.
 let shortNameEdited = false;
@@ -84,6 +125,44 @@ function printCard() {
 
 <template>
   <AuthCard title="Set up AXti.me RM" subtitle="Two steps, then this computer is ready for race day." wide>
+    <div v-if="usbRestored" class="card stack" role="status" data-testid="setup-usb-restored">
+      <h2>Restored from the USB backup</h2>
+      <p>
+        The {{ usbRestored.restored.app }} is on this computer now<span v-if="usbRestored.restored.clubs.length">
+        ({{ usbRestored.restored.clubs.map((c) => c.name).join(', ') }})</span>. The USB drive
+        carries on as this computer's live backup.
+      </p>
+      <p class="muted">Sign in with an account from the backup.</p>
+      <div class="form-actions">
+        <button class="btn btn-primary" type="button" @click="router.push('/login')">Sign in</button>
+      </div>
+    </div>
+
+    <template v-else>
+    <div v-if="usbFound.length && !startFresh && step === 1" class="card stack usb-offer" data-testid="setup-usb">
+      <h2><Usb :size="20" aria-hidden="true" /> Found a USB backup</h2>
+      <p>
+        Replacing a computer that stopped? Restore the backup and carry on where it left off. Or
+        start fresh to set up a new club.
+      </p>
+      <ul class="usb-list">
+        <li v-for="f in usbFound" :key="f.drive" class="usb-item">
+          <span>
+            <strong>{{ f.label }}</strong><br />
+            <span class="muted small">{{ usbBackupText(f.backup) }}</span>
+          </span>
+          <button class="btn btn-primary" type="button" :disabled="busy" @click="restoreUsb(f.drive)">
+            <RotateCcw :size="16" aria-hidden="true" /> {{ busy ? 'Restoring…' : 'Restore it' }}<span class="visually-hidden"> from {{ f.label }}</span>
+          </button>
+        </li>
+      </ul>
+      <p v-if="error" class="alert" role="alert">{{ error }}</p>
+      <div class="form-actions">
+        <button class="btn" type="button" :disabled="busy" @click="startFresh = true">Start fresh instead</button>
+      </div>
+    </div>
+
+    <template v-else>
     <ol class="steps" aria-label="Setup steps">
       <li :aria-current="step === 1 ? 'step' : undefined">Club</li>
       <li :aria-current="step === 2 ? 'step' : undefined">Admin account</li>
@@ -185,6 +264,8 @@ function printCard() {
         <button class="btn btn-primary" type="button" @click="router.push('/')">Continue</button>
       </div>
     </div>
+    </template>
+    </template>
   </AuthCard>
 </template>
 
@@ -209,6 +290,30 @@ function printCard() {
 }
 .urls {
   font-size: var(--font-size-3);
+}
+.usb-offer h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.usb-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.usb-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-1) 0;
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+.usb-item .btn {
+  white-space: nowrap;
+}
+.small {
+  font-size: var(--font-size-1);
 }
 @media print {
   .demo-offer,

@@ -3,7 +3,7 @@
 // Finding USB drives for the live backup (phase 12, P12.3). Only mounted drives that the OS
 // shows as separate volumes are offered; nothing here mounts, formats or writes.
 
-import { access, readdir, stat, statfs } from 'node:fs/promises';
+import { access, readdir, readFile, stat, statfs } from 'node:fs/promises';
 import path from 'node:path';
 
 /** The folder made on a drive chosen for the live backup. */
@@ -22,6 +22,17 @@ export const USB_LABEL = 'AXTIME';
  * @property {number | null} freeBytes
  * @property {number | null} totalBytes
  * @property {boolean} hasBackup Whether it already holds an `AXtime Backup` folder.
+ * @property {UsbBackupInfo | null} backup What that backup is, when there is one.
+ */
+
+/**
+ * A USB live backup on a drive, as its manifest and files tell, without opening the database
+ * (restore copies it off the drive first).
+ * @typedef {object} UsbBackupInfo
+ * @property {string | null} installId The computer that writes it.
+ * @property {string | null} computer That computer's name.
+ * @property {string[]} clubs
+ * @property {number} lastWrittenAt Epoch ms the copy last changed.
  */
 
 // Everything here is asynchronous: a drive that stopped answering must not hold up the server
@@ -113,6 +124,14 @@ export async function candidateMounts(platform, env) {
 }
 
 /**
+ * A drive's name as people see it: the folder it is mounted at, or a Windows drive root itself.
+ * @param {string} mount
+ */
+export function driveLabel(mount) {
+  return path.basename(mount.replace(/[\\/]+$/, '')) || mount;
+}
+
+/**
  * The drives a live backup can go on.
  *
  * @param {object} [options]
@@ -145,19 +164,83 @@ export async function listDrives({
       } catch {
         // Some mounts (network shares, odd file systems) don't say; still offered.
       }
-      const hasBackup = await access(path.join(mount, BACKUP_FOLDER, COPY_FILE)).then(
-        () => true,
-        () => false,
-      );
+      const backup = await describeUsbBackup(path.join(mount, BACKUP_FOLDER));
+      const hasBackup = backup !== null;
       return {
         path: mount,
-        label: path.basename(mount.replace(/[\\/]+$/, '')) || mount,
+        label: driveLabel(mount),
         freeBytes,
         totalBytes,
         hasBackup,
+        backup,
       };
     }),
   );
+}
+
+/**
+ * The manifest the USB writer keeps beside the copy, or null.
+ * @param {string} folder The `AXtime Backup` folder.
+ * @returns {Promise<{ installId?: string, computer?: string, clubs?: string[] } | null>}
+ */
+export async function readUsbManifest(folder) {
+  try {
+    const parsed = JSON.parse(await readFile(path.join(folder, 'manifest.json'), 'utf8'));
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * What the USB backup in `folder` is, or null when there is none.
+ * @param {string} folder
+ * @returns {Promise<UsbBackupInfo | null>}
+ */
+export async function describeUsbBackup(folder) {
+  let copied;
+  try {
+    copied = await stat(path.join(folder, COPY_FILE));
+  } catch {
+    return null;
+  }
+  const manifest = await readUsbManifest(folder);
+  // A journal left by a pulled stick is part of the copy too.
+  const journal = await stat(path.join(folder, `${COPY_FILE}-journal`)).catch(() => null);
+  return {
+    installId: typeof manifest?.installId === 'string' ? manifest.installId : null,
+    computer: typeof manifest?.computer === 'string' ? manifest.computer : null,
+    clubs: Array.isArray(manifest?.clubs)
+      ? manifest.clubs.filter((c) => typeof c === 'string')
+      : [],
+    lastWrittenAt: Math.floor(Math.max(copied.mtimeMs, journal?.mtimeMs ?? 0)),
+  };
+}
+
+/**
+ * Where the database of a USB backup is: given the `AXtime Backup` folder, the drive holding
+ * it, or the `axtime-live.db` file itself.
+ * @param {string} location
+ * @returns {Promise<{ folder: string, dbFile: string } | { problem: string }>}
+ */
+export async function findUsbBackup(location) {
+  const info = await stat(location).catch(() => null);
+  if (!info) return { problem: `Nothing at ${location}.` };
+  const candidates = info.isDirectory()
+    ? [path.join(location, COPY_FILE), path.join(location, BACKUP_FOLDER, COPY_FILE)]
+    : [location];
+  for (const dbFile of candidates) {
+    if (
+      await access(dbFile).then(
+        () => true,
+        () => false,
+      )
+    ) {
+      if (path.basename(dbFile) !== COPY_FILE && !dbFile.endsWith('.db')) break;
+      return { folder: path.dirname(dbFile), dbFile };
+    }
+  }
+  return { problem: `There is no AXti.me USB backup (${COPY_FILE}) at ${location}.` };
 }
 
 /**

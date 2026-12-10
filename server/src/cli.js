@@ -36,8 +36,9 @@ Commands:
                            today's event, to try things out beside your own club.
   demo remove              Remove the demo club again (no other club is touched).
   backup [--out <file>]    Make a backup now (kept in the data folder's backups folder).
-  restore <file>           Restore a backup (.axtbak). Stop AXti.me first; what is there now
-                           is kept as a backup.
+  restore <file>           Restore a backup (.axtbak), or a USB live backup (the drive, its
+                           AXtime Backup folder or the .db in it). Stop AXti.me first; what
+                           is there now is kept as a backup.
   import-rm <backup>       Bring a club's history over from an RM 2.x backup (the zip, or the
                            unzipped folder): members, seasons, events, runs and results.
                            --club <short name> imports into a club you already made;

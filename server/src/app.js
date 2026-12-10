@@ -50,7 +50,7 @@ import { createTimingService } from './services/timing.js';
 // request. Matched the way the router matches (any case, an optional trailing slash), or a
 // restore would wait for itself.
 export const RESTORE_ROUTE =
-  /^\/(?:backups\/(?:[^/]+\/)?|clubs\/\d+\/cloud-backups\/[^/]+\/)restore\/?$/i;
+  /^\/(?:backups\/(?:[^/]+\/)?|clubs\/\d+\/cloud-backups\/[^/]+\/|usb-backup\/|setup\/usb-)restore\/?$/i;
 /** Where `npm run build` puts the web app. */
 export const DEFAULT_WEB_DIST = fileURLToPath(new URL('../../web/dist', import.meta.url));
 
@@ -194,7 +194,7 @@ export function createApp({
   });
   if (db) {
     api.use(loadSession(db));
-    api.use(setupRouter({ db, getLanUrls }));
+    api.use(setupRouter({ db, getLanUrls, backups, usb: usbBackup }));
     api.use(authRouter({ db, throttle: createLoginThrottle({ clock }), log }));
     api.use(clubsRouter({ db }));
     api.use(usersRouter({ db }));
@@ -209,7 +209,7 @@ export function createApp({
     if (timing) api.use(timingRouter({ db, timing }));
     if (hardware) api.use(hardwareRouter({ db, hardware, capturesDir, installId: install.id }));
     if (backups) api.use(backupsRouter({ db, backups }));
-    if (usbBackup) api.use(usbBackupRouter({ db, usb: usbBackup }));
+    if (usbBackup) api.use(usbBackupRouter({ db, usb: usbBackup, backups }));
     if (sync && syncSender) {
       api.use(
         syncRouter({

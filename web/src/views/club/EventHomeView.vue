@@ -37,6 +37,7 @@ import EmptyState from '../../components/EmptyState.vue';
 import LiveSyncCard from '../../components/LiveSyncCard.vue';
 import PhoneQrCard from '../../components/PhoneQrCard.vue';
 import SelectField from '../../components/SelectField.vue';
+import UsbBackupLine from '../../components/UsbBackupLine.vue';
 import { formatEventDate } from '../../eventForm.js';
 import { useAuthStore } from '../../stores/auth.js';
 import { useClubsStore } from '../../stores/clubs.js';
@@ -319,6 +320,7 @@ async function toggleLive() {
             :event-id="event.id"
             :settings-path="club && auth.can('club.manage', { clubId: club.id }) ? `/c/${club.shortName}/admin/settings#live` : ''"
           />
+          <UsbBackupLine v-if="auth.loggedIn" />
           <DemoTimerCard v-if="demoTimerShown" />
           <PhoneQrCard :path="base" title="Open this event on a phone" />
         </aside>

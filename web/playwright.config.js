@@ -7,6 +7,8 @@ import { defineConfig, devices } from '@playwright/test';
 // One throwaway data folder per run. Workers load this file too, so create it only once and pass
 // it on through the environment.
 process.env.AXTIME_E2E_DATA_DIR ??= mkdtempSync(path.join(tmpdir(), 'axtime-e2e-'));
+// Pretend USB drives (phase 12): each folder in here is listed as a drive.
+process.env.AXTIME_E2E_USB_ROOT ??= mkdtempSync(path.join(tmpdir(), 'axtime-e2e-usb-'));
 
 // Paths are absolute so the root playwright.config.js (which re-exports this file) runs the same
 // suite from the repository root, as editors such as Cursor and VS Code do.
@@ -38,13 +40,13 @@ export default defineConfig({
     },
     {
       name: 'desktop',
-      testIgnore: /(setup|clubs|demo|rm-import)\.spec\.js$/,
+      testIgnore: /(setup|clubs|demo|rm-import|usb-backup)\.spec\.js$/,
       dependencies: ['setup'],
       use: { ...devices['Desktop Chrome'], launchOptions: { executablePath } },
     },
     {
       name: 'phone',
-      testIgnore: /(setup|clubs|demo|rm-import)\.spec\.js$/,
+      testIgnore: /(setup|clubs|demo|rm-import|usb-backup)\.spec\.js$/,
       dependencies: ['setup'],
       use: { ...devices['Pixel 7'], launchOptions: { executablePath } },
     },
@@ -71,6 +73,14 @@ export default defineConfig({
       dependencies: ['rm-import'],
       use: { ...devices['Desktop Chrome'], launchOptions: { executablePath } },
     },
+    // The USB live backup's red bar shows on every operator screen while it runs, so it runs on
+    // its own at the very end.
+    {
+      name: 'usb',
+      testMatch: /usb-backup\.spec\.js$/,
+      dependencies: ['demo'],
+      use: { ...devices['Desktop Chrome'], launchOptions: { executablePath } },
+    },
   ],
   webServer: {
     // Serves the already built web/dist (test:e2e runs `vite build` first).
@@ -91,6 +101,7 @@ export default defineConfig({
       // MSR is paused by default; e2e turns it on to keep its screens tested (clubs.spec.js
       // checks the paused card by answering the status read itself).
       AXTIME_MSR_ENABLED: '1',
+      AXTIME_USB_ROOTS: process.env.AXTIME_E2E_USB_ROOT,
     },
   },
 });

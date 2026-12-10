@@ -106,6 +106,7 @@ test('a chosen drive gets a copy that follows every write', async (t) => {
   await until(upToDate, 'the new changes');
   assert.deepEqual(copyTables(copyFile), dumpTables(db));
   assert.equal(usb.status().warning, false);
+  assert.ok((usb.status().bytes ?? 0) > 0, 'says how big the copy is');
   // The log keeps what the drive hasn't got yet.
   assert.equal(usb.keepFromSeq(), (replicaLogRepo(db).last()?.seq ?? 0) + 1);
 });

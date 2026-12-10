@@ -191,6 +191,8 @@ export async function startServer({
       await syncSender.pause();
       await standingsSender.pause();
       await liveLink.pause();
+      // The USB writer reads the database file; it starts again on what is there after.
+      await usb.pause();
       return hardware.stop();
     },
     afterSwap: async (swapped) => {
@@ -210,6 +212,7 @@ export async function startServer({
       syncSender.resume();
       standingsSender.resume();
       liveLink.resume();
+      usb.resume();
       // Reads the (restored) hardware settings again.
       await hardware.start();
     },
