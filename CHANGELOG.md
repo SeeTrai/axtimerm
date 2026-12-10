@@ -3,6 +3,10 @@
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+## [3.0.0-alpha.2] - 2026-12-10
+Second alpha of RM 3. Still for testing only: keep RM 2 for race day. New since alpha.1: the event-day USB live backup and restore, season standings on live.axti.me, the member's event history, registration sorting and filters, the RA6X80 scoreboard output and two Time Keeper and registration fixes.
+
 ### Fixed
 - Timing hardware: **Reset finish** on the Time Keeper now puts the car back on the hardware timer too. Before, only the Hardware page's reset reached the timer, so after a console reset finish every later finish was timed from the wrong car's start (parity TK-13).
 - Removing a driver from an event no longer deletes their finished runs without warning. Registration now refuses it once the driver has finished runs; an event manager can still remove them after a second confirmation, and the audit log notes how many runs went (parity RG-08).
@@ -15,7 +19,6 @@ All notable changes to this project are documented here. The format follows [Kee
 - Member page: event history, newest first, with the class and car, best time, class place ("2 of 12"), points and runs for each event, linked to its results (`GET /members/:id/events`, parity CA-12).
 - Registration: sort the entries by car number, name, run group or class, filter by paid, checked in or teched (either way), and a Clear filters button (parity RG-11, RG-12).
 - Race America RA6X80 scoreboard output (P5.6), back from RM 2: choose **Scoreboard** on the Hardware page and each finish time from the timer is sent down the timer's cable to the board, in the same bytes RM 2 sent. Not yet tried on a real board.
-
 - Live results: season standings go to live.axti.me too (P10.8). For a club with a key, each season with at least one published event is sent with its class, PAX, ladies and rookie boards (no member ids), at most every 30 s and only when something changed, and taken off live once none of its events is published. Needs live's standings pages (rm-live L14).
 - Live results: a club can be linked to live.axti.me without copying its key (P10.7a, server side). RM asks live for a pairing code, someone approves it on live, and RM's server collects the key in the background; or a connect code made on live is typed into RM and used as soon as RM can reach live. Disconnect takes this computer off the club's list on live. A club imported from RM 2.3 sends its old cloud key along, so approving the pairing also claims its old cloud backups (P10.7c). `liveEnabled: false` in the config (or `AXTIME_LIVE_ENABLED=0`) keeps a computer fully offline. On screen (P10.7b): **Connect to live.axti.me** in club settings with the pairing code, a QR code to finish on a phone, a connect code field and **Advanced: paste a club key**; the same offer at the end of the setup wizard; a **Put your results online** banner on the club home with **Don't ask again**; and a link to club settings from an event's live card while the club isn't connected.
 
