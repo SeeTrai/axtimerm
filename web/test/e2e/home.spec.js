@@ -94,6 +94,23 @@ test('the club home leads with an event and offers the screens each login may op
   await expect(open.getByRole('heading', { name: 'Follow the event' })).toBeVisible();
   await expect(open.getByRole('link', { name: /^Results/ })).toBeVisible();
   await expect(open.getByRole('link', { name: /^Time Keeper/ })).toHaveCount(0);
+  // On a wide screen the right-hand column (standings, QR code) starts level with the lead event,
+  // even with no leaders to show; it used to drop down beside the events list.
+  if (testInfo.project.name === 'desktop') {
+    await expect(visitor.getByTestId('standings-links')).toBeVisible();
+    const top = async (/** @type {string} */ id) =>
+      (await visitor.getByTestId(id).boundingBox())?.y ?? -1;
+    expect(Math.abs((await top('home-rail')) - (await top('featured-event')))).toBeLessThan(2);
+  } else {
+    // In one column the standings follow the events in the page itself, so Tab and screen
+    // readers meet them in the order they are shown.
+    const after = await visitor.evaluate(() => {
+      const events = document.querySelector('.events-panel');
+      const links = document.querySelector('[data-testid="standings-links"]');
+      return Boolean(events && links && events.compareDocumentPosition(links) & 4);
+    });
+    expect(after).toBe(true);
+  }
   await visitorContext.close();
   expect(outsideRequests).toEqual([]);
 });
