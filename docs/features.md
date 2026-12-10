@@ -149,14 +149,14 @@ For the registration table (Registrar, Event Admin, Club Admin, Time Keeper).
 - **New:** register a new driver: first and last name, member number, email, car number, car (pick one of the member's saved cars, or enter year, make, model, color), PAX class, class, run group, worker role ("No role, just having fun" or one of the event's roles), **Paid**, **Check in**, **Rookie**.
 - **Apply to existing runs:** when you change a driver's class after they've already run, choose whether their existing runs are rescored in the new class.
 - **Save and Print Label** prints a car label straight away.
-- **Delete** a registration (with confirmation).
+- **Delete** a registration (with confirmation). Once the driver has finished runs, only an event manager can remove the entry, after a second confirmation, because their runs go with it.
 - Car number check: a number can't be used twice in the event, or twice in the same class if the event uses unique numbers per class.
 - When a driver's class is chosen, RM picks the run group already assigned to that class (see [Assign Run Groups by Class](#run-groups-by-class)).
 
 **The participant list**
 - How many drivers are paid and checked in, with a progress bar. On a laptop the register panel sits beside the list (with a count per run group) and the page fits the window, with only the list scrolling under a header row that stays in view; on a tablet the panel is one row above the list.
-- **Sort by** car number, name or run group.
-- **Filters:** checked in / not checked in, paid / not paid, teched / not teched, and each run group. Combine filters; clear them with one button.
+- **Sort by** car number, name, run group or class.
+- **Filters:** checked in / not checked in, paid / not paid, teched / not teched (chips with a count each), and each run group. They combine with the search box; **Clear filters** resets them.
 - Type-ahead search box.
 - **Import** registrations from a file or MotorsportReg (see [Registration import](#registration-import)).
 - **Assign Run Groups by Class** (admins).

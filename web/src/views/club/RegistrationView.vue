@@ -26,9 +26,11 @@ import {
   fromEntryForm,
   REG_MESSAGES,
   removeEntry,
+  sortEntries,
   toEntryForm,
   upsertEntry,
 } from '../../registration.js';
+import { useAuthStore } from '../../stores/auth.js';
 import { useClubsStore } from '../../stores/clubs.js';
 import { useConfirmStore } from '../../stores/confirm.js';
 import { useToastsStore } from '../../stores/toasts.js';
@@ -40,6 +42,7 @@ const route = useRoute();
 const clubs = useClubsStore();
 const confirm = useConfirmStore();
 const toasts = useToastsStore();
+const auth = useAuthStore();
 const club = computed(() => clubs.byShort(String(route.params.clubShort)));
 const base = computed(() => `/c/${route.params.clubShort}/events/${route.params.id}`);
 
@@ -136,22 +139,52 @@ const registeredMembers = computed(
 );
 
 // Filters
-const filter = reactive({ text: '', show: 'all', runGroupId: '' });
+const filter = reactive({
+  text: '',
+  show: /** @type {import('../../registration.js').RegShow} */ ('all'),
+  runGroupId: '',
+  sort: /** @type {import('../../registration.js').RegSort} */ ('car'),
+});
 const paidCount = computed(() => items.value.filter((p) => p.paid).length);
 const checkedCount = computed(() => items.value.filter((p) => p.checkedIn).length);
-const showOptions = computed(() => [
-  { value: 'all', label: 'All', count: items.value.length },
-  { value: 'unpaid', label: 'Unpaid', count: items.value.length - paidCount.value },
-  { value: 'todo', label: 'Not checked in', count: items.value.length - checkedCount.value },
-]);
+const techedCount = computed(() => items.value.filter((p) => p.teched).length);
+const showOptions = computed(() => {
+  const all = items.value.length;
+  return [
+    { value: 'all', label: 'All', count: all },
+    { value: 'unpaid', label: 'Unpaid', count: all - paidCount.value },
+    { value: 'paid', label: 'Paid', count: paidCount.value },
+    { value: 'todo', label: 'Not checked in', count: all - checkedCount.value },
+    { value: 'checkedIn', label: 'Checked in', count: checkedCount.value },
+    { value: 'notTeched', label: 'Not teched', count: all - techedCount.value },
+    { value: 'teched', label: 'Teched', count: techedCount.value },
+  ];
+});
+const sortOptions = [
+  { value: 'car', label: 'Sort by car number' },
+  { value: 'name', label: 'Sort by name' },
+  { value: 'runGroup', label: 'Sort by run group' },
+  { value: 'class', label: 'Sort by class' },
+];
 const shown = computed(() =>
-  filterEntries(items.value, {
-    text: filter.text,
-    unpaid: filter.show === 'unpaid',
-    notCheckedIn: filter.show === 'todo',
-    runGroupId: filter.runGroupId,
-  }),
+  sortEntries(
+    filterEntries(items.value, {
+      text: filter.text,
+      show: filter.show,
+      runGroupId: filter.runGroupId,
+    }),
+    filter.sort,
+    runGroups.value,
+  ),
 );
+const filtering = computed(
+  () => filter.text !== '' || filter.show !== 'all' || filter.runGroupId !== '',
+);
+function clearFilters() {
+  filter.text = '';
+  filter.show = 'all';
+  filter.runGroupId = '';
+}
 const groupFilterOptions = computed(() => [
   { value: '', label: 'All run groups' },
   { value: 'none', label: 'No run group' },
@@ -336,14 +369,37 @@ async function remove(entry) {
   });
   if (!ok) return;
   try {
-    const { seq } = await participantsApi.deleteParticipant(entry.id);
-    applyResult(seq, () => {
-      items.value = removeEntry(items.value, entry.id);
-    });
-    toasts.success(`Removed ${entry.firstName} ${entry.lastName}`);
+    await removeOnce(entry, false);
   } catch (err) {
-    toasts.error(err);
+    // The driver has finished runs (409). An event manager may remove them anyway, runs and all;
+    // anyone else sees why not.
+    const scope = { clubId: event.value?.clubId, eventId: event.value?.id };
+    if (!(err instanceof ApiError && err.status === 409 && auth.can('events.manage', scope))) {
+      toasts.error(err);
+      return;
+    }
+    const really = await confirm.ask({
+      title: 'Remove the entry and its runs?',
+      message: `${err.message} The results are worked out again without them. This can't be undone.`,
+      confirmLabel: 'Remove with runs',
+      danger: true,
+    });
+    if (!really) return;
+    try {
+      await removeOnce(entry, true);
+    } catch (again) {
+      toasts.error(again);
+    }
   }
+}
+
+/** @param {Participant} entry @param {boolean} force */
+async function removeOnce(entry, force) {
+  const { seq } = await participantsApi.deleteParticipant(entry.id, { force });
+  applyResult(seq, () => {
+    items.value = removeEntry(items.value, entry.id);
+  });
+  toasts.success(`Removed ${entry.firstName} ${entry.lastName}`);
 }
 </script>
 
@@ -422,6 +478,11 @@ async function remove(entry) {
             <select id="group-filter" v-model="filter.runGroupId" class="group-filter">
               <option v-for="option in groupFilterOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
             </select>
+            <label class="visually-hidden" for="entry-sort">Sort</label>
+            <select id="entry-sort" v-model="filter.sort" class="group-filter">
+              <option v-for="option in sortOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+            </select>
+            <button v-if="filtering" type="button" class="btn" @click="clearFilters">Clear filters</button>
           </div>
 
           <EmptyState

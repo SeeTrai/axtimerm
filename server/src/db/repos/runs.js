@@ -148,6 +148,20 @@ export function runsRepo(db) {
     },
 
     /**
+     * The ids of a driver's finished runs (not queued ones), in run order.
+     * @param {number} participantId
+     * @returns {number[]}
+     */
+    finishedIds(participantId) {
+      return db
+        .prepare(
+          "SELECT id FROM runs WHERE participant_id = ? AND status = 'F' ORDER BY run_number",
+        )
+        .all(participantId)
+        .map((row) => Number(row.id));
+    },
+
+    /**
      * One run (without its cone hits), or null.
      * @param {number} id
      * @returns {{ id: number, eventId: number, status: 'Q' | 'F' } | null}
