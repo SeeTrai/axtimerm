@@ -5,7 +5,7 @@ import { Router } from 'express';
 import { authOf, requirePermission } from '../auth/middleware.js';
 import { auditRepo } from '../db/repos/audit.js';
 import { eventsRepo } from '../db/repos/events.js';
-import { settingsRepo } from '../db/repos/settings.js';
+import { machineSettingsRepo, settingsRepo } from '../db/repos/settings.js';
 import { parseCapture } from '../hardware/capture.js';
 import { SETTINGS_KEY } from '../hardware/manager.js';
 import { DEMO_SETTINGS_KEY } from '../services/demo.js';
@@ -23,12 +23,14 @@ import { parseBody } from './validate.js';
  * @param {import('../db/sqlite.js').Db} deps.db
  * @param {ReturnType<typeof import('../hardware/manager.js').createHardwareManager>} deps.hardware
  * @param {string} deps.capturesDir recordings and files to replay
+ * @param {string} deps.installId This computer: the timer settings are its own (phase 12).
  * @returns {import('express').Router}
  */
-export function hardwareRouter({ db, hardware, capturesDir }) {
+export function hardwareRouter({ db, hardware, capturesDir, installId }) {
   const router = Router();
   const events = eventsRepo(db);
   const settings = settingsRepo(db);
+  const machineSettings = machineSettingsRepo(db, installId);
   const audit = auditRepo(db);
 
   const manage = requirePermission('timing.manage', {
@@ -97,7 +99,7 @@ export function hardwareRouter({ db, hardware, capturesDir }) {
 
   router.put('/hardware', manage, async (req, res) => {
     const body = parseBody(HardwareSettingsSchema, req.body);
-    settings.set(SETTINGS_KEY, body);
+    machineSettings.set(SETTINGS_KEY, body);
     record(req, 'settings', body);
     // Apply right away: a new port or interface means a new connection.
     await hardware.restart();

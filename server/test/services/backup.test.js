@@ -14,6 +14,7 @@ import { test } from 'node:test';
 import { strToU8, unzipSync, zipSync } from 'fflate';
 import { listMigrations, migrate, schemaVersion } from '../../src/db/migrate.js';
 import { clubsRepo } from '../../src/db/repos/clubs.js';
+import { replicaLogRepo } from '../../src/db/repos/replicaLog.js';
 import { openDatabase } from '../../src/db/sqlite.js';
 import {
   backupsToPrune,
@@ -336,6 +337,13 @@ test('a failed upgrade after the swap puts the old database back and resumes unc
   );
   assert.equal(readFileSync(path.join(uploads, 'keep.png'), 'utf8'), 'keep');
   assert.ok(!failing.restoring);
+  // The change log carries on: later writes are still recorded.
+  const before = replicaLogRepo(db).last()?.seq ?? 0;
+  clubs.create({ name: 'After Club', shortName: 'after' });
+  assert.ok(
+    (replicaLogRepo(db).last()?.seq ?? 0) > before,
+    'writes after the failed restore are logged',
+  );
 });
 
 test('two backups made in the same second by two processes get their own names', (t) => {

@@ -46,6 +46,7 @@ test('the real migrations apply to an empty database, once', (t) => {
     'members',
     'msr_clubs',
     'participants',
+    'replica_log',
     'run_cone_hits',
     'runs',
     'schema_migrations',

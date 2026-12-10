@@ -26,8 +26,27 @@ const READ_ONLY_PRAGMAS = ['PRAGMA foreign_keys = ON', 'PRAGMA busy_timeout = 50
  * @property {<T>(fn: () => T) => T} transaction Run `fn` in a transaction (see `openDatabase`).
  * @property {<T>(fn: () => Promise<T>) => Promise<T>} withFastWrites Run `fn` with
  *   `synchronous = NORMAL` instead of FULL (see `openDatabase`).
+ * @property {(recorder: ChangeRecorder | null) => void} setChangeRecorder Start (or, with null,
+ *   stop) recording every write transaction's changes (see `openDatabase`).
  * @property {() => void} close
  */
+
+/**
+ * Receives each write transaction's changes, inside that transaction just before COMMIT, so the
+ * change and whatever the recorder writes commit or roll back together (phase 12 change log).
+ * @typedef {object} ChangeRecorder
+ * @property {(changeset: Uint8Array) => void} record Called for every outer transaction, with an
+ *   empty changeset when no row changed (the recorder may still have something to note, such as
+ *   an AUTOINCREMENT counter, which sessions don't see).
+ * @property {() => void} [committed] Called right after that transaction's COMMIT succeeded
+ *   (not after a rollback, nor when COMMIT itself failed).
+ */
+
+// Statements that change rows. At depth 0 these run in a one-statement transaction of their own
+// while a recorder is set, so an autocommit write can't escape the change log. Anything else
+// (SELECT, PRAGMA, VACUUM INTO, which SQLite refuses inside a transaction) runs as it is.
+const DATA_WRITE = /^\s*(?:INSERT|UPDATE|DELETE|REPLACE)\b/i;
+const WRAPPED_CALLS = new Set(['run', 'get', 'all']);
 
 /**
  * Open the database and apply the connection pragmas.
@@ -37,6 +56,13 @@ const READ_ONLY_PRAGMAS = ['PRAGMA foreign_keys = ON', 'PRAGMA busy_timeout = 50
  * Nested calls use savepoints, so an inner failure undoes only the inner work if the caller
  * catches it. `fn` must be synchronous: `node:sqlite` is synchronous, and awaiting inside a
  * transaction would let other requests' writes interleave with it.
+ *
+ * `setChangeRecorder(recorder)` turns on the change log (phase 12, P12.1): every outer
+ * transaction then records its changes with an SQLite session (rows changed by triggers and
+ * foreign key cascades included) and hands the changeset to `recorder.record` before COMMIT.
+ * Nested savepoints that roll back leave nothing in it. A data write outside `transaction()`
+ * (`INSERT`, `UPDATE`, `DELETE`, `REPLACE` through a prepared statement) is run inside one, so
+ * it is recorded too. `exec()` is not wrapped: only migrations use it, before recording starts.
  *
  * `withFastWrites(fn)` is for bulk work that makes thousands of small commits, such as adding
  * the demo club: one flush per commit costs about a millisecond on Linux but far more on
@@ -65,15 +91,38 @@ export function openDatabase(file, { clock = Date.now, readOnly = false } = {}) 
   /** @type {Map<string, import('node:sqlite').StatementSync>} */
   const statements = new Map();
   let depth = 0;
+  /** @type {ChangeRecorder | null} */
+  let recorder = null;
 
   /** @param {string} sql */
   function prepare(sql) {
     let stmt = statements.get(sql);
     if (!stmt) {
-      stmt = raw.prepare(sql);
+      const prepared = raw.prepare(sql);
+      stmt = DATA_WRITE.test(sql) ? autocommitInTransaction(prepared) : prepared;
       statements.set(sql, stmt);
     }
     return stmt;
+  }
+
+  /**
+   * The same statement, but run/get/all at depth 0 go through `transaction()` while a recorder
+   * is set, so the change log sees them.
+   * @param {import('node:sqlite').StatementSync} stmt
+   * @returns {import('node:sqlite').StatementSync}
+   */
+  function autocommitInTransaction(stmt) {
+    return new Proxy(stmt, {
+      get(target, prop) {
+        const value = Reflect.get(target, prop, target);
+        if (typeof value !== 'function') return value;
+        if (!WRAPPED_CALLS.has(/** @type {string} */ (prop))) return value.bind(target);
+        return (/** @type {any[]} */ ...args) =>
+          recorder && depth === 0
+            ? transaction(() => value.apply(target, args))
+            : value.apply(target, args);
+      },
+    });
   }
 
   /**
@@ -91,7 +140,12 @@ export function openDatabase(file, { clock = Date.now, readOnly = false } = {}) 
     const savepoint = `sp_${depth}`;
     raw.exec(outer ? 'BEGIN IMMEDIATE' : `SAVEPOINT ${savepoint}`);
     depth++;
+    // One session per outer transaction: it records the net change of everything fn does.
+    /** @type {import('node:sqlite').Session | null} */
+    let session = null;
     try {
+      const logTo = outer ? recorder : null;
+      if (logTo) session = raw.createSession();
       const result = fn();
       if (result && typeof (/** @type {any} */ (result).then) === 'function') {
         // Keep a rejection from surfacing later as an unhandled rejection; the TypeError below
@@ -99,12 +153,31 @@ export function openDatabase(file, { clock = Date.now, readOnly = false } = {}) 
         /** @type {Promise<unknown>} */ (/** @type {unknown} */ (result)).catch(() => {});
         throw new TypeError('db.transaction() callbacks must be synchronous');
       }
+      if (session && logTo) {
+        const changeset = session.changeset();
+        // Closed before the recorder writes, so its own row isn't part of the next changeset.
+        session.close();
+        session = null;
+        logTo.record(changeset);
+      }
       raw.exec(outer ? 'COMMIT' : `RELEASE ${savepoint}`);
+      if (logTo) {
+        try {
+          logTo.committed?.();
+        } catch {
+          // The recorder's own problem; the write has already succeeded.
+        }
+      }
       return result;
     } catch (err) {
       rollback(outer, savepoint);
       throw err;
     } finally {
+      try {
+        session?.close();
+      } catch {
+        // Already closed.
+      }
       // Exactly once, whether fn, COMMIT or RELEASE failed.
       depth--;
     }
@@ -155,6 +228,10 @@ export function openDatabase(file, { clock = Date.now, readOnly = false } = {}) 
     exec: (sql) => raw.exec(sql),
     transaction,
     withFastWrites,
+    setChangeRecorder(next) {
+      if (depth > 0) throw new Error('setChangeRecorder() cannot be called inside a transaction');
+      recorder = next;
+    },
     close() {
       statements.clear();
       if (raw.isOpen) raw.close();
