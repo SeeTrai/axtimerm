@@ -777,6 +777,29 @@ export function createTimingService({ db, hub, clock = Date.now }) {
      * who reconnects later gets it too.
      * @param {number} eventId
      */
+    /**
+     * After a driver was taken off an event (their runs go with them by cascade): rescore what is
+     * left, so places and stats don't keep the removed driver, and tell the runs and queue screens,
+     * and results screens, which a rescore alone doesn't (it reads the runs already gone). Call
+     * after the commit.
+     * @param {number} eventId
+     * @param {{ removedRunIds: readonly number[], actor: string | null }} args finished runs that went
+     * @returns {({ ok: true } & Record<string, unknown>) | Refusal}
+     */
+    afterDriverRemoved(eventId, { removedRunIds, actor }) {
+      const result = this.apply(eventId, 'recalc', {}, { actor });
+      if (hub) {
+        if (removedRunIds.length > 0) {
+          hub.publish(eventId, STREAMS.RUNS, EVENTS.RUNS_REMOVE, { ids: [...removedRunIds] });
+        }
+        hub.publish(eventId, STREAMS.QUEUE, EVENTS.QUEUE_INIT, { items: queueItems(eventId) });
+      }
+      // A results update only carries changed places, so the removed driver's line needs a new
+      // snapshot to go.
+      this.publishResults(eventId);
+      return result;
+    },
+
     publishResults(eventId) {
       hub?.publish(eventId, STREAMS.RESULTS, EVENTS.RESULTS_INIT, {
         items: resultItems(eventId),

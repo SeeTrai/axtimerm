@@ -30,6 +30,7 @@ import {
   toEntryForm,
   upsertEntry,
 } from '../../registration.js';
+import { useAuthStore } from '../../stores/auth.js';
 import { useClubsStore } from '../../stores/clubs.js';
 import { useConfirmStore } from '../../stores/confirm.js';
 import { useToastsStore } from '../../stores/toasts.js';
@@ -41,6 +42,7 @@ const route = useRoute();
 const clubs = useClubsStore();
 const confirm = useConfirmStore();
 const toasts = useToastsStore();
+const auth = useAuthStore();
 const club = computed(() => clubs.byShort(String(route.params.clubShort)));
 const base = computed(() => `/c/${route.params.clubShort}/events/${route.params.id}`);
 
@@ -367,14 +369,37 @@ async function remove(entry) {
   });
   if (!ok) return;
   try {
-    const { seq } = await participantsApi.deleteParticipant(entry.id);
-    applyResult(seq, () => {
-      items.value = removeEntry(items.value, entry.id);
-    });
-    toasts.success(`Removed ${entry.firstName} ${entry.lastName}`);
+    await removeOnce(entry, false);
   } catch (err) {
-    toasts.error(err);
+    // The driver has finished runs (409). An event manager may remove them anyway, runs and all;
+    // anyone else sees why not.
+    const scope = { clubId: event.value?.clubId, eventId: event.value?.id };
+    if (!(err instanceof ApiError && err.status === 409 && auth.can('events.manage', scope))) {
+      toasts.error(err);
+      return;
+    }
+    const really = await confirm.ask({
+      title: 'Remove the entry and its runs?',
+      message: `${err.message} The results are worked out again without them. This can't be undone.`,
+      confirmLabel: 'Remove with runs',
+      danger: true,
+    });
+    if (!really) return;
+    try {
+      await removeOnce(entry, true);
+    } catch (again) {
+      toasts.error(again);
+    }
   }
+}
+
+/** @param {Participant} entry @param {boolean} force */
+async function removeOnce(entry, force) {
+  const { seq } = await participantsApi.deleteParticipant(entry.id, { force });
+  applyResult(seq, () => {
+    items.value = removeEntry(items.value, entry.id);
+  });
+  toasts.success(`Removed ${entry.firstName} ${entry.lastName}`);
 }
 </script>
 
