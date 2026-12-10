@@ -5,12 +5,14 @@ import { io as connect } from 'socket.io-client';
 import { hashPassword } from '../../src/auth/password.js';
 import { membersRepo } from '../../src/db/repos/members.js';
 import { runGroupsRepo } from '../../src/db/repos/runGroups.js';
+import { runsRepo } from '../../src/db/repos/runs.js';
 import { EVENTS, STREAMS } from '../../src/realtime/events.js';
 import {
   aClub,
   aMember,
   anEvent,
   aParticipant,
+  aQueueRun,
   aSeason,
   aUser,
   someClasses,
@@ -40,6 +42,7 @@ async function setup(t, { uniqueNumberPerClass = false } = {}) {
     ['queuer', 'car_queuer', club.id],
     ['desk', 'worker_checkin', club.id],
     ['away', 'club_admin', other.id],
+    ['boss', 'event_admin', club.id],
   ])) {
     aUser(db, { clubId, username, role, passwordHash });
   }
@@ -272,6 +275,74 @@ test('deleting an entry', async (t) => {
   assert.equal(typeof removed.body.seq, 'number');
   assert.equal((await reg.del(`/participants/${id}`)).status, 404);
   assert.equal(audits('participant.delete'), 1);
+});
+
+/**
+ * Stores runs for a driver: finished ones, then any queued ones.
+ * @param {import('../../src/db/sqlite.js').Db} db
+ * @param {number} eventId @param {number} participantId
+ * @param {{ finished?: number, queued?: number }} counts
+ */
+function someRuns(db, eventId, participantId, { finished = 0, queued = 0 }) {
+  const statuses = [
+    ...Array.from({ length: finished }, () => /** @type {const} */ ('F')),
+    ...Array.from({ length: queued }, () => /** @type {const} */ ('Q')),
+  ];
+  runsRepo(db).saveChanges(eventId, {
+    inserted: statuses.map((status, i) => ({
+      // Run numbers are unique per event: each driver gets their own hundred.
+      ...aQueueRun(-(i + 1), participantId, participantId * 100 + i, { status, runGroupId: null }),
+      eventId,
+      driverRunNumber: status === 'F' ? i + 1 : 0,
+      totalMs: status === 'F' ? 45000 : 0,
+      paxMs: 0,
+      rankOverall: 0,
+      rankClass: 0,
+      rankPax: 0,
+      rankOverallChange: 0,
+      rankClassChange: 0,
+      rankPaxChange: 0,
+      timeOffBestMs: 0,
+      timeOffPaxMs: 0,
+    })),
+    updated: [],
+    deleted: [],
+  });
+}
+
+test('an entry with finished runs is removed only on purpose, by an event manager', async (t) => {
+  const { db, event, loginAs, audits } = await setup(t);
+  const queuedOnly = aParticipant(db, event.id, { carNumber: '5' });
+  someRuns(db, event.id, queuedOnly, { queued: 1 });
+  const ran = aParticipant(db, event.id, { carNumber: '6' });
+  someRuns(db, event.id, ran, { finished: 2, queued: 1 });
+  const reg = await loginAs('reg');
+
+  // A driver only waiting in the queue goes as before.
+  assert.equal((await reg.del(`/participants/${queuedOnly}`)).status, 200);
+
+  const refused = await reg.del(`/participants/${ran}`);
+  assert.equal(refused.status, 409);
+  assert.equal(refused.body.error.code, 'conflict');
+  assert.match(refused.body.error.message, /Car 6 has 2 finished runs/);
+  // A registrar can't force it.
+  const forced = await reg.del(`/participants/${ran}?force=1`);
+  assert.equal(forced.status, 403);
+  assert.match(forced.body.error.message, /Only an event manager/);
+  assert.equal(runsRepo(db).finishedIds(ran).length, 2, 'the times are still there');
+  // Anything but 1 isn't a force.
+  const boss = await loginAs('boss');
+  assert.equal((await boss.del(`/participants/${ran}?force=true`)).status, 409);
+
+  assert.equal((await boss.del(`/participants/${ran}?force=1`)).status, 200);
+  assert.equal(runsRepo(db).listByEvent(event.id).length, 0);
+  const detail = db
+    .prepare(
+      "SELECT detail_json FROM audit_log WHERE action = 'participant.delete' ORDER BY id DESC",
+    )
+    .get()?.detail_json;
+  assert.equal(JSON.parse(String(detail)).finishedRuns, 2);
+  assert.equal(audits('participant.delete'), 2);
 });
 
 test('car number check reports entries and dedicated member numbers', async (t) => {

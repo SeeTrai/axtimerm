@@ -97,8 +97,8 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 | RG-05 | Worker role on the form ("No role, just having fun" or an event role) | P3.3, P3.7 | Planned (added 2026-12-06) |
 | RG-06 | Apply class change to existing runs | P3.3 + P4B rescore | Changed: always rescored once Phase 4 exists |
 | RG-07 | Save and print label | P3.8 | Done ("Register & print label" / "Save & print label" on the registration form) |
-| RG-08 | Delete registration (confirm) | P3.3 | Planned (blocked once runs exist unless forced) |
-| RG-09 | Car number unique per event, or per class when set | P3.3 | Planned |
+| RG-08 | Delete registration (confirm) | P3.3 | Done: confirm first; once the driver has finished runs the server refuses (409) unless `?force=1` from an event manager, who gets a second confirm naming the runs |
+| RG-09 | Car number unique per event, or per class when set | P3.3 | Done |
 | RG-10 | Run group auto-picked from class assignment | P3.3, P3.5 | Done |
 | RG-11 | Sort by car #, name, run group | P3.3 | Partial: not stated |
 | RG-12 | Filters: checked in/not, paid/not, teched/not, each run group, clear | P3.3 | Partial: plan lists unpaid, not checked in, by run group; add teched and the positive filters |
@@ -239,7 +239,7 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 | HW-03 | TLink Direct (start, finish, battery, integrity, error codes, duplicate-start skip) | `lib/hardwareEvents.js` | P5.2, P5.3 | Done against derived data (P5.1); real capture pending |
 | HW-04 | Hardware page: enable, interface, COM port list, splits, restart | `system/hardware.jade`, `settings.jade` | P5.5 | Done (adds live log, replay, recordings; splits come from the live event) |
 | HW-05 | Reset start, reset finish, full reset | `/api/hardware/reset*` | P5.5 | Done (Hardware page) |
-| HW-06 | RA6X80 scoreboard output | `lib/hardwareEvents.js` | P5.6 | Done (Chris asked for it back, 2026-12-10); not yet checked on a real board |
+| HW-06 | RA6X80 scoreboard output | `lib/hardwareEvents.js` | P5.6 | Skipped (Chris, 2026-12-07); can come back if a club needs it |
 | HW-07 | Debug interface type | `settings.jade` | P5.4 | Done, changed: replay `.axtcap` files |
 | HW-08 | Raw hardware log | `_hardwareRawLog.txt` | P5.4 | Done, changed: rotating captures in the data folder |
 
