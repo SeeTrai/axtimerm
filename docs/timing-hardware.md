@@ -29,4 +29,5 @@ then log out and back in.
 - **"The timer is sending data that can't be read"** (and "unreadable data" on the Time Keeper's timer badge): bytes arrive but none make sense. The interface chosen doesn't match the timer, the timer is set to a speed other than 9600 baud, or the cable is bad. Garbled data never becomes a time.
 - **A low TLink battery** shows on the Time Keeper's timer badge (the weakest sensor, at 3 bars or fewer) as well as on the Hardware page.
 - **A car drove off course:** press **Left course** on that car in the Time Keeper. It gets a DNF and the timer drops its start.
+- **A false finish** (a stray beam gave the wrong car a time): press **Reset finish** in the Time Keeper. The car goes back on course with its time cleared, and the timer puts its start back, so its real finish is timed from its own start.
 - **Keep recordings of what the timer sends** (on the Hardware page, on by default). The files in `captures/` in the data folder help when reporting a problem.

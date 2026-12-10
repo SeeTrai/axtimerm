@@ -628,6 +628,26 @@ test('left course leaves the timer alone when its cars on course do not match', 
   assert.equal(other.status().onCourse, 2, 'the timer sent it itself: nothing dropped');
   /** @type {any} */ (listener)({ ...removal, eventId: 7, index: 0, countBefore: 2 });
   assert.equal(other.status().onCourse, 1);
+  // A reset finish when the timer timed no finish of its own (the finish was typed in).
+  /** @type {any} */ (listener)({
+    kind: 'reset_finish',
+    source: 'keeper',
+    eventId: 7,
+    countBefore: 1,
+    startStamp: '100000',
+  });
+  assert.equal(other.status().onCourse, 1, 'nothing to put back');
+  assert.match(other.status().log.at(-1)?.text ?? '', /the timer did not time that car/);
+  /** @type {any} */ (listener)({
+    kind: 'reset_finish',
+    source: 'keeper',
+    eventId: 7,
+    countBefore: 4,
+  });
+  assert.match(
+    other.status().log.at(-1)?.text ?? '',
+    /A finish was reset, but .* different number/,
+  );
   await other.stop();
 });
 
@@ -682,6 +702,104 @@ test('reset start and clear course on the Time Keeper reach the timer too', asyn
   assert.equal(manager.status().onCourse, 0);
   port.emit('data', ja('B246000'));
   assert.equal(runsRepo(db).listByEvent(event.id)[1].status, 'Q', 'no start left to pair with');
+  await manager.stop();
+});
+
+test('reset finish on the Time Keeper puts the car back on the timer too (TK-13)', async (t) => {
+  const now = 1_750_000_000_000;
+  const db = testDb(t, { clock: () => now });
+  const club = aClub(db);
+  const season = aSeason(db, club.id);
+  const event = anEvent(db, { clubId: club.id, seasonId: season.id });
+  eventsRepo(db).setLive(event.id);
+  const timing = createTimingService({ db, clock: () => now });
+  const who = { actor: 'keeper' };
+  const drivers = [];
+  for (const car of ['1', '2']) {
+    const id = aParticipant(db, event.id, { carNumber: car });
+    drivers.push(id);
+    assert.equal(
+      timing.apply(event.id, 'queueAdd', { participantId: id, session: 1 }, who).ok,
+      true,
+    );
+  }
+  const port = fakePort();
+  const manager = createHardwareManager({
+    timing,
+    getLiveEvent: () => eventsRepo(db).getLive(),
+    settings: {
+      get: () => ({ enabled: true, port: '/dev/ttyUSB0', interface: 'jacircuits-chrono' }),
+    },
+    openPort: async () => port,
+    clock: () => now,
+  });
+  await manager.start();
+  port.emit('data', ja('A100000'));
+  port.emit('data', ja('A110000'));
+  // A finish from a stray beam: it goes to car 1, which is still out there.
+  port.emit('data', ja('B120000'));
+  assert.equal(manager.status().onCourse, 1);
+  assert.equal(timing.apply(event.id, 'resetFinish', {}, who).ok, true);
+  assert.equal(manager.status().onCourse, 2, 'car 1 is back on the timer');
+  assert.match(manager.status().log.at(-1)?.text ?? '', /back on course/);
+  // Its real finish is timed from its own start, and car 2's from its own.
+  port.emit('data', ja('B146000'));
+  port.emit('data', ja('B157000'));
+  assert.deepEqual(
+    runsRepo(db)
+      .listByEvent(event.id)
+      .filter((r) => r.status === 'F')
+      .map((r) => [r.participantId, r.rawMs]),
+    [
+      [drivers[0], 46000],
+      [drivers[1], 47000],
+    ],
+  );
+
+  await manager.stop();
+});
+
+test('reset finish leaves the timer alone when the car being put back was not its own', async (t) => {
+  const now = 1_750_000_000_000;
+  const db = testDb(t, { clock: () => now });
+  const club = aClub(db);
+  const season = aSeason(db, club.id);
+  const event = anEvent(db, { clubId: club.id, seasonId: season.id });
+  eventsRepo(db).setLive(event.id);
+  const timing = createTimingService({ db, clock: () => now });
+  const who = { actor: 'keeper' };
+  const drivers = [];
+  for (const car of ['1', '2', '3']) {
+    const id = aParticipant(db, event.id, { carNumber: car });
+    drivers.push(id);
+    assert.equal(
+      timing.apply(event.id, 'queueAdd', { participantId: id, session: 1 }, who).ok,
+      true,
+    );
+  }
+  const port = fakePort();
+  const manager = createHardwareManager({
+    timing,
+    getLiveEvent: () => eventsRepo(db).getLive(),
+    settings: {
+      get: () => ({ enabled: true, port: '/dev/ttyUSB0', interface: 'jacircuits-chrono' }),
+    },
+    openPort: async () => port,
+    clock: () => now,
+  });
+  await manager.start();
+  // Car 1 runs on the timer.
+  port.emit('data', ja('A100000'));
+  port.emit('data', ja('B146000'));
+  // Car 2 starts and finishes on the Manual Timer; then its finish is reset.
+  assert.equal(timing.start(event.id, { source: 'manual', actor: 'manual' }).ok, true);
+  assert.equal(
+    timing.apply(event.id, 'finishNext', { rawMs: 50000 }, { ...who, source: 'manual' }).ok,
+    true,
+  );
+  assert.equal(timing.apply(event.id, 'resetFinish', {}, who).ok, true);
+  assert.equal(manager.status().onCourse, 0, "car 1's old start is not put back");
+  assert.match(manager.status().log.at(-1)?.text ?? '', /the timer did not time that car/);
   await manager.stop();
 });
 

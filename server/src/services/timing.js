@@ -29,12 +29,15 @@ import { createChrono } from './chrono.js';
 /**
  * A change to the cars on course made by someone other than the timer itself, so the hardware
  * manager can make the timer's own list match: a car that left the course (`remove_start`, with
- * its place `index`, oldest first), a reset start (the newest car) or a cleared course.
- * `countBefore` is how many cars were on course before it.
+ * its place `index`, oldest first), a reset start (the newest car), a reset finish (the last car
+ * to finish goes back on course, first in line; `startStamp` is that car's start stamp, null when
+ * it wasn't started by the timer) or a cleared course. `countBefore` is how many cars were on
+ * course before it.
  * @typedef {{
  *   eventId: number,
- *   kind: 'remove_start' | 'reset_start' | 'clear',
+ *   kind: 'remove_start' | 'reset_start' | 'reset_finish' | 'clear',
  *   index?: number,
+ *   startStamp?: string | null,
  *   countBefore: number,
  *   source: TimerSource,
  * }} CourseChange
@@ -400,6 +403,15 @@ export function createTimingService({ db, hub, clock = Date.now }) {
       }
       removedStart = { id: start.id, index, countBefore: course.length };
     }
+    // A reset finish puts the car back on course: the timer must put its start back too (TK-13).
+    const courseBefore = chrono.get(eventId);
+    const resetFinishFrom =
+      name === 'resetFinish'
+        ? {
+            countBefore: courseBefore.onCourse.length,
+            startStamp: courseBefore.finished.at(-1)?.stamp ?? null,
+          }
+        : null;
 
     // New placeholder drivers first, so their runs can point at real ids.
     /** @type {Map<number, number>} */
@@ -637,7 +649,14 @@ export function createTimingService({ db, hub, clock = Date.now }) {
               countBefore: removedStart.countBefore,
               source,
             })
-          : null,
+          : resetFinishFrom !== null
+            ? /** @type {Omit<CourseChange, 'eventId'>} */ ({
+                kind: 'reset_finish',
+                countBefore: resetFinishFrom.countBefore,
+                startStamp: resetFinishFrom.startStamp,
+                source,
+              })
+            : null,
       },
     };
   }

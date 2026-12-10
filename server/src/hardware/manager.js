@@ -231,9 +231,9 @@ export function createHardwareManager({
   }
 
   // The Time Keeper (or the manual timer) changed the cars on course: a car left the course, a
-  // reset start or a cleared course. The timer makes the same change to its own list of starts,
-  // or every later finish would be timed from the wrong car's start. Changes the timer sent
-  // itself (hardware, replay) already happened here.
+  // reset start, a reset finish or a cleared course. The timer makes the same change to its own
+  // list of starts, or every later finish would be timed from the wrong car's start. Changes the
+  // timer sent itself (hardware, replay) already happened here.
   timing.onCourseChange?.((change) => {
     if (change.source === 'hardware' || change.source === 'replay') return;
     if (!timer || change.eventId !== pipelineEventId) return;
@@ -247,13 +247,27 @@ export function createHardwareManager({
       // Manual starts mixed in, or the two lists already disagree: guessing could drop the wrong car.
       note(
         'warn',
-        `${change.kind === 'reset_start' ? 'A start was reset' : 'A car was taken off course'}, but the timer has a different number of cars on course. Use Reset all if the next times look wrong.`,
+        `${{ reset_start: 'A start was reset', reset_finish: 'A finish was reset' }[change.kind] ?? 'A car was taken off course'}, but the timer has a different number of cars on course. Use Reset all if the next times look wrong.`,
       );
       return;
     }
     if (change.kind === 'reset_start') {
       timer = applyMessage(timer, { kind: 'resetStart' }).state;
       note('info', 'Newest start reset (Time Keeper).');
+    } else if (change.kind === 'reset_finish') {
+      // Only the car the timer itself timed: its last finish must be the very start being put
+      // back. A car started or finished by hand (the Manual Timer) isn't the timer's to restore,
+      // and putting back an older car's start would time the next finish from it.
+      const last = timer.finished.at(-1);
+      if (!last || !change.startStamp || last.start !== change.startStamp) {
+        note(
+          'warn',
+          'A finish was reset, but the timer did not time that car, so its own cars on course stay as they are. Use Reset all if the next times look wrong.',
+        );
+        return;
+      }
+      timer = applyMessage(timer, { kind: 'resetFinish' }).state;
+      note('info', 'Last finish reset: that car is back on course (Time Keeper).');
     } else {
       const index = change.index ?? 0;
       timer = applyMessage(timer, { kind: 'removeStart', index }).state;

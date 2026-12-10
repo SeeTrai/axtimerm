@@ -4,6 +4,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 ### Fixed
+- Timing hardware: **Reset finish** on the Time Keeper now puts the car back on the hardware timer too. Before, only the Hardware page's reset reached the timer, so after a console reset finish every later finish was timed from the wrong car's start (parity TK-13).
 - Removing a driver from an event no longer deletes their finished runs without warning. Registration now refuses it once the driver has finished runs; an event manager can still remove them after a second confirmation, and the audit log notes how many runs went (parity RG-08).
 
 ### Added
