@@ -10,6 +10,7 @@ import {
   fromEntryForm,
   removeEntry,
   searchEntries,
+  sortEntries,
   toEntryForm,
   upsertEntry,
 } from '../../../web/src/registration.js';
@@ -74,21 +75,83 @@ test('upsertEntry and removeEntry return new sorted lists', () => {
   );
 });
 
-test('filterEntries by text, unpaid, not checked in and run group', () => {
+test('filterEntries by text, paid, checked in, teched and run group', () => {
   const items = [
     entry({ id: 1, firstName: 'Ada', carNumber: '12', paid: true, runGroupId: 7 }),
-    entry({ id: 2, firstName: 'Bo', carNumber: '3', className: 'STR', checkedIn: true }),
+    entry({
+      id: 2,
+      firstName: 'Bo',
+      carNumber: '3',
+      className: 'STR',
+      checkedIn: true,
+      teched: true,
+    }),
   ];
-  const none = { text: '', unpaid: false, notCheckedIn: false, runGroupId: '' };
+  /** @type {import('../../../web/src/registration.js').RegFilter} */
+  const none = { text: '', show: 'all', runGroupId: '' };
   const ids = (/** @type {Partial<typeof none>} */ f) =>
     filterEntries(items, { ...none, ...f }).map((p) => p.id);
   assert.deepEqual(ids({}), [1, 2]);
   assert.deepEqual(ids({ text: 'ada 12' }), [1]);
   assert.deepEqual(ids({ text: 'str' }), [2]);
-  assert.deepEqual(ids({ unpaid: true }), [2]);
-  assert.deepEqual(ids({ notCheckedIn: true }), [1]);
+  assert.deepEqual(ids({ show: 'unpaid' }), [2]);
+  assert.deepEqual(ids({ show: 'paid' }), [1]);
+  assert.deepEqual(ids({ show: 'todo' }), [1]);
+  assert.deepEqual(ids({ show: 'checkedIn' }), [2]);
+  assert.deepEqual(ids({ show: 'notTeched' }), [1]);
+  assert.deepEqual(ids({ show: 'teched' }), [2]);
   assert.deepEqual(ids({ runGroupId: '7' }), [1]);
   assert.deepEqual(ids({ runGroupId: 'none' }), [2]);
+  assert.deepEqual(ids({ show: 'paid', runGroupId: 'none' }), []);
+});
+
+test('sortEntries by car number, name, run group and class', () => {
+  const items = [
+    entry({
+      id: 1,
+      firstName: 'Ada',
+      lastName: 'Zane',
+      carNumber: '102',
+      className: 'SS',
+      runGroupId: 9,
+    }),
+    entry({
+      id: 2,
+      firstName: 'Bo',
+      lastName: 'adams',
+      carNumber: '12',
+      className: 'STR',
+      runGroupId: null,
+    }),
+    entry({
+      id: 3,
+      firstName: 'Al',
+      lastName: 'Adams',
+      carNumber: '7',
+      className: 'AS',
+      runGroupId: 8,
+    }),
+    entry({
+      id: 4,
+      firstName: 'Cy',
+      lastName: 'Moe',
+      carNumber: '9',
+      className: 'SS',
+      runGroupId: 8,
+    }),
+  ];
+  const groups = [{ id: 9 }, { id: 8 }];
+  const ids = (/** @type {import('../../../web/src/registration.js').RegSort} */ by) =>
+    sortEntries(items, by, groups).map((p) => p.id);
+  assert.deepEqual(ids('car'), [3, 4, 2, 1], '7, 9, 12, 102: numbers, not text');
+  assert.deepEqual(ids('name'), [3, 2, 4, 1], 'last then first name, case ignored');
+  assert.deepEqual(ids('runGroup'), [1, 3, 4, 2], "the event's group order, no group last");
+  assert.deepEqual(ids('class'), [3, 4, 1, 2], 'ties by car number');
+  assert.deepEqual(
+    items.map((p) => p.id),
+    [1, 2, 3, 4],
+    'the list given is left alone',
+  );
 });
 
 test('entryCarText', () => {
