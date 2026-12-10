@@ -746,9 +746,24 @@ async function applyFix(r, fix) {
     toasts.push(change.message, {
       kind: 'success',
       timeoutMs: 8000,
-      action: { label: 'Undo', run: () => run(() => timingApi.editRun(r.id, change.undo)) },
+      action: { label: 'Undo', run: () => undoResult(r, body.penalty, change.undo) },
     });
   }
+}
+/**
+ * Takes a one-tap result change back, unless the run has changed result since (another tap, or
+ * another screen): a toast still showing must not undo a later fix.
+ * @param {RunItem} r
+ * @param {Penalty} set The result the tap set.
+ * @param {{ penalty: Penalty }} undo
+ */
+async function undoResult(r, set, undo) {
+  const now = runs.value.find((x) => x.id === r.id);
+  if (!now || now.penalty !== set) {
+    toasts.push(`Run ${r.runNumber} changed since, so nothing was undone`);
+    return;
+  }
+  await run(() => timingApi.editRun(r.id, undo));
 }
 /**
  * A result picked in the run's options. No Undo toast: the dialog is modal, so a toast behind it

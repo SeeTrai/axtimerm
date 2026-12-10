@@ -130,8 +130,18 @@ test('time keeper console: one-key fixes, shortcuts, drag to reorder, fits the w
     await expect(total1).not.toContainText('DNF');
     await runs.getByRole('button', { name: 'Rerun for run 1' }).click();
     await expect(total1).toContainText('Rerun');
-    await runs.getByRole('button', { name: 'Rerun for run 1' }).click();
-    await expect(total1).not.toContainText('Rerun');
+    // A toast left from before a later change doesn't undo that change.
+    await runs.getByRole('button', { name: 'DNF for run 1' }).click();
+    await expect(total1).toContainText('DNF');
+    await page
+      .getByTestId('toasts')
+      .locator('.toast', { hasText: 'Run 1: Rerun' })
+      .getByRole('button', { name: 'Undo' })
+      .click();
+    await expect(page.getByText('Run 1 changed since, so nothing was undone')).toBeVisible();
+    await expect(total1).toContainText('DNF');
+    await runs.getByRole('button', { name: 'DNF for run 1' }).click();
+    await expect(total1).not.toContainText('DNF');
   }
 
   // Finishing out of turn waits in the row's menu.
