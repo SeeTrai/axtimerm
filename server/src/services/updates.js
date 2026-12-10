@@ -133,6 +133,8 @@ const messageOf = (err) => (err instanceof Error ? err.message : String(err));
  * @param {number} [deps.requestTimeoutMs] Longest wait for GitHub's list or a reply to start.
  * @param {number} [deps.stallTimeoutMs] A download that receives nothing for this long stops.
  * @param {(dir: string) => number} [deps.freeBytes] Free space on the data folder's disk.
+ * @param {string | null} [deps.customDataDir] The data folder when it isn't this install's usual
+ *   one (`--data-dir`), so the steps pass it to the new version.
  */
 export function createUpdates({
   apiUrl,
@@ -145,6 +147,7 @@ export function createUpdates({
   clock = Date.now,
   requestTimeoutMs = 10_000,
   stallTimeoutMs = 30_000,
+  customDataDir = null,
   freeBytes = (dir) => {
     const s = statfsSync(dir);
     return s.bavail * s.bsize;
@@ -168,6 +171,7 @@ export function createUpdates({
   let download = restore();
   /** @type {AbortController | null} */
   let running = null;
+  let partCount = 0;
 
   /**
    * A verified download kept from before a restart. Its digest is checked again on first use
@@ -237,7 +241,7 @@ export function createUpdates({
     /** @type {Response} */
     let res;
     try {
-      res = await get(`${apiUrl.replace(/\/$/, '')}/repos/${repo}/releases?per_page=30`);
+      res = await get(`${apiUrl.replace(/\/$/, '')}/repos/${repo}/releases?per_page=100`);
     } catch (err) {
       log.info('Update check: GitHub not reachable', { err: messageOf(err) });
       return { ok: false, problem: OFFLINE };
@@ -350,9 +354,12 @@ export function createUpdates({
     };
     const controller = new AbortController();
     running = controller;
+    // A name of its own, so a cancelled download still closing its file never meets the next one.
+    partCount += 1;
+    const part = path.join(dir, `${name}.${partCount}.part`);
     const run = async () => {
       try {
-        const { file, sha256 } = await fetchChecked(asset, sums.url, controller);
+        const { file, sha256 } = await fetchChecked(asset, sums.url, controller, part);
         if (running !== controller) return;
         writeFileSync(
           path.join(dir, DONE_FILE),
@@ -363,8 +370,9 @@ export function createUpdates({
         rechecked = true;
         log.info('Update downloaded and checked', { version: release.version, file });
       } catch (err) {
+        // Its own part file goes even when cancelled: each download has its own (see fetchChecked).
+        rmSync(part, { force: true });
         if (running !== controller) return;
-        rmSync(path.join(dir, `${name}.part`), { force: true });
         download = { ...download, state: 'failed', problem: failure(err) };
         log.warn('Update download failed', { version: release.version, err: messageOf(err) });
       } finally {
@@ -386,9 +394,10 @@ export function createUpdates({
    * @param {import('../domain/updates/releases.js').ReleaseAsset} asset
    * @param {string} sumsUrl
    * @param {AbortController} controller
+   * @param {string} part Where the bytes go until they are checked.
    * @returns {Promise<{ file: string, sha256: string }>} The checked file and its digest.
    */
-  async function fetchChecked(asset, sumsUrl, controller) {
+  async function fetchChecked(asset, sumsUrl, controller, part) {
     const sumsRes = await get(sumsUrl);
     if (!sumsRes.ok) throw new Error(`the checksum list answered ${sumsRes.status}`);
     const sumsText = await sumsRes.text();
@@ -404,7 +413,6 @@ export function createUpdates({
       stall = setTimeout(() => controller.abort(new Error('no data for a while')), stallTimeoutMs);
       stall.unref?.();
     };
-    const part = path.join(dir, `${asset.name}.part`);
     const hash = createHash('sha256');
     let received = 0;
     arm();
@@ -480,7 +488,11 @@ export function createUpdates({
       }
       const steps =
         download.state === 'ready' && download.file && download.version
-          ? upgradeSteps(install, { version: download.version, file: download.file })
+          ? upgradeSteps(install, {
+              version: download.version,
+              file: download.file,
+              dataDir: customDataDir,
+            })
           : [];
       return { download: { ...download }, steps };
     },

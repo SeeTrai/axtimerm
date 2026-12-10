@@ -6,6 +6,7 @@ import path from 'node:path';
 import { createApp } from './app.js';
 import { sessionStore } from './auth/sessions.js';
 import { ConfigError, loadConfig } from './config.js';
+import { defaultDataDir } from './dataDir.js';
 import { changeLogOf } from './db/changeLog.js';
 import {
   schemaVersion as currentSchema,
@@ -161,6 +162,14 @@ export async function startServer({
     home: os.homedir(),
     env: process.env,
   });
+  const usualDataDir = defaultDataDir({
+    platform: process.platform,
+    env: process.env,
+    home: os.homedir(),
+    cwd,
+    packaged: machine.packaged,
+    service: machine.service,
+  });
   const updates = createUpdates({
     apiUrl: config.updatesUrl,
     repo: GITHUB_REPO,
@@ -168,6 +177,7 @@ export async function startServer({
     version: VERSION,
     install: machine,
     log,
+    customDataDir: path.resolve(usualDataDir) === config.dataDir ? null : config.dataDir,
   });
   // The USB live backup (phase 12, P12.3): off until the owner chooses a drive.
   const usb = createUsbBackupService({

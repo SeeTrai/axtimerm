@@ -33,11 +33,15 @@ const cmd = (p) => `"${p}"`;
 /**
  * The steps to put a downloaded version in place on this computer.
  * @param {InstallInfo} install
- * @param {{ version: string, file: string }} download The new version and the verified archive.
+ * @param {{ version: string, file: string, dataDir?: string | null }} download The new version,
+ *   the verified archive, and the data folder when it isn't this kind of install's usual one
+ *   (started with `--data-dir`), so the new version opens the same data.
  * @returns {UpgradeStep[]}
  */
-export function upgradeSteps(install, { version, file }) {
+export function upgradeSteps(install, { version, file, dataDir = null }) {
   const target = install.target ?? '';
+  const win = install.platform === 'win32';
+  const dirArg = dataDir ? ` --data-dir ${win ? cmd(dataDir) : sh(dataDir)}` : '';
   const folder = releaseFolderName(version, target);
   /** @type {UpgradeStep[]} */
   const steps = [];
@@ -56,23 +60,23 @@ export function upgradeSteps(install, { version, file }) {
     if (install.service) {
       steps.push({
         text: 'Install it over the old one. This stops the running AXti.me, copies the new program to C:\\Program Files\\AXtime and starts it:',
-        commands: ['axtime.exe install-service'],
+        commands: [`axtime.exe install-service${dirArg}`],
         shell: 'cmd',
       });
       steps.push({
         text: 'Check it. The report should end with "No problems":',
-        commands: ['"C:\\Program Files\\AXtime\\axtime.exe" doctor --service'],
+        commands: [`"C:\\Program Files\\AXtime\\axtime.exe" doctor --service${dirArg}`],
         shell: 'cmd',
       });
     } else {
       steps.push({
         text: 'Close the old AXti.me window, then start the new one (or double-click axtime.exe in that folder). Windows may ask again whether to run it (More info, then Run anyway) and about the firewall (allow private networks):',
-        commands: ['start axtime.exe'],
+        commands: [`start axtime.exe${dirArg}`],
         shell: 'cmd',
       });
       steps.push({
         text: 'Check it. The report should end with "No problems":',
-        commands: ['axtime.exe doctor'],
+        commands: [`axtime.exe doctor${dirArg}`],
         shell: 'cmd',
       });
     }
@@ -97,25 +101,25 @@ export function upgradeSteps(install, { version, file }) {
       text: mac
         ? 'Install it over the old one (without sudo). This stops the running AXti.me, copies the new program to ~/Applications/AXtime and starts it:'
         : 'Install it over the old one. This stops the running AXti.me, copies the new program to /usr/local/bin/axtime and starts it:',
-      commands: [mac ? './axtime install-service' : 'sudo ./axtime install-service'],
+      commands: [`${mac ? './axtime' : 'sudo ./axtime'} install-service${dirArg}`],
       shell: 'bash',
     });
     steps.push({
       text: 'Check it. The report should end with "No problems":',
       commands: [
-        mac ? '~/Applications/AXtime/axtime doctor' : 'sudo -u axtime axtime doctor --service',
+        `${mac ? '~/Applications/AXtime/axtime doctor' : 'sudo -u axtime axtime doctor --service'}${dirArg}`,
       ],
       shell: 'bash',
     });
   } else {
     steps.push({
       text: 'Stop the old AXti.me (Ctrl+C in its window), then start the new one from this folder:',
-      commands: ['./axtime'],
+      commands: [`./axtime${dirArg}`],
       shell: 'bash',
     });
     steps.push({
       text: 'Check it, in another terminal in the same folder. The report should end with "No problems":',
-      commands: ['./axtime doctor'],
+      commands: [`./axtime doctor${dirArg}`],
       shell: 'bash',
     });
   }

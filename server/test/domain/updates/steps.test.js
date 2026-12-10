@@ -88,3 +88,20 @@ test('Windows: Command Prompt steps, as administrator for the service', () => {
 test('a source checkout updates with git', () => {
   assert.ok(commands(sourceUpgradeSteps('3.0.1')).includes('git checkout v3.0.1'));
 });
+
+test('a data folder given with --data-dir is passed to the new version', () => {
+  const pi = upgradeSteps(install({ service: true }), {
+    version: '3.0.1',
+    file: '/srv/club/updates/a.tar.gz',
+    dataDir: '/srv/club',
+  });
+  assert.ok(commands(pi).includes("sudo ./axtime install-service --data-dir '/srv/club'"));
+  assert.ok(commands(pi).includes("sudo -u axtime axtime doctor --service --data-dir '/srv/club'"));
+  const win = upgradeSteps(install({ platform: 'win32', arch: 'x64', target: 'win-x64' }), {
+    version: '3.0.1',
+    file: 'D:\\AX\\updates\\a.zip',
+    dataDir: 'D:\\AX',
+  });
+  assert.ok(commands(win).includes('start axtime.exe --data-dir "D:\\AX"'));
+  assert.ok(commands(win).includes('axtime.exe doctor --data-dir "D:\\AX"'));
+});
