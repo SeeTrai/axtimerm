@@ -32,8 +32,15 @@ export const REVIEW_POLL_MS = 10 * MINUTE;
 export const REVIEW_MS = 7 * DAY;
 /** How often a saved connect code is tried while live can't be reached. */
 export const CODE_RETRY_MS = MINUTE;
-/** The longest wait between tries after live had trouble. */
+/** The longest wait between tries after live had trouble (when live names no wait itself). */
 export const MAX_WAIT_MS = 10 * MINUTE;
+/** The longest `Retry-After` RM honours. */
+export const MAX_SERVER_WAIT_MS = DAY;
+/**
+ * After this long RM stops asking about a pairing on its own: live keeps one at most 30 minutes,
+ * or 7 days once approved for a club under review (and RM may have been offline to see that).
+ */
+export const GIVE_UP_MS = REVIEW_MS + DAY;
 
 /** Who the audit log names for what the background poller does. */
 const SYSTEM = 'system';
@@ -76,6 +83,15 @@ export function tidyCode(code) {
 const liveErrorOf = (err) => (err instanceof LiveError ? err : null);
 
 /**
+ * How long to wait before asking again: what live asked for (`Retry-After`, up to a day), else
+ * RM's own wait, at most 10 minutes.
+ * @param {LiveError | null} e
+ * @param {number} fallback
+ */
+const waitFor = (e, fallback) =>
+  e?.retryAfterMs ? Math.min(e.retryAfterMs, MAX_SERVER_WAIT_MS) : Math.min(fallback, MAX_WAIT_MS);
+
+/**
  * @param {object} deps
  * @param {import('../db/sqlite.js').Db} deps.db
  * @param {ReturnType<typeof import('./sync.js').createSync>} deps.sync
@@ -104,6 +120,18 @@ export function createLiveLink({
   let timer = null;
   /** @type {Promise<void> | null} */
   let busy = null;
+  /**
+   * A count per club, raised by every start, cancel, code and disconnect: an answer from live
+   * that arrives after another of those is dropped rather than undoing it.
+   * @type {Map<number, number>}
+   */
+  const generations = new Map();
+  /** @param {number} clubId */
+  const bump = (clubId) => {
+    const next = (generations.get(clubId) ?? 0) + 1;
+    generations.set(clubId, next);
+    return next;
+  };
 
   /** @param {import('../db/repos/syncLinks.js').SyncLink | null} link @returns {LinkView | null} */
   const viewOf = (link) =>
@@ -134,8 +162,10 @@ export function createLiveLink({
    * @param {{ how: 'pairing' | 'code', actor: string }} info
    */
   function linked(clubId, got, { how, actor }) {
+    // One transaction: if saving the key fails, the link stays and is tried again.
     db.transaction(() => {
       links.remove(clubId);
+      sync.setClubKey(clubId, got.key, { name: got.club.name, url: got.club.url });
       audit.record({
         actor,
         clubId,
@@ -143,7 +173,6 @@ export function createLiveLink({
         detail: { how, liveClub: got.club.name },
       });
     });
-    sync.setClubKey(clubId, got.key, { name: got.club.name, url: got.club.url });
     sender.kick();
     log?.info('Linked to live.axti.me', { clubId, how });
   }
@@ -153,8 +182,10 @@ export function createLiveLink({
    * @param {import('../db/repos/syncLinks.js').SyncLink} link
    */
   async function pollPairing(link) {
+    // Live decides when a pairing ends (an Admin may have approved it for a week's review while
+    // RM was offline); RM only stops asking once no pairing could still be alive.
     const now = clock();
-    if (link.expiresAt !== null && link.expiresAt <= now) {
+    if (now - link.startedAt >= GIVE_UP_MS) {
       links.update(link.clubId, {
         status: 'expired',
         message: 'The pairing code ran out. Start again.',
@@ -179,8 +210,7 @@ export function createLiveLink({
         });
         return;
       }
-      const wait =
-        e?.retryAfterMs ?? (e?.offline ? link.intervalMs : Math.max(link.intervalMs, 30 * SECOND));
+      const fallback = e?.offline ? link.intervalMs : Math.max(link.intervalMs, 30 * SECOND);
       links.update(link.clubId, {
         status: link.status,
         message: e?.offline
@@ -190,7 +220,7 @@ export function createLiveLink({
             : (e?.message ?? 'Asking live.axti.me failed.'),
         offline: e?.offline ?? false,
         intervalMs: link.intervalMs,
-        nextAt: clock() + Math.min(wait, MAX_WAIT_MS),
+        nextAt: clock() + waitFor(e, fallback),
       });
       if (!e) log?.warn('Pairing poll failed', { err });
       return;
@@ -262,7 +292,6 @@ export function createLiveLink({
         });
         return;
       }
-      const wait = e?.retryAfterMs ?? CODE_RETRY_MS;
       links.update(link.clubId, {
         status: 'waiting',
         message: e?.offline
@@ -270,7 +299,7 @@ export function createLiveLink({
           : (e?.message ?? 'Using the code failed. RM tries again in a minute.'),
         offline: e?.offline ?? false,
         intervalMs: link.intervalMs,
-        nextAt: clock() + Math.min(wait, MAX_WAIT_MS),
+        nextAt: clock() + waitFor(e, CODE_RETRY_MS),
       });
       if (!e) log?.warn('Connect code failed', { err });
       return;
@@ -282,6 +311,10 @@ export function createLiveLink({
   /** Asks live about every link that is due. */
   async function pass() {
     for (const link of links.due(clock())) {
+      if (link.kind === 'pairing' && link.installId !== install.id) {
+        links.dropOtherInstalls(install.id);
+        continue;
+      }
       try {
         if (link.kind === 'pairing') await pollPairing(link);
         else await redeem(link, SYSTEM);
@@ -332,6 +365,8 @@ export function createLiveLink({
   function start() {
     if (running) return;
     running = true;
+    // Pairings in a database restored from another computer belong to that computer.
+    links.dropOtherInstalls(install.id);
     schedule();
   }
 
@@ -360,7 +395,15 @@ export function createLiveLink({
     passNow,
 
     /** @param {number} clubId @returns {LinkView | null} */
-    view: (clubId) => viewOf(links.get(clubId)),
+    view(clubId) {
+      const link = links.get(clubId);
+      // Another computer's pairing (a restored backup) is not this one's to show or poll.
+      if (link?.kind === 'pairing' && link.installId !== install.id) {
+        links.dropOtherInstalls(install.id);
+        return null;
+      }
+      return viewOf(link);
+    },
 
     /**
      * Starts a pairing: asks live for a code, then polls in the background.
@@ -371,6 +414,7 @@ export function createLiveLink({
      */
     async startPairing(clubId, { club, contact }) {
       const rm2Key = links.rm2Key(clubId);
+      const generation = bump(clubId);
       /** @type {Awaited<ReturnType<typeof client.linkStart>>} */
       let started;
       try {
@@ -395,6 +439,10 @@ export function createLiveLink({
           { offline: e.offline, status: e.status },
         );
       }
+      // Cancelled, or started again, while live was answering: this pairing is not wanted.
+      if (generations.get(clubId) !== generation) {
+        throw new LiveLinkError('That pairing was cancelled while it started.');
+      }
       const now = clock();
       const intervalMs = Math.max(SECOND, (started.interval || 5) * SECOND);
       links.put({
@@ -403,6 +451,7 @@ export function createLiveLink({
         code: started.code,
         pollSecret: started.pollSecret,
         url: started.url,
+        installId: install.id,
         intervalMs,
         nextAt: now + intervalMs,
         expiresAt: now + started.expiresIn * SECOND,
@@ -421,6 +470,7 @@ export function createLiveLink({
      * @returns {Promise<{ linked: boolean, link: LinkView | null }>}
      */
     async saveCode(clubId, code, actor) {
+      bump(clubId);
       const now = clock();
       links.put({
         clubId,
@@ -428,6 +478,7 @@ export function createLiveLink({
         code: tidyCode(code),
         pollSecret: null,
         url: null,
+        installId: null,
         intervalMs: CODE_RETRY_MS,
         nextAt: now + CODE_RETRY_MS,
         expiresAt: null,
@@ -442,6 +493,7 @@ export function createLiveLink({
 
     /** Forgets a link under way (the pairing on live just runs out). @param {number} clubId */
     cancel(clubId) {
+      bump(clubId);
       const removed = links.remove(clubId);
       schedule();
       return removed;
@@ -455,6 +507,8 @@ export function createLiveLink({
      * @returns {Promise<{ toldLive: boolean }>}
      */
     async disconnect(clubId) {
+      bump(clubId);
+      links.remove(clubId);
       const key = sync.clubKey(clubId);
       let toldLive = false;
       if (key) {

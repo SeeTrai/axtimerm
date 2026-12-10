@@ -191,6 +191,9 @@ export function syncRouter({
   router.put('/clubs/:clubId/sync', onClub, (req, res) => {
     const { key } = parseBody(ClubKeySchema, req.body);
     const club = clubWrite(req);
+    // A key set or removed by hand ends any pairing or code under way, so its late answer can't
+    // replace this choice.
+    link?.cancel(club.id);
     sync.setClubKey(club.id, key);
     audit.record({
       actor: actorOf(req),
@@ -282,7 +285,7 @@ export function syncRouter({
   router.post('/clubs/:clubId/sync/disconnect', onClub, async (req, res) => {
     parseBody(NoBodySchema, req.body ?? {});
     const service = linkService();
-    const club = clubOf(req);
+    const club = clubWrite(req);
     const { toldLive } = await service.disconnect(club.id);
     audit.record({
       actor: actorOf(req),

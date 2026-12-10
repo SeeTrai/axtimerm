@@ -27,11 +27,25 @@ function fail(p) {
  * @param {object} deps
  * @param {import('../db/sqlite.js').Db} deps.db
  * @param {ReturnType<typeof import('../services/cloudBackup.js').createCloudBackups>} deps.cloud
+ * @param {boolean} [deps.enabled] False when the config turns live.axti.me off on this computer
+ *   (P10.7): every cloud backup route talks to live, so all of them answer 503.
  */
-export function cloudBackupsRouter({ db, cloud }) {
+export function cloudBackupsRouter({ db, cloud, enabled = true }) {
   const router = Router();
   const audit = auditRepo(db);
-  const manage = requirePermission('backups.manage');
+  const permitted = requirePermission('backups.manage');
+  /** @type {import('express').RequestHandler[]} */
+  const manage = [
+    permitted,
+    (_req, _res, next) => {
+      if (enabled) return next();
+      next(
+        new HttpError('conflict', 'Live results are turned off on this computer.', {
+          status: 503,
+        }),
+      );
+    },
+  ];
 
   /** @param {import('express').Request} req */
   const actorOf = (req) => authOf(req)?.user?.username ?? null;

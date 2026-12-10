@@ -11,6 +11,9 @@ CREATE TABLE sync_links (
   code         TEXT NOT NULL,
   poll_secret  TEXT,
   url          TEXT,
+  -- The computer that started a pairing: live ties a pairing to the install id sent with it, so
+  -- a database restored onto another computer must not go on polling it there.
+  install_id   TEXT,
   status       TEXT NOT NULL CHECK (status IN ('waiting', 'review', 'expired', 'cancelled', 'refused')),
   message      TEXT,
   offline      INTEGER NOT NULL DEFAULT 0 CHECK (offline IN (0, 1)),

@@ -341,6 +341,10 @@ export async function startFakeLive(t, { keys = { 'test-club-key-0001': 'club' }
     finishReview(/** @type {string} */ code) {
       pairingByCode(code).status = 'linked';
     },
+    /** The pairing ran out on live. */
+    expire(/** @type {string} */ code) {
+      pairingByCode(code).status = 'expired';
+    },
     /** Turns a pairing down on live. */
     cancel(/** @type {string} */ code) {
       pairingByCode(code).status = 'cancelled';

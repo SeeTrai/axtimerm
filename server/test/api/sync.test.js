@@ -138,6 +138,10 @@ test('only a club admin links the club to live, and the poll secret never leaves
   assert.equal((await admin.post(`/clubs/${club.id}/sync/link`, { extra: 1 })).status, 400);
   assert.equal((await admin.post(`/clubs/${club.id}/sync/link/code`, {})).status, 400);
   assert.equal((await admin.post(`/clubs/${club.id}/sync/link/code`, { code: 'x' })).status, 400);
+  for (const code of ['A------B', 'ABCDEFGHJ', 'ABCD-234']) {
+    const res = await admin.post(`/clubs/${club.id}/sync/link/code`, { code });
+    assert.equal(res.status, 400, code);
+  }
   assert.equal((await admin.post('/clubs/9999/sync/link')).status, 404);
 
   const started = await admin.post(`/clubs/${club.id}/sync/link`);
@@ -153,6 +157,12 @@ test('only a club admin links the club to live, and the poll secret never leaves
 
   const cancelled = await admin.del(`/clubs/${club.id}/sync/link`);
   assert.equal(cancelled.body.link, null);
+
+  // A key pasted by hand ends a pairing under way.
+  await admin.post(`/clubs/${club.id}/sync/link`);
+  const pasted = await admin.put(`/clubs/${club.id}/sync`, { key: KEY });
+  assert.equal(pasted.body.link, null);
+  await admin.put(`/clubs/${club.id}/sync`, { key: null });
 
   const code = live.makeConnectCode('home');
   const linked = await admin.post(`/clubs/${club.id}/sync/link/code`, { code });
@@ -195,6 +205,14 @@ test('with live turned off on this computer, club live settings can be read but 
     (await admin.post(`/clubs/${club.id}/sync/link/code`, { code: 'ABCD-2345' })).status,
     503,
   );
+  running.db
+    .prepare('INSERT INTO sync_clubs (club_id, club_key, updated_at) VALUES (?, ?, 0)')
+    .run(club.id, KEY);
+  assert.equal((await admin.post(`/clubs/${club.id}/sync/disconnect`)).status, 503);
+  aUser(running.db, { clubId: null, username: 'owner', role: 'owner', passwordHash });
+  const owner = apiClient(url);
+  await owner.post('/auth/login', { username: 'owner', password: PASSWORD });
+  assert.equal((await owner.get(`/clubs/${club.id}/cloud-backups`)).status, 503);
   assert.equal(live.state.requests.length, 0, 'nothing was sent');
 });
 
