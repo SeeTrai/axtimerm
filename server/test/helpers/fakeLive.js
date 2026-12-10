@@ -52,6 +52,10 @@ export async function startFakeLive(t, { keys = { 'test-club-key-0001': 'club' }
     connectCodes: /** @type {Map<string, string>} */ (new Map()),
     /** Computers on each club's list (install id → name). */
     installs: /** @type {Map<string, string>} */ (new Map()),
+    /** Season standings by `slug:year` (live L14): the latest send, or `body: null` once removed. */
+    standings: /** @type {Map<string, { epoch: string, seq: number, body: any }>} */ (new Map()),
+    /** Statuses to answer the next standings requests with, in order. */
+    standingsFailWith: /** @type {{ status: number }[]} */ ([]),
     /** Statuses to answer the next link calls (start, poll, redeem) with, in order. */
     linkFailWith: /** @type {{ status: number, retryAfter?: string }[]} */ ([]),
   };
@@ -287,6 +291,33 @@ export async function startFakeLive(t, { keys = { 'test-club-key-0001': 'club' }
     if (req.url === '/api/v1/link/install' && req.method === 'DELETE') {
       state.installs.delete(String(body?.installId ?? ''));
       send(200, { ok: true });
+      return;
+    }
+    const standingsPath = /^\/api\/v1\/standings(?:\/(\d{4}))?$/.exec(String(req.url));
+    if (standingsPath) {
+      const fail = state.standingsFailWith.shift();
+      if (fail) {
+        send(fail.status, { error: { code: 'validation', message: 'Failing on purpose' } });
+        return;
+      }
+      const remove = req.method === 'DELETE' && standingsPath[1];
+      const year = remove ? Number(standingsPath[1]) : body?.year;
+      if (body?.protocol !== 1 || typeof body.epoch !== 'string' || !Number.isInteger(body.seq)) {
+        send(400, { error: { code: 'validation', message: 'Bad standings' } });
+        return;
+      }
+      const k = `${slug}:${year}`;
+      const held = state.standings.get(k);
+      // A send from the same epoch applies only when newer; another epoch always wins.
+      const applied = !held || held.epoch !== body.epoch || body.seq > held.seq;
+      if (applied) {
+        state.standings.set(k, { epoch: body.epoch, seq: body.seq, body: remove ? null : body });
+      }
+      send(200, {
+        ok: true,
+        applied,
+        ...(remove ? {} : { url: `https://${slug}.test/s/${year}` }),
+      });
       return;
     }
     if (req.url !== '/api/v1/ingest' || req.method !== 'POST') {
