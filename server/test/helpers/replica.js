@@ -43,7 +43,7 @@ export function replayInto(file, entries) {
 }
 
 /**
- * Every row of every table but the change log itself (which a copy doesn't share), in a stable
+ * Every row of every table but the change log and a copy's own tables, in a stable
  * order, for comparing a copy with the original. Row ids aren't compared: tables keyed by
  * something other than an INTEGER PRIMARY KEY may number their rows differently on a copy.
  * @param {import('../../src/db/sqlite.js').Db} db
@@ -52,7 +52,8 @@ export function replayInto(file, entries) {
 export function dumpTables(db) {
   const tables = db
     .prepare(
-      `SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT IN ('replica_log')
+      `SELECT name FROM sqlite_master WHERE type = 'table'
+         AND name NOT IN ('replica_log', 'replica_meta', 'replica_triggers')
        ORDER BY name`,
     )
     .all()
