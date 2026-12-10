@@ -227,25 +227,18 @@ sudo umount /mnt               # wait for it to finish before pulling the stick
 To restore one, use the **Backups** page (**Restore from a file…**).
 
 ## Updating to a new release
-1. Copy a backup off the Pi ([Backups](#backups)), in case you want to go back.
+Not on race day: update early in the week after an event, so there is time to check it. The [upgrading guide](upgrading.md) has the details (what carries over, trying a new version first, going back); in short:
+
+1. Copy a backup off the Pi ([Backups](#backups)).
 2. Repeat quick start steps 2 to 6 with the new version number in step 3. Each version unpacks into its own folder, so the old one stays.
 3. From the new version's folder, install it over the old one:
    ```bash
    sudo ./axtime install-service
    ```
    This stops the running AXti.me, replaces `/usr/local/bin/axtime` and starts the new one. Your data stays in `/var/lib/axtime`; if the new version upgrades the database, it makes a "before upgrade" backup first.
-4. Check: `axtime --version` prints the new version.
+4. Check: `axtime --version` prints the new version, and `sudo -u axtime axtime doctor --service` finds no problems.
 
-To go back, run `sudo ./axtime install-service` from the old version's folder. If the new version had already upgraded the database, the old one won't start (`journalctl -u axtime -n 20` says the database is at a newer schema version). Restore the "before upgrade" backup with the old version:
-```bash
-sudo systemctl stop axtime
-sudo ls /var/lib/axtime/backups          # the newest file ending in -before-upgrade.axtbak
-sudo -u axtime axtime restore /var/lib/axtime/backups/<that file> --service
-sudo systemctl start axtime
-```
-This brings back the data as it was just before the update, so anything recorded since is gone: go back soon after updating, or not at all.
-
-When you no longer need old downloads: `rm -r ~/axtime/axtime-<old version>-linux-arm64 ~/axtime/axtime-<old version>-linux-arm64.tar.gz`.
+To go back to the old version, see [Going back to the old version](upgrading.md#going-back-to-the-old-version). When you no longer need old downloads: `rm -r ~/axtime/axtime-<old version>-linux-arm64 ~/axtime/axtime-<old version>-linux-arm64.tar.gz`.
 
 ## Shutting down safely
 Pulling the power while the Pi is running can damage the SD card. Shut it down first:
