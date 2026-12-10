@@ -17,6 +17,7 @@ import { DEFAULT_RUN_GROUPS, runGroupsRepo } from '../db/repos/runGroups.js';
 import { runsRepo } from '../db/repos/runs.js';
 import { seasonClassesRepo } from '../db/repos/seasonClasses.js';
 import { seasonsRepo } from '../db/repos/seasons.js';
+import { syncLinksRepo } from '../db/repos/syncLinks.js';
 import { timerEventsRepo } from '../db/repos/timerEvents.js';
 import { usersRepo } from '../db/repos/users.js';
 import {
@@ -292,6 +293,8 @@ function importClub(db, model, rmClub, target, { warn, actor, conePenalty }) {
   }
   legacy.setLegacyId('clubs', clubId, rmClub.id);
   count('clubs', created);
+  // Linking the club to live.axti.me sends it along, to claim the club's old cloud backups.
+  if (rmClub.cloudKey) syncLinksRepo(db).setRm2Key(clubId, rmClub.cloudKey);
 
   // Users: no password (rm's were reversibly encrypted); each sets one at first login.
   const users = usersRepo(db);

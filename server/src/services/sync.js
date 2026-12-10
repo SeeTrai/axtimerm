@@ -341,10 +341,18 @@ export function createSync({ db, clock = Date.now, newId = randomUUID, newEpoch 
     pendingCounts: () => sync.pendingCounts(),
     /** @param {number} clubId */
     clubKey: (clubId) => sync.clubKey(clubId),
-    /** @param {number} clubId @param {string | null} key */
-    setClubKey(clubId, key) {
+    /** @param {number} clubId */
+    liveClub: (clubId) => sync.liveClub(clubId),
+    /** @param {number} clubId @param {import('../db/repos/sync.js').LiveClub} liveClub */
+    setLiveClub: (clubId, liveClub) => sync.setLiveClub(clubId, liveClub),
+    /**
+     * @param {number} clubId
+     * @param {string | null} key
+     * @param {import('../db/repos/sync.js').LiveClub | null} [liveClub] Which club on live it is.
+     */
+    setClubKey(clubId, key, liveClub = null) {
       db.transaction(() => {
-        sync.setClubKey(clubId, key);
+        sync.setClubKey(clubId, key, liveClub);
         // A new key may be another club on the live server: send its events whole.
         if (key) for (const s of sync.states()) if (s.clubId === clubId) sync.needFull(s.eventId);
       });

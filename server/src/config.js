@@ -16,6 +16,9 @@ export const LOG_LEVELS = /** @type {const} */ (['debug', 'info', 'warn', 'error
  * @property {string} mdnsName Answer for `<mdnsName>.local` on the network (P8.4); empty turns it off.
  * @property {string} liveUrl The live results server (phase 10). Nothing is sent to it until a
  *   club enters its key and publishes an event.
+ * @property {boolean} liveEnabled False turns live.axti.me off on this computer (P10.7): no live
+ *   prompts or cards in the app, and nothing is sent, for clubs that want RM fully offline.
+ *   `AXTIME_LIVE_ENABLED=0` or `"liveEnabled": false`.
  * @property {string} msrUrl MotorsportReg's API (phase 11). Nothing is sent to it until a club
  *   turns the integration on.
  * @property {boolean} msrEnabled Whether the MotorsportReg integration can be used at all. Off by
@@ -67,6 +70,7 @@ const FileSchema = v.object({
       v.regex(/^https?:\/\/[^\s/?#]+\/?$/i, 'must be a web address like https://live.axti.me'),
     ),
   ),
+  liveEnabled: v.optional(v.boolean('must be true or false')),
   msrUrl: v.optional(
     v.pipe(
       v.string('must be text'),
@@ -129,11 +133,8 @@ export function loadConfig({ env = process.env, cwd = process.cwd(), write = tru
   if (env.AXTIME_LOG_LEVEL) fromEnv.logLevel = env.AXTIME_LOG_LEVEL;
   if (env.AXTIME_LIVE_URL) fromEnv.liveUrl = env.AXTIME_LIVE_URL;
   if (env.AXTIME_MSR_URL) fromEnv.msrUrl = env.AXTIME_MSR_URL;
-  if (env.AXTIME_MSR_ENABLED) {
-    const flag = env.AXTIME_MSR_ENABLED.toLowerCase();
-    fromEnv.msrEnabled =
-      flag === '1' || flag === 'true' ? true : flag === '0' || flag === 'false' ? false : flag;
-  }
+  if (env.AXTIME_MSR_ENABLED) fromEnv.msrEnabled = flagOf(env.AXTIME_MSR_ENABLED);
+  if (env.AXTIME_LIVE_ENABLED) fromEnv.liveEnabled = flagOf(env.AXTIME_LIVE_ENABLED);
   const parsedEnv = v.safeParse(FileSchema, fromEnv);
   if (!parsedEnv.success) {
     const issues = describeIssues(parsedEnv.issues, {
@@ -143,6 +144,7 @@ export function loadConfig({ env = process.env, cwd = process.cwd(), write = tru
       liveUrl: 'AXTIME_LIVE_URL',
       msrUrl: 'AXTIME_MSR_URL',
       msrEnabled: 'AXTIME_MSR_ENABLED',
+      liveEnabled: 'AXTIME_LIVE_ENABLED',
     });
     throw new ConfigError(`Invalid environment variables:\n${issues}`);
   }
@@ -150,12 +152,23 @@ export function loadConfig({ env = process.env, cwd = process.cwd(), write = tru
   return /** @type {Config} */ ({
     ...DEFAULTS,
     liveUrl: DEFAULT_LIVE_URL,
+    liveEnabled: true,
     msrUrl: DEFAULT_MSR_URL,
     msrEnabled: false,
     ...parsedFile.output,
     ...parsedEnv.output,
     dataDir,
   });
+}
+
+/**
+ * An on/off environment variable: 1/true/0/false, anything else left as text for the schema to
+ * refuse.
+ * @param {string} value
+ */
+function flagOf(value) {
+  const flag = value.toLowerCase();
+  return flag === '1' || flag === 'true' ? true : flag === '0' || flag === 'false' ? false : flag;
 }
 
 /**

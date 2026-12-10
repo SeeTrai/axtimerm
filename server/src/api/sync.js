@@ -2,14 +2,17 @@
 
 // Live results sync (phase-10 P10.3): publish, pause or resend an event, see how its sync is
 // doing, and set a club's key. The key is a secret: it is only ever written, never sent back.
+// P10.7a adds linking a club to live.axti.me without copying the key: a pairing (RM polls for
+// the key while someone approves it on live) or a connect code typed in from live.
 
 import { Router } from 'express';
 import { authOf, requirePermission } from '../auth/middleware.js';
 import { auditRepo } from '../db/repos/audit.js';
 import { clubsRepo } from '../db/repos/clubs.js';
 import { eventsRepo } from '../db/repos/events.js';
+import { LiveLinkError } from '../services/liveLink.js';
 import { HttpError } from './errors.js';
-import { ClubKeySchema, SyncActionSchema } from './schemas/sync.js';
+import { ClubKeySchema, ConnectCodeSchema, SyncActionSchema } from './schemas/sync.js';
 import { NoBodySchema } from './schemas/timing.js';
 import { parseBody } from './validate.js';
 
@@ -52,8 +55,13 @@ export function syncStatusOf({ state, pending, hasKey }) {
  * @param {ReturnType<typeof import('../services/syncSender.js').createSyncSender>} deps.sender
  * @param {ReturnType<typeof import('../services/syncSender.js').liveClient>} deps.client
  * @param {string} deps.liveUrl
+ * @param {ReturnType<typeof import('../services/liveLink.js').createLiveLink>} [deps.link]
+ *   Linking to live.axti.me (P10.7a); the link routes answer 404 without it.
+ * @param {import('../install.js').Install} [deps.install] This computer, as live lists it.
+ * @param {boolean} [deps.enabled] False when the config turns live.axti.me off on this computer:
+ *   the club's live settings can be read but not changed, and nothing is sent.
  */
-export function syncRouter({ db, sync, sender, client, liveUrl }) {
+export function syncRouter({ db, sync, sender, client, liveUrl, link, install, enabled = true }) {
   const router = Router();
   const events = eventsRepo(db);
   const clubs = clubsRepo(db);
@@ -123,14 +131,37 @@ export function syncRouter({ db, sync, sender, client, liveUrl }) {
     res.json({ sync: statusOf(event) });
   });
 
-  router.get('/clubs/:clubId/sync', onClub, (req, res) => {
+  /** @param {import('express').Request} req */
+  function clubWrite(req) {
     const club = clubOf(req);
-    res.json({ hasKey: sync.clubKey(club.id) !== null, server: new URL(liveUrl).host });
+    if (!enabled) {
+      throw new HttpError('conflict', 'Live results are turned off on this computer.', {
+        status: 503,
+      });
+    }
+    return club;
+  }
+
+  /** What the club settings card shows. The key itself is never in it. @param {number} clubId */
+  const clubStatus = (clubId) => ({
+    enabled,
+    hasKey: sync.clubKey(clubId) !== null,
+    server: new URL(liveUrl).host,
+    club: sync.liveClub(clubId),
+    install: install ? { name: install.name } : null,
+    link: link?.view(clubId) ?? null,
+  });
+
+  router.get('/clubs/:clubId/sync', onClub, (req, res) => {
+    res.json(clubStatus(clubOf(req).id));
   });
 
   router.put('/clubs/:clubId/sync', onClub, (req, res) => {
     const { key } = parseBody(ClubKeySchema, req.body);
-    const club = clubOf(req);
+    const club = clubWrite(req);
+    // A key set or removed by hand ends any pairing or code under way, so its late answer can't
+    // replace this choice.
+    link?.cancel(club.id);
     sync.setClubKey(club.id, key);
     audit.record({
       actor: actorOf(req),
@@ -138,20 +169,90 @@ export function syncRouter({ db, sync, sender, client, liveUrl }) {
       action: key ? 'sync.key.set' : 'sync.key.remove',
     });
     if (key) sender.kick();
-    res.json({ hasKey: key !== null, server: new URL(liveUrl).host });
+    res.json(clubStatus(club.id));
   });
 
   // Asks the live server which club the saved key belongs to.
   router.post('/clubs/:clubId/sync/test', onClub, async (req, res) => {
     parseBody(NoBodySchema, req.body ?? {});
-    const key = sync.clubKey(clubOf(req).id);
+    const club = clubWrite(req);
+    const key = sync.clubKey(club.id);
     if (!key) throw new HttpError('conflict', 'Enter the club key first.');
     try {
       const hello = await client.hello(key);
+      if (hello?.club && sync.clubKey(club.id) === key) {
+        sync.setLiveClub(club.id, { name: hello.club.name, url: hello.club.url });
+      }
       res.json({ ok: true, club: hello?.club ?? null });
     } catch (err) {
       res.json({ ok: false, message: err instanceof Error ? err.message : String(err) });
     }
+  });
+
+  /** @returns {NonNullable<typeof link>} */
+  function linkService() {
+    if (!link) throw new HttpError('not_found', 'No such API endpoint');
+    return link;
+  }
+
+  // Starts a pairing: live gives a code to approve on live.axti.me; RM polls for the key.
+  router.post('/clubs/:clubId/sync/link', onClub, async (req, res) => {
+    parseBody(NoBodySchema, req.body ?? {});
+    const service = linkService();
+    const club = clubWrite(req);
+    const user = authOf(req)?.user;
+    // Fills in live's sign-up form (Chris, 2026-12-09); live forgets it when the pairing ends.
+    const contact = user?.email ? { name: user.displayName ?? '', email: user.email } : undefined;
+    try {
+      await service.startPairing(club.id, {
+        club: { name: club.name, shortName: club.shortName },
+        contact,
+      });
+      audit.record({ actor: actorOf(req), clubId: club.id, action: 'sync.link.start' });
+      res.status(201).json(clubStatus(club.id));
+    } catch (err) {
+      if (err instanceof LiveLinkError)
+        throw new HttpError('conflict', err.message, { status: 502 });
+      throw err;
+    }
+  });
+
+  // A connect code made on live.axti.me, for an RM that couldn't pair (no internet at the time).
+  router.post('/clubs/:clubId/sync/link/code', onClub, async (req, res) => {
+    const { code } = parseBody(ConnectCodeSchema, req.body);
+    const service = linkService();
+    const club = clubWrite(req);
+    const actor = actorOf(req);
+    audit.record({ actor, clubId: club.id, action: 'sync.link.code' });
+    await service.saveCode(club.id, code, actor);
+    res.json(clubStatus(club.id));
+  });
+
+  // Stops a pairing or a saved code.
+  router.delete('/clubs/:clubId/sync/link', onClub, (req, res) => {
+    parseBody(NoBodySchema, req.body ?? {});
+    const service = linkService();
+    const club = clubOf(req);
+    if (service.cancel(club.id)) {
+      audit.record({ actor: actorOf(req), clubId: club.id, action: 'sync.link.cancel' });
+    }
+    res.json(clubStatus(club.id));
+  });
+
+  // Disconnect: forget the key here and take this computer off the club's list on live. The
+  // club's other computers keep working.
+  router.post('/clubs/:clubId/sync/disconnect', onClub, async (req, res) => {
+    parseBody(NoBodySchema, req.body ?? {});
+    const service = linkService();
+    const club = clubWrite(req);
+    const { toldLive } = await service.disconnect(club.id);
+    audit.record({
+      actor: actorOf(req),
+      clubId: club.id,
+      action: 'sync.key.remove',
+      detail: { disconnect: true, toldLive },
+    });
+    res.json({ ...clubStatus(club.id), toldLive });
   });
 
   return router;

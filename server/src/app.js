@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -40,6 +40,7 @@ import { createHub } from './realtime/hub.js';
 import { createCloudBackups } from './services/cloudBackup.js';
 import { createDemoService } from './services/demo.js';
 import { createDemoTimer } from './services/demoTimer.js';
+import { createLiveLink } from './services/liveLink.js';
 import { createSync } from './services/sync.js';
 import { createSyncSender, liveClient } from './services/syncSender.js';
 import { createTimingService } from './services/timing.js';
@@ -96,6 +97,10 @@ const CONTENT_SECURITY_POLICY = [
  * @param {ReturnType<typeof liveClient>} [deps.liveClient] Talks to the live server.
  * @param {ReturnType<typeof createSyncSender>} [deps.syncSender] Sends to it; `index.js` starts
  *   it. Made here (not started) when not given.
+ * @param {boolean} [deps.liveEnabled] False turns live.axti.me off on this computer (P10.7).
+ * @param {import('./install.js').Install} [deps.install] This computer, as live.axti.me lists it.
+ * @param {ReturnType<typeof createLiveLink>} [deps.liveLink] Linking clubs to live (P10.7a);
+ *   `index.js` starts it. Made here (not started) when not given.
  * @param {string} [deps.msrUrl] MotorsportReg's API (phase 11).
  * @param {boolean} [deps.msrEnabled] Whether the MotorsportReg routes work; off by default until
  *   the integration is checked against MSR's current API.
@@ -129,6 +134,11 @@ export function createApp({
   sync = db ? createSync({ db, clock }) : undefined,
   liveClient: live = liveClient({ baseUrl: liveUrl, clock }),
   syncSender = sync ? createSyncSender({ sync, client: live, clock, log }) : undefined,
+  liveEnabled = true,
+  install = { id: randomUUID(), name: 'AXti.me RM' },
+  liveLink = db && sync && syncSender
+    ? createLiveLink({ db, sync, sender: syncSender, client: live, install, clock, log })
+    : undefined,
   msrUrl = DEFAULT_MSR_URL,
   msrEnabled = false,
   msr = db
@@ -196,7 +206,18 @@ export function createApp({
     if (hardware) api.use(hardwareRouter({ db, hardware, capturesDir }));
     if (backups) api.use(backupsRouter({ db, backups }));
     if (sync && syncSender) {
-      api.use(syncRouter({ db, sync, sender: syncSender, client: live, liveUrl }));
+      api.use(
+        syncRouter({
+          db,
+          sync,
+          sender: syncSender,
+          client: live,
+          liveUrl,
+          link: liveLink,
+          install,
+          enabled: liveEnabled,
+        }),
+      );
     }
     if (msr) api.use(msrRouter({ db, msr, enabled: msrEnabled }));
     if (backups && sync) {
@@ -207,7 +228,7 @@ export function createApp({
         client: live,
         demoClubId: () => demo?.status()?.clubId ?? null,
       });
-      api.use(cloudBackupsRouter({ db, cloud }));
+      api.use(cloudBackupsRouter({ db, cloud, enabled: liveEnabled }));
     }
     if (timing) api.use(rmImportRouter({ db, timing, importsDir, backups, clock }));
     if (demo && demoTimer) {

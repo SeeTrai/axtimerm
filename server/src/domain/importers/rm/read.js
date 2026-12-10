@@ -60,6 +60,8 @@ const OPTIONAL = ['users.json', 'times.json'];
  * @property {string} name
  * @property {string} shortName
  * @property {boolean} uniqueNumberPerClass
+ * @property {string} cloudKey The club's RM 2.3 cloud key, or ''. Kept so that linking the club
+ *   to live.axti.me can claim its old cloud backups without anyone typing it (P10.7c).
  */
 
 /**
@@ -250,7 +252,8 @@ const OPTIONAL = ['users.json', 'times.json'];
 /**
  * Fields rm 2.3.x wrote, per file. Anything else is reported once as an unknown field, which
  * usually means a newer or hand-edited backup. Fields here that the model doesn't keep are
- * dropped on purpose (cached totals, leaderboard snapshots, credentials, cloud settings).
+ * dropped on purpose (cached totals, leaderboard snapshots, credentials, cloud settings other
+ * than the club's cloud key).
  * @type {Record<string, string[]>}
  */
 const KNOWN_FIELDS = {
@@ -809,6 +812,8 @@ export function readRmBackup(files) {
     name: str(doc.name) || str(doc.shortName) || 'Imported club',
     shortName: str(doc.shortName),
     uniqueNumberPerClass: bool(doc.uniqueNumberPerClass),
+    // The protocol takes at most 64 characters; a longer one is not a key RM 2.3 made.
+    cloudKey: str(doc.cloudKey).length <= 64 ? str(doc.cloudKey) : '',
   }));
   if (clubs.length === 0) return { ok: false, problem: 'The backup has no club in clubs.json.' };
 

@@ -17,6 +17,7 @@ import { usersRepo } from './db/repos/users.js';
 import { DB_FILE_NAME, openDatabase } from './db/sqlite.js';
 import { createHardwareManager } from './hardware/manager.js';
 import { createRecorder } from './hardware/recorder.js';
+import { loadInstall } from './install.js';
 import { msrClient } from './integrations/msr/client.js';
 import { createMsrIntegration } from './integrations/msr/index.js';
 import { loadSecretKey, secretBox } from './integrations/secretBox.js';
@@ -28,6 +29,7 @@ import { attachRealtime } from './realtime/index.js';
 import { createBackupService } from './services/backup.js';
 import { createDemoService } from './services/demo.js';
 import { createDemoTimer } from './services/demoTimer.js';
+import { createLiveLink } from './services/liveLink.js';
 import { createSync } from './services/sync.js';
 import { createSyncSender, liveClient } from './services/syncSender.js';
 import { createTimingService } from './services/timing.js';
@@ -46,6 +48,7 @@ import { BUILD, VERSION } from './version.js';
  * @property {string | null} mdnsUrl `http://<mdnsName>.local:<port>` when it is answered (P8.4).
  * @property {ReturnType<typeof createBackupService>} backups
  * @property {ReturnType<typeof createSyncSender>} syncSender Live sync (phase 10).
+ * @property {ReturnType<typeof createLiveLink>} liveLink Linking clubs to live.axti.me (P10.7a).
  * @property {() => Promise<void>} stop Graceful shutdown.
  */
 
@@ -131,8 +134,18 @@ export async function startServer({
   const capturesDir = path.join(config.dataDir, 'captures');
   // Live results sync (phase 10): sends only for clubs with a key and events someone published.
   const sync = createSync({ db: openDb });
-  const live = liveClient({ baseUrl: config.liveUrl });
+  const install = loadInstall(config.dataDir);
+  const live = liveClient({ baseUrl: config.liveUrl, installId: install.id });
   const syncSender = createSyncSender({ sync, client: live, log });
+  // Linking a club to live.axti.me (P10.7a): polls only while a pairing or code is under way.
+  const liveLink = createLiveLink({
+    db: openDb,
+    sync,
+    sender: syncSender,
+    client: live,
+    install,
+    log,
+  });
   // MotorsportReg (phase 11): only used once a club turns it on.
   const msr = createMsrIntegration({
     db: openDb,
@@ -152,6 +165,7 @@ export async function startServer({
       demoTimer.stop();
       // A send under way would ack changes into the database being swapped.
       await syncSender.pause();
+      await liveLink.pause();
       return hardware.stop();
     },
     afterSwap: async (swapped) => {
@@ -169,6 +183,7 @@ export async function startServer({
       }
       // Done or rolled back, sending goes on.
       syncSender.resume();
+      liveLink.resume();
       // Reads the (restored) hardware settings again.
       await hardware.start();
     },
@@ -219,6 +234,9 @@ export async function startServer({
     sync,
     liveClient: live,
     syncSender,
+    liveEnabled: config.liveEnabled,
+    install,
+    liveLink,
     msrUrl: config.msrUrl,
     msrEnabled: config.msrEnabled,
     msr,
@@ -243,7 +261,11 @@ export async function startServer({
   // Hardware connects last in the boot order (after listening): the app works without it, so a
   // timer problem only shows up on the Hardware page and in the log.
   await hardware.start();
-  syncSender.start();
+  // With live.axti.me turned off in the config, nothing is sent (P10.7).
+  if (config.liveEnabled) {
+    syncSender.start();
+    liveLink.start();
+  }
 
   responder = mdnsWanted ? await startMdns({ name: config.mdnsName, log }) : null;
 
@@ -257,6 +279,7 @@ export async function startServer({
       responder?.stop();
       demoTimer.stop();
       await syncSender.stop();
+      await liveLink.stop();
       await hardware.stop();
       const closed = once(server, 'close');
       // Closes every socket.io connection, then the HTTP server.
@@ -286,6 +309,7 @@ export async function startServer({
     mdnsUrl: currentMdnsUrl(),
     backups,
     syncSender,
+    liveLink,
     stop,
   };
 }
