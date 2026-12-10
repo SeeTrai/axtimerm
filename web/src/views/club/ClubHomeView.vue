@@ -261,6 +261,9 @@ watch(() => route.params.clubShort, load);
           </dl>
         </section>
 
+        <!-- The right-hand column on a wide screen: the leaders, then the standings and the QR code,
+             from the top. On smaller screens its parts take their own places in the one column. -->
+        <div class="rail" data-testid="home-rail">
         <aside v-if="hasResults || myDrivers.length || standings.length" class="side" aria-label="Leaders">
           <section v-if="myDrivers.length" class="card panel" aria-labelledby="mine-heading">
             <div class="panel-head">
@@ -323,6 +326,21 @@ watch(() => route.params.clubShort, load);
           </section>
         </aside>
 
+        <div class="extras">
+          <section class="card panel" aria-labelledby="standings-heading" data-testid="standings-links">
+            <h2 id="standings-heading">Season standings</h2>
+            <p v-if="seasons.length === 0" class="muted">Standings appear once the club has a season.</p>
+            <p v-else>
+              <template v-for="(s, i) in seasons.slice(0, 3)" :key="s.id">
+                <template v-if="i > 0"> · </template>
+                <RouterLink :to="`/c/${club.shortName}/seasons/${s.year}/standings`">{{ s.year }}</RouterLink>
+              </template>
+            </p>
+          </section>
+          <PhoneQrCard v-if="featured" class="home-qr" :path="`${eventBase}/results`" title="Results on phones" />
+        </div>
+        </div>
+
         <section v-if="featured" class="screens" aria-labelledby="screens-heading" data-testid="screens">
           <div class="section-head">
             <h2 id="screens-heading">{{ hasStaffScreens ? 'Race-day screens' : 'Follow the event' }}</h2>
@@ -384,20 +402,6 @@ watch(() => route.params.clubShort, load);
             </template>
           </div>
         </section>
-
-        <div class="extras">
-          <section class="card panel" aria-labelledby="standings-heading" data-testid="standings-links">
-            <h2 id="standings-heading">Season standings</h2>
-            <p v-if="seasons.length === 0" class="muted">Standings appear once the club has a season.</p>
-            <p v-else>
-              <template v-for="(s, i) in seasons.slice(0, 3)" :key="s.id">
-                <template v-if="i > 0"> · </template>
-                <RouterLink :to="`/c/${club.shortName}/seasons/${s.year}/standings`">{{ s.year }}</RouterLink>
-              </template>
-            </p>
-          </section>
-          <PhoneQrCard v-if="featured" class="home-qr" :path="`${eventBase}/results`" title="Results on phones" />
-        </div>
       </div>
 
       <template v-if="canManage || canManageMembers">
@@ -446,8 +450,9 @@ watch(() => route.params.clubShort, load);
 
 <style scoped>
 /* One column on phones and tablets: the lead event, then the leaders and the screens (leaders
-   first on a phone, screens first on a tablet) and the events. From 75rem the leaders move to a
-   column on the right. */
+   first on a phone, screens first on a tablet), the events, the standings and the QR code. A
+   flex column, so a part that isn't shown (no leaders yet) leaves no empty gap. From 75rem the
+   right-hand column (.rail) holds the leaders, standings and QR code, from the top. */
 .home {
   display: flex;
   flex-direction: column;
@@ -461,43 +466,64 @@ watch(() => route.params.clubShort, load);
   justify-content: space-between;
 }
 .home-grid {
-  display: grid;
-  grid-template-areas: 'hero' 'side' 'screens' 'events' 'extras';
-  grid-template-columns: minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
   gap: var(--space-4);
-  align-items: start;
+}
+.rail {
+  display: contents;
+}
+.hero {
+  order: 1;
+}
+.side {
+  order: 2;
+}
+.screens {
+  order: 3;
+}
+.events-panel {
+  order: 4;
+}
+.extras {
+  order: 5;
+  display: grid;
+  gap: var(--space-3);
 }
 /* A tablet runs the event: the screens come before the leaders. */
 @media (min-width: 40rem) {
-  .home-grid {
-    grid-template-areas: 'hero' 'screens' 'side' 'events' 'extras';
+  .side {
+    order: 3;
+  }
+  .screens {
+    order: 2;
   }
 }
 @media (min-width: 75rem) {
   .home-grid {
-    grid-template-areas: 'hero side' 'screens side' 'events side' 'events extras';
+    display: grid;
+    grid-template-areas: 'hero rail' 'screens rail' 'events rail';
     grid-template-columns: minmax(0, 1fr) minmax(20rem, 26rem);
-    /* The leaders column is often the tallest: its extra height goes to the flexible third row,
-       so the lead event and the screens keep their own heights. */
-    grid-template-rows: auto auto 1fr auto;
+    /* The right column is often the tallest: its extra height goes to the last row, so the lead
+       event and the screens keep their own heights. */
+    grid-template-rows: auto auto 1fr;
+    align-items: start;
   }
-}
-.hero {
-  grid-area: hero;
-}
-.side {
-  grid-area: side;
-}
-.screens {
-  grid-area: screens;
-}
-.events-panel {
-  grid-area: events;
-}
-.extras {
-  grid-area: extras;
-  display: grid;
-  gap: var(--space-3);
+  .hero {
+    grid-area: hero;
+  }
+  .screens {
+    grid-area: screens;
+  }
+  .events-panel {
+    grid-area: events;
+  }
+  .rail {
+    display: flex;
+    grid-area: rail;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
 }
 
 /* The lead event: a strong block in every theme, built from the theme's own tokens. */
@@ -661,13 +687,20 @@ watch(() => route.params.clubShort, load);
   flex-direction: column;
   gap: var(--space-2);
 }
+/* Two across on a phone, four from a tablet up: the four public screens fill one row and the
+   twelve staff screens three, with no card left alone on a row. */
 .screen-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(13rem, 45%), 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-2);
   padding: 0;
   margin: 0;
   list-style: none;
+}
+@media (min-width: 40rem) {
+  .screen-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 .screen {
   display: flex;
@@ -757,7 +790,7 @@ watch(() => route.params.clubShort, load);
 .sections {
   display: grid;
   gap: var(--space-3);
-  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
   padding: 0;
   list-style: none;
 }
