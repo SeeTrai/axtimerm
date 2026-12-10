@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { changeLogOf } from '../db/changeLog.js';
 import { machineSettingsRepo } from '../db/repos/settings.js';
-import { BACKUP_FOLDER, listDrives as listMountedDrives } from '../usb/drives.js';
+import { BACKUP_FOLDER, COPY_FILE, listDrives as listMountedDrives } from '../usb/drives.js';
 import { startWriterProcess } from '../usb/writerProcess.js';
 
 /** Machine setting (per computer): `{ folder: string | null }`. */
@@ -29,6 +29,7 @@ export const WATCH_MS = 2000;
  * @property {{ code: string, message: string, at: number } | null} problem
  * @property {boolean} warning Whether operators should see the red bar.
  * @property {string} message One line for people.
+ * @property {number | null} bytes The copy's size on the drive, when there is one.
  */
 
 /**
@@ -236,6 +237,7 @@ export function createUsbBackupService({
         problem,
         warning,
         message,
+        bytes: target ? copySize(target) : null,
       };
     },
 
@@ -309,4 +311,16 @@ export function createUsbBackupService({
       await stopWorker();
     },
   };
+}
+
+/**
+ * @param {string} folder
+ * @returns {number | null}
+ */
+function copySize(folder) {
+  try {
+    return statSync(path.join(folder, COPY_FILE)).size;
+  } catch {
+    return null;
+  }
 }

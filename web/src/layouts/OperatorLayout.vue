@@ -5,6 +5,7 @@ import AppHeader from '../components/AppHeader.vue';
 import DemoBanner from '../components/DemoBanner.vue';
 import EventBar from '../components/EventBar.vue';
 import SkipLink from '../components/SkipLink.vue';
+import UsbBackupBar from '../components/UsbBackupBar.vue';
 </script>
 
 <template>
@@ -12,6 +13,7 @@ import SkipLink from '../components/SkipLink.vue';
     <SkipLink />
     <AppHeader />
     <DemoBanner />
+    <UsbBackupBar />
     <EventBar />
     <main id="main" class="layout-main" tabindex="-1">
       <slot />

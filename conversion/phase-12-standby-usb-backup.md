@@ -155,6 +155,8 @@ Drive listing per OS, the `AXtime Backup` folder, the worker thread writer, stat
 Settings card (choose drive, status, safe removal), the red operator bar, the event home Backups line, docs page section.
 **Tests:** Playwright with a fake drive: choose it, see "up to date", remove it, see the bar on the Time Keeper.
 
+*As built:* `UsbBackupCard` on the **Backups** page (where the owner-only `backups.manage` already lives, rather than club Settings: the drive belongs to the computer, not a club), `UsbBackupBar` in the operator and admin layouts, `UsbBackupLine` on the event home, all fed by one store (`stores/usbBackup.js`) that polls `GET /usb-backup` every 5 s while one is on screen and signed in. The status gained `bytes` (the copy's size). The bar can't be dismissed for the event: **Turn off** is the way to silence it, so nobody hides a real warning by accident. The Playwright spec (`usb-backup.spec.js`) runs in its own project after the others, since the bar shows on every screen while it runs; it pulls the drive by renaming its folder.
+
 ### P12.5 — Restore from USB
 Setup wizard detection and one-press restore; Backups page **Restore from USB backup**; the "newer data on this stick" banner; `axtime restore <folder>`; the stick carries on as this computer's backup; the timer-gap notice.
 **Tests:** restore on a fresh data folder ends on the Time Keeper with every run; a newer-schema stick is refused, an older one migrated; an older-than-local stick warns; a stick pulled mid-write (database plus hot journal) restores to the last whole transaction, from the folder and from a `.db` path; e2e for the wizard path.

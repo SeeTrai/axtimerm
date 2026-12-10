@@ -12,6 +12,7 @@ import CloudBackupsCard from '../components/CloudBackupsCard.vue';
 import EmptyState from '../components/EmptyState.vue';
 import FormField from '../components/FormField.vue';
 import PageHeader from '../components/PageHeader.vue';
+import UsbBackupCard from '../components/UsbBackupCard.vue';
 import { useClubsStore } from '../stores/clubs.js';
 import { useToastsStore } from '../stores/toasts.js';
 
@@ -208,6 +209,8 @@ async function restore() {
       </tbody>
     </table>
     <p v-if="dir" class="muted small">Kept in {{ dir }}. Copy them to a USB stick now and then.</p>
+
+    <UsbBackupCard />
 
     <section class="stack" aria-labelledby="cloud-title">
       <h2 id="cloud-title">Cloud backups on live.axti.me</h2>
