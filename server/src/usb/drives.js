@@ -113,6 +113,14 @@ export async function candidateMounts(platform, env) {
 }
 
 /**
+ * A drive's name as people see it: the folder it is mounted at, or a Windows drive root itself.
+ * @param {string} mount
+ */
+export function driveLabel(mount) {
+  return path.basename(mount.replace(/[\\/]+$/, '')) || mount;
+}
+
+/**
  * The drives a live backup can go on.
  *
  * @param {object} [options]
@@ -151,7 +159,7 @@ export async function listDrives({
       );
       return {
         path: mount,
-        label: path.basename(mount.replace(/[\\/]+$/, '')) || mount,
+        label: driveLabel(mount),
         freeBytes,
         totalBytes,
         hasBackup,

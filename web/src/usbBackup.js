@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { sizeText } from './backups.js';
 
+/** The folder the server makes on a chosen drive (server/src/usb/drives.js). */
+export const BACKUP_FOLDER = 'AXtime Backup';
+
 /**
  * One line about the USB live backup, for the event home and the Backups page.
  * @param {import('./api/usbBackup.js').UsbBackupStatus} status

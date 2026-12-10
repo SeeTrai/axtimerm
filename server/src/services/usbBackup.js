@@ -3,7 +3,7 @@ import { access, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { changeLogOf } from '../db/changeLog.js';
 import { machineSettingsRepo } from '../db/repos/settings.js';
-import { BACKUP_FOLDER, listDrives as listMountedDrives } from '../usb/drives.js';
+import { BACKUP_FOLDER, driveLabel, listDrives as listMountedDrives } from '../usb/drives.js';
 import { startWriterProcess } from '../usb/writerProcess.js';
 
 /** Machine setting (per computer): `{ folder: string | null }`. */
@@ -282,7 +282,8 @@ export function createUsbBackupService({
       return {
         enabled: Boolean(target),
         folder: target,
-        drive: target ? path.basename(path.dirname(target)) : null,
+        // Named as in the drive list (a Windows drive root has no base name: E:\ stays E:\).
+        drive: target ? driveLabel(path.dirname(target)) : null,
         state,
         seq,
         latestSeq: latest,

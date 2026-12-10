@@ -9,7 +9,7 @@ import { sizeText } from '../backups.js';
 import { useConfirmStore } from '../stores/confirm.js';
 import { useToastsStore } from '../stores/toasts.js';
 import { useUsbBackupStore } from '../stores/usbBackup.js';
-import { usbStatusText, usbWarningText } from '../usbBackup.js';
+import { BACKUP_FOLDER, usbStatusText, usbWarningText } from '../usbBackup.js';
 
 const usb = useUsbBackupStore();
 const toasts = useToastsStore();
@@ -21,6 +21,12 @@ const busy = ref(false);
 
 const status = computed(() => usb.status);
 const on = computed(() => Boolean(status.value?.enabled));
+/** Where the drive in use is mounted: its backup folder without the last part. Drives are told
+ * apart by where they are mounted, never by name (two sticks can share one). */
+const inUsePath = computed(() => {
+  const folder = status.value?.enabled ? status.value.folder : null;
+  return folder ? folder.slice(0, folder.length - BACKUP_FOLDER.length - 1) : null;
+});
 
 async function loadDrives() {
   loadingDrives.value = true;
@@ -70,7 +76,7 @@ async function replace() {
     confirmLabel: 'Replace it',
     danger: true,
   });
-  const path = status.value?.drive ? drives.value.find((d) => d.label === status.value?.drive)?.path : null;
+  const path = inUsePath.value;
   if (!ok || !path) return;
   await act(() => usbApi.chooseUsbDrive(path, true));
 }
@@ -162,10 +168,10 @@ const when = (/** @type {number} */ ms) =>
         <button
           class="btn"
           type="button"
-          :disabled="busy || (on && status?.drive === d.label)"
+          :disabled="busy || inUsePath === d.path"
           @click="use(d)"
         >
-          {{ on && status?.drive === d.label ? 'In use' : 'Use this drive' }}<span class="visually-hidden"> {{ d.label }}</span>
+          {{ inUsePath === d.path ? 'In use' : 'Use this drive' }}<span class="visually-hidden"> {{ d.label }}</span>
         </button>
       </li>
     </ul>

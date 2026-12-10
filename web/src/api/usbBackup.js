@@ -5,6 +5,7 @@ import { del, get, post, put } from './client.js';
  * The USB live backup on the computer running AXti.me (phase 12, P12.3).
  * @typedef {object} UsbBackupStatus
  * @property {boolean} enabled
+ * @property {string | null} folder The backup folder on the drive in use.
  * @property {string | null} drive The drive's name.
  * @property {'off' | 'waiting' | 'copying' | 'ok' | 'problem' | 'removed-safely'} state
  * @property {number | null} copiedAt Epoch ms of the last time the drive was up to date.

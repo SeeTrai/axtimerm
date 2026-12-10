@@ -23,13 +23,18 @@ test('USB live backup: choose a drive, see it up to date, pull it and see the ba
   const api = page.request;
   const clubs = await (await api.get('/api/v1/clubs')).json();
   const clubId = clubs.items.find((/** @type {any} */ c) => c.shortName === CLUB.shortName).id;
-  const season = (
-    await (await api.post(`/api/v1/clubs/${clubId}/seasons`, { data: { year: 2061 } })).json()
-  ).season;
+  // A year no other spec uses; a retry finds the season the first try made.
+  const year = 2089;
+  const made = await api.post(`/api/v1/clubs/${clubId}/seasons`, { data: { year } });
+  const season = made.ok()
+    ? (await made.json()).season
+    : (await (await api.get(`/api/v1/clubs/${clubId}/seasons`)).json()).items.find(
+        (/** @type {any} */ s) => s.year === year,
+      );
   const event = (
     await (
       await api.post(`/api/v1/clubs/${clubId}/events`, {
-        data: { seasonId: season.id, name: 'USB backup day', date: '2061-06-13', sessions: 1 },
+        data: { seasonId: season.id, name: 'USB backup day', date: '2089-06-13', sessions: 1 },
       })
     ).json()
   ).event;
