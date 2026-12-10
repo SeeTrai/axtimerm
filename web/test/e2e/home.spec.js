@@ -101,6 +101,15 @@ test('the club home leads with an event and offers the screens each login may op
     const top = async (/** @type {string} */ id) =>
       (await visitor.getByTestId(id).boundingBox())?.y ?? -1;
     expect(Math.abs((await top('home-rail')) - (await top('featured-event')))).toBeLessThan(2);
+  } else {
+    // In one column the standings follow the events in the page itself, so Tab and screen
+    // readers meet them in the order they are shown.
+    const after = await visitor.evaluate(() => {
+      const events = document.querySelector('.events-panel');
+      const links = document.querySelector('[data-testid="standings-links"]');
+      return Boolean(events && links && events.compareDocumentPosition(links) & 4);
+    });
+    expect(after).toBe(true);
   }
   await visitorContext.close();
   expect(outsideRequests).toEqual([]);

@@ -19,7 +19,6 @@ import * as seasonsApi from '../../api/seasons.js';
 import { FEATURED_LABELS, featuredEvent, screenCards } from '../../clubHome.js';
 import EmptyState from '../../components/EmptyState.vue';
 import LiveBanner from '../../components/LiveBanner.vue';
-import PhoneQrCard from '../../components/PhoneQrCard.vue';
 import { useEventResults } from '../../composables/useEventResults.js';
 import { formatEventDate, splitByDate } from '../../eventForm.js';
 import { localDate } from '../../memberForm.js';
@@ -27,8 +26,17 @@ import { useConnectionStatus } from '../../realtime/socket.js';
 import { bestText, loadStarred, paxOrder, statCards } from '../../results.js';
 import { useAuthStore } from '../../stores/auth.js';
 import { useClubsStore } from '../../stores/clubs.js';
+import ClubHomeExtras from './ClubHomeExtras.vue';
 
 const route = useRoute();
+/** The wide layout (75rem, as in the styles below): the standings and QR code join the right-hand
+    column. Below it they follow the events, in the page's own order for keyboards and readers. */
+const wideQuery = typeof window === 'undefined' ? null : window.matchMedia('(min-width: 75rem)');
+const wide = ref(wideQuery?.matches ?? false);
+/** @param {MediaQueryListEvent} e */
+const onWide = (e) => {
+  wide.value = e.matches;
+};
 const auth = useAuthStore();
 const clubs = useClubsStore();
 const loaded = ref(false);
@@ -207,11 +215,13 @@ watch(status, (now, before) => {
   if (now === 'connected' && before && before !== 'connected') refresh();
 });
 onMounted(() => {
+  wideQuery?.addEventListener('change', onWide);
   load();
   timer = setInterval(refresh, REFRESH_MS);
   document.addEventListener('visibilitychange', refresh);
 });
 onBeforeUnmount(() => {
+  wideQuery?.removeEventListener('change', onWide);
   loadCount++;
   clearInterval(timer);
   document.removeEventListener('visibilitychange', refresh);
@@ -326,19 +336,8 @@ watch(() => route.params.clubShort, load);
           </section>
         </aside>
 
-        <div class="extras">
-          <section class="card panel" aria-labelledby="standings-heading" data-testid="standings-links">
-            <h2 id="standings-heading">Season standings</h2>
-            <p v-if="seasons.length === 0" class="muted">Standings appear once the club has a season.</p>
-            <p v-else>
-              <template v-for="(s, i) in seasons.slice(0, 3)" :key="s.id">
-                <template v-if="i > 0"> · </template>
-                <RouterLink :to="`/c/${club.shortName}/seasons/${s.year}/standings`">{{ s.year }}</RouterLink>
-              </template>
-            </p>
-          </section>
-          <PhoneQrCard v-if="featured" class="home-qr" :path="`${eventBase}/results`" title="Results on phones" />
-        </div>
+        <!-- Only here on a wide screen: smaller screens show it after the events. -->
+        <ClubHomeExtras v-if="wide" :short-name="club.shortName" :seasons="seasons" :event-base="eventBase" />
         </div>
 
         <section v-if="featured" class="screens" aria-labelledby="screens-heading" data-testid="screens">
@@ -402,6 +401,8 @@ watch(() => route.params.clubShort, load);
             </template>
           </div>
         </section>
+
+        <ClubHomeExtras v-if="!wide" :short-name="club.shortName" :seasons="seasons" :event-base="eventBase" />
       </div>
 
       <template v-if="canManage || canManageMembers">
@@ -452,7 +453,8 @@ watch(() => route.params.clubShort, load);
 /* One column on phones and tablets: the lead event, then the leaders and the screens (leaders
    first on a phone, screens first on a tablet), the events, the standings and the QR code. A
    flex column, so a part that isn't shown (no leaders yet) leaves no empty gap. From 75rem the
-   right-hand column (.rail) holds the leaders, standings and QR code, from the top. */
+   right-hand column (.rail) holds the leaders, standings and QR code, from the top (the script's
+   `wide` moves the standings and QR code there, so the page's order still matches the screen). */
 .home {
   display: flex;
   flex-direction: column;
@@ -487,8 +489,6 @@ watch(() => route.params.clubShort, load);
 }
 .extras {
   order: 5;
-  display: grid;
-  gap: var(--space-3);
 }
 /* A tablet runs the event: the screens come before the leaders. */
 @media (min-width: 40rem) {
@@ -667,12 +667,6 @@ watch(() => route.params.clubShort, load);
 .label {
   flex: none;
   width: 4.5rem;
-}
-/* A phone is already the phone: no code to scan. */
-@media (max-width: 40rem) {
-  .home-qr {
-    display: none;
-  }
 }
 .time {
   font-family: var(--font-mono);
