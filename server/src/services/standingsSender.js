@@ -26,6 +26,8 @@ export const STANDINGS_FIRST_BACKOFF_MS = 30_000;
 export const STANDINGS_MAX_BACKOFF_MS = 5 * 60_000;
 /** The settings key of what live last took, per club and year. */
 export const STANDINGS_SENT_KEY = 'sync.standings';
+/** The settings key of the highest seq this install sent, so a restart never goes back. */
+export const STANDINGS_SEQ_KEY = 'sync.standingsSeq';
 
 /**
  * What live last took for a club's season: the hash of the key and body, and which key it went
@@ -72,7 +74,6 @@ export function createStandingsSender({
 
   /** @type {{ state: 'idle' | 'ok' | 'offline' | 'error', message: string | null, lastOkAt: number | null }} */
   let status = { state: 'idle', message: null, lastOkAt: null };
-  let lastSeq = 0;
   let backoffMs = 0;
   let running = false;
   let resumeAfterPause = false;
@@ -139,10 +140,15 @@ export function createStandingsSender({
     return sends;
   }
 
-  /** A seq higher than any this install sent, even if the clock steps back. */
+  /**
+   * A seq higher than any this install sent, even if the clock steps back across a restart
+   * (live would take a lower one as stale). Saved before the request goes.
+   */
   function nextSeq() {
-    lastSeq = Math.max(clock(), lastSeq + 1);
-    return lastSeq;
+    const last = Number(settings.get(STANDINGS_SEQ_KEY, 0)) || 0;
+    const seq = Math.max(clock(), last + 1);
+    settings.set(STANDINGS_SEQ_KEY, seq);
+    return seq;
   }
 
   /** @param {StandingsSend} send */
@@ -195,7 +201,17 @@ export function createStandingsSender({
           continue;
         }
         const message = e?.message ?? 'Sending season standings to the live server failed.';
-        if (!e) log?.warn('Live standings sync failed', { err });
+        // Nothing on screen shows this sender yet, so the log is where a failure shows. Once per
+        // run of the same failure, not every 30 s while offline.
+        if (status.message !== message) {
+          log?.warn('Live standings sync failed', {
+            clubId: send.clubId,
+            year: send.year,
+            status: e?.status ?? null,
+            message,
+            ...(e ? {} : { err }),
+          });
+        }
         failure = { state: e?.offline ? 'offline' : 'error', message };
         if (e?.offline) break;
         refusedClubs.add(send.clubId);

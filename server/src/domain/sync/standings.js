@@ -6,6 +6,9 @@
 
 import { PROTOCOL } from './wire.js';
 
+/** The longest driver name live takes. */
+export const MAX_NAME = 120;
+
 /**
  * A counting event of the season, as the body names it.
  * @typedef {object} StandingsBodyEvent
@@ -60,7 +63,8 @@ export function standingsBody({ rmVersion, epoch, season, events, standings }) {
 
   /** @param {import('../points/standings.js').StandingsEntry} e @returns {WireStandingsEntry} */
   const entry = (e) => ({
-    name: e.name,
+    // RM allows 60 + 60 character names (121 with the space); live takes at most 120.
+    name: e.name.slice(0, MAX_NAME),
     classKey: e.classKey,
     rank: e.rank,
     priorRank: e.priorRank,

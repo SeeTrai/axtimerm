@@ -209,3 +209,39 @@ test('when live can’t be reached or fails, the season waits for the next pass'
   assert.equal(await sender.sendNow(), true);
   assert.ok(held()?.body);
 });
+
+test('failures are logged once per run of the same failure, with the club and year', async (t) => {
+  const { sync, sender, first, club, live, warnings } = await setup(t);
+  sync.publish(first.id);
+  live.state.down = true;
+  await sender.sendNow();
+  await sender.sendNow();
+  assert.equal(warnings.length, 1);
+  assert.equal(warnings[0].fields.clubId, club.id);
+  assert.equal(warnings[0].fields.year, 2027);
+  live.state.down = false;
+  live.state.standingsFailWith.push({ status: 500 });
+  await sender.sendNow();
+  assert.equal(warnings.length, 2);
+  assert.equal(warnings[1].fields.status, 500);
+});
+
+test('seq never goes back across a restart, even when the clock does', async (t) => {
+  const { db, sync, sender, first, second, live, held, finish, tick } = await setup(t);
+  sync.publish(first.id);
+  await sender.sendNow();
+  const before = held()?.seq ?? 0;
+  await sender.stop();
+  tick(-3_600_000);
+  // A new sender, as after a restart, with the clock an hour behind.
+  const restarted = createStandingsSender({
+    db,
+    sync,
+    client: liveClient({ baseUrl: live.url, clock: () => 0 }),
+    clock: () => before - 3_600_000,
+  });
+  finish(second.id, '1', 49_000);
+  assert.equal(await restarted.sendNow(), true);
+  assert.ok((held()?.seq ?? 0) > before);
+  assert.ok(held()?.body.boards.pax[0].points[1] > 0);
+});

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { standingsBody } from '../../../src/domain/sync/standings.js';
+import { MAX_NAME, standingsBody } from '../../../src/domain/sync/standings.js';
 
 /** @param {Partial<import('../../../src/domain/points/standings.js').StandingsEntry>} over */
 const anEntry = (over) => ({
@@ -95,4 +95,23 @@ test('a season goes out in event order, points lined up with events, without mem
     },
   });
   assert.doesNotMatch(JSON.stringify(body), /memberId|rankChange|perEvent/);
+});
+
+test('a name longer than live takes is cut to 120 characters', () => {
+  const long = `${'A'.repeat(60)} ${'B'.repeat(60)}`;
+  const body = standingsBody({
+    rmVersion: '3.1.0',
+    epoch: 'ep-1',
+    season,
+    events,
+    standings: {
+      eventIds: [11, 12],
+      class: [],
+      pax: [anEntry({ name: long })],
+      ladies: [],
+      rookie: [],
+    },
+  });
+  assert.equal(body.boards.pax[0].name, long.slice(0, MAX_NAME));
+  assert.equal(MAX_NAME, 120);
 });
