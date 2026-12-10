@@ -5,7 +5,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 
 ## [3.0.0-alpha.2] - 2026-12-10
-Second alpha of RM 3. Still for testing only: keep RM 2 for race day. New since alpha.1: the event-day USB live backup and restore, season standings on live.axti.me, the member's event history, registration sorting and filters, the RA6X80 scoreboard output and two Time Keeper and registration fixes.
+Second alpha of RM 3. Still for testing only: keep RM 2 for race day. New since alpha.1: the event-day USB live backup and restore, season standings on live.axti.me, the member's event history, registration sorting and filters, the RA6X80 scoreboard output, an upgrading guide, and fixes for the Time Keeper, registration and the club home layout.
 
 ### Fixed
 - Club home on a wide screen: the right-hand column (season standings and the phone QR code) now starts at the top beside the lead event. When there were no live leaders it dropped down beside the events list, leaving a gap and pushing the QR code below the fold. The race-day screen cards now sit four across from a tablet up (two on a phone), so the four public screens no longer leave one card alone on a row, and the club admin cards fill the row.
