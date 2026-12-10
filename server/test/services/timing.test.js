@@ -236,6 +236,39 @@ test('delete keep times shifts times through the database without breaking run o
   assert.equal(participantsRepo(db).resultsByEvent(event.id).get(ids.ada)?.rankOverall, 0);
 });
 
+test('after a driver is removed, the rest are placed again and every screen hears it', (t) => {
+  const { db, event, ids, hub, timing, who, ok } = setup(t);
+  for (const car of ['1', '2', '3'])
+    ok(timing.apply(event.id, 'queueAdd', { carNumber: car, session: 1 }, who));
+  ok(timing.apply(event.id, 'finishNext', { rawMs: 41000 }, who));
+  ok(timing.apply(event.id, 'finishNext', { rawMs: 42000 }, who));
+  // Ada is queued again behind Cy.
+  ok(timing.apply(event.id, 'queueAdd', { carNumber: '1', session: 1 }, who));
+  const results = () => participantsRepo(db).resultsByEvent(event.id);
+  assert.equal(results().get(ids.bea)?.rankOverall, 2);
+  const adaRuns = runsRepo(db).finishedIds(ids.ada);
+  // What the API does: delete the entry (runs go by cascade), then tell the timing service.
+  participantsRepo(db).remove(ids.ada);
+  hub.sent.length = 0;
+  ok(timing.afterDriverRemoved(event.id, { removedRunIds: adaRuns, actor: 'reg' }));
+
+  assert.equal(results().get(ids.bea)?.rankOverall, 1, 'Bea leads now');
+  const sent = (/** @type {string} */ name) => hub.sent.filter((m) => m.name === name);
+  assert.deepEqual(sent(EVENTS.RUNS_REMOVE)[0]?.payload, { ids: adaRuns });
+  const queue = sent(EVENTS.QUEUE_INIT)[0]?.payload.items;
+  assert.ok(Array.isArray(queue));
+  assert.ok(
+    queue.every((/** @type {any} */ q) => q.participantId !== ids.ada),
+    'her queued run is gone from the queue screens',
+  );
+  assert.ok(
+    sent(EVENTS.RESULTS_UPDATE)[0]?.payload.items.some(
+      (/** @type {any} */ r) => r.id === ids.bea && r.rankOverall === 1,
+    ),
+    'the new places go out',
+  );
+});
+
 test('cones rescore the run and reach the runs stream', (t) => {
   const { db, event, hub, timing, who, ok } = setup(t);
   ok(timing.apply(event.id, 'queueAdd', { carNumber: '1', session: 1 }, who));

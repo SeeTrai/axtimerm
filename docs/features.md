@@ -149,7 +149,7 @@ For the registration table (Registrar, Event Admin, Club Admin, Time Keeper).
 - **New:** register a new driver: first and last name, member number, email, car number, car (pick one of the member's saved cars, or enter year, make, model, color), PAX class, class, run group, worker role ("No role, just having fun" or one of the event's roles), **Paid**, **Check in**, **Rookie**.
 - **Apply to existing runs:** when you change a driver's class after they've already run, choose whether their existing runs are rescored in the new class.
 - **Save and Print Label** prints a car label straight away.
-- **Delete** a registration (with confirmation).
+- **Delete** a registration (with confirmation). Once the driver has finished runs, only an event manager can remove the entry, after a second confirmation, because their runs go with it.
 - Car number check: a number can't be used twice in the event, or twice in the same class if the event uses unique numbers per class.
 - When a driver's class is chosen, RM picks the run group already assigned to that class (see [Assign Run Groups by Class](#run-groups-by-class)).
 
