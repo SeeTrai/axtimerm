@@ -42,6 +42,7 @@ export const WATCH_MS = 2000;
  * @param {import('../log.js').Logger} [deps.log]
  * @param {() => number} [deps.clock]
  * @param {typeof listMountedDrives} [deps.listDrives]
+ * @param {(folder: string) => boolean} [deps.exists] Whether the drive's folder is there.
  * @param {(options: import('../usb/writer.js').WriterOptions) => import('../usb/writerProcess.js').WriterHandle} [deps.createWorker]
  */
 export function createUsbBackupService({
@@ -52,6 +53,7 @@ export function createUsbBackupService({
   clock = Date.now,
   listDrives = listMountedDrives,
   createWorker = startWriterProcess,
+  exists = existsSync,
 }) {
   const settings = machineSettingsRepo(db, install.id);
   /** @type {import('../usb/writerProcess.js').WriterHandle | null} */
@@ -165,7 +167,7 @@ export function createUsbBackupService({
   function watch() {
     const target = folder();
     if (!target) return;
-    const present = existsSync(target);
+    const present = exists(target);
     if (ejected) {
       // Removed safely: once the drive is gone, the next time it's plugged in it carries on.
       if (!present) ejected = false;
@@ -173,6 +175,8 @@ export function createUsbBackupService({
     }
     if (!present) {
       if (!problem) setProblem('removed', 'The USB drive was removed.');
+      // Its files are gone with the drive; a new writer starts when it is back.
+      if (worker) void stopWorker();
       return;
     }
     const patience = snapshotting ? STUCK_WHILE_COPYING_MS : STUCK_AFTER_MS;

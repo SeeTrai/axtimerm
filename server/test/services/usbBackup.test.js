@@ -103,19 +103,24 @@ test('a chosen drive gets a copy that follows every write', async (t) => {
 });
 
 test('a pulled drive raises the warning; plugged back in, it catches up', async (t) => {
-  const { db, usb, stick, copyFile, upToDate } = setup(t);
+  // Pulled out is "the folder isn't there". Windows can't delete a folder with an open file, so
+  // the test says it is gone instead of deleting it (the e2e spec moves a real one away).
+  let pulled = false;
+  const { db, usb, stick, copyFile, upToDate } = setup(t, {
+    exists: (/** @type {string} */ dir) => !pulled && existsSync(dir),
+  });
   usb.start();
   await usb.choose(stick);
   await until(upToDate, 'the first copy');
 
-  rmSync(stick, { recursive: true, force: true });
+  pulled = true;
   settingsRepo(db).set('while-away', 1);
   usb.check();
   await until(() => usb.status().state === 'problem', 'the warning');
   assert.equal(usb.status().warning, true);
   assert.match(usb.status().message, /removed/);
 
-  mkdirSync(path.join(stick, BACKUP_FOLDER), { recursive: true });
+  pulled = false;
   usb.check();
   await until(upToDate, 'catching up');
   assert.equal(usb.status().warning, false);
