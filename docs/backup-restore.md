@@ -5,7 +5,7 @@ A backup is one `.axtbak` file with every club's events, results, members and co
 ## Automatic backups
 AXti.me makes a backup by itself:
 - once a day while it runs,
-- before it upgrades the database to a new version,
+- before it upgrades the database to a new version (see [Upgrading](upgrading.md)),
 - before every restore.
 
 The newest 14 of those are kept in the `backups` folder of the data folder. Backups you make yourself are never deleted.
