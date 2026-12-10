@@ -38,6 +38,8 @@ const READ_ONLY_PRAGMAS = ['PRAGMA foreign_keys = ON', 'PRAGMA busy_timeout = 50
  * @property {(changeset: Uint8Array) => void} record Called for every outer transaction, with an
  *   empty changeset when no row changed (the recorder may still have something to note, such as
  *   an AUTOINCREMENT counter, which sessions don't see).
+ * @property {() => void} [committed] Called right after that transaction's COMMIT succeeded
+ *   (not after a rollback, nor when COMMIT itself failed).
  */
 
 // Statements that change rows. At depth 0 these run in a one-statement transaction of their own
@@ -159,6 +161,13 @@ export function openDatabase(file, { clock = Date.now, readOnly = false } = {}) 
         logTo.record(changeset);
       }
       raw.exec(outer ? 'COMMIT' : `RELEASE ${savepoint}`);
+      if (logTo) {
+        try {
+          logTo.committed?.();
+        } catch {
+          // The recorder's own problem; the write has already succeeded.
+        }
+      }
       return result;
     } catch (err) {
       rollback(outer, savepoint);

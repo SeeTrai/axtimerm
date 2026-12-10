@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+/** What one entry takes, roughly: its changeset, counters, hash and the fixed columns. */
+const ENTRY_BYTES =
+  'LENGTH(changeset) + COALESCE(LENGTH(counters), 0) + COALESCE(LENGTH(hash), 0) + 24';
+
 /**
  * @typedef {object} ReplicaLogEntry
  * @property {number} seq
@@ -114,7 +118,7 @@ export function replicaLogRepo(db) {
     size() {
       const row = db
         .prepare(
-          'SELECT COUNT(*) AS entries, COALESCE(SUM(LENGTH(changeset)), 0) AS bytes FROM replica_log',
+          `SELECT COUNT(*) AS entries, COALESCE(SUM(${ENTRY_BYTES}), 0) AS bytes FROM replica_log`,
         )
         .get();
       return { entries: Number(row?.entries ?? 0), bytes: Number(row?.bytes ?? 0) };
@@ -136,10 +140,11 @@ export function replicaLogRepo(db) {
      * @returns {number} 0 when everything fits.
      */
     seqKeepingBytes(maxBytes) {
+      // Every stored field counts, so counter-only entries (empty changeset) aren't free.
       const row = db
         .prepare(
           `SELECT seq FROM (
-             SELECT seq, SUM(LENGTH(changeset)) OVER (ORDER BY seq DESC) AS total
+             SELECT seq, SUM(${ENTRY_BYTES}) OVER (ORDER BY seq DESC) AS total
              FROM replica_log
            ) WHERE total > ? ORDER BY seq DESC LIMIT 1`,
         )

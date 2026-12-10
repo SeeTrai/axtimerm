@@ -33,19 +33,25 @@ test('set refuses undefined and remove deletes', (t) => {
   assert.equal(settings.get('x'), undefined);
 });
 
-test('timer settings belong to each computer, starting from the shared ones', (t) => {
+test('timer settings belong to each computer; the one that upgrades keeps the shared ones', (t) => {
   const db = testDb(t);
   const shared = settingsRepo(db);
   shared.set('hardware', { port: 'COM3' }); // saved before phase 12
   shared.set('theme', 'dark');
   const laptop = machineSettingsRepo(db, 'laptop-id');
   const pi = machineSettingsRepo(db, 'pi-id');
-  assert.deepEqual(pi.get('hardware'), { port: 'COM3' });
+
+  // The laptop upgrades: its timer settings become its own, and nothing shared is left over.
+  assert.deepEqual(laptop.adoptShared(), ['hardware']);
+  assert.deepEqual(laptop.get('hardware'), { port: 'COM3' });
+  assert.equal(shared.get('hardware'), undefined);
+  assert.deepEqual(laptop.adoptShared(), [], 'only once');
+  // A copy of this database on the Pi doesn't inherit the laptop's port.
+  assert.equal(pi.get('hardware'), undefined);
 
   pi.set('hardware', { port: '/dev/ttyUSB0' });
   assert.deepEqual(pi.get('hardware'), { port: '/dev/ttyUSB0' });
   assert.deepEqual(laptop.get('hardware'), { port: 'COM3' });
-  assert.deepEqual(shared.get('hardware'), { port: 'COM3' });
   // Other keys stay shared.
   laptop.set('theme', 'light');
   assert.equal(pi.get('theme'), 'light');

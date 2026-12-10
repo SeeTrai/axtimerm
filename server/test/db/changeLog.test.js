@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { test } from 'node:test';
 import { snapshotDatabase } from '../../src/db/backup.js';
-import { chainHash, changeLogOf } from '../../src/db/changeLog.js';
+import { chainHash, changeLogOf, startChangeLog } from '../../src/db/changeLog.js';
 import { migrate } from '../../src/db/migrate.js';
 import { replicaLogRepo } from '../../src/db/repos/replicaLog.js';
 import { settingsRepo } from '../../src/db/repos/settings.js';
@@ -122,6 +122,11 @@ test('writes outside a transaction are logged too, RETURNING ones included', (t)
     all.at(-1)?.counters.find((c) => c.name === 'sync_outbox'),
     { name: 'sync_outbox', seq: id },
   );
+  // A counter-only entry still takes room, and the size limit counts it.
+  const repo = replicaLogRepo(db);
+  const before = repo.size().bytes;
+  syncRepo(db).nextChangeId();
+  assert.ok(repo.size().bytes > before);
 });
 
 test('VACUUM INTO still runs (it can never be inside a transaction)', (t) => {
@@ -167,6 +172,30 @@ test('listeners hear about committed entries only, after the commit', async (t) 
   );
   await Promise.resolve();
   assert.deepEqual(heard, [1]);
+});
+
+test('a COMMIT that fails is never announced, even when the next write reuses its number', async (t) => {
+  const db = testDb(t);
+  db.exec(`CREATE TABLE p (id INTEGER PRIMARY KEY);
+    CREATE TABLE c (id INTEGER PRIMARY KEY, p INTEGER REFERENCES p (id) DEFERRABLE INITIALLY DEFERRED)`);
+  /** @type {number[]} */
+  const heard = [];
+  log(db).onAppend((seq) => heard.push(seq));
+  // The foreign key is only checked at COMMIT, after the entry was written: COMMIT fails.
+  assert.throws(() => db.transaction(() => db.prepare('INSERT INTO c (p) VALUES (99)').run()));
+  settingsRepo(db).set('a', 1); // gets the same seq, in the same tick
+  await Promise.resolve();
+  assert.deepEqual(heard, [1]);
+});
+
+test('starting the change log again replaces it and keeps recording', (t) => {
+  const db = testDb(t);
+  const first = log(db);
+  const second = startChangeLog(db);
+  assert.notEqual(first, second);
+  assert.equal(changeLogOf(db), second);
+  settingsRepo(db).set('a', 1);
+  assert.equal(replicaLogRepo(db).last()?.seq, 1);
 });
 
 test('pruning keeps a day, what a copy needs for a week, and at most maxBytes', (t) => {

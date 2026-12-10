@@ -73,9 +73,13 @@ export function startChangeLog(db, { term = 0 } = {}) {
     return repo.lastCounters() ?? '[]';
   }
 
+  /** The entry this transaction appended, announced once its COMMIT has succeeded. */
+  let pending = 0;
+
   /** @type {import('./sqlite.js').ChangeRecorder} */
   const recorder = {
     record(changeset) {
+      pending = 0;
       // Read inside the transaction, so it is always the last committed entry: several writes
       // in one tick each chain to the one before, and a COMMIT that failed left nothing behind.
       const previous = repo.last();
@@ -85,12 +89,14 @@ export function startChangeLog(db, { term = 0 } = {}) {
       // which sessions don't record): nothing to log.
       if (changeset.length === 0 && countersJson === lastCounters()) return;
       const hash = chainHash(previous ? previous.hash : EMPTY_HASH, changeset, countersJson);
-      const seq = repo.append({ term, at: db.clock(), hash, changeset, counters });
-      if (listeners.size === 0) return;
-      // Told once the transaction is over (a transaction never spans a tick), and only if it
-      // committed.
+      pending = repo.append({ term, at: db.clock(), hash, changeset, counters });
+    },
+    committed() {
+      const seq = pending;
+      pending = 0;
+      if (seq === 0 || listeners.size === 0) return;
+      // After the caller's code, so a listener never runs inside someone's request handling.
       queueMicrotask(() => {
-        if ((repo.last()?.seq ?? 0) < seq) return;
         for (const listener of listeners) {
           try {
             listener(seq);
@@ -101,6 +107,9 @@ export function startChangeLog(db, { term = 0 } = {}) {
       });
     },
   };
+  // A second start replaces the first; stopping it after installing this recorder would turn
+  // recording off.
+  logs.get(db)?.stop();
   db.setChangeRecorder(recorder);
 
   /** @type {ChangeLog} */
@@ -144,7 +153,6 @@ export function startChangeLog(db, { term = 0 } = {}) {
       if (logs.get(db) === log) logs.delete(db);
     },
   };
-  logs.get(db)?.stop();
   logs.set(db, log);
   return log;
 }
