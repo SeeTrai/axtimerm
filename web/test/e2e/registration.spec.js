@@ -31,6 +31,8 @@ test('register drivers, edit them inline, and see changes live on a second scree
   page,
   outsideRequests,
 }, testInfo) => {
+  // A whole registration desk session on two screens: longer than the 30 s default.
+  test.setTimeout(60_000);
   // Both device projects share one install, so each uses its own season, event and member.
   const phone = testInfo.project.name === 'phone';
   const year = phone ? 2045 : 2044;
@@ -148,6 +150,14 @@ test('register drivers, edit them inline, and see changes live on a second scree
     .click();
   await expect(other.locator('tr[data-car="7"]')).toHaveCount(0);
   await other.close();
+
+  // The member's page lists the event they entered (parity CA-12).
+  await page.goto(`/c/${CLUB.shortName}/admin/members/${member.id}`);
+  const history = page.getByTestId('member-history');
+  await expect(history).toContainText(`Reg ${last}`);
+  await expect(history).toContainText('STR #41');
+  await expect(history).toContainText('No runs');
+  await page.goto(url);
 
   // On a portrait tablet every column fits without scrolling sideways, in the larger-type theme
   // too; on a laptop the register panel sits beside the entries, and the page fits the window.

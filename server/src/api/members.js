@@ -343,6 +343,11 @@ export function membersRouter({ db }) {
     res.json({ member: memberOf(req) });
   });
 
+  // The events a member entered, newest first, with their results (parity CA-12).
+  router.get('/members/:id/events', manageMember, (req, res) => {
+    res.json({ items: participants.historyOfMember(memberOf(req).id) });
+  });
+
   router.patch('/members/:id', manageMember, (req, res) => {
     const changes = parseBody(UpdateMemberSchema, req.body);
     const member = db.transaction(() => {

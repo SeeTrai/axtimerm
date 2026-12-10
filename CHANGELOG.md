@@ -3,6 +3,8 @@
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+### Added
+- Member page: event history, newest first, with the class and car, best time, class place ("2 of 12"), points and runs for each event, linked to its results (`GET /members/:id/events`, parity CA-12).
 
 ### Changed
 - Raspberry Pi guide rewritten for people new to the Pi: a numbered quick start with every command (check the 64-bit system, make a folder, download and check the release, unpack, try it, install the service, set up), then starting and stopping, finding it on the network, Wi-Fi and hotspot options, the clock, the timer's serial port, running `axtime` commands as the service user, backups, updating, shutting down safely, troubleshooting and removing it. The quick start points Pi users there.

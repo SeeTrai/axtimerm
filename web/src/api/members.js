@@ -26,6 +26,33 @@ export const createMember = (clubId, body) => post(`/clubs/${clubId}/members`, b
 /** @param {number} id @returns {Promise<{ member: Member }>} */
 export const getMember = (id) => get(`/members/${id}`);
 
+/**
+ * One event on a member's history (server `MemberEventHistory`).
+ * @typedef {object} MemberEvent
+ * @property {number} eventId
+ * @property {string} eventName
+ * @property {string} date
+ * @property {number} seasonId
+ * @property {boolean} countsForPoints
+ * @property {number} participantId
+ * @property {string} className
+ * @property {string} carNumber
+ * @property {boolean} isFun
+ * @property {number} classSize
+ * @property {number} bestMs
+ * @property {number} bestPaxMs
+ * @property {number} totalRuns
+ * @property {number} totalCones
+ * @property {number} rankOverall
+ * @property {number} rankClass
+ * @property {number} rankPax
+ * @property {number} classPointsE3
+ * @property {number} paxPointsE3
+ */
+
+/** @param {number} id @returns {Promise<{ items: MemberEvent[] }>} */
+export const memberEvents = (id) => get(`/members/${id}/events`);
+
 /** @param {number} id @param {object} changes @returns {Promise<{ member: Member }>} */
 export const updateMember = (id, changes) => patch(`/members/${id}`, changes);
 

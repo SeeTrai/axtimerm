@@ -339,6 +339,7 @@ For Club Admins.
 - **Member directory** with count, search, **New Member**, **Export** (CSV) and **Import**.
 - **Member record:** first and last name, member number, current email, MotorsportReg ID, dedicated car number, dedicated class and PAX class, club region, mail and email newsletter preferences.
 - Lists on the member record: other email addresses, phone numbers, addresses, sponsors, cars (year, make, model, color), and every event they've entered (with links).
+  - *RM 3:* the event history lists the newest event first, each with the class and car number, best time, class place ("2 of 12"), points and number of runs and cones, and links to that event's results.
 - **Delete member.**
 - **Clean up / Merge:** combine duplicate member records into one. The kept record takes over all event history from the ones removed.
 - **Import members** from a CSV file (with a list of supported column names), or from MotorsportReg.
