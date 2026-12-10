@@ -185,7 +185,7 @@ The heart of the app. This phase is usable **without timing hardware**.
 ### Phase 12 — Event-day standby and USB live backup
 **Detailed plan:** [phase-12-standby-usb-backup.md](phase-12-standby-usb-backup.md)
 **Scope:** one change log (SQLite sessions through `node:sqlite`) feeding a live copy of the database on a USB stick in the timing computer, and a warm standby laptop or Pi on the LAN that can take over by hand. Easy restores: from a stick in the setup wizard, or Take over on the standby, with tablets following. Online backup beyond Phase 10 comes later.
-**Done when:** pulling a Pi's power mid-event and restoring its stick elsewhere loses no finish that was on screen, and a standby in sync takes over losing at most the last second of changes, which the timer-gap notice lists.
+**Done when:** nothing in timing waits for either copy; restoring a stick after a power cut loses at most the last few milliseconds of changes, a standby in sync at most the last second, and the timer-gap notice lists the cars to check.
 
 ---
 
