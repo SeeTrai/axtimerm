@@ -50,6 +50,17 @@ export default defineConfig({
     ['link', { rel: 'icon', type: 'image/png', sizes: '32x32', href: '/favicon-32x32.png' }],
     ['link', { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' }],
     ['meta', { name: 'theme-color', content: '#c2410c' }],
+    // Cloudflare Web Analytics (cookieless page-view counts), counted under the axti.me site
+    // in Cloudflare. The token is public. This is only on the hosted docs site: the app itself
+    // stays offline with no analytics (AGENTS.md §2.2).
+    [
+      'script',
+      {
+        type: 'module',
+        src: 'https://static.cloudflareinsights.com/beacon.min.js',
+        'data-cf-beacon': '{"token": "78ee8b85d3674f78b25f35e97a48ebff"}',
+      },
+    ],
   ],
   markdown: { config: repoLinks },
   themeConfig: {

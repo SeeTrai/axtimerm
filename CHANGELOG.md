@@ -4,6 +4,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 ### Changed
+- The docs site (https://docs.axti.me) counts page views with Cloudflare Web Analytics, which sets no cookies. Only the hosted docs site has it; the app stays offline with no analytics.
 - Security scanning: CodeQL checks the JavaScript, Vue and GitHub Actions code on every pull request and weekly, and OpenSSF Scorecard rates the repository's security practices weekly; both report under Security → Code scanning and have README badges.
 - CI reports test coverage to Codecov: a coverage comment on each pull request and a badge in the README (`npm run test:coverage` writes the same report locally). The Playwright tests also record which web code ran in Chromium, mapped back to the `.vue` files, so the Vue screens count too (files no test opens count as 0%). It is informational for now and doesn't block merges; the 95% timer coverage gate is unchanged.
 - Time Keeper run options: the dialog now shows the run (driver, class, car, raw time, cones with their penalty, total) and its result as one-tap buttons (None, DNF, Off course, Rerun), with the fixes grouped and in short words (**Fix the time**: Edit run, Timer missed a time; **Wrong car**: Swap driver, Car queued by mistake) at even widths, and **Delete run** set apart at the bottom (it still asks first).
