@@ -1,0 +1,183 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+// Combined results stored and kept up to date by the timing service (phase-14 P14.4).
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { multiDayRepo } from '../../src/db/repos/multiDay.js';
+import { participantsRepo } from '../../src/db/repos/participants.js';
+import { runsRepo } from '../../src/db/repos/runs.js';
+import { EVENTS, STREAMS } from '../../src/realtime/events.js';
+import { createHub } from '../../src/realtime/hub.js';
+import { createCombiner } from '../../src/services/combined.js';
+import { createTimingService } from '../../src/services/timing.js';
+import { aClub, anEvent, aParticipant, aSeason } from '../builders.js';
+import { testDb } from '../helpers/db.js';
+
+/** @param {import('node:test').TestContext} t */
+function setup(t) {
+  const db = testDb(t);
+  const club = aClub(db);
+  const season = aSeason(db, club.id);
+  const scope = { clubId: club.id, seasonId: season.id };
+  const sat = anEvent(db, scope, { date: '2026-05-02' });
+  const sun = anEvent(db, scope, { date: '2026-05-03' });
+  const days = multiDayRepo(db);
+  const group = days.create({ eventId: sat.id, ...scope, name: 'Doubleheader' });
+  days.appendDay(group.id, sun.id);
+  const repo = participantsRepo(db);
+  const entry = (/** @type {number} */ eventId, /** @type {string} */ car) =>
+    aParticipant(db, eventId, { carNumber: car, paxIndexE4: 8000 });
+  const ada1 = entry(sat.id, '1');
+  const bea1 = entry(sat.id, '2');
+  const ada2 = entry(sun.id, '1');
+  const bea2 = entry(sun.id, '2');
+  repo.setPreviousDay(ada2, ada1);
+  repo.setPreviousDay(bea2, bea1);
+
+  const inner = createHub({ clock: () => 0 });
+  /** @type {{ eventId: number, stream: string, name: string, payload: any }[]} */
+  const sent = [];
+  const hub = {
+    ...inner,
+    /** @type {typeof inner.publish} */
+    publish(eventId, stream, name, payload) {
+      sent.push({ eventId, stream, name, payload });
+      return inner.publish(eventId, stream, name, payload);
+    },
+  };
+  const timing = createTimingService({ db, hub });
+  const who = { actor: 'keeper' };
+  /** @param {number} eventId @param {string} car @param {number} rawMs */
+  const run = (eventId, car, rawMs) => {
+    assert.equal(timing.apply(eventId, 'queueAdd', { carNumber: car, session: 1 }, who).ok, true);
+    assert.equal(timing.apply(eventId, 'finishNext', { rawMs }, who).ok, true);
+  };
+  const combined = (/** @type {number} */ eventId) =>
+    Object.fromEntries(
+      [...repo.combinedByEvent(eventId)].map(([id, c]) => [
+        id,
+        [c.combinedMs, c.rankCombinedOverall, c.combinedDays, c.combinedFlags],
+      ]),
+    );
+  return { db, sat, sun, group, ids: { ada1, bea1, ada2, bea2 }, timing, sent, run, combined };
+}
+
+test('a finish on day 2 stores the combined results on day 2 and moves the places', (t) => {
+  const { sat, sun, ids, run, combined } = setup(t);
+  run(sat.id, '1', 50_000);
+  run(sat.id, '2', 49_000);
+  // Day 1's times reach day 2 at once; with no day-2 time yet nobody has a place.
+  assert.deepEqual(combined(sun.id), {
+    [ids.ada2]: [50_000, 0, 1, 2],
+    [ids.bea2]: [49_000, 0, 1, 2],
+  });
+  run(sun.id, '1', 45_000);
+  assert.deepEqual(
+    combined(sun.id)[ids.ada2],
+    [95_000, 1, 2, 0],
+    'ada has both days; bea has no day-2 time yet',
+  );
+  run(sun.id, '2', 47_000);
+  assert.deepEqual(combined(sun.id), {
+    [ids.ada2]: [95_000, 1, 2, 0],
+    [ids.bea2]: [96_000, 2, 2, 0],
+  });
+  assert.deepEqual(combined(sat.id), {
+    [ids.ada1]: [0, 0, 0, 0],
+    [ids.bea1]: [0, 0, 0, 0],
+  });
+});
+
+test('cones added on day 1 move day 2’s combined board and are sent to day 2’s stream', (t) => {
+  const { db, sat, sun, ids, timing, sent, run, combined } = setup(t);
+  run(sat.id, '1', 50_000);
+  run(sat.id, '2', 49_000);
+  run(sun.id, '1', 45_000);
+  run(sun.id, '2', 47_000);
+  sent.length = 0;
+  const adaRun = runsRepo(db)
+    .listByEvent(sat.id)
+    .find((r) => r.participantId === ids.ada1);
+  assert.ok(adaRun);
+  const done = timing.apply(
+    sat.id,
+    'setCones',
+    { runId: adaRun.id, station: 1, cones: 2 },
+    { actor: 'cones' },
+  );
+  assert.equal(done.ok, true);
+  assert.deepEqual(combined(sun.id), {
+    [ids.ada2]: [99_000, 2, 2, 0],
+    [ids.bea2]: [96_000, 1, 2, 0],
+  });
+  const toSunday = sent.filter(
+    (m) => m.eventId === sun.id && m.stream === STREAMS.RESULTS && m.name === EVENTS.RESULTS_UPDATE,
+  );
+  assert.equal(toSunday.length, 1);
+  const line = toSunday[0].payload.items.find((/** @type {any} */ i) => i.id === ids.ada2);
+  assert.equal(line.rankCombinedOverall, 2);
+  assert.deepEqual(line.dayBestsMs, [54_000, 45_000]);
+});
+
+test('recalculate on day 1 or day 2 gives the same combined results', (t) => {
+  const { db, sat, sun, timing, run, combined } = setup(t);
+  run(sat.id, '1', 50_000);
+  run(sat.id, '2', 49_000);
+  run(sun.id, '1', 45_000);
+  run(sun.id, '2', 47_000);
+  const before = combined(sun.id);
+  // Wipe the stored lines, then rebuild them from either day.
+  participantsRepo(db).clearCombined(sun.id);
+  assert.equal(timing.apply(sat.id, 'recalc', {}, { actor: 'admin' }).ok, true);
+  const fromDay1 = combined(sun.id);
+  participantsRepo(db).clearCombined(sun.id);
+  assert.equal(timing.apply(sun.id, 'recalc', {}, { actor: 'admin' }).ok, true);
+  assert.deepEqual(fromDay1, before);
+  assert.deepEqual(combined(sun.id), before);
+});
+
+test('day 2’s results snapshot carries combined lines and day bests; other events don’t', (t) => {
+  const { db, sat, sun, ids, timing, run } = setup(t);
+  run(sat.id, '1', 50_000);
+  run(sun.id, '1', 45_000);
+  const day2 = timing.snapshots
+    .results(sun.id)
+    .items.find((/** @type {any} */ i) => i.id === ids.ada2);
+  assert.deepEqual(day2.dayBestsMs, [50_000, 45_000]);
+  assert.deepEqual(day2.dayBestsPaxMs, [40_000, 36_000]);
+  assert.equal(day2.combinedPaxMs, 76_000);
+  const day1 = timing.snapshots.results(sat.id).items[0];
+  assert.equal('combinedMs' in day1, false);
+  assert.equal('dayBestsMs' in day1, false);
+  const lone = anEvent(db, { clubId: sat.clubId, seasonId: sat.seasonId });
+  aParticipant(db, lone.id, { carNumber: '7' });
+  assert.equal('combinedMs' in timing.snapshots.results(lone.id).items[0], false);
+});
+
+test('a day that leaves the multi-day event has its combined results cleared', (t) => {
+  const { db, sat, sun, group, run, combined } = setup(t);
+  run(sat.id, '1', 50_000);
+  run(sun.id, '1', 45_000);
+  assert.ok(Object.values(combined(sun.id)).some(([ms]) => ms > 0));
+  multiDayRepo(db).leave(sun.id);
+  assert.deepEqual(createCombiner({ db }).clearNonDays([sat.id, sun.id]), [sun.id]);
+  assert.ok(Object.values(combined(sun.id)).every(([ms]) => ms === 0));
+  assert.equal(multiDayRepo(db).getById(group.id), null, 'one day left: no multi-day event');
+});
+
+test('a driver who didn’t come back is ranked with the rest: placed under “after”', (t) => {
+  const { db, sat, sun, group, ids, timing, run, combined } = setup(t);
+  const cy1 = aParticipant(db, sat.id, { carNumber: '3', paxIndexE4: 8000 });
+  run(sat.id, '1', 50_000);
+  run(sat.id, '2', 49_000);
+  run(sat.id, '3', 30_000);
+  run(sun.id, '1', 45_000);
+  run(sun.id, '2', 47_000);
+  multiDayRepo(db).update(group.id, { missingDay: 'after' });
+  timing.recombine(group.id);
+  assert.deepEqual(combined(sun.id), {
+    [ids.ada2]: [95_000, 1, 2, 0],
+    [ids.bea2]: [96_000, 2, 2, 0],
+  });
+  assert.equal(participantsRepo(db).combinedByEvent(sat.id).get(cy1)?.combinedMs, 0);
+});

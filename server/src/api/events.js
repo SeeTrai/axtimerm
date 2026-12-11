@@ -13,6 +13,7 @@ import { participantsRepo } from '../db/repos/participants.js';
 import { runGroupsRepo } from '../db/repos/runGroups.js';
 import { seasonsRepo } from '../db/repos/seasons.js';
 import { sessionsRepo } from '../db/repos/sessions.js';
+import { createCombiner } from '../services/combined.js';
 import { HttpError } from './errors.js';
 import {
   CreateEventSchema,
@@ -63,8 +64,9 @@ const COURSE_MAP_TYPES = [
  * @param {object} deps
  * @param {import('../db/sqlite.js').Db} deps.db
  * @param {string} deps.uploadsDir Folder for uploaded files, inside the data folder.
- * @param {{ publishResults: (eventId: number) => void }} [deps.timing] Refreshes public results
- *   viewers after a run group change (they show group names and colors).
+ * @param {{ publishResults: (eventId: number) => void, recombine: (multiDayId: number) => unknown }} [deps.timing]
+ *   Refreshes public results viewers after a run group change (they show group names and colors),
+ *   and combines a multi-day event again when one of its days is deleted.
  * @returns {import('express').Router}
  */
 export function eventsRouter({ db, uploadsDir, timing }) {
@@ -77,6 +79,7 @@ export function eventsRouter({ db, uploadsDir, timing }) {
   const sessionRows = sessionsRepo(db);
   const participants = participantsRepo(db);
   const multiDay = multiDayRepo(db);
+  const combiner = createCombiner({ db });
 
   /** @param {import('express').Request} req */
   const actorOf = (req) => {
@@ -214,9 +217,12 @@ export function eventsRouter({ db, uploadsDir, timing }) {
       });
     }
     const mapPath = events.courseMapPath(event.id);
-    db.transaction(() => {
+    const { multiDayId, cleared } = db.transaction(() => {
       // A day of a multi-day event leaves it first, so the entry chain is bridged over it.
-      multiDay.leave(event.id);
+      const dayIds = event.multiDayId
+        ? (multiDay.getById(event.multiDayId)?.days.map((d) => d.eventId) ?? [])
+        : [];
+      const left = multiDay.leave(event.id);
       events.remove(event.id);
       // Worker PIN logins for this event end with it; the sessions table has no foreign key to
       // events, and a new event could get the same id.
@@ -227,7 +233,11 @@ export function eventsRouter({ db, uploadsDir, timing }) {
         action: 'event.delete',
         detail: { eventId: event.id, name: event.name, date: event.date },
       });
+      const others = dayIds.filter((id) => id !== event.id);
+      return { multiDayId: left.multiDayId, cleared: combiner.clearNonDays(others) };
     });
+    for (const id of cleared) timing?.publishResults(id);
+    if (multiDayId !== null) timing?.recombine(multiDayId);
     if (mapPath)
       rmSync(path.join(uploadsDir, path.dirname(mapPath)), { recursive: true, force: true });
     res.status(204).end();

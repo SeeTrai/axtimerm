@@ -282,3 +282,35 @@ test('deleting a day bridges the chain like unlinking', async (t) => {
   const read = await admin.get(`/events/${d3.id}`);
   assert.equal(read.body.event.dayNumber, 2);
 });
+
+test('linking, a link edit and unlinking combine the days again (P14.4)', async (t) => {
+  const { db, loginAs, day } = await setup(t);
+  const admin = await loginAs('admin');
+  const repo = participantsRepo(db);
+  const sat = day('2026-07-04');
+  const sun = day('2026-07-05');
+  const best = (/** @type {number} */ id, /** @type {number} */ ms) =>
+    db.prepare('UPDATE participants SET best_ms = ?, best_pax_ms = ? WHERE id = ?').run(ms, ms, id);
+  const a1 = aParticipant(db, sat.id, { carNumber: '5' });
+  const a2 = aParticipant(db, sun.id, { carNumber: '5' });
+  best(a1, 50_000);
+  best(a2, 45_000);
+  const combinedMs = () => repo.combinedByEvent(sun.id).get(a2)?.combinedMs;
+
+  // Linking auto-links nothing here (no member, different names), so day 2 stands alone.
+  assert.equal(
+    (await admin.post(`/events/${sun.id}/multi-day`, { previousEventId: sat.id })).status,
+    200,
+  );
+  assert.equal(combinedMs(), 45_000);
+  assert.equal(
+    (await admin.patch(`/participants/${a2}`, { previousDayParticipantId: a1 })).status,
+    200,
+  );
+  assert.equal(combinedMs(), 95_000);
+  assert.equal(repo.combinedByEvent(sun.id).get(a2)?.rankCombinedOverall, 1);
+
+  assert.equal((await admin.del(`/events/${sun.id}/multi-day`)).status, 200);
+  assert.equal(combinedMs(), 0);
+  assert.equal(repo.combinedByEvent(sun.id).get(a2)?.rankCombinedOverall, 0);
+});

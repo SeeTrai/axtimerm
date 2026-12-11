@@ -17,6 +17,7 @@ import { refuse } from '../domain/queue/state.js';
 import { PARTICIPANT_RESULT_FIELDS, rescoreDrivers, runSnapshot } from '../domain/scoring/index.js';
 import { EVENTS, STREAMS } from '../realtime/events.js';
 import { createChrono } from './chrono.js';
+import { createCombiner } from './combined.js';
 
 /** @typedef {import('../db/repos/runs.js').Run} Run */
 /** @typedef {import('../db/repos/participants.js').Participant} Participant */
@@ -253,6 +254,7 @@ export function createTimingService({ db, hub, clock = Date.now }) {
   const stats = eventStatsRepo(db);
   const audit = auditRepo(db);
   const chrono = createChrono({ db });
+  const combiner = createCombiner({ db });
 
   // Reading the whole event was most of an operation's cost (63% of a finish with 300 drivers
   // and 3,000 runs), so the service keeps the events it works on in memory. It writes every
@@ -343,7 +345,18 @@ export function createTimingService({ db, hub, clock = Date.now }) {
   /** @param {number} eventId */
   const resultItems = (eventId) => {
     const results = participants.resultsByEvent(eventId);
-    return participants.listByEvent(eventId).map((p) => ({ ...driverOf(p), ...results.get(p.id) }));
+    // Day 2 and later of a multi-day event also carry the combined results (phase-14 P14.4);
+    // other events send exactly what they did before.
+    const event = events.getById(eventId);
+    const combinedDay = event && event.multiDayId !== null && event.dayNumber > 1 ? event : null;
+    const combined = combinedDay ? participants.combinedByEvent(eventId) : null;
+    const dayBests = combinedDay ? combiner.dayBests(combinedDay) : null;
+    return participants.listByEvent(eventId).map((p) => ({
+      ...driverOf(p),
+      ...results.get(p.id),
+      ...combined?.get(p.id),
+      ...dayBests?.get(p.id),
+    }));
   };
 
   /** @param {number} eventId */
@@ -529,6 +542,18 @@ export function createTimingService({ db, hub, clock = Date.now }) {
         /** @type {ParticipantResults} */ (/** @type {unknown} */ (p)),
       );
     }
+    // A linked day's new bests move the combined results of this day and the days after it
+    // (phase-14 P14.4). Recalculate combines the whole multi-day event again.
+    const bestsMoved = changedResults.some((p) => {
+      const old = resultsBefore.get(p.id);
+      return !old || old.bestMs !== p.bestMs || old.bestPaxMs !== p.bestPaxMs;
+    });
+    const combined =
+      event.multiDayId !== null && (name === 'recalc' || bestsMoved)
+        ? combiner.recombine(event.multiDayId, {
+            fromDay: name === 'recalc' ? 2 : event.dayNumber,
+          })
+        : new Map();
     const oldStats = current.stats;
     const statsChanged = JSON.stringify(oldStats) !== JSON.stringify(scored.stats);
     if (statsChanged) stats.save(eventId, scored.stats);
@@ -640,6 +665,7 @@ export function createTimingService({ db, hub, clock = Date.now }) {
         ],
         results: changedResults.map((p) => resultUpdateItem(p, resultsBefore.get(p.id), byId)),
         stats: statsChanged ? scored.stats : null,
+        combined: [...combined],
         newParticipants: [...participantIds.values()].map((id) => byId.get(id)),
         chronoChanged: name === 'finishNext' || name === 'resetFinish' || removedStart !== null,
         courseChange: removedStart
@@ -681,6 +707,13 @@ export function createTimingService({ db, hub, clock = Date.now }) {
       hub.publish(eventId, STREAMS.RESULTS, EVENTS.RESULTS_UPDATE, {
         items: b.results,
         stats: b.stats ?? stats.get(eventId),
+      });
+    }
+    // Combined lines go to each day's own results stream, this one's included, after its update.
+    for (const [dayEventId, items] of b.combined) {
+      hub.publish(dayEventId, STREAMS.RESULTS, EVENTS.RESULTS_UPDATE, {
+        items,
+        stats: stats.get(dayEventId),
       });
     }
     if (b.chronoChanged) {
@@ -790,13 +823,6 @@ export function createTimingService({ db, hub, clock = Date.now }) {
     },
 
     /**
-     * Sends the results stream a fresh snapshot, after a change made outside the timing
-     * service (registration) that results viewers must see: a new, edited or removed driver.
-     * The snapshot replaces the viewer's list, and its `seq` moves the stream on, so a viewer
-     * who reconnects later gets it too.
-     * @param {number} eventId
-     */
-    /**
      * After a driver was taken off an event (their runs go with them by cascade): rescore what is
      * left, so places and stats don't keep the removed driver, and tell the runs and queue screens,
      * and results screens, which a rescore alone doesn't (it reads the runs already gone). Call
@@ -819,6 +845,26 @@ export function createTimingService({ db, hub, clock = Date.now }) {
       return result;
     },
 
+    /**
+     * Combines a multi-day event's days again after a change made outside timing (linking or
+     * unlinking a day, carry-over, an entry's link or class, a rule change), and sends the days
+     * whose combined results moved a fresh results snapshot. Returns those days' event ids.
+     * @param {number} multiDayId
+     * @returns {number[]}
+     */
+    recombine(multiDayId) {
+      const changed = db.transaction(() => combiner.recombine(multiDayId));
+      for (const eventId of changed.keys()) this.publishResults(eventId);
+      return [...changed.keys()];
+    },
+
+    /**
+     * Sends the results stream a fresh snapshot, after a change made outside the timing
+     * service (registration) that results viewers must see: a new, edited or removed driver.
+     * The snapshot replaces the viewer's list, and its `seq` moves the stream on, so a viewer
+     * who reconnects later gets it too.
+     * @param {number} eventId
+     */
     publishResults(eventId) {
       hub?.publish(eventId, STREAMS.RESULTS, EVENTS.RESULTS_INIT, {
         items: resultItems(eventId),

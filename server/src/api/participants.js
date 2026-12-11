@@ -70,9 +70,10 @@ const REQUIRED_MISSING = 'Choose the first name, last name, car number and class
  * @param {object} deps
  * @param {import('../db/sqlite.js').Db} deps.db
  * @param {import('../realtime/hub.js').Hub} deps.hub
- * @param {Pick<ReturnType<typeof import('../services/timing.js').createTimingService>, 'publishResults' | 'afterDriverRemoved'>} [deps.timing]
+ * @param {Pick<ReturnType<typeof import('../services/timing.js').createTimingService>, 'publishResults' | 'afterDriverRemoved' | 'recombine'>} [deps.timing]
  *   Refreshes public results viewers after a change to who is entered (names, numbers, classes,
- *   run groups), and rescores after a driver is removed.
+ *   run groups), rescores after a driver is removed, and combines a multi-day event's days again
+ *   after an entry or its link to the day before changed.
  * @returns {import('express').Router}
  */
 export function participantsRouter({ db, hub, timing }) {
@@ -86,6 +87,18 @@ export function participantsRouter({ db, hub, timing }) {
   const runs = runsRepo(db);
   const regSnapshot = regSnapshotOf(db);
   const carry = carryOverService(db);
+
+  /**
+   * After the commit of a change to who is entered: on a day of a multi-day event, combine the
+   * days again (an entry, its class or its link moves the combined results, phase-14 P14.4), and
+   * send this event's results viewers a fresh snapshot.
+   * @param {number} eventId
+   */
+  function refreshResults(eventId) {
+    const multiDayId = events.getById(eventId)?.multiDayId ?? null;
+    const sent = multiDayId !== null ? (timing?.recombine(multiDayId) ?? []) : [];
+    if (!sent.includes(eventId)) timing?.publishResults(eventId);
+  }
 
   /** @param {import('express').Request} req */
   const actorOf = (req) => {
@@ -275,7 +288,7 @@ export function participantsRouter({ db, hub, timing }) {
       return done;
     });
     hub.publish(event.id, STREAMS.REG, EVENTS.REG_INIT, regSnapshot(event.id));
-    timing?.publishResults(event.id);
+    refreshResults(event.id);
     res.json(result);
   });
 
@@ -426,7 +439,7 @@ export function participantsRouter({ db, hub, timing }) {
     });
     // `seq` lets the client tell whether the live stream already brought something newer.
     const seq = hub.publish(event.id, STREAMS.REG, EVENTS.REG_UPSERT, { participant });
-    timing?.publishResults(event.id);
+    refreshResults(event.id);
     res.status(201).json({ participant, seq });
   });
 
@@ -572,7 +585,7 @@ export function participantsRouter({ db, hub, timing }) {
     });
     // One fresh snapshot instead of an upsert per row.
     hub.publish(event.id, STREAMS.REG, EVENTS.REG_INIT, regSnapshot(event.id));
-    timing?.publishResults(event.id);
+    refreshResults(event.id);
     res.json({ counts });
   });
 
@@ -676,7 +689,7 @@ export function participantsRouter({ db, hub, timing }) {
       return { participant: updated, eventId: event.id };
     });
     const seq = hub.publish(eventId, STREAMS.REG, EVENTS.REG_UPSERT, { participant });
-    timing?.publishResults(eventId);
+    refreshResults(eventId);
     res.json({ participant, seq });
   });
 
