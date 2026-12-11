@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { test } from 'node:test';
-import { mdnsAnswer, startMdns } from '../src/mdns.js';
+import { mdnsAnswer, SERVICE_TYPE, serviceInstanceName, startMdns } from '../src/mdns.js';
 import { memoryLogger } from './helpers/log.js';
 
 const addresses = [{ address: '192.168.4.20', netmask: '255.255.255.0' }];
@@ -24,6 +24,110 @@ test('mdnsAnswer answers A and ANY questions for our name only, any letter case'
     mdnsAnswer({ questions: [{ name: 'axtime.local', type: 'A' }] }, { ...context, addresses: [] }),
     null,
   );
+});
+
+const service = { instance: 'AXtime RM on laptop', port: 5181, txt: ['v=3.0.0', 'api=/api/v1'] };
+const fullName = 'AXtime RM on laptop._axtime._tcp.local';
+
+test('mdnsAnswer advertises the _axtime._tcp Bonjour service with SRV, TXT and A records', () => {
+  const context = { host: 'axtime.local', addresses, remote: '192.168.4.101', service };
+  const browse = mdnsAnswer({ questions: [{ name: SERVICE_TYPE, type: 'PTR' }] }, context);
+  assert.deepEqual(browse?.answers, [
+    { name: SERVICE_TYPE, type: 'PTR', class: 'IN', ttl: 4500, data: fullName },
+  ]);
+  const extra = /** @type {any[]} */ (browse?.additionals);
+  assert.deepEqual(
+    extra.map((r) => r.type),
+    ['SRV', 'TXT', 'A'],
+  );
+  assert.deepEqual(extra[0].data, { priority: 0, weight: 0, port: 5181, target: 'axtime.local' });
+  assert.deepEqual(extra[1].data, ['v=3.0.0', 'api=/api/v1']);
+  assert.equal(extra[2].data, '192.168.4.20');
+
+  // Asking the instance directly (as iOS does to resolve it), in any letter case.
+  const resolve = mdnsAnswer(
+    {
+      questions: [
+        { name: fullName.toUpperCase(), type: 'SRV' },
+        { name: fullName, type: 'TXT' },
+      ],
+    },
+    context,
+  );
+  assert.deepEqual(
+    resolve?.answers.map((/** @type {any} */ r) => r.type),
+    ['SRV', 'TXT'],
+  );
+  assert.deepEqual(
+    resolve?.additionals?.map((/** @type {any} */ r) => r.type),
+    ['A'],
+  );
+
+  // Tools that list every service type see ours.
+  const types = mdnsAnswer(
+    { questions: [{ name: '_services._dns-sd._udp.local', type: 'PTR' }] },
+    context,
+  );
+  assert.ok(types);
+  assert.equal(/** @type {any} */ (types.answers[0]).data, SERVICE_TYPE);
+
+  // The same question twice gets one answer; other services and no service stay quiet.
+  const twice = mdnsAnswer(
+    {
+      questions: [
+        { name: SERVICE_TYPE, type: 'PTR' },
+        { name: SERVICE_TYPE, type: 'PTR' },
+      ],
+    },
+    context,
+  );
+  assert.equal(twice?.answers.length, 1);
+  assert.equal(twice?.additionals?.length, 3);
+  assert.equal(
+    mdnsAnswer({ questions: [{ name: '_ipp._tcp.local', type: 'PTR' }] }, context),
+    null,
+  );
+  assert.equal(
+    mdnsAnswer(
+      { questions: [{ name: SERVICE_TYPE, type: 'PTR' }] },
+      { ...context, service: undefined },
+    ),
+    null,
+  );
+});
+
+test('serviceInstanceName is one DNS label: no dots, at most 63 characters', () => {
+  assert.equal(serviceInstanceName('chriss-mbp.lan'), 'AXtime RM on chriss-mbp');
+  assert.equal(serviceInstanceName('raspberrypi'), 'AXtime RM on raspberrypi');
+  assert.equal(serviceInstanceName(''), 'AXtime RM');
+  assert.equal(serviceInstanceName('odd!name'), 'AXtime RM on oddname');
+  assert.ok(serviceInstanceName('x'.repeat(100)).length <= 63);
+});
+
+test('startMdns answers a Bonjour browse from the responder facing the phone', async () => {
+  /** @type {Record<string, ReturnType<typeof fakeMdns>>} */
+  const opened = {};
+  /** @type {any} */
+  const interfaces = { eth0: [eth], wlan0: [wlan] };
+  const responder = await startMdns({
+    name: 'axtime',
+    log: memoryLogger(),
+    service,
+    interfaces: () => interfaces,
+    create: async (ip) => {
+      opened[ip] = fakeMdns();
+      return /** @type {any} */ (opened[ip]);
+    },
+  });
+  const questions = [{ name: SERVICE_TYPE, type: 'PTR' }];
+  for (const mdns of Object.values(opened)) {
+    mdns.emit('query', { id: 0, questions }, { address: '192.168.4.101', port: 5353 });
+  }
+  assert.equal(opened['192.168.4.20'].sent.length, 1);
+  assert.equal(opened['10.0.0.5'].sent.length, 0);
+  const sent = /** @type {any} */ (opened['192.168.4.20'].sent[0][0]);
+  assert.equal(sent.answers[0].data, fullName);
+  responder.stop();
 });
 
 /** A stand-in for multicast-dns that records what is sent. */

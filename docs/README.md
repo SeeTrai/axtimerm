@@ -23,6 +23,9 @@ Guides for running AXti.me RM at your events. They're published at **[docs.axti.
 - [Benchmarks and hardware checks](benchmarks.md)
 - [Race-day load test](load-test.md)
 
+## For app developers
+- [Connecting an app](app-api.md): finding RM on the Wi-Fi, the first call and status updates.
+
 ## Changing these docs
 Each page on the site has a **Suggest a change to this page** link that opens the file here. Edit it and open a pull request. To preview the site on your computer:
 

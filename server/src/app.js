@@ -11,6 +11,7 @@ import { backupsRouter } from './api/backups.js';
 import { classRunGroupsRouter } from './api/classRunGroups.js';
 import { cloudBackupsRouter } from './api/cloudBackups.js';
 import { clubsRouter } from './api/clubs.js';
+import { connectRouter } from './api/connect.js';
 import { demoRouter } from './api/demo.js';
 import { errorBody, HttpError } from './api/errors.js';
 import { eventsRouter } from './api/events.js';
@@ -40,6 +41,7 @@ import { createMsrIntegration } from './integrations/msr/index.js';
 import { secretBox } from './integrations/secretBox.js';
 import { createHub } from './realtime/hub.js';
 import { createCloudBackups } from './services/cloudBackup.js';
+import { createConnectInfo } from './services/connectInfo.js';
 import { createDemoService } from './services/demo.js';
 import { createDemoTimer } from './services/demoTimer.js';
 import { createLiveLink } from './services/liveLink.js';
@@ -103,6 +105,8 @@ const CONTENT_SECURITY_POLICY = [
  * @param {ReturnType<typeof createSyncSender>} [deps.syncSender] Sends to it; `index.js` starts
  *   it. Made here (not started) when not given.
  * @param {boolean} [deps.liveEnabled] False turns live.axti.me off on this computer (P10.7).
+ * @param {() => import('./services/connectInfo.js').ConnectInfo} [deps.connectInfo] What
+ *   `GET /connect` answers (iOS plan A2); made here from `db` when not given.
  * @param {import('./install.js').Install} [deps.install] This computer, as live.axti.me lists it.
  * @param {ReturnType<typeof createLiveLink>} [deps.liveLink] Linking clubs to live (P10.7a);
  *   `index.js` starts it. Made here (not started) when not given.
@@ -159,6 +163,7 @@ export function createApp({
     : undefined,
   server,
   mountApi,
+  connectInfo,
 }) {
   const startedAt = clock();
   const app = express();
@@ -181,6 +186,9 @@ export function createApp({
   api.use(requireJsonWrites);
   api.use(healthRouter({ version, clock, startedAt, getDbInfo }));
   api.use(lanRouter({ getLanUrls, getMdnsUrl }));
+  const connect =
+    connectInfo ?? (db ? createConnectInfo({ db, version, sync, liveEnabled }) : null);
+  if (connect) api.use(connectRouter({ connectInfo: connect }));
   // While a restore swaps the database, everything else waits (health still answers). Requests
   // that change data are counted, so a restore waits for those already running instead of
   // letting them write into the restored database.

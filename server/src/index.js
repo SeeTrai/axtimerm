@@ -26,11 +26,12 @@ import { createMsrIntegration } from './integrations/msr/index.js';
 import { loadSecretKey, secretBox } from './integrations/secretBox.js';
 import { lanUrls } from './lan.js';
 import { createLogger } from './log.js';
-import { startMdns } from './mdns.js';
+import { serviceInstanceName, startMdns } from './mdns.js';
 import { GITHUB_REPO } from './project.js';
 import { createHub } from './realtime/hub.js';
-import { attachRealtime } from './realtime/index.js';
+import { attachRealtime, connectStatusWatcher } from './realtime/index.js';
 import { createBackupService } from './services/backup.js';
+import { createConnectInfo } from './services/connectInfo.js';
 import { createDemoService } from './services/demo.js';
 import { createDemoTimer } from './services/demoTimer.js';
 import { createLiveLink } from './services/liveLink.js';
@@ -277,7 +278,14 @@ export async function startServer({
   // name that doesn't work.
   const currentMdnsUrl = () =>
     responder?.active() ? `http://${config.mdnsName}.local:${address.port}` : null;
+  const connectInfo = createConnectInfo({
+    db: openDb,
+    version: VERSION,
+    sync,
+    liveEnabled: config.liveEnabled,
+  });
   const app = createApp({
+    connectInfo,
     log,
     hub,
     timing,
@@ -312,13 +320,31 @@ export async function startServer({
     },
   });
   const server = http.createServer(app);
-  const io = attachRealtime(server, { log, version: VERSION, db: openDb, hub, timing });
+  const io = attachRealtime(server, {
+    log,
+    version: VERSION,
+    db: openDb,
+    hub,
+    timing,
+    connectInfo,
+  });
   realtime = io;
+  // Devices hear when the live event or its live sync status changes (iOS plan A2).
+  const statusWatcher = connectStatusWatcher({ io, connectInfo });
+  const statusTimer = setInterval(() => {
+    try {
+      statusWatcher.check();
+    } catch (err) {
+      log.warn('Could not check the live event status', { err });
+    }
+  }, 5000);
+  statusTimer.unref();
   server.listen(config.port, config.host);
   try {
     await once(server, 'listening');
   } catch (err) {
     log.error(`Cannot listen on ${config.host}:${config.port}`, { err });
+    clearInterval(statusTimer);
     clearInterval(purge);
     clearTimeout(firstDaily);
     clearInterval(hourly);
@@ -339,7 +365,13 @@ export async function startServer({
     liveLink.start();
   }
 
-  responder = mdnsWanted ? await startMdns({ name: config.mdnsName, log }) : null;
+  // Also advertised as a Bonjour service, so the AXti.me app finds RM on the Wi-Fi (iOS plan A2).
+  const service = {
+    instance: serviceInstanceName(os.hostname()),
+    port: address.port,
+    txt: [`v=${VERSION}`, 'api=/api/v1'],
+  };
+  responder = mdnsWanted ? await startMdns({ name: config.mdnsName, log, service }) : null;
 
   let stopping;
   async function stop() {
@@ -348,6 +380,7 @@ export async function startServer({
       clearInterval(purge);
       clearTimeout(firstDaily);
       clearInterval(hourly);
+      clearInterval(statusTimer);
       responder?.stop();
       demoTimer.stop();
       updates.stop();
