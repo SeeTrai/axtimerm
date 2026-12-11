@@ -1,0 +1,110 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+// Builds docs/ into the site at https://docs.axti.me (issue #128). The guides stay plain
+// Markdown so they read the same on GitHub; anything only the site needs lives here.
+import path from 'node:path';
+import { defineConfig } from 'vitepress';
+
+// Matches GITHUB_REPO in server/src/project.js. The docs site isn't part of the app, so it
+// doesn't import it.
+const REPO_URL = 'https://github.com/AXtime/axtime-rm';
+
+/**
+ * Guides link to files outside docs/ (CONTRIBUTING.md, conversion/…) with relative paths that
+ * work on GitHub. The site doesn't have those pages, so point them at the file on GitHub.
+ * @param {import('markdown-it')} md
+ */
+function repoLinks(md) {
+  md.core.ruler.push('axtime_repo_links', (state) => {
+    const page = state.env.relativePath;
+    if (!page) return;
+    for (const block of state.tokens) {
+      for (const token of block.children ?? []) {
+        if (token.type !== 'link_open') continue;
+        const href = token.attrGet('href');
+        if (!href?.startsWith('../')) continue;
+        const target = path.posix.normalize(
+          path.posix.join('docs', path.posix.dirname(page), href),
+        );
+        if (target.startsWith('docs/') || target.startsWith('..')) continue;
+        const kind = target.endsWith('/') ? 'tree' : 'blob';
+        token.attrSet('href', `${REPO_URL}/${kind}/main/${target}`);
+      }
+    }
+  });
+}
+
+export default defineConfig({
+  title: 'AXti.me RM',
+  titleTemplate: ':title · AXti.me RM docs',
+  description:
+    'Guides for AXti.me RM: offline registration, timing and live results for autocross.',
+  lang: 'en-US',
+  cleanUrls: true,
+  lastUpdated: true,
+  // README.md is the folder's index on GitHub; the site's home page is index.md.
+  srcExclude: ['README.md'],
+  sitemap: { hostname: 'https://docs.axti.me' },
+  head: [
+    ['link', { rel: 'icon', href: '/favicon.ico', sizes: 'any' }],
+    ['link', { rel: 'icon', type: 'image/png', sizes: '32x32', href: '/favicon-32x32.png' }],
+    ['link', { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' }],
+    ['meta', { name: 'theme-color', content: '#c2410c' }],
+  ],
+  markdown: { config: repoLinks },
+  themeConfig: {
+    logo: { src: '/axtime-logo.png', alt: 'AXti.me' },
+    siteTitle: 'RM docs',
+    nav: [
+      { text: 'Quick start', link: '/quick-start' },
+      { text: 'Features', link: '/features' },
+      { text: 'Downloads', link: `${REPO_URL}/releases` },
+    ],
+    sidebar: [
+      {
+        text: 'Get started',
+        items: [
+          { text: 'Quick start', link: '/quick-start' },
+          { text: 'Raspberry Pi', link: '/raspberry-pi' },
+          { text: 'Event-day network', link: '/event-network' },
+          { text: 'Timing hardware', link: '/timing-hardware' },
+          { text: 'The demo club', link: '/demo' },
+        ],
+      },
+      {
+        text: 'Running events',
+        items: [
+          { text: 'Features by screen', link: '/features' },
+          { text: 'Results exports', link: '/exports' },
+          { text: 'Backup and restore', link: '/backup-restore' },
+          { text: 'Troubleshooting', link: '/troubleshooting' },
+        ],
+      },
+      {
+        text: 'New releases',
+        items: [
+          { text: 'Upgrading', link: '/upgrading' },
+          { text: 'Moving from RM 2.x', link: '/moving-from-rm2' },
+        ],
+      },
+      {
+        text: 'Testing a machine',
+        collapsed: true,
+        items: [
+          { text: 'Benchmarks and hardware checks', link: '/benchmarks' },
+          { text: 'Race-day load test', link: '/load-test' },
+        ],
+      },
+    ],
+    outline: { level: [2, 3] },
+    search: { provider: 'local' },
+    editLink: {
+      pattern: `${REPO_URL}/edit/main/docs/:path`,
+      text: 'Suggest a change to this page',
+    },
+    socialLinks: [{ icon: 'github', link: REPO_URL }],
+    footer: {
+      message: `AXti.me RM is free software under the <a href="${REPO_URL}/blob/main/LICENSE">AGPL-3.0</a>.`,
+    },
+  },
+});

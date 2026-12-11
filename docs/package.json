@@ -1,0 +1,18 @@
+{
+  "name": "@axtimerm/docs-site",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "description": "Builds docs/ into the docs.axti.me site. Kept out of the root workspaces so `npm ci` for the app doesn't install it.",
+  "scripts": {
+    "dev": "vitepress dev .",
+    "build": "vitepress build .",
+    "preview": "vitepress preview ."
+  },
+  "devDependencies": {
+    "vitepress": "1.6.4"
+  },
+  "overrides": {
+    "vite": "^7.3.1"
+  }
+}

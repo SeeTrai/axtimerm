@@ -13,6 +13,15 @@ updates:
       development:
         dependency-type: development
         update-types: [minor, patch]
+  # The docs site (docs.axti.me) has its own package, outside the app's workspaces.
+  - package-ecosystem: npm
+    directory: /docs
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 2
+    groups:
+      docs-site:
+        patterns: ["*"]
   - package-ecosystem: github-actions
     directory: /
     schedule:

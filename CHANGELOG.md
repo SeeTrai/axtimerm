@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - The project moved to the AXtime GitHub organization: source, releases and issues are now at https://github.com/AXtime/axtime-rm (old SeeTrai/axtimerm links redirect).
 
 ### Added
+- **Docs site** at https://docs.axti.me: the guides in `docs/` with search, a sidebar and an "edit this page" link, built with VitePress and published to GitHub Pages on every change to `main`. The guides still read the same on GitHub.
 - **Server settings** page for the install owner and club admins: where the data lives (the data folder), the version, the computer and how AXti.me runs on it. **Check for updates** compares this version with the latest GitHub release (pre-releases optional), shows the release notes, downloads the file for this computer into the data folder, checks it against `SHA256SUMS` and shows the next steps for this computer from the upgrading guide. Nothing is installed by itself; it warns against upgrading on race day, and without internet it just says so. Turn it off with `AXTIME_UPDATES_ENABLED=0` or `"updatesEnabled": false`.
 
 ## [3.0.0-alpha.2] - 2026-12-10
