@@ -1,0 +1,6 @@
+# Everyone is welcome to read the AXti.me RM docs: search engines and AI
+# assistants alike.
+User-agent: *
+Allow: /
+
+Sitemap: https://docs.axti.me/sitemap.xml

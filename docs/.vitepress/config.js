@@ -2,12 +2,36 @@
 
 // Builds docs/ into the site at https://docs.axti.me (issue #128). The guides stay plain
 // Markdown so they read the same on GitHub; anything only the site needs lives here.
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { defineConfig } from 'vitepress';
 
 // Matches GITHUB_REPO in server/src/project.js. The docs site isn't part of the app, so it
 // doesn't import it.
 const REPO_URL = 'https://github.com/AXtime/axtime-rm';
+const SITE_URL = 'https://docs.axti.me';
+
+/**
+ * A guide's first paragraph as plain text, for its meta description (what search results and
+ * AI answers quote). Guides have no front matter, so they read the same on GitHub; a page that
+ * sets `description:` in front matter keeps it. Undefined when the guide opens with a heading.
+ * @param {string} file the guide's path under docs/
+ * @returns {string | undefined}
+ */
+function firstParagraph(file) {
+  const lines = readFileSync(path.join(import.meta.dirname, '..', file), 'utf8').split('\n');
+  const start = lines.findIndex((line, i) => i > 0 && line.trim() !== '');
+  if (start < 0 || /^[#|>`<-]/.test(lines[start])) return undefined;
+  const end = lines.findIndex((line, i) => i > start && line.trim() === '');
+  const text = lines
+    .slice(start, end < 0 ? undefined : end)
+    .join(' ')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/[*`]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return text.length > 200 ? `${text.slice(0, 197).replace(/\s+\S*$/, '')}…` : text;
+}
 
 /**
  * Guides link to files outside docs/ (CONTRIBUTING.md, conversion/…) with relative paths that
@@ -44,7 +68,38 @@ export default defineConfig({
   lastUpdated: true,
   // README.md is the folder's index on GitHub; the site's home page is index.md.
   srcExclude: ['README.md'],
-  sitemap: { hostname: 'https://docs.axti.me' },
+  sitemap: { hostname: SITE_URL },
+  // Search engines and AI assistants: a description from each guide's first paragraph, and a
+  // canonical URL and share card (Open Graph) on every page. robots.txt and llms.txt are in
+  // docs/public.
+  transformPageData(pageData) {
+    if (pageData.frontmatter.description || pageData.frontmatter.layout === 'home') return;
+    const description = firstParagraph(pageData.relativePath);
+    if (description) pageData.description = description;
+  },
+  transformHead({ pageData, siteData }) {
+    const page = pageData.relativePath.replace(/(^|\/)index\.md$/, '$1').replace(/\.md$/, '');
+    const url = `${SITE_URL}/${page}`;
+    const title =
+      pageData.frontmatter.layout === 'home' || !pageData.title
+        ? pageData.title || siteData.title
+        : `${pageData.title} · AXti.me RM docs`;
+    return [
+      ['link', { rel: 'canonical', href: url }],
+      ['meta', { property: 'og:type', content: 'website' }],
+      ['meta', { property: 'og:site_name', content: 'AXti.me RM docs' }],
+      ['meta', { property: 'og:title', content: title }],
+      [
+        'meta',
+        { property: 'og:description', content: pageData.description || siteData.description },
+      ],
+      ['meta', { property: 'og:url', content: url }],
+      ['meta', { property: 'og:image', content: `${SITE_URL}/axtime-share.png` }],
+      ['meta', { property: 'og:image:width', content: '1200' }],
+      ['meta', { property: 'og:image:height', content: '630' }],
+      ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
+    ];
+  },
   head: [
     ['link', { rel: 'icon', href: '/favicon.ico', sizes: 'any' }],
     ['link', { rel: 'icon', type: 'image/png', sizes: '32x32', href: '/favicon-32x32.png' }],
