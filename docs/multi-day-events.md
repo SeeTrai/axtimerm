@@ -23,7 +23,7 @@ Each entry shows the same driver's entry on the day before, for example "Day 1: 
 - **Carry over from day 1** (at the top of registration) copies any day-1 entries that aren't on this day yet.
 - **New entries are linked automatically.** This happens whether you add them by hand or import them. RM looks for the same member first. Without a member, it looks for the same first name, last name and car number. If more than one entry could match, RM leaves the new entry unlinked rather than guess.
 - **To fix a link,** open the entry's edit dialog and choose under "Same driver at …". Choose "Not at …" for someone who didn't run the day before.
-- **A class change shows a warning.** For example, a car that ran SS on day 1 and STR on day 2 is marked **Class changed**. It still counts on the combined overall and PAX results, but it gets no combined class place.
+- **A class change shows a warning** when it moves the driver to another class group (the PAX class when the class has one, otherwise the class itself). For example, a car that ran SS on day 1 and STR on day 2 is marked **Class changed**. It still counts on the combined overall and PAX results, but it gets no combined class place. A change between two classes that share a PAX class competes together as before, so it shows no warning.
 
 ## Combined results
 
