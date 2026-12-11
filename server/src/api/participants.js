@@ -70,7 +70,7 @@ const REQUIRED_MISSING = 'Choose the first name, last name, car number and class
  * @param {object} deps
  * @param {import('../db/sqlite.js').Db} deps.db
  * @param {import('../realtime/hub.js').Hub} deps.hub
- * @param {Pick<ReturnType<typeof import('../services/timing.js').createTimingService>, 'publishResults' | 'afterDriverRemoved' | 'recombine'>} [deps.timing]
+ * @param {Pick<ReturnType<typeof import('../services/timing.js').createTimingService>, 'publishResults' | 'afterDriverRemoved' | 'recombine' | 'apply'>} [deps.timing]
  *   Refreshes public results viewers after a change to who is entered (names, numbers, classes,
  *   run groups), rescores after a driver is removed, and combines a multi-day event's days again
  *   after an entry or its link to the day before changed.
@@ -635,7 +635,7 @@ export function participantsRouter({ db, hub, timing }) {
 
   router.patch('/participants/:id', onCheckinEdit, (req, res) => {
     const changes = parseBody(UpdateParticipantSchema, req.body);
-    const { participant, eventId } = db.transaction(() => {
+    const { participant, eventId, classChanged } = db.transaction(() => {
       const current = participantOf(req);
       const event = eventById(current.eventId);
       const scope = { clubId: event.clubId, eventId: event.id };
@@ -686,9 +686,16 @@ export function participantsRouter({ db, hub, timing }) {
           changes: { ...changes, notes: changes.notes === undefined ? undefined : '(changed)' },
         },
       });
-      return { participant: updated, eventId: event.id };
+      return {
+        participant: updated,
+        eventId: event.id,
+        classChanged: className !== current.className,
+      };
     });
     const seq = hub.publish(eventId, STREAMS.REG, EVENTS.REG_UPSERT, { participant });
+    // A new class brings a new PAX index and class group: rescore the event (and any later days
+    // of a multi-day event) now rather than at its next timed run.
+    if (classChanged) timing?.apply(eventId, 'recalc', {}, { actor: actorOf(req) });
     refreshResults(eventId);
     res.json({ participant, seq });
   });
