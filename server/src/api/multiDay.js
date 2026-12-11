@@ -72,6 +72,14 @@ export function multiDayRouter({ db, timing }) {
   /** @param {import('../db/repos/events.js').Event} event */
   const withGroups = (event) => ({ ...event, runGroups: runGroups.list(event.id) });
 
+  // Public, like the results sheet: the combined board of day 2 or later (phase-14 P14.5), with
+  // the earlier days' drivers who didn't come back. `board` is null on day 1 and on other events.
+  router.get('/events/:id/combined', (req, res) => {
+    const event = events.getById(Number(req.params.id));
+    if (!event) throw new HttpError('not_found', 'Event not found');
+    res.json({ board: combiner.board(event) });
+  });
+
   // Add next day: a new event with this day's setup, as the day after the last day.
   router.post('/events/:id/next-day', manageEvent, (req, res) => {
     const body = parseBody(NextDaySchema, req.body);

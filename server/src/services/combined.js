@@ -156,6 +156,75 @@ export function createCombiner({ db }) {
     },
 
     /**
+     * The whole combined board as of this day (day 2 or later): every driver of this day and of
+     * the earlier days who didn't come back, with public driver fields, combined results and each
+     * day's best. Worked out fresh, so it equals what is stored for this day's entries. `null`
+     * when the event isn't day 2 or later.
+     * @param {{ multiDayId: number | null, dayNumber: number }} event
+     */
+    board(event) {
+      if (event.multiDayId === null || event.dayNumber < 2) return null;
+      const group = multiDay.getById(event.multiDayId);
+      if (!group) return null;
+      const dayList = group.days.slice(0, event.dayNumber);
+      const days = dayList.map((d) => participants.combineRows(d.eventId));
+      const people = new Map(
+        dayList.flatMap((d) => participants.listByEvent(d.eventId).map((p) => [p.id, { p, d }])),
+      );
+      const drivers = driversForDay(days, event.dayNumber);
+      const results = combineSegments({
+        drivers: drivers.map((d) => d.driver),
+        segmentCount: event.dayNumber,
+        rules: { missingSegment: group.missingDay },
+      });
+      const lines = drivers.flatMap((d, i) => {
+        const found = people.get(/** @type {number} */ (d.driver.id));
+        if (!found) return [];
+        const { p, d: day } = found;
+        const r = results[i];
+        return [
+          {
+            id: p.id,
+            dayNumber: day.dayNumber,
+            carNumber: p.carNumber,
+            firstName: p.firstName,
+            lastName: p.lastName,
+            className: p.className,
+            paxClass: p.paxClass,
+            isLadies: p.isLadies,
+            isFun: p.isFun,
+            combinedMs: r.combinedMs,
+            combinedPaxMs: r.combinedPaxMs,
+            combinedDays: r.combinedSegments,
+            rankCombinedOverall: r.rankCombinedOverall,
+            diffCombinedOverallMs: r.diffCombinedOverallMs,
+            diffPrevCombinedOverallMs: r.diffPrevCombinedOverallMs,
+            rankCombinedPax: r.rankCombinedPax,
+            diffCombinedPaxMs: r.diffCombinedPaxMs,
+            diffPrevCombinedPaxMs: r.diffPrevCombinedPaxMs,
+            rankCombinedClass: r.rankCombinedClass,
+            diffCombinedClassMs: r.diffCombinedClassMs,
+            diffPrevCombinedClassMs: r.diffPrevCombinedClassMs,
+            combinedFlags: r.combinedFlags,
+            dayBestsMs: d.rows.map((x) => x?.bestMs ?? 0),
+            dayBestsPaxMs: d.rows.map((x) => x?.bestPaxMs ?? 0),
+          },
+        ];
+      });
+      return {
+        name: group.name,
+        missingDay: group.missingDay,
+        days: dayList.map((d) => ({
+          eventId: d.eventId,
+          dayNumber: d.dayNumber,
+          name: d.name,
+          date: d.date,
+        })),
+        lines,
+      };
+    },
+
+    /**
      * Each entry's best on every day up to this one, by entry id, for an event that is day 2 or
      * later (empty otherwise): the per-day columns of the combined board.
      * @param {{ multiDayId: number | null, dayNumber: number }} event

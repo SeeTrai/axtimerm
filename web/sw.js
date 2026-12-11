@@ -27,6 +27,7 @@ const CACHED_API = [
   /^\/api\/v1\/clubs\/\d+\/events$/,
   /^\/api\/v1\/events\/\d+$/,
   /^\/api\/v1\/events\/\d+\/runs$/,
+  /^\/api\/v1\/events\/\d+\/combined$/,
   /^\/api\/v1\/events\/\d+\/course-map$/,
   /^\/api\/v1\/clubs\/\d+\/seasons$/,
   /^\/api\/v1\/seasons\/\d+\/standings$/,

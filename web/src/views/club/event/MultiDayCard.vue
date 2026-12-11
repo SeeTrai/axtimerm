@@ -113,8 +113,8 @@ async function unlink() {
         Day {{ myDay }} of {{ multiDay.days.length }}.
       </p>
       <p class="muted" data-testid="multi-day-not-yet">
-        For now each day still has its own results and counts for season points on its own. Combined results, which
-        add up each driver’s best from every day, aren’t ready yet.
+        Combined results, which add up each driver’s best from every day, are on the results page of day 2 and later.
+        For now each day still counts for season points on its own.
       </p>
       <ol class="days">
         <li v-for="d in multiDay.days" :key="d.eventId">
