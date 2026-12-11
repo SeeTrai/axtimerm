@@ -198,6 +198,14 @@ export function multiDayRepo(db) {
       });
     },
 
+    /** Every multi-day event's id. @returns {number[]} */
+    allIds() {
+      return db
+        .prepare('SELECT id FROM multi_day_events ORDER BY id')
+        .all()
+        .map((row) => Number(row.id));
+    },
+
     /** Multi-day events of a club. @param {number} clubId @returns {MultiDay[]} */
     listByClub(clubId) {
       return db

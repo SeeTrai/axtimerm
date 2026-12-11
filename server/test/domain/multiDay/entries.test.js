@@ -65,6 +65,26 @@ test('matchPreviousDay: member first, then name and number, only when exactly on
     assert.equal(matchPreviousDay(e, day1, none), want, String(name));
   }
   assert.equal(matchPreviousDay(entry(10, { memberId: 9 }), day1, new Set([4])), null, 'taken');
+  // Two cars: once car 11 is linked, another number is still no match (not the other car).
+  assert.equal(
+    matchPreviousDay(entry(10, { memberId: 7, carNumber: '999' }), day1, new Set([1])),
+    null,
+    'a member’s other car is not a match by elimination',
+  );
+  assert.equal(
+    matchPreviousDay(entry(10, { memberId: 7, carNumber: '111' }), day1, new Set([1])),
+    2,
+    'the number still picks the free car',
+  );
+  // The member and number say who it is even after a name correction.
+  assert.equal(
+    matchPreviousDay(
+      entry(10, { memberId: 7, firstName: 'Corrected', carNumber: '111' }),
+      day1,
+      none,
+    ),
+    2,
+  );
 });
 
 test('planCarryOver links who is already here and copies the rest, once', () => {

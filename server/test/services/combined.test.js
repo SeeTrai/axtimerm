@@ -181,3 +181,25 @@ test('a driver who didn’t come back is ranked with the rest: placed under “a
   });
   assert.equal(participantsRepo(db).combinedByEvent(sat.id).get(cy1)?.combinedMs, 0);
 });
+
+test('recombineAll fills in combined results stored before (an upgrade or a restore)', (t) => {
+  const { db, sat, sun, timing, run, combined, ids } = setup(t);
+  run(sat.id, '1', 50_000);
+  run(sun.id, '1', 45_000);
+  const before = combined(sun.id);
+  participantsRepo(db).clearCombined(sun.id);
+  assert.equal(combined(sun.id)[ids.ada2][0], 0);
+  assert.equal(timing.recombineAll(), 2);
+  assert.deepEqual(combined(sun.id), before);
+  assert.equal(timing.recombineAll(), 0, 'nothing left to change');
+});
+
+test('recombine sends every later day a fresh snapshot, even when no total moved', (t) => {
+  const { sun, group, timing, sent } = setup(t);
+  sent.length = 0;
+  assert.deepEqual(timing.recombine(group.id), [sun.id]);
+  assert.equal(
+    sent.filter((m) => m.eventId === sun.id && m.name === EVENTS.RESULTS_INIT).length,
+    1,
+  );
+});
