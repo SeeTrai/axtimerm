@@ -1,6 +1,6 @@
 # AXti.me RM
 
-[![codecov](https://codecov.io/gh/AXtime/axtime-rm/graph/badge.svg)](https://codecov.io/gh/AXtime/axtime-rm) <sub>Unit test coverage of the server and the web modules with unit tests; the Vue screens are tested by Playwright and not counted.</sub>
+[![codecov](https://codecov.io/gh/AXtime/axtime-rm/graph/badge.svg)](https://codecov.io/gh/AXtime/axtime-rm) <sub>Unit tests plus the Playwright tests in Chromium, which count the Vue screens.</sub>
 
 **Open-source registration, timing and results for autocross events.** Runs on a laptop or a Raspberry Pi at the event, needs no internet, and lets every phone on the event Wi-Fi follow live results.
 

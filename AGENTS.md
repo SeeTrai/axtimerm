@@ -63,7 +63,7 @@ web/test/e2e/  Playwright
 | All unit/integration tests | `npm test` (with coverage into `coverage/lcov.info`, as CI sends to Codecov: `npm run test:coverage`) |
 | One test file | `node --test server/test/domain/scoring/rankings.test.js` |
 | Tests matching a name | `node --test --test-name-pattern="reset finish" server/test` |
-| E2E tests | `npm run test:e2e` |
+| E2E tests | `npm run test:e2e` (web coverage into `coverage/e2e/lcov.info`, as CI sends to Codecov: `AXTIME_E2E_COVERAGE=1 npm run test:e2e`) |
 | One E2E spec (builds first) | `npm run test:e2e -- event-day` (or `npx playwright test event-day` after `npm run build`, from the root or `web/`) |
 | Timer code coverage gate (95% per file in framing, parsers, timer) / more fuzz cases | `npm run test:hardware-coverage` / `AXTIME_FUZZ_CASES=20000 node --test server/test/hardware/fuzz.test.js` (repeat a failure with `AXTIME_FUZZ_SEED=<seed>`); golden events replayed on every timer: `AXTIME_REPLAY_ALL=1 node --test server/test/hardware/goldenReplay.test.js` |
 | Lint / format | `npm run lint` / `npm run format` |

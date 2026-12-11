@@ -53,5 +53,8 @@ export default defineConfig({
     emptyOutDir: true,
     // Phones on event Wi-Fi: keep the output modern and small, no legacy polyfills.
     target: 'es2022',
+    // Source maps only for the end-to-end coverage run (web/test/e2e/coverage.js), so release
+    // builds stay as small as before.
+    sourcemap: process.env.AXTIME_E2E_COVERAGE === '1',
   },
 });

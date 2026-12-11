@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { test as base, expect } from '@playwright/test';
+import { coverageEnabled, coverageReport } from './coverage.js';
 
 /**
  * Records into `urls` every request any page of `context` makes to a host other than the local
@@ -26,6 +27,17 @@ export const test = base.extend({
     const urls = [];
     recordOutsideRequests(context, urls);
     await use(urls);
+  },
+  // With AXTIME_E2E_COVERAGE=1, records which app code the test's page ran (coverage.js). Pages
+  // in extra browser contexts that a test opens itself aren't recorded.
+  page: async ({ page, browserName }, use) => {
+    const record = coverageEnabled && browserName === 'chromium';
+    if (record) await page.coverage.startJSCoverage({ resetOnNavigation: false });
+    await use(page);
+    if (!record) return;
+    // A test that skips itself can leave nothing recorded.
+    const coverage = await page.coverage.stopJSCoverage().catch(() => []);
+    if (Array.isArray(coverage) && coverage.length > 0) await coverageReport().add(coverage);
   },
 });
 

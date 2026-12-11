@@ -21,6 +21,7 @@ const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined;
 export default defineConfig({
   testDir: path.join(here, 'test/e2e'),
   outputDir: path.join(here, 'test-results'),
+  globalSetup: path.join(here, 'test/e2e/global-setup.js'),
   globalTeardown: path.join(here, 'test/e2e/global-teardown.js'),
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
