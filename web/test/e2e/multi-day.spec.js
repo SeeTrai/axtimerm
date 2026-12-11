@@ -178,5 +178,19 @@ test('multi-day: add the next day, see the days, link and unlink in setup', asyn
   await page.getByRole('dialog').getByRole('button', { name: 'Unlink day' }).click();
   await expect(card.getByRole('button', { name: 'Link as next day' })).toBeVisible();
 
+  // An open results page follows a link or unlink: the combined tabs come and go.
+  await page.goto(`/c/${CLUB.shortName}/events/${mon.id}/results`);
+  const combinedTab = page.getByRole('tab', { name: 'Combined', exact: true });
+  await expect(page.getByTestId('updated')).toContainText('Updated');
+  await expect(combinedTab).toHaveCount(0);
+  expect(
+    (
+      await api.post(`/api/v1/events/${mon.id}/multi-day`, { data: { previousEventId: sunId } })
+    ).ok(),
+  ).toBe(true);
+  await expect(combinedTab).toBeVisible();
+  expect((await api.delete(`/api/v1/events/${mon.id}/multi-day`, { data: {} })).ok()).toBe(true);
+  await expect(combinedTab).toHaveCount(0);
+
   expect(outsideRequests).toEqual([]);
 });
