@@ -77,3 +77,38 @@ test('the Time Keeper timer badge leads with unreadable data, then a low TLink b
     'bad',
   );
 });
+
+test('the state in plain words, and the setup steps until the timer works', async () => {
+  const { setupSteps, stateHelp } = await import('../../../web/src/hardware.js');
+  /** @type {import('../../../web/src/hardware.js').HardwareStatus} */
+  const status = {
+    settings: { enabled: false, port: '', interface: '', recordRaw: true, display: '' },
+    state: 'disabled',
+    error: null,
+    battery: null,
+    onCourse: 0,
+    replay: null,
+    log: [],
+  };
+  assert.match(stateHelp(status, null), /off/);
+  assert.match(stateHelp({ ...status, state: 'connected' }, { name: 'Event 8' }), /Event 8/);
+  assert.match(stateHelp({ ...status, state: 'connected' }, null), /no event is live/);
+  assert.deepEqual(
+    setupSteps(status, null).map((s) => s.done),
+    [false, false, false, false],
+  );
+  const going = {
+    ...status,
+    state: /** @type {const} */ ('connected'),
+    settings: {
+      ...status.settings,
+      enabled: true,
+      port: 'COM3',
+      interface: /** @type {const} */ ('tlink-direct'),
+    },
+  };
+  const steps = setupSteps(going, { name: 'Event 8' });
+  assert.ok(steps.every((s) => s.done));
+  assert.equal(steps[2].detail, 'COM3');
+  assert.equal(steps[1].detail, 'RA TLink, direct to Z');
+});

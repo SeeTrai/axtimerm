@@ -35,4 +35,5 @@ Chris asked for a redesign of the web app on 2026-12-08: the look was plain, and
 | 16 | Imports: one file card with a button and a drop area (`FileDrop`) for member, registration and RM 2 imports; the file and MotorsportReg side by side on a laptop | Done |
 | 17 | New event and new club: settings card with run groups beside it (like event setup), club form in a card | Done |
 | 18 | A run's page: the result in big type with raw, cones, PAX and class place under it; details card beside it | Done |
-| 19 | One-line page header (← event / title) on pages reached from an event or list; Announcer last finish card and driver dialog as tiles | In review |
+| 19 | One-line page header (← event / title) on pages reached from an event or list; Announcer last finish card and driver dialog as tiles | Done |
+| 20 | Timing hardware and raw times for timing volunteers: hardware status in plain words with setup steps, course fixes that say when to use them, settings beside on a laptop (a Recordings card ready for the capture kit, P5.9); raw times with car and driver, search, Show chips and sortable columns | In review |

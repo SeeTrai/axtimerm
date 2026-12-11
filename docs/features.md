@@ -298,6 +298,7 @@ Upload a JPG, PNG or PDF. It appears on the event home page for everyone.
 ### Raw Times
 
 - Every time and button press received from the timer, the manual timer or the Time Keeper, newest first, with the time of day, where it came from, and a link to the run it was given to. Finish times with no run (none was queued, or the run was deleted since) are marked and counted, which helps when sorting out a missed or extra time.
+- *RM 3:* each finish shows the car number, driver and class of its run. A search box finds a car number, a driver, a time ("58.7", "1:02") or a run ("run 12"); **Show** chips narrow the list to finishes, finishes with no run, starts, splits or course fixes (resets, left course, clear), with a count on each; a **From** filter appears when times came from more than one source. Any column (received, car, time, run) sorts by pressing its header, newest first by default. A warning above the list says how many finishes have no run, with a button to show just those.
 
 ### Recalculate Event
 
@@ -421,7 +422,7 @@ RM reads timing equipment over a serial (COM/USB) port.
 | **JaCircuits Chrono** | Start, finish, up to 2 splits, and the timer's own reset buttons. RM tracks every car on course. |
 | **TLink Direct (Chrono)** | Start and finish from Race America TLink sensors, with battery levels and error reporting. |
 
-- **Timing Hardware page:** turn hardware on or off, choose the interface and serial port (detected ports are listed), and reconnect. *RM 3:* the number of splits comes from the live event; the page shows the connection state in plain words (for example the fix for "permission denied" on a Pi), the last 50 things the timer sent, and reconnects by itself after the cable is unplugged.
+- **Timing Hardware page:** turn hardware on or off, choose the interface and serial port (detected ports are listed), and reconnect. *RM 3:* the number of splits comes from the live event; the page shows the connection state in plain words (for example the fix for "permission denied" on a Pi), the last 50 things the timer sent, and reconnects by itself after the cable is unplugged. The state sits at the top with what it means, the live event, the timer, the port and the cars on course; until the timer is connected, numbered steps (make the event live, choose the interface, choose the port, switch on and connect) tick off as each is done. Each course fix (reset start, reset finish, clear all) says when to use it. On a laptop the connection settings, batteries and recordings sit beside the status.
 - *RM 3:* **recordings and replay.** What the timer sends is kept in the data folder (the newest few files), and any recording can be replayed into the live event at real speed, 5× or all at once, for demos or to look into a problem.
 - **Reset start / reset finish** and **clear all on course** (TLink has no buttons of its own). *RM 3:* on the Hardware page; the Time Keeper shows the timer's status.
 - **Battery levels** for TLink sensors (*RM 3:* on the Hardware page).
