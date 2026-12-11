@@ -57,7 +57,7 @@ test('entry codes: printed on labels, scanned to queue and to check in', async (
   const blake = await register(event.id, 'Blake', '121');
   const old = await register(lastWeek.id, 'Avery', '12');
   const code = avery.entryCode;
-  expect(code).toMatch(new RegExp(`^AXT-${event.id}-${avery.id}-[0-9A-Z]{3}$`));
+  expect(code).toMatch(new RegExp(`^AXT-${event.id}-${avery.id}-[0-9A-Z]{5}$`));
 
   // The label has the QR code, and the lookup the app uses finds Avery.
   const base = `/c/${CLUB.shortName}/events/${event.id}`;

@@ -35,7 +35,7 @@ import {
 import EmptyState from '../../components/EmptyState.vue';
 import OutOfGroupTag from '../../components/OutOfGroupTag.vue';
 import RunningClock from '../../components/RunningClock.vue';
-import { findByEntryCode, SCAN_REFUSALS, scannedCode } from '../../entryCodes.js';
+import { resolveEntryCode, SCAN_REFUSALS, scannedCode } from '../../entryCodes.js';
 import { EVENTS, useConnectionStatus } from '../../realtime/socket.js';
 import { joinStream } from '../../realtime/stream.js';
 import { isOutOfGroup } from '../../runGroupCheck.js';
@@ -444,10 +444,15 @@ async function scan() {
   // The scan is used up at once, before any wait: the next scan may start coming in meanwhile.
   text.value = '';
   letters.value = false;
-  let result = findByEntryCode(entries.value, current.id, typed);
-  if (result?.kind === 'not-registered') {
-    await loadEntries();
-    result = findByEntryCode(entries.value, current.id, typed);
+  // Asked of the server, not this page's driver list, which can be a few seconds old.
+  /** @type {Awaited<ReturnType<typeof resolveEntryCode<QueuerEntry>>>} */
+  let result;
+  try {
+    result = await resolveEntryCode(current.id, typed, participantsApi.lookupEntryCode);
+  } catch (err) {
+    flash('bad');
+    toasts.error(err);
+    return;
   }
   if (!result) return;
   if (result.kind !== 'found') {
@@ -464,9 +469,9 @@ async function scan() {
   const entry = result.entry;
   const name = `#${entry.carNumber} ${entry.firstName} ${entry.lastName}`;
   const index = queue.value.findIndex((q) => q.participantId === entry.id);
-  if (index >= 0) {
+  if (index >= 0 || result.queuedRunId != null) {
     flash('bad');
-    toasts.push(`${name} is ${index < onCourse.value.length ? 'on course' : 'already queued'}`);
+    toasts.push(`${name} is ${index >= 0 && index < onCourse.value.length ? 'on course' : 'already queued'}`);
     return;
   }
   if (busy.value) {

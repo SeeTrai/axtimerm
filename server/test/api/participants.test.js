@@ -502,7 +502,7 @@ test('an entry code finds the entry in its own event only', async (t) => {
   const repo = participantsRepo(db);
   const id = aParticipant(db, event.id, { carNumber: '12', notes: 'owes $20' });
   const code = repo.getById(id)?.entryCode ?? '';
-  assert.match(code, new RegExp(`^AXT-${event.id}-${id}-[0-9A-Z]{3}$`));
+  assert.match(code, new RegExp(`^AXT-${event.id}-${id}-[0-9A-Z]{5}$`));
   const check = code.split('-')[3];
   const nextWeek = anEvent(db, { clubId: club.id, seasonId: season.id }, { name: 'Event 2' });
   const elsewhere = anEvent(db, { clubId: other.id, seasonId: aSeason(db, other.id).id });
@@ -534,7 +534,7 @@ test('an entry code finds the entry in its own event only', async (t) => {
   const otherEvent = await lookup(`AXT-${nextWeek.id}-${id}-${check}`);
   assert.equal(otherEvent.status, 409);
   assert.match(otherEvent.body.error.message, /another event \(Event 2,/);
-  const otherClub = await lookup(`AXT-${elsewhere.id}-1-000`);
+  const otherClub = await lookup(`AXT-${elsewhere.id}-1-00000`);
   assert.equal(otherClub.status, 409);
   assert.equal(otherClub.body.error.message, 'This code is for another event');
 

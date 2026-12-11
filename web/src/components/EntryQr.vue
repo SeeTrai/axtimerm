@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- The QR code of one entry (issue #157), for car labels and the registration sheet. It holds
-     only the entry code (`AXT-12-345-7QK`): no name or contact details. Made here with uqr, so it
+     only the entry code (`AXT-12-345-0A7QK`): no name or contact details. Made here with uqr, so it
      works offline. -->
 <script setup>
 import { renderSVG } from 'uqr';

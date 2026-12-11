@@ -2,11 +2,13 @@
 
 // Entry codes (issue #157): the short text in the QR code on a driver's car label, which the Car
 // Queuer and driver check-in scan to find that exact entry. It names the event, the entry
-// (participant) id and a check: `AXT-12-345-7QK` is entry 345 of event 12. Entry ids are unique
+// (participant) id and a check: `AXT-12-345-0A7QK` is entry 345 of event 12. Entry ids are unique
 // across events, so the event part is there to refuse a label from another event with a clear
 // message, even before asking the server. The check comes from when the entry was created:
 // SQLite gives a deleted entry's id to the next new one when it was the newest, so without it a
-// label printed for a removed entry would find whoever registered next.
+// label printed for a removed entry would find whoever registered next. Five base-36 characters
+// cover 36^5 ms, about 16.8 hours: an id given out again within that time always gets another
+// check, and after that the odds of the same check are one in 60 million.
 //
 // Why ids and not a random token: the queue is a convenience the Time Keeper sees and can fix,
 // the entry list is already public, and the security bar is "stop snoopy people and cheaters"
@@ -24,8 +26,9 @@ export const ENTRY_CODE_PREFIX = 'AXT';
 /** The longest text read as a code; anything longer isn't one. */
 const MAX_LENGTH = 40;
 
-/** Base 36, three characters: 46,656 values. */
-const CHECK_RANGE = 36 ** 3;
+/** Base 36, five characters: 60,466,176 values (ms, about 16.8 hours). */
+const CHECK_LENGTH = 5;
+const CHECK_RANGE = 36 ** CHECK_LENGTH;
 
 /**
  * The check part of an entry's code, from when the entry was created (epoch ms).
@@ -34,7 +37,7 @@ const CHECK_RANGE = 36 ** 3;
  */
 export function entryCheck(createdAt) {
   const n = ((Math.trunc(createdAt) % CHECK_RANGE) + CHECK_RANGE) % CHECK_RANGE;
-  return n.toString(36).toUpperCase().padStart(3, '0');
+  return n.toString(36).toUpperCase().padStart(CHECK_LENGTH, '0');
 }
 
 /**
@@ -55,7 +58,7 @@ export function formatEntryCode({ eventId, id, createdAt }) {
 export function parseEntryCode(text) {
   const t = String(text).trim();
   if (t.length > MAX_LENGTH) return null;
-  const m = /^axt[-:_/ ]?(\d{1,9})[-:_/ ](\d{1,9})[-:_/ ]([0-9a-z]{3})$/i.exec(t);
+  const m = /^axt[-:_/ ]?(\d{1,9})[-:_/ ](\d{1,9})[-:_/ ]([0-9a-z]{5})$/i.exec(t);
   if (!m) return null;
   const eventId = Number(m[1]);
   const participantId = Number(m[2]);
