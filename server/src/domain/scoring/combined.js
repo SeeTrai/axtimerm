@@ -13,7 +13,7 @@
 // better single-segment best, then the next one, and only drivers equal on all of them share a
 // place (phase-14 open question 5). That is the rankings' own list-of-times rule.
 
-import { classGroupOf, rankClass, rankOverall, rankPax } from './rankings.js';
+import { classGroupOf, rankClass, rankOverall, rankPax, tablePointsE3 } from './rankings.js';
 
 /**
  * One segment's result for a driver: the best total and PAX time (0 = no time that segment), the
@@ -289,4 +289,60 @@ export function combinedTopTimes(results, drivers) {
     mens: time(overall.find((r) => !ladies.has(r.id))),
     womens: time(overall.find((r) => ladies.has(r.id))),
   };
+}
+
+/**
+ * @typedef {{
+ *   id: number | string, className: string, paxClass: string, combinedMs: number,
+ *   combinedPaxMs: number, rankCombinedClass: number, rankCombinedPax: number,
+ * }} CombinedPlaced
+ */
+
+/**
+ * Season points from combined places (phase-14 P14.6, `points_from = 'combined'`): the same rules
+ * as a single day's `rankPax` and `rankClass`, applied to the combined boards. A driver without a
+ * place scores 0.
+ * @param {readonly CombinedPlaced[]} lines
+ * @param {import('./types.js').SeasonRules} season
+ * @returns {Map<number | string, { classPointsE3: number, paxPointsE3: number }>}
+ */
+export function combinedPointsE3(lines, season) {
+  /** @type {Map<string, CombinedPlaced[]>} */
+  const groups = new Map();
+  for (const l of lines) {
+    const key = classGroupOf(l);
+    const list = groups.get(key);
+    if (list) list.push(l);
+    else groups.set(key, [l]);
+  }
+  /** @type {Map<number | string, { classPointsE3: number, paxPointsE3: number }>} */
+  const out = new Map();
+  for (const list of groups.values()) {
+    const usePax = list.some((l) => l.paxClass !== '');
+    /** @param {CombinedPlaced} l */
+    const timeOf = (l) => (usePax ? l.combinedPaxMs : l.combinedMs);
+    const winner = list.find((l) => l.rankCombinedClass === 1);
+    for (const l of list) {
+      let classPointsE3 = 0;
+      if (l.rankCombinedClass > 0) {
+        if (season.classMethod === 'besttimediffpct') {
+          const time = timeOf(l);
+          const best = winner ? timeOf(winner) : time;
+          classPointsE3 = time === 0 ? 1_000_000 : Math.floor((best * 1_000_000) / time);
+        } else {
+          classPointsE3 = tablePointsE3(
+            season.classPoints,
+            season.minClassPoints,
+            l.rankCombinedClass,
+          );
+        }
+      }
+      const paxPointsE3 =
+        l.rankCombinedPax > 0
+          ? tablePointsE3(season.paxPoints, season.minPaxPoints, l.rankCombinedPax)
+          : 0;
+      out.set(l.id, { classPointsE3, paxPointsE3 });
+    }
+  }
+  return out;
 }
