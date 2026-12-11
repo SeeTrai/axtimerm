@@ -45,3 +45,46 @@ test('an event can follow earlier events of its season that end a multi-day even
     [2, 7, 8],
   );
 });
+
+test('previousDayLine shows the car, class and best, and flags a class group change', async () => {
+  const { previousDayLine } = await import('../../../web/src/multiDay.js');
+  assert.deepEqual(previousDayLine({ className: 'SS', paxClass: '' }, undefined), {
+    text: '',
+    changedClass: false,
+  });
+  assert.deepEqual(
+    previousDayLine(
+      { className: 'SS', paxClass: '' },
+      { carNumber: '17', className: 'SS', paxClass: '', bestMs: 46123 },
+    ),
+    { text: '#17 · SS · 46.123', changedClass: false },
+  );
+  assert.deepEqual(
+    previousDayLine(
+      { className: 'STR', paxClass: '' },
+      { carNumber: '17', className: 'SS', paxClass: '', bestMs: 0 },
+    ),
+    { text: '#17 · SS', changedClass: true },
+  );
+});
+
+test('linkOptions leaves out entries another entry is linked to', async () => {
+  const { linkOptions } = await import('../../../web/src/multiDay.js');
+  const previous = [
+    { id: 1, carNumber: '10' },
+    { id: 2, carNumber: '2' },
+    { id: 3, carNumber: '3' },
+  ];
+  const entries = [
+    { id: 20, previousDayParticipantId: 2 },
+    { id: 30, previousDayParticipantId: 3 },
+  ];
+  assert.deepEqual(
+    linkOptions(previous, entries, 30).map((p) => p.id),
+    [3, 1],
+  );
+  assert.deepEqual(
+    linkOptions(previous, entries, null).map((p) => p.id),
+    [1],
+  );
+});

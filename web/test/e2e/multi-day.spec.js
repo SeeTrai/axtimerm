@@ -34,15 +34,67 @@ test('multi-day: add the next day, see the days, link and unlink in setup', asyn
     ).json()
   ).event;
 
+  await api.put(`/api/v1/seasons/${season.id}/classes`, {
+    data: {
+      classes: [
+        { name: 'SS', paxClass: '', paxIndexE4: 8000, category: '', description: '' },
+        { name: 'STR', paxClass: '', paxIndexE4: 8200, category: '', description: '' },
+      ],
+    },
+  });
+  for (const [firstName, carNumber] of [
+    ['Avery', '11'],
+    ['Blake', '22'],
+  ]) {
+    await api.post(`/api/v1/events/${sat.id}/participants`, {
+      data: { firstName, lastName: tag, carNumber, className: 'SS', paid: true },
+    });
+  }
+
   await page.goto(`/c/${CLUB.shortName}/events/${sat.id}`);
   await page.getByRole('button', { name: 'Add next day' }).click();
   const dialog = page.getByRole('dialog', { name: 'Add next day' });
   await expect(dialog.getByLabel('Name of the whole event')).toHaveValue(`Weekend ${tag}`);
   await expect(dialog.getByLabel('Next day’s name')).toHaveValue(`Weekend ${tag} Day 2`);
   await expect(dialog.getByLabel('Date')).toHaveValue(`${year}-05-03`);
+  await expect(dialog.getByLabel(/Carry over this day’s 2 entries/)).toBeChecked();
   await dialog.getByRole('button', { name: 'Add day' }).click();
 
   await expect(page.getByRole('heading', { name: `Weekend ${tag} Day 2` })).toBeVisible();
+  const sunId = Number(new URL(page.url()).pathname.split('/').at(-1));
+
+  // Day 2's registration shows each entry's day 1 entry; a class change is flagged.
+  await page.goto(`/c/${CLUB.shortName}/events/${sunId}/registration`);
+  const avery = page.locator('tr[data-car="11"]');
+  await expect(avery.getByTestId('previous-day')).toContainText('Day 1: #11 · SS');
+  await avery.getByLabel('Class for car 11').selectOption('STR');
+  await expect(avery.getByTestId('previous-day')).toContainText('Class changed');
+  // A new driver here wasn't at day 1.
+  await api.post(`/api/v1/events/${sunId}/participants`, {
+    data: { firstName: 'Casey', lastName: tag, carNumber: '33', className: 'SS' },
+  });
+  await expect(page.locator('tr[data-car="33"]').getByTestId('previous-day')).toContainText(
+    'Not at day 1',
+  );
+  // Link Casey to Blake's day 1 entry by hand: Blake's own day 2 entry is let go first.
+  await page.locator('tr[data-car="22"]').getByRole('button', { name: 'Edit car 22' }).click();
+  await page
+    .getByLabel(`Same driver at Weekend ${tag}`)
+    .selectOption({ label: 'Not at Weekend ' + tag });
+  await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.locator('tr[data-car="22"]').getByTestId('previous-day')).toContainText(
+    'Not at day 1',
+  );
+  await page.locator('tr[data-car="33"]').getByRole('button', { name: 'Edit car 33' }).click();
+  await page
+    .getByLabel(`Same driver at Weekend ${tag}`)
+    .selectOption({ label: `#22 Blake ${tag} (SS)` });
+  await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.locator('tr[data-car="33"]').getByTestId('previous-day')).toContainText(
+    'Day 1: #22 · SS',
+  );
+
+  await page.goto(`/c/${CLUB.shortName}/events/${sunId}`);
   const days = page.getByTestId('multi-day');
   await expect(days).toContainText(`Day 2 of Weekend ${tag}`);
   await days.getByRole('link', { name: /Day 1/ }).click();

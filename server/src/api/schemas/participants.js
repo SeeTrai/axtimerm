@@ -70,6 +70,14 @@ export const UpdateParticipantSchema = v.object({
   isRookie: v.optional(v.boolean()),
   workerRole: v.optional(text(60)),
   notes: v.optional(text(500)),
+  /** The same driver's entry on the day before, on a later day of a multi-day event (phase-14). */
+  previousDayParticipantId: v.optional(v.nullable(v.pipe(v.number(), v.integer()))),
+});
+
+/** Carry the day before's entries into this day (phase-14, P14.2). */
+export const CarryOverSchema = v.object({
+  keepPaid: v.optional(v.boolean('Must be true or false'), true),
+  keepTech: v.optional(v.boolean('Must be true or false'), true),
 });
 
 export const CarNumberCheckQuerySchema = v.object({

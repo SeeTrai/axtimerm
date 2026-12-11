@@ -29,7 +29,36 @@ import { del, get, patch, post } from './client.js';
  * @property {string} externalId
  * @property {string} notes
  * @property {string} entryCode The code on the entry's label, for scanners (issue #157).
+ * @property {number | null} previousDayParticipantId The same driver's entry on the day before,
+ *   on a later day of a multi-day event (phase-14).
  */
+
+/**
+ * An entry of the day before, for linking on a later day (phase-14).
+ * @typedef {object} PreviousDayEntry
+ * @property {number} id
+ * @property {string} firstName
+ * @property {string} lastName
+ * @property {string} carNumber
+ * @property {string} className
+ * @property {string} paxClass
+ * @property {number} bestMs
+ * @property {number | null} linkedFromId This day's entry linked to it.
+ */
+
+/**
+ * @param {number} eventId
+ * @returns {Promise<{ event: { id: number, name: string, date: string, dayNumber: number } | null, items: PreviousDayEntry[] }>}
+ */
+export const previousDay = (eventId) => get(`/events/${eventId}/previous-day`);
+
+/**
+ * Carry the day before's entries into this day (phase-14).
+ * @param {number} eventId
+ * @param {{ keepPaid?: boolean, keepTech?: boolean }} [options]
+ * @returns {Promise<{ created: number, linked: number, skipped: { name: string, carNumber: string, reason: string }[] }>}
+ */
+export const carryOver = (eventId, options = {}) => post(`/events/${eventId}/carry-over`, options);
 
 /**
  * @param {number} eventId
