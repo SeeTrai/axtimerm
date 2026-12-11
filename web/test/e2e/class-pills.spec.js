@@ -118,6 +118,17 @@ test('leaderboards: class pills show one class, and a starred class comes first 
   await visitor.getByRole('button', { name: 'Unstar SS' }).click();
   await expect.poll(() => cardOrder(visitor)).toEqual(['AS', 'CS', 'SS']);
 
+  // A bookmarked board survives the Leaderboard redirect, and the PAX board stays PAX when
+  // switching to this event's points.
+  await visitor.goto(`/c/${CLUB.shortName}/events/${event.id}/leaderboard?board=pax`);
+  await expect(visitor).toHaveURL(/board=pax/);
+  await expect(visitor.getByRole('tab', { name: 'PAX' })).toHaveAttribute('aria-selected', 'true');
+  await visitor.getByTestId('event-points-link').click();
+  await expect(visitor.getByRole('tab', { name: 'PAX points' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+
   // Stars belong to the device: another browser sees the plain order.
   const other = await browser.newContext({ ...testInfo.project.use });
   recordOutsideRequests(other, outsideRequests);

@@ -157,7 +157,9 @@ const groups = computed(() => {
     : [{ key: s.board, label: boardLabel(s.board), entries: s.entries }];
 });
 const eventPointsHref = computed(() =>
-  asOf.value !== null && club.value ? `/c/${club.value.shortName}/events/${asOf.value}/points` : null,
+  asOf.value !== null && club.value
+    ? `/c/${club.value.shortName}/events/${asOf.value}/points${board.value === 'pax' ? '?board=pax' : ''}`
+    : null,
 );
 const tabs = computed(() => visibleBoards(standings.value?.counts, board.value));
 /** @param {string} key */

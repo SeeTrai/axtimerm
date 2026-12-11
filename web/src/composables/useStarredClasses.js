@@ -8,7 +8,15 @@ import { loadStarredClasses, toggleStarredClass } from '../classPins.js';
  * @param {import('vue').Ref<string> | (() => string)} clubShort
  */
 export function useStarredClasses(clubShort) {
-  const storage = typeof localStorage === 'undefined' ? null : localStorage;
+  /** @type {Storage | null} */
+  let storage = null;
+  try {
+    // Reading localStorage itself throws where a browser blocks site storage: stars then last
+    // only while the page is open.
+    storage = typeof localStorage === 'undefined' ? null : localStorage;
+  } catch {
+    storage = null;
+  }
   const read = () => (typeof clubShort === 'function' ? clubShort() : clubShort.value);
   /** @type {import('vue').Ref<string[]>} */
   const starred = ref(loadStarredClasses(storage, read()));
