@@ -8,6 +8,7 @@
 import { auditRepo } from '../db/repos/audit.js';
 import { eventStatsRepo } from '../db/repos/eventStats.js';
 import { eventsRepo } from '../db/repos/events.js';
+import { multiDayRepo } from '../db/repos/multiDay.js';
 import { participantsRepo } from '../db/repos/participants.js';
 import { pointsTablesRepo } from '../db/repos/pointsTables.js';
 import { runsRepo } from '../db/repos/runs.js';
@@ -255,6 +256,11 @@ export function createTimingService({ db, hub, clock = Date.now }) {
   const audit = auditRepo(db);
   const chrono = createChrono({ db });
   const combiner = createCombiner({ db });
+  const multiDay = multiDayRepo(db);
+  /** Day 2 and later of a multi-day event. @param {number} id */
+  const multiDayOf = (id) =>
+    (multiDay.getById(id)?.days ?? []).filter((d) => d.dayNumber > 1).map((d) => d.eventId);
+  const multiDayIds = () => multiDay.allIds();
 
   // Reading the whole event was most of an operation's cost (63% of a finish with 300 drivers
   // and 3,000 runs), so the service keeps the events it works on in memory. It writes every
@@ -854,8 +860,26 @@ export function createTimingService({ db, hub, clock = Date.now }) {
      */
     recombine(multiDayId) {
       const changed = db.transaction(() => combiner.recombine(multiDayId));
-      for (const eventId of changed.keys()) this.publishResults(eventId);
-      return [...changed.keys()];
+      // A link change can move a day's per-day bests without moving any stored total or place
+      // (unlinking day 1 of three), so every later day gets a fresh snapshot, changed or not.
+      const days = multiDayOf(multiDayId);
+      for (const eventId of days) this.publishResults(eventId);
+      return [...new Set([...changed.keys(), ...days])];
+    },
+
+    /**
+     * Combines every multi-day event again: at startup, so results stored before an upgrade (or
+     * in a restored backup) are filled in. Only what changed is written; nobody is listening yet.
+     * Returns how many entries changed.
+     */
+    recombineAll() {
+      return db.transaction(() => {
+        let n = 0;
+        for (const id of multiDayIds()) {
+          for (const items of combiner.recombine(id).values()) n += items.length;
+        }
+        return n;
+      });
     },
 
     /**
