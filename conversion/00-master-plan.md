@@ -187,6 +187,11 @@ The heart of the app. This phase is usable **without timing hardware**.
 **Scope:** one change log (SQLite sessions through `node:sqlite`) feeding a live copy of the database on a USB stick in the timing computer, and a warm standby laptop or Pi on the LAN that can take over by hand. Easy restores: from a stick in the setup wizard, or Take over on the standby, with tablets following. Online backup beyond Phase 10 comes later.
 **Done when:** nothing in timing waits for either copy; restoring a stick after a power cut loses at most the last few milliseconds of changes, a standby in sync at most the last second, and the timer-gap notice lists the cars to check.
 
+### Phase 14 — Multi-day events
+**Detailed plan:** [phase-14-multi-day-events.md](phase-14-multi-day-events.md)
+**Scope:** link events as days of one competition; the result is each driver's best from each day added up (combined time, combined PAX, combined class), shown live on day 2 in RM and on live.axti.me, with points from the combined result or from each day. Each day still runs as a normal event. Built on a `combineSegments` scoring function that sessions (P4A.6) or courses could reuse later. (Phase 13 is pencilled in for photos.)
+**Done when:** a two-day event shows the combined board live on day 2, a day-1 correction moves it, and unlinked events score exactly as before.
+
 ---
 
 ## 5. Cross-cutting practices
