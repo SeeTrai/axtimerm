@@ -21,6 +21,7 @@ import { healthRouter } from './api/health.js';
 import { lanRouter } from './api/lan.js';
 import { membersRouter } from './api/members.js';
 import { msrRouter } from './api/msr.js';
+import { multiDayRouter } from './api/multiDay.js';
 import { participantsRouter } from './api/participants.js';
 import { rmImportRouter } from './api/rmImport.js';
 import { seasonsRouter } from './api/seasons.js';
@@ -215,6 +216,7 @@ export function createApp({
     api.use(standingsRouter({ db }));
     api.use(membersRouter({ db }));
     api.use(eventsRouter({ db, uploadsDir, timing }));
+    api.use(multiDayRouter({ db }));
     api.use(exportsRouter({ db, clock }));
     api.use(participantsRouter({ db, hub, timing }));
     api.use(classRunGroupsRouter({ db, hub, timing }));

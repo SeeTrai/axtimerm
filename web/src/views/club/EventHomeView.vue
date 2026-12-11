@@ -5,6 +5,7 @@
      them on a laptop. -->
 <script setup>
 import {
+  CalendarPlus,
   Car,
   ClipboardCheck,
   ClipboardList,
@@ -29,16 +30,19 @@ import {
   Wrench,
 } from '@lucide/vue';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { ApiError } from '../../api/client.js';
 import * as eventsApi from '../../api/events.js';
+import AppDialog from '../../components/AppDialog.vue';
 import DemoTimerCard from '../../components/DemoTimerCard.vue';
 import EmptyState from '../../components/EmptyState.vue';
+import FormField from '../../components/FormField.vue';
 import LiveSyncCard from '../../components/LiveSyncCard.vue';
 import PhoneQrCard from '../../components/PhoneQrCard.vue';
 import SelectField from '../../components/SelectField.vue';
 import UsbBackupLine from '../../components/UsbBackupLine.vue';
 import { formatEventDate } from '../../eventForm.js';
+import { nextDayDefaults } from '../../multiDay.js';
 import { useAuthStore } from '../../stores/auth.js';
 import { useClubsStore } from '../../stores/clubs.js';
 import { useConfirmStore } from '../../stores/confirm.js';
@@ -92,6 +96,7 @@ const TILE_GROUPS = [
 ];
 
 const route = useRoute();
+const router = useRouter();
 const auth = useAuthStore();
 const clubs = useClubsStore();
 const confirm = useConfirmStore();
@@ -104,6 +109,8 @@ const error = ref('');
 const event = ref(null);
 /** @type {import('vue').Ref<import('../../api/events.js').EventCounts>} */
 const counts = ref({ registered: 0, checkedIn: 0, teched: 0, paid: 0 });
+/** @type {import('vue').Ref<import('../../api/events.js').MultiDay | null>} */
+const multiDay = ref(null);
 
 async function load() {
   loading.value = true;
@@ -115,6 +122,7 @@ async function load() {
     if (res.event.clubId !== club.value?.id) return;
     event.value = res.event;
     counts.value = res.counts;
+    multiDay.value = res.multiDay ?? null;
     Object.assign(sessionForm, {
       session: String(res.event.currentSession),
       runGroupId: res.event.currentRunGroupId === null ? '' : String(res.event.currentRunGroupId),
@@ -238,7 +246,46 @@ async function toggleLive() {
   }
 }
 
-/** Event-day screens and the phase that builds each. */
+// Multi-day events (phase-14): the other days, and Add next day from the last one.
+const otherDays = computed(() =>
+  (multiDay.value?.days ?? []).filter((d) => d.eventId !== event.value?.id),
+);
+const canAddDay = computed(
+  () =>
+    may('events.manage') &&
+    (multiDay.value === null || multiDay.value.days.at(-1)?.eventId === event.value?.id),
+);
+const nextDayOpen = ref(false);
+const nextDayForm = reactive({ name: '', date: '', multiDayName: '' });
+/** @type {import('vue').Ref<Record<string, string>>} */
+const nextDayErrors = ref({});
+function openNextDay() {
+  if (!event.value) return;
+  Object.assign(nextDayForm, nextDayDefaults(event.value, multiDay.value));
+  nextDayErrors.value = {};
+  nextDayOpen.value = true;
+}
+async function saveNextDay() {
+  const current = event.value;
+  if (!current) return;
+  busy.value = true;
+  nextDayErrors.value = {};
+  try {
+    const res = await eventsApi.addNextDay(current.id, {
+      name: nextDayForm.name.trim() || undefined,
+      date: nextDayForm.date || undefined,
+      multiDayName: multiDay.value ? undefined : nextDayForm.multiDayName.trim() || undefined,
+    });
+    nextDayOpen.value = false;
+    toasts.success(`${res.event.name} added`);
+    await router.push(`/c/${route.params.clubShort}/events/${res.event.id}`);
+  } catch (err) {
+    if (err instanceof ApiError && err.fields) nextDayErrors.value = err.fields;
+    else toasts.error(err);
+  } finally {
+    busy.value = false;
+  }
+}
 </script>
 
 <template>
@@ -257,9 +304,17 @@ async function toggleLive() {
               {{ formatEventDate(event.date) }}<template v-if="event.locationName"> · {{ event.locationName }}</template>
               <span v-if="event.isLive" class="live"><Radio :size="16" aria-hidden="true" /> Live</span>
             </p>
+            <p v-if="multiDay" class="days" data-testid="multi-day">
+              Day {{ event.dayNumber }} of {{ multiDay.name }}<template v-for="d in otherDays" :key="d.eventId">
+                · <RouterLink :to="`/c/${route.params.clubShort}/events/${d.eventId}`">Day {{ d.dayNumber }}, {{ formatEventDate(d.date) }}</RouterLink>
+              </template>
+            </p>
           </div>
           <div v-if="may('events.manage')" class="hero-actions">
             <RouterLink class="btn" :to="`${base}/setup`"><Settings :size="18" aria-hidden="true" /> Event setup</RouterLink>
+            <button v-if="canAddDay" class="btn" type="button" :disabled="busy" @click="openNextDay">
+              <CalendarPlus :size="18" aria-hidden="true" /> Add next day
+            </button>
             <button class="btn" :class="event.isLive ? '' : 'btn-primary'" type="button" :disabled="busy" @click="toggleLive">
               <Radio :size="18" aria-hidden="true" /> {{ event.isLive ? 'End live' : 'Go live' }}
             </button>
@@ -326,6 +381,28 @@ async function toggleLive() {
           <PhoneQrCard :path="base" title="Open this event on a phone" />
         </aside>
       </div>
+
+      <AppDialog v-model:open="nextDayOpen" title="Add next day">
+        <form class="form" novalidate @submit.prevent="saveNextDay">
+          <p class="muted">
+            A new event with this day’s setup: location, cone penalty, run limit, run groups and
+            class run groups. The results add up each driver’s best from every day.
+          </p>
+          <FormField
+            v-if="!multiDay"
+            v-model="nextDayForm.multiDayName"
+            label="Name of the whole event"
+            hint="Shown above the combined results, for example Spring Doubleheader."
+            :error="nextDayErrors.multiDayName"
+          />
+          <FormField v-model="nextDayForm.name" label="Next day’s name" :error="nextDayErrors.name" />
+          <FormField v-model="nextDayForm.date" type="date" label="Date" :error="nextDayErrors.date" />
+          <div class="form-actions">
+            <button class="btn btn-primary" type="submit" :disabled="busy">Add day</button>
+            <button class="btn" type="button" @click="nextDayOpen = false">Cancel</button>
+          </div>
+        </form>
+      </AppDialog>
     </template>
   </section>
 </template>
@@ -356,6 +433,9 @@ async function toggleLive() {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+}
+.days {
+  margin-top: var(--space-1);
 }
 .live {
   display: inline-flex;

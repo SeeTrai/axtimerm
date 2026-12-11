@@ -27,6 +27,8 @@ import { DEFAULT_RUN_GROUPS, runGroupsRepo } from './runGroups.js';
  * @property {boolean} hasCourseMap
  * @property {boolean} courseMapIsPdf The course map is a PDF (else an image), for the viewer.
  * @property {string} courseDesigner
+ * @property {number | null} multiDayId The multi-day event this is a day of (phase-14).
+ * @property {number} dayNumber Which day of it (1, 2, …); 0 when not a day of one.
  * @property {number} createdAt
  * @property {number} updatedAt
  */
@@ -55,7 +57,7 @@ const SETTINGS = /** @type {const} */ ([
 const SELECT = `SELECT id, club_id, season_id, name, date, event_number, counts_for_points,
   location_name, sessions, current_session, current_run_group_id, cone_penalty_ms,
   max_runs_per_driver, number_of_splits, cone_counter_mode, unique_number_per_class, is_live,
-  course_map_path, course_designer, created_at, updated_at FROM events`;
+  course_map_path, course_designer, multi_day_id, day_number, created_at, updated_at FROM events`;
 
 /** @param {unknown} value */
 const toDb = (value) =>
@@ -254,6 +256,8 @@ function toEvent(row) {
     hasCourseMap: row.course_map_path != null,
     courseMapIsPdf: String(row.course_map_path ?? '').endsWith('.pdf'),
     courseDesigner: row.course_designer,
+    multiDayId: row.multi_day_id == null ? null : Number(row.multi_day_id),
+    dayNumber: Number(row.day_number ?? 0),
     createdAt: Number(row.created_at),
     updatedAt: Number(row.updated_at),
   };
