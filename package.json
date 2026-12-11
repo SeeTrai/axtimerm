@@ -16,6 +16,8 @@
     "dev": "node scripts/dev.js",
     "build": "npm run build --workspace web",
     "demo": "node scripts/demo.js",
+    "docs:dev": "npm run dev --prefix docs",
+    "docs:build": "npm run build --prefix docs",
     "start": "node server/src/index.js",
     "test": "node --test \"server/test/**/*.test.js\"",
     "test:hardware-coverage": "node scripts/check-hardware-coverage.js",

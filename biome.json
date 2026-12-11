@@ -15,7 +15,8 @@
       "!**/test-results",
       "!server/test/fixtures/golden/rm-real-*.json",
       "!server/test/fixtures/hardware/**/*.truth.json",
-      "!**/*.md"
+      "!**/*.md",
+      "!docs/.vitepress/cache"
     ]
   },
   "formatter": {
@@ -53,7 +54,8 @@
         "**/vite.config.js",
         "**/playwright.config.js",
         "**/global-teardown.js",
-        "**/*.d.ts"
+        "**/*.d.ts",
+        "docs/.vitepress/**"
       ],
       "linter": {
         "rules": {
