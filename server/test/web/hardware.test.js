@@ -93,6 +93,15 @@ test('the state in plain words, and the setup steps until the timer works', asyn
   assert.match(stateHelp(status, null), /off/);
   assert.match(stateHelp({ ...status, state: 'connected' }, { name: 'Event 8' }), /Event 8/);
   assert.match(stateHelp({ ...status, state: 'connected' }, null), /no event is live/);
+  for (const state of /** @type {const} */ ([
+    'stopped',
+    'connecting',
+    'reconnecting',
+    'replaying',
+    'error',
+  ])) {
+    assert.ok(stateHelp({ ...status, state }, null).length > 0, state);
+  }
   assert.deepEqual(
     setupSteps(status, null).map((s) => s.done),
     [false, false, false, false],

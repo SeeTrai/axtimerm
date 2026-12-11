@@ -59,7 +59,11 @@ const onStreamError = (/** @type {string} */ code) => {
 // Every finished run, live, for the run numbers and drivers. A change to the runs (a finish, an
 // edit, a reset) also means new raw times, so it reads them again.
 const { runs } = useAllRuns(eventId, { onError: onStreamError, onSync: () => loadEntries() });
-const runsById = computed(() => new Map(runs.value.map((r) => [r.id, r])));
+/** Runs back in the queue (after a reset finish): their old finish still names them. */
+const queued = ref(/** @type {import('../../runPages.js').ListRun[]} */ ([]));
+const runsById = computed(
+  () => new Map([...queued.value, ...runs.value].map((r) => [r.id, r])),
+);
 
 const text = ref('');
 const show = ref(/** @type {import('../../rawTimes.js').RawShow} */ ('all'));
@@ -77,6 +81,7 @@ const shown = computed(() =>
     sort.value,
   ),
 );
+const filteredBeyondShow = computed(() => text.value.trim() !== '' || source.value !== '');
 const filtered = computed(() => text.value.trim() !== '' || show.value !== 'all' || source.value !== '');
 
 /** @type {{ key: RawSortKey, label: string, class?: string }[]} */
@@ -99,6 +104,13 @@ const sortIcon = (key) =>
 const clock = (at) =>
   new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' });
 
+/** Just the finishes with no run: other filters would hide them (they have no driver). */
+function showUnused() {
+  text.value = '';
+  source.value = '';
+  show.value = 'unused';
+}
+
 function clearFilters() {
   text.value = '';
   show.value = 'all';
@@ -110,9 +122,13 @@ async function read() {
   if (!current) return;
   const mine = loadCount;
   try {
-    const { items: got } = await timingApi.listTimerEvents(current.id);
+    const [{ items: got }, waiting] = await Promise.all([
+      timingApi.listTimerEvents(current.id),
+      timingApi.listRuns(current.id, { status: 'Q', limit: 1000 }),
+    ]);
     if (mine !== loadCount) return;
     items.value = got;
+    queued.value = /** @type {import('../../runPages.js').ListRun[]} */ (waiting.items);
   } catch (err) {
     if (mine === loadCount) error.value = err instanceof Error ? err.message : String(err);
   }
@@ -169,9 +185,17 @@ watch(runs, (list) => {
   if (list.some((r) => !entries.value.has(r.participantId))) loadEntries();
 });
 
-onMounted(load);
+// Edits to a driver's name, number or class come on other streams: read the drivers again every
+// 30 s while the page is open, as All runs does.
+/** @type {ReturnType<typeof setInterval> | null} */
+let entriesTimer = null;
+onMounted(() => {
+  load();
+  entriesTimer = setInterval(loadEntries, 30_000);
+});
 onBeforeUnmount(() => {
   loadCount++;
+  if (entriesTimer) clearInterval(entriesTimer);
   leaveChrono?.();
   if (refreshTimer) clearTimeout(refreshTimer);
 });
@@ -198,7 +222,7 @@ watch(() => route.params.id, load);
           <strong>{{ counts.unused }} finish {{ counts.unused === 1 ? 'time has' : 'times have' }} no run</strong>:
           no car was queued, or the run was deleted since. Check whether a car is missing a time.
         </p>
-        <button v-if="show !== 'unused'" class="btn" type="button" @click="show = 'unused'">
+        <button v-if="show !== 'unused' || filteredBeyondShow" class="btn" type="button" @click="showUnused">
           Show {{ counts.unused === 1 ? 'it' : 'them' }}
         </button>
       </div>

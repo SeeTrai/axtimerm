@@ -211,7 +211,7 @@ async function startReplay() {
               <dd data-testid="hardware-on-course">{{ status.onCourse }}</dd>
             </div>
           </dl>
-          <div v-if="status.settings.enabled" class="row">
+          <div v-if="status.settings.enabled || status.replay" class="row">
             <button class="btn" type="button" :disabled="busy" @click="act(() => hardwareApi.hardwareAction('restart'))">
               Reconnect
             </button>
