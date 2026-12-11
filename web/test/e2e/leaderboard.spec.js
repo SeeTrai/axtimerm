@@ -17,7 +17,7 @@ function tomorrow() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-test('event leaderboard: class and PAX points follow the times live', async ({
+test('event points: class and PAX points follow the times live', async ({
   page,
   browser,
   outsideRequests,
@@ -70,8 +70,8 @@ test('event leaderboard: class and PAX points follow the times live', async ({
   const context = await browser.newContext({ ...testInfo.project.use });
   recordOutsideRequests(context, outsideRequests);
   const lb = await context.newPage();
-  await lb.goto(`/c/${CLUB.shortName}/events/${event.id}/leaderboard`);
-  await expect(lb.getByRole('heading', { name: 'Event leaderboard', level: 1 })).toBeVisible();
+  await lb.goto(`/c/${CLUB.shortName}/events/${event.id}/points`);
+  await expect(lb.getByRole('heading', { name: 'Event points', level: 1 })).toBeVisible();
   const ss = lb.locator('table[data-class="SS"] tbody tr');
   await expect(ss.first()).toContainText(`#11 Avery ${last}`);
   await expect(ss.first()).toContainText('20');

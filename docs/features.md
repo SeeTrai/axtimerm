@@ -261,8 +261,9 @@ All of these are open to anyone on the Wi-Fi, no login needed. They update live.
 - Class standings and PAX standings for the season, as of this event: rank, previous rank, total points and total with drops.
 - Switch between the season's events to see standings as of any event.
 - **Print or Export** each board as printer-friendly HTML, CSV or tab-separated text.
-- *RM 3:* `/c/:club/events/:id/leaderboard` shows the class and PAX points this event earns, live as times come in, with a note when the event doesn't count for points. Its **Season standings as of this event** link opens the season standings (below) as of that event, where any other event can be picked.
+- *RM 3:* `/c/:club/events/:id/leaderboard` (the **Leaderboard** card on the club and event home pages) opens the season standings (below) as of this event, as rm's did, so this event's points join them as times come in. **Only this event's points** there opens **Event points** (`/c/:club/events/:id/points`): the class and PAX points this event earns, live, with a note when the event doesn't count for points, and a link back to the standings.
 - *RM 3 layout:* each class is a card, and the cards flow into columns, so a laptop or TV shows several classes at once. A phone shows one column.
+- *RM 3 (new):* on the class view of the standings and of Event points, **class pills** at the top show one class (the address keeps it, `?class=SS`, so a TV can stay on one class; **All** shows every class). Anyone can **star** a class with the star on its card, no login needed: starred classes come first in the pills and the cards, in the order they were starred. Stars are kept on that device only, per club, and both pages share them.
 
 ---
 

@@ -1,17 +1,22 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!--
-  Event leaderboard (phase 6, P6.5; the event half of rm's event_leaderboard). Public. The class
-  and PAX points this event earned, live as times come in, from the season's points tables.
-  The season standings as of this event are one link away (P7.3).
+  Event points (phase 6, P6.5; was "Event leaderboard"). Public. The class and PAX points this
+  event earns, live as times come in, from the season's points tables. The race-day Leaderboard
+  is the season standings as of this event (as rm's event leaderboard was), one link away.
+  Class pills jump to one class, and starred classes (this device only) come first.
 -->
 <script setup>
 import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import * as seasonsApi from '../../api/seasons.js';
+import { pickedClassOf, pinStarred } from '../../classPins.js';
+import ClassPicker from '../../components/ClassPicker.vue';
+import ClassStarButton from '../../components/ClassStarButton.vue';
 import EmptyState from '../../components/EmptyState.vue';
 import PageHeader from '../../components/PageHeader.vue';
 import { useEventPage } from '../../composables/useEventPage.js';
 import { useEventResults } from '../../composables/useEventResults.js';
+import { useStarredClasses } from '../../composables/useStarredClasses.js';
 import {
   BOARDS,
   boardOf,
@@ -32,7 +37,17 @@ const board = computed({
   set: (value) =>
     router.replace({ query: { ...route.query, board: value === 'class' ? undefined : value } }),
 });
-const classes = computed(() => classBoards(items.value));
+const { starred, toggle: toggleStar } = useStarredClasses(() => String(route.params.clubShort));
+const allClasses = computed(() => pinStarred(classBoards(items.value), starred.value));
+const classKeys = computed(() => allClasses.value.map((g) => g.key));
+// The class pill picked, kept in the address (?class=SS) so a TV can show one class.
+const pickedClass = computed({
+  get: () => pickedClassOf(route.query.class, classKeys.value),
+  set: (value) => router.replace({ query: { ...route.query, class: value || undefined } }),
+});
+const classes = computed(() =>
+  allClasses.value.filter((g) => !pickedClass.value || g.key === pickedClass.value),
+);
 const pax = computed(() => paxBoard(items.value));
 const tablesSet = computed(() => pointsAreSet(items.value));
 // The season's year, for the link to its standings as of this event.
@@ -68,7 +83,7 @@ const who = (d) => `#${d.carNumber} ${d.firstName} ${d.lastName}`;
     <EmptyState v-else-if="!event" title="No event here" text="This event doesn’t exist or was deleted." />
 
     <template v-else>
-      <PageHeader title="Event leaderboard" :back="club ? `/c/${club.shortName}/events/${event.id}` : ''" :back-label="event.name" />
+      <PageHeader title="Event points" :back="club ? `/c/${club.shortName}/events/${event.id}` : ''" :back-label="event.name" />
       <p v-if="!event.countsForPoints" class="alert" role="status" data-testid="no-points">This event doesn’t count for season points. The points below show what each place would earn.</p>
 
       <p v-if="loaded && !tablesSet" class="alert" role="status" data-testid="no-tables">Every placed driver has 0 points so far. If that’s not expected, an organizer can check the season’s points tables on the season page.</p>
@@ -90,9 +105,14 @@ const who = (d) => `#${d.carNumber} ${d.firstName} ${d.lastName}`;
       <div id="board-panel" role="tabpanel" :aria-labelledby="`board-${board}`">
         <p v-if="!loaded" class="muted">Loading points…</p>
         <EmptyState v-else-if="items.length === 0" title="No drivers yet" text="Points appear here as times come in." />
-        <div v-else-if="board === 'class'" class="groups">
-          <section v-for="g in classes" :key="g.key" class="card group" :aria-labelledby="`lb-${g.key}`">
-            <h2 :id="`lb-${g.key}`">{{ g.label }}<span v-if="g.usesPax" class="muted small"> · PAX times</span></h2>
+        <template v-else-if="board === 'class'">
+        <ClassPicker v-model="pickedClass" class="pills" :classes="classKeys" :starred="starred" label="Show class" />
+        <div class="groups">
+          <section v-for="g in classes" :key="g.key" class="card group" :class="{ pinned: starred.includes(g.key) }" :aria-labelledby="`lb-${g.key}`">
+            <div class="group-head">
+              <h2 :id="`lb-${g.key}`">{{ g.label }}<span v-if="g.usesPax" class="muted small"> · PAX times</span></h2>
+              <ClassStarButton :name="g.key" :starred="starred.includes(g.key)" @toggle="toggleStar" />
+            </div>
             <table class="board" :data-class="g.key">
               <thead>
                 <tr>
@@ -113,6 +133,7 @@ const who = (d) => `#${d.carNumber} ${d.firstName} ${d.lastName}`;
             </table>
           </section>
         </div>
+        </template>
         <div v-else class="card pax-card">
           <table class="board" data-testid="pax-board">
             <thead>
@@ -137,7 +158,7 @@ const who = (d) => `#${d.carNumber} ${d.firstName} ${d.lastName}`;
           <p v-if="pax.length === 0" class="muted">No PAX places yet.</p>
         </div>
       </div>
-      <p v-if="standingsHref"><RouterLink :to="standingsHref" data-testid="season-standings-link">Season standings as of this event</RouterLink></p>
+      <p v-if="standingsHref"><RouterLink :to="standingsHref" data-testid="season-standings-link">Leaderboard: season standings as of this event</RouterLink></p>
     </template>
   </section>
 </template>
@@ -175,9 +196,23 @@ const who = (d) => `#${d.carNumber} ${d.firstName} ${d.lastName}`;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
   align-items: start;
 }
-.group h2 {
+.pills {
+  margin-bottom: var(--space-3);
+}
+.group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
   margin-bottom: var(--space-1);
+}
+.group h2 {
+  margin: 0;
   font-size: var(--font-size-3);
+}
+/* A starred class stands out a little, as starred cars do on the results page. */
+.group.pinned {
+  box-shadow: inset var(--space-1) 0 0 var(--color-accent);
 }
 .pax-card {
   max-width: 56rem;

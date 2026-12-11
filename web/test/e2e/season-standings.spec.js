@@ -156,8 +156,14 @@ test('season standings: drops, rank moves, as of an event, CSV, and the season l
     'Season: P1 in SS (10 pts) · P1 PAX (10 pts) · P1 Rookies',
   );
 
-  // The event leaderboard links to the standings as of that event.
+  // The race-day Leaderboard is the season standings as of that event (as in rm), and they link
+  // to only that event's points, which link back.
   await visitor.goto(`/c/${CLUB.shortName}/events/${first.id}/leaderboard`);
+  await expect(visitor).toHaveURL(new RegExp(`/seasons/${year}/standings\\?asOf=${first.id}`));
+  await expect(visitor.getByRole('heading', { name: `${year} season standings` })).toBeVisible();
+  await visitor.getByTestId('event-points-link').click();
+  await expect(visitor).toHaveURL(new RegExp(`/events/${first.id}/points`));
+  await expect(visitor.getByRole('heading', { name: 'Event points', level: 1 })).toBeVisible();
   await visitor.getByTestId('season-standings-link').click();
   await expect(visitor).toHaveURL(new RegExp(`/seasons/${year}/standings\\?asOf=${first.id}`));
 

@@ -48,7 +48,7 @@ const SCREEN_TEXT = Object.freeze({
   Results: 'Live class, PAX and overall results',
   Announcer: 'Live feed, leaders and battles',
   'On course': 'Cars on course with running clocks',
-  Leaderboard: 'Points this event earns, live',
+  Leaderboard: 'Season standings as of this event',
 });
 
 /**
