@@ -136,12 +136,18 @@ const combinedFlat = computed(() =>
 );
 const combinedGroups = computed(() => combinedClassGroups(combinedFound.value));
 
+// Reads can overlap (the first load and a refresh after updates): only the newest may land.
+let boardRead = 0;
 async function loadBoard() {
   const id = eventId.value;
-  if (id === null || !combinedDay.value) return;
+  const mine = ++boardRead;
+  if (id === null || !combinedDay.value) {
+    board.value = null;
+    return;
+  }
   try {
     const { board: got } = await eventsApi.getCombined(id);
-    if (eventId.value === id) board.value = got;
+    if (mine === boardRead && eventId.value === id) board.value = got;
   } catch {
     // Keep the board we have; the next update tries again.
   }
@@ -201,8 +207,8 @@ async function load() {
 }
 
 /**
- * Run groups come with the event, not the results stream, so fetch them again quietly whenever a
- * fresh results snapshot arrives (a reconnect, or a registration change that may have moved
+ * Run groups (and the multi-day chain) come with the event, not the results stream, so fetch them
+ * again quietly whenever a fresh results snapshot arrives (a reconnect, or a registration change that may have moved
  * drivers into a new group) and when a driver shows up in a group this page doesn't know.
  */
 async function refreshRunGroups() {
@@ -210,9 +216,15 @@ async function refreshRunGroups() {
   if (id === null) return;
   const mine = loadCount;
   try {
-    const { event: got } = await eventsApi.getEvent(id);
+    const { event: got, multiDay: days } = await eventsApi.getEvent(id);
     if (mine === loadCount && event.value?.id === got.id) {
       event.value = { ...event.value, runGroups: got.runGroups };
+      // Linking or unlinking a day also sends a fresh snapshot: pick up the new chain, so the
+      // combined tabs come or go, and read the board again (or drop it).
+      if (JSON.stringify(days ?? null) !== JSON.stringify(multiDay.value)) {
+        multiDay.value = days ?? null;
+        loadBoard();
+      }
     }
   } catch {
     // Keep the groups we have; the next snapshot tries again.
