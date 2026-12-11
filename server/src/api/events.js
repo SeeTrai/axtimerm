@@ -8,6 +8,7 @@ import { can } from '../auth/permissions.js';
 import { auditRepo } from '../db/repos/audit.js';
 import { clubsRepo } from '../db/repos/clubs.js';
 import { eventsRepo } from '../db/repos/events.js';
+import { multiDayRepo } from '../db/repos/multiDay.js';
 import { participantsRepo } from '../db/repos/participants.js';
 import { runGroupsRepo } from '../db/repos/runGroups.js';
 import { seasonsRepo } from '../db/repos/seasons.js';
@@ -75,6 +76,7 @@ export function eventsRouter({ db, uploadsDir, timing }) {
   const audit = auditRepo(db);
   const sessionRows = sessionsRepo(db);
   const participants = participantsRepo(db);
+  const multiDay = multiDayRepo(db);
 
   /** @param {import('express').Request} req */
   const actorOf = (req) => {
@@ -152,7 +154,11 @@ export function eventsRouter({ db, uploadsDir, timing }) {
 
   router.get('/events/:id', (req, res) => {
     const event = eventOf(req);
-    res.json({ event: withGroups(event), counts: participants.countsByEvent(event.id) });
+    res.json({
+      event: withGroups(event),
+      counts: participants.countsByEvent(event.id),
+      multiDay: event.multiDayId === null ? null : multiDay.getById(event.multiDayId),
+    });
   });
 
   router.patch('/events/:id', manageEvent, (req, res) => {
@@ -160,6 +166,25 @@ export function eventsRouter({ db, uploadsDir, timing }) {
     const event = db.transaction(() => {
       const current = eventOf(req);
       if (changes.seasonId !== undefined) seasonOfClub(current.clubId, changes.seasonId);
+      // The days of a multi-day event share a season and stay in date order (phase-14).
+      const group = current.multiDayId === null ? null : multiDay.getById(current.multiDayId);
+      if (group) {
+        if (changes.seasonId !== undefined && changes.seasonId !== current.seasonId) {
+          throw new HttpError('validation', 'Please check the highlighted fields', {
+            fields: { seasonId: `Unlink it from ${group.name} to move it to another season` },
+          });
+        }
+        if (changes.date !== undefined) {
+          const i = group.days.findIndex((d) => d.eventId === current.id);
+          const before = group.days[i - 1];
+          const after = group.days[i + 1];
+          if ((before && changes.date <= before.date) || (after && changes.date >= after.date)) {
+            throw new HttpError('validation', 'Please check the highlighted fields', {
+              fields: { date: `Keep the days of ${group.name} in order` },
+            });
+          }
+        }
+      }
       if (changes.sessions !== undefined && changes.sessions < current.currentSession) {
         throw new HttpError('validation', 'Please check the highlighted fields', {
           fields: { sessions: `Session ${current.currentSession} is running now` },
@@ -190,6 +215,8 @@ export function eventsRouter({ db, uploadsDir, timing }) {
     }
     const mapPath = events.courseMapPath(event.id);
     db.transaction(() => {
+      // A day of a multi-day event leaves it first, so the entry chain is bridged over it.
+      multiDay.leave(event.id);
       events.remove(event.id);
       // Worker PIN logins for this event end with it; the sessions table has no foreign key to
       // events, and a new event could get the same id.

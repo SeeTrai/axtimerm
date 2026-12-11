@@ -31,6 +31,8 @@ import { formatEntryCode } from '../../domain/entryCode.js';
  * @property {string} workerRole
  * @property {string} externalId
  * @property {string} notes
+ * @property {number | null} previousDayParticipantId The same driver's entry on the day before, on a
+ *   day of a multi-day event (phase-14). Set through `setPreviousDay`, never with the other fields.
  * @property {number} createdAt
  * @property {number} updatedAt
  * @property {string} entryCode The code on the entry's label, for scanners (issue #157).
@@ -38,7 +40,7 @@ import { formatEntryCode } from '../../domain/entryCode.js';
 
 /**
  * Fields set at registration and changeable afterwards.
- * @typedef {Partial<Omit<Participant, 'id' | 'eventId' | 'createdAt' | 'updatedAt' | 'entryCode'>>} ParticipantFields
+ * @typedef {Partial<Omit<Participant, 'id' | 'eventId' | 'createdAt' | 'updatedAt' | 'entryCode' | 'previousDayParticipantId'>>} ParticipantFields
  */
 
 /** camelCase → column for the fields above. Cached results columns are the scoring service's. */
@@ -102,8 +104,8 @@ const CLASS_GROUP = (t) =>
  * @property {number} paxPointsE3
  */
 
-const SELECT = `SELECT id, event_id, ${COLUMNS.map(([, col]) => col).join(', ')}, created_at,
-  updated_at FROM participants`;
+const SELECT = `SELECT id, event_id, ${COLUMNS.map(([, col]) => col).join(', ')},
+  previous_day_participant_id, created_at, updated_at FROM participants`;
 
 /**
  * The cached results the timing service writes after rescoring (phase-04b P4B.2), as
@@ -156,6 +158,17 @@ export function participantsRepo(db) {
           )
           .run(eventId, now, now, ...given.map(([key]) => toDb(fields[key]))).lastInsertRowid,
       );
+    },
+
+    /**
+     * Link an entry to the same driver's entry on the day before (phase-14), or unlink it.
+     * @param {number} id
+     * @param {number | null} previousId
+     */
+    setPreviousDay(id, previousId) {
+      db.prepare(
+        'UPDATE participants SET previous_day_participant_id = ?, updated_at = ? WHERE id = ?',
+      ).run(previousId, db.clock(), id);
     },
 
     /** @param {number} id @returns {Participant | null} */
@@ -421,6 +434,8 @@ function toParticipant(row) {
     workerRole: row.worker_role,
     externalId: row.external_id,
     notes: row.notes,
+    previousDayParticipantId:
+      row.previous_day_participant_id == null ? null : Number(row.previous_day_participant_id),
     createdAt: Number(row.created_at),
     updatedAt: Number(row.updated_at),
     entryCode: formatEntryCode({

@@ -32,7 +32,19 @@ import { del, get, patch, post, put, upload } from './client.js';
  * @property {boolean} hasCourseMap
  * @property {boolean} courseMapIsPdf
  * @property {string} courseDesigner
+ * @property {number | null} multiDayId The multi-day event this is a day of.
+ * @property {number} dayNumber Which day (1, 2, …); 0 when not a day of one.
  * @property {RunGroup[]} [runGroups] On single-event answers.
+ */
+
+/**
+ * Days of one competition, added up into a combined result (phase-14).
+ * @typedef {object} MultiDay
+ * @property {number} id
+ * @property {string} name
+ * @property {'combined' | 'each_day'} pointsFrom
+ * @property {'unranked' | 'after'} missingDay
+ * @property {{ eventId: number, dayNumber: number, date: string, name: string }[]} days
  */
 
 /** @typedef {{ registered: number, checkedIn: number, teched: number, paid: number }} EventCounts */
@@ -42,7 +54,7 @@ export function listEvents(clubId, { seasonId } = {}) {
   return get(`/clubs/${clubId}/events${seasonId === undefined ? '' : `?seasonId=${seasonId}`}`);
 }
 
-/** @param {number} id @returns {Promise<{ event: Event, counts: EventCounts }>} */
+/** @param {number} id @returns {Promise<{ event: Event, counts: EventCounts, multiDay: MultiDay | null }>} */
 export const getEvent = (id) => get(`/events/${id}`);
 
 /** @param {number} clubId @param {object} body @returns {Promise<{ event: Event }>} */
@@ -50,6 +62,32 @@ export const createEvent = (clubId, body) => post(`/clubs/${clubId}/events`, bod
 
 /** @param {number} id @param {object} changes @returns {Promise<{ event: Event }>} */
 export const updateEvent = (id, changes) => patch(`/events/${id}`, changes);
+
+/**
+ * Add next day: a copy of this day's setup as the next day.
+ * @param {number} id
+ * @param {{ name?: string, date?: string, multiDayName?: string }} body
+ * @returns {Promise<{ event: Event, multiDay: MultiDay }>}
+ */
+export const addNextDay = (id, body) => post(`/events/${id}/next-day`, body);
+
+/**
+ * Link this event as the day after an earlier one.
+ * @param {number} id
+ * @param {{ previousEventId: number, multiDayName?: string }} body
+ * @returns {Promise<{ multiDay: MultiDay }>}
+ */
+export const linkDay = (id, body) => post(`/events/${id}/multi-day`, body);
+
+/**
+ * @param {number} id
+ * @param {{ name?: string, pointsFrom?: string, missingDay?: string }} changes
+ * @returns {Promise<{ multiDay: MultiDay }>}
+ */
+export const updateMultiDay = (id, changes) => patch(`/events/${id}/multi-day`, changes);
+
+/** @param {number} id @returns {Promise<{ multiDay: MultiDay | null, linksChanged: number }>} */
+export const unlinkDay = (id) => del(`/events/${id}/multi-day`);
 
 /** @param {number} id @param {string} name The event's name, repeated to confirm. */
 export const deleteEvent = (id, name) => del(`/events/${id}?confirm=${encodeURIComponent(name)}`);

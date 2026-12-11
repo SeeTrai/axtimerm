@@ -15,6 +15,7 @@ import { useClubsStore } from '../../stores/clubs.js';
 import { useConfirmStore } from '../../stores/confirm.js';
 import { useToastsStore } from '../../stores/toasts.js';
 import EventFields from './event/EventFields.vue';
+import MultiDayCard from './event/MultiDayCard.vue';
 import RunGroupsEditor from './event/RunGroupsEditor.vue';
 
 const route = useRoute();
@@ -258,6 +259,8 @@ async function remove() {
           <button v-if="event.hasCourseMap" class="btn" type="button" @click="removeMap">Remove</button>
         </div>
       </section>
+
+      <MultiDayCard :event="event" :club-short="String(route.params.clubShort)" />
       </div>
       </div>
 
