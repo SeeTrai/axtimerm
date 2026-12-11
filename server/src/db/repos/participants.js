@@ -133,6 +133,43 @@ const RESULT_COLUMNS = Object.freeze([
   ['classPointsE3', 'class_points_e3'],
 ]);
 
+/**
+ * The combined results of a multi-day event (phase-14 P14.4), cached on day 2 and later entries:
+ * `combineSegments` names → column. `combinedSegments` is stored as `combined_days`.
+ * @typedef {{
+ *   combinedMs: number, combinedPaxMs: number, combinedDays: number,
+ *   rankCombinedOverall: number, diffCombinedOverallMs: number, diffPrevCombinedOverallMs: number,
+ *   rankCombinedPax: number, diffCombinedPaxMs: number, diffPrevCombinedPaxMs: number,
+ *   rankCombinedClass: number, diffCombinedClassMs: number, diffPrevCombinedClassMs: number,
+ *   combinedFlags: number,
+ * }} CombinedColumns
+ * @type {readonly (readonly [keyof CombinedColumns, string])[]}
+ */
+export const COMBINED_COLUMNS = Object.freeze([
+  ['combinedMs', 'combined_ms'],
+  ['combinedPaxMs', 'combined_pax_ms'],
+  ['combinedDays', 'combined_days'],
+  ['rankCombinedOverall', 'rank_combined_overall'],
+  ['diffCombinedOverallMs', 'diff_combined_overall_ms'],
+  ['diffPrevCombinedOverallMs', 'diff_prev_combined_overall_ms'],
+  ['rankCombinedPax', 'rank_combined_pax'],
+  ['diffCombinedPaxMs', 'diff_combined_pax_ms'],
+  ['diffPrevCombinedPaxMs', 'diff_prev_combined_pax_ms'],
+  ['rankCombinedClass', 'rank_combined_class'],
+  ['diffCombinedClassMs', 'diff_combined_class_ms'],
+  ['diffPrevCombinedClassMs', 'diff_prev_combined_class_ms'],
+  ['combinedFlags', 'combined_flags'],
+]);
+
+/**
+ * What combining a day needs of each entry (phase-14 P14.4).
+ * @typedef {{
+ *   id: number, previousDayParticipantId: number | null, carNumber: string, className: string,
+ *   paxClass: string, paxIndexE4: number, isFun: boolean, isLadies: boolean, bestMs: number,
+ *   bestPaxMs: number,
+ * } & CombinedColumns} CombineRow
+ */
+
 /** @param {unknown} value */
 const toDb = (value) =>
   /** @type {import('node:sqlite').SQLInputValue} */ (
@@ -259,6 +296,89 @@ export function participantsRepo(db) {
         `UPDATE participants SET ${RESULT_COLUMNS.map(([, col]) => `${col} = ?`).join(', ')}
          WHERE id = ?`,
       ).run(...RESULT_COLUMNS.map(([key]) => results[key]), id);
+    },
+
+    /**
+     * Each entry of an event with its day's best, class and stored combined results, for
+     * combining a multi-day event.
+     * @param {number} eventId
+     * @returns {CombineRow[]}
+     */
+    combineRows(eventId) {
+      const rows = db
+        .prepare(
+          `SELECT id, previous_day_participant_id, car_number, class_name, pax_class, pax_index_e4,
+             is_fun, is_ladies, best_ms, best_pax_ms,
+             ${COMBINED_COLUMNS.map(([, col]) => col).join(', ')}
+           FROM participants WHERE event_id = ? ORDER BY id`,
+        )
+        .all(eventId);
+      return rows.map((row) => ({
+        id: Number(row.id),
+        previousDayParticipantId:
+          row.previous_day_participant_id === null ? null : Number(row.previous_day_participant_id),
+        carNumber: String(row.car_number),
+        className: String(row.class_name),
+        paxClass: String(row.pax_class),
+        paxIndexE4: Number(row.pax_index_e4),
+        isFun: Boolean(row.is_fun),
+        isLadies: Boolean(row.is_ladies),
+        bestMs: Number(row.best_ms),
+        bestPaxMs: Number(row.best_pax_ms),
+        .../** @type {CombinedColumns} */ (
+          Object.fromEntries(COMBINED_COLUMNS.map(([key, col]) => [key, Number(row[col])]))
+        ),
+      }));
+    },
+
+    /**
+     * The stored combined results of an event's entries, by id.
+     * @param {number} eventId
+     * @returns {Map<number, CombinedColumns>}
+     */
+    combinedByEvent(eventId) {
+      const rows = db
+        .prepare(
+          `SELECT id, ${COMBINED_COLUMNS.map(([, col]) => col).join(', ')} FROM participants
+           WHERE event_id = ?`,
+        )
+        .all(eventId);
+      return new Map(
+        rows.map((row) => [
+          Number(row.id),
+          /** @type {CombinedColumns} */ (
+            Object.fromEntries(COMBINED_COLUMNS.map(([key, col]) => [key, Number(row[col])]))
+          ),
+        ]),
+      );
+    },
+
+    /**
+     * Writes an entry's combined results. Only the timing service calls this.
+     * @param {number} id
+     * @param {CombinedColumns} combined
+     */
+    saveCombined(id, combined) {
+      db.prepare(
+        `UPDATE participants SET ${COMBINED_COLUMNS.map(([, col]) => `${col} = ?`).join(', ')}
+         WHERE id = ?`,
+      ).run(...COMBINED_COLUMNS.map(([key]) => combined[key]), id);
+    },
+
+    /**
+     * Clears the combined results of an event's entries (a day that left its multi-day event).
+     * Returns how many entries had any.
+     * @param {number} eventId
+     */
+    clearCombined(eventId) {
+      return Number(
+        db
+          .prepare(
+            `UPDATE participants SET ${COMBINED_COLUMNS.map(([, col]) => `${col} = 0`).join(', ')}
+             WHERE event_id = ? AND (${COMBINED_COLUMNS.map(([, col]) => `${col} <> 0`).join(' OR ')})`,
+          )
+          .run(eventId).changes,
+      );
     },
 
     /** @param {number} id @returns {boolean} */
