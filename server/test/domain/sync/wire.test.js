@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { participantData, RESULT_FIELDS, runData } from '../../../src/domain/sync/wire.js';
+import {
+  COMBINED_FIELDS,
+  participantData,
+  RESULT_FIELDS,
+  runData,
+} from '../../../src/domain/sync/wire.js';
 
 test('an entry goes out with results-sheet fields only, whatever else it holds', () => {
   const entry = {
@@ -85,4 +90,42 @@ test('a run copies its splits and cone hits instead of sharing them', () => {
   assert.notEqual(data.splits, run.splits);
   assert.notEqual(data.coneHits[0], run.coneHits[0]);
   assert.deepEqual(data.coneHits, run.coneHits);
+});
+
+test('a day 2 entry adds only the listed combined fields and its day bests (P14.7)', () => {
+  const entry = {
+    firstName: 'Ada',
+    lastName: 'L',
+    carNumber: '1',
+    carYear: null,
+    carMake: '',
+    carModel: '',
+    carColor: '',
+    className: 'SS',
+    paxClass: '',
+    paxIndexE4: 8000,
+    isLadies: false,
+    isFun: false,
+    isRookie: false,
+    runGroupId: null,
+  };
+  const combined = /** @type {any} */ ({
+    combinedMs: 95_000,
+    rankCombinedOverall: 1,
+    dayBestsMs: [50_000, 45_000],
+    dayBestsPaxMs: [40_000, 36_000],
+    memberId: 3,
+    previousDayParticipantId: 9,
+  });
+  const data = participantData(entry, {}, combined);
+  const keys = Object.keys(data);
+  for (const f of COMBINED_FIELDS) assert.ok(keys.includes(f), f);
+  assert.equal(data.combinedMs, 95_000);
+  assert.equal(data.combinedPaxMs, 0);
+  assert.deepEqual(data.dayBestMs, [50_000, 45_000]);
+  assert.deepEqual(data.dayBestPaxMs, [40_000, 36_000]);
+  for (const leak of ['memberId', 'previousDayParticipantId', 'dayBestsMs']) {
+    assert.equal(leak in data, false, leak);
+  }
+  assert.equal('combinedMs' in participantData(entry, {}), false, 'no combined fields off day 2+');
 });

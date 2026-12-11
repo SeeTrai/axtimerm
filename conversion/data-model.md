@@ -378,5 +378,8 @@ Planned as a `season_points` table (one row per season, board, class, member and
 ## Migration 015 — combined results (Phase 14, P14.4)
 Cached combined results on `participants`, filled on day 2 and later of a multi-day event, 0 elsewhere: `combined_ms`, `combined_pax_ms`, `combined_days` (days with a time), `rank_combined_overall|pax|class` and their `diff_combined_*_ms` / `diff_prev_combined_*_ms` gaps, and `combined_flags` (1 changed class, 2 missing a day). The timing service writes them (`services/combined.js`); like the day's own cached results they don't raise the data counter. Live sync picks them up in P14.7.
 
+## Migration 016 — multi-day live sync (Phase 14, P14.7)
+Recreates `sync_participants_update` with the combined columns of migration 015, and adds triggers that queue a published day's `event` row when its multi-day link or day number changes, when the multi-day name or rules change, and when another day of it is published or paused (the row names every day's live id).
+
 ## Sizing
 A busy club season is about 15 events × 150 drivers × 8 runs, which is 18,000 runs a year. Ten years is under 200,000 rows in `runs`, a database of tens of MB. SQLite handles this trivially, and re-ranking one event (≤ 300 participants, ≤ 3,000 runs) takes single-digit milliseconds.

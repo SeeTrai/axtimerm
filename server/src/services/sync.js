@@ -9,6 +9,7 @@
 import { randomUUID } from 'node:crypto';
 import { eventStatsRepo } from '../db/repos/eventStats.js';
 import { eventsRepo } from '../db/repos/events.js';
+import { multiDayRepo } from '../db/repos/multiDay.js';
 import { participantsRepo } from '../db/repos/participants.js';
 import { runGroupsRepo } from '../db/repos/runGroups.js';
 import { runsRepo } from '../db/repos/runs.js';
@@ -17,6 +18,7 @@ import { settingsRepo } from '../db/repos/settings.js';
 import { syncRepo } from '../db/repos/sync.js';
 import { eventData, PROTOCOL, participantData, runData } from '../domain/sync/wire.js';
 import { VERSION } from '../version.js';
+import { createCombiner } from './combined.js';
 
 /** @typedef {import('../db/repos/sync.js').ChangeKind} ChangeKind */
 
@@ -75,6 +77,8 @@ export function createSync({ db, clock = Date.now, newId = randomUUID, newEpoch 
   const runs = runsRepo(db);
   const stats = eventStatsRepo(db);
   const settings = settingsRepo(db);
+  const multiDay = multiDayRepo(db);
+  const combiner = createCombiner({ db });
 
   /** This install's epoch, made on first use. @returns {string} */
   function currentEpoch() {
@@ -87,10 +91,35 @@ export function createSync({ db, clock = Date.now, newId = randomUUID, newEpoch 
 
   /** @param {import('../db/repos/events.js').Event} event */
   function eventPayload(event) {
+    const group = event.multiDayId === null ? null : multiDay.getById(event.multiDayId);
     return eventData(event, {
       seasonName: String(seasons.getById(event.seasonId)?.year ?? ''),
       runGroups: runGroups.list(event.id),
+      multiDay: group && {
+        name: group.name,
+        dayNumber: event.dayNumber,
+        pointsFrom: group.pointsFrom,
+        missingDay: group.missingDay,
+        days: group.days.map((d) => {
+          const state = sync.state(d.eventId);
+          return { liveId: state?.enabled ? state.liveId : null, date: d.date, name: d.name };
+        }),
+      },
     });
+  }
+
+  /**
+   * Each entry's combined results and day bests, on day 2 or later of a multi-day event; null
+   * otherwise (phase-14 P14.7).
+   * @param {number} eventId
+   * @returns {Map<number, import('../domain/sync/wire.js').WireCombinedInput> | null}
+   */
+  function combinedOf(eventId) {
+    const event = events.getById(eventId);
+    if (!event || event.multiDayId === null || event.dayNumber < 2) return null;
+    const stored = participants.combinedByEvent(eventId);
+    const bests = combiner.dayBests(event);
+    return new Map([...stored].map(([id, c]) => [id, { ...c, ...bests.get(id) }]));
   }
 
   /**
@@ -110,10 +139,14 @@ export function createSync({ db, clock = Date.now, newId = randomUUID, newEpoch 
       participant(/** @type {number} */ id) {
         if (!drivers) {
           const results = participants.resultsByEvent(eventId);
+          const combined = combinedOf(eventId);
           drivers = new Map(
             participants
               .listByEvent(eventId)
-              .map((p) => [p.id, participantData(p, results.get(p.id))]),
+              .map((p) => [
+                p.id,
+                participantData(p, results.get(p.id), combined && (combined.get(p.id) ?? {})),
+              ]),
           );
         }
         return drivers.get(id) ?? null;
@@ -136,12 +169,13 @@ export function createSync({ db, clock = Date.now, newId = randomUUID, newEpoch 
     const event = events.getById(eventId);
     if (!event) return [];
     const results = participants.resultsByEvent(eventId);
+    const combined = combinedOf(eventId);
     /** @type {Change[]} */
     const changes = [
       { id: changeId, kind: 'event', rowId: 0, deleted: false, data: eventPayload(event) },
     ];
     for (const p of participants.listByEvent(eventId)) {
-      const data = participantData(p, results.get(p.id));
+      const data = participantData(p, results.get(p.id), combined && (combined.get(p.id) ?? {}));
       changes.push({ id: changeId, kind: 'participant', rowId: p.id, deleted: false, data });
     }
     for (const r of runs.listByEvent(eventId)) {

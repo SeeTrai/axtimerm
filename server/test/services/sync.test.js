@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { clubsRepo } from '../../src/db/repos/clubs.js';
 import { eventsRepo } from '../../src/db/repos/events.js';
+import { multiDayRepo } from '../../src/db/repos/multiDay.js';
 import { participantsRepo } from '../../src/db/repos/participants.js';
+import { runsRepo } from '../../src/db/repos/runs.js';
 import { seasonsRepo } from '../../src/db/repos/seasons.js';
 import { syncRepo } from '../../src/db/repos/sync.js';
 import { createSync } from '../../src/services/sync.js';
@@ -427,4 +429,85 @@ test('a whole send always starts with the event row, every row carrying one id',
   const { changes } = batch.body.events[0];
   assert.equal(changes[0].kind, 'event');
   assert.equal(new Set(changes.map((c) => c.id)).size, 1);
+});
+
+test('multi-day: day 2 sends combined results and day bests, and a day-1 correction reaches it (P14.7)', (t) => {
+  const s = setup(t);
+  const sun = anEvent(s.db, { clubId: s.club.id, seasonId: s.season.id }, { date: '2026-05-02' });
+  const ada2 = aParticipant(s.db, sun.id, { carNumber: '1', firstName: 'Ada', paxIndexE4: 8570 });
+  participantsRepo(s.db).setPreviousDay(ada2, s.ids.ada);
+  const days = multiDayRepo(s.db);
+  const group = days.create({
+    eventId: s.event.id,
+    clubId: s.club.id,
+    seasonId: s.season.id,
+    name: 'Twin',
+  });
+  days.appendDay(group.id, sun.id);
+  s.timing.apply(s.event.id, 'queueAdd', { carNumber: '1', session: 1 }, s.who);
+  s.timing.apply(s.event.id, 'finishNext', { rawMs: 50_000 }, s.who);
+  s.timing.apply(sun.id, 'queueAdd', { carNumber: '1', session: 1 }, s.who);
+  s.timing.apply(sun.id, 'finishNext', { rawMs: 45_000 }, s.who);
+
+  s.sync.setClubKey(s.club.id, 'key-1');
+  s.sync.publish(s.event.id);
+  s.sync.publish(sun.id);
+  const batches = s.sync.takeBatches();
+  const all = batches.flatMap((b) => b.body.events);
+  const sat = all.find((/** @type {any} */ e) => e.liveId === 'live-1');
+  const day2 = all.find((/** @type {any} */ e) => e.liveId === 'live-2');
+  const eventOf = (/** @type {any} */ ev) =>
+    ev.changes.find((/** @type {any} */ c) => c.kind === 'event').data;
+  assert.deepEqual(eventOf(day2).multiDay, {
+    name: 'Twin',
+    dayNumber: 2,
+    pointsFrom: 'combined',
+    missingDay: 'unranked',
+    days: [
+      { liveId: 'live-1', date: s.event.date, name: s.event.name },
+      { liveId: 'live-2', date: sun.date, name: sun.name },
+    ],
+  });
+  const adaSun = /** @type {any} */ (day2.changes.find((/** @type {any} */ c) => c.rowId === ada2))
+    .data;
+  assert.equal(adaSun.combinedMs, 95_000);
+  assert.equal(adaSun.rankCombinedOverall, 1);
+  assert.deepEqual(adaSun.dayBestMs, [50_000, 45_000]);
+  // Day 1's entries carry no combined fields.
+  const adaSat = /** @type {any} */ (
+    sat.changes.find((/** @type {any} */ c) => c.rowId === s.ids.ada)
+  ).data;
+  assert.equal('combinedMs' in adaSat, false);
+  for (const b of batches) s.sync.ack(b, { events: [] });
+
+  // Cones on day 1 move day 2's combined line: its entry is in the outbox.
+  const satRun = runsRepo(s.db)
+    .listByEvent(s.event.id)
+    .find((r) => r.participantId === s.ids.ada);
+  assert.ok(satRun);
+  s.timing.apply(s.event.id, 'setCones', { runId: satRun.id, station: 1, cones: 1 }, s.who);
+  assert.ok(
+    s.repo
+      .pending()
+      .some((r) => r.eventId === sun.id && r.kind === 'participant' && r.rowId === ada2),
+  );
+  // Renaming the whole event sends both days' event rows again.
+  days.update(group.id, { name: 'Twin Cities' });
+  const eventRows = s.repo
+    .pending()
+    .filter((r) => r.kind === 'event')
+    .map((r) => r.eventId);
+  assert.deepEqual(eventRows.sort(), [s.event.id, sun.id].sort());
+});
+
+test('an event that is not a day sends multiDay null and no combined fields', (t) => {
+  const s = setup(t);
+  s.sync.setClubKey(s.club.id, 'key-1');
+  s.sync.publish(s.event.id);
+  const [batch] = s.sync.takeBatches();
+  const ev = /** @type {any} */ (batch.body.events[0]);
+  assert.equal(ev.changes.find((/** @type {any} */ c) => c.kind === 'event').data.multiDay, null);
+  const p = ev.changes.find((/** @type {any} */ c) => c.kind === 'participant').data;
+  assert.equal('combinedMs' in p, false);
+  assert.equal('dayBestMs' in p, false);
 });
