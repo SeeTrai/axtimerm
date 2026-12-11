@@ -550,14 +550,20 @@ export function createTimingService({ db, hub, clock = Date.now }) {
     }
     // A linked day's new bests move the combined results of this day and the days after it
     // (phase-14 P14.4). Recalculate combines the whole multi-day event again.
-    const bestsMoved = changedResults.some((p) => {
-      const old = resultsBefore.get(p.id);
-      return !old || old.bestMs !== p.bestMs || old.bestPaxMs !== p.bestPaxMs;
-    });
+    const movedIds = new Set(
+      changedResults
+        .filter((p) => {
+          const old = resultsBefore.get(p.id);
+          return !old || old.bestMs !== p.bestMs || old.bestPaxMs !== p.bestPaxMs;
+        })
+        .map((p) => p.id),
+    );
+    const bestsMoved = movedIds.size > 0;
     const combined =
       event.multiDayId !== null && (name === 'recalc' || bestsMoved)
         ? combiner.recombine(event.multiDayId, {
             fromDay: name === 'recalc' ? 2 : event.dayNumber,
+            movedIds,
           })
         : new Map();
     const oldStats = current.stats;

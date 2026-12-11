@@ -119,6 +119,30 @@ test('cones added on day 1 move day 2’s combined board and are sent to day 2�
   assert.deepEqual(line.dayBestsMs, [54_000, 45_000]);
 });
 
+test('a new day best reaches day 2’s viewers even when no stored combined value moves', (t) => {
+  const { db, sat, sun, ids, timing, sent, run } = setup(t);
+  run(sat.id, '1', 50_000);
+  run(sun.id, '1', 45_000);
+  const paxOf = () => participantsRepo(db).combinedByEvent(sun.id).get(ids.ada2)?.combinedPaxMs;
+  // Both days' index moves to 0.9 behind timing's back. Recalculating day 1 gives the same index
+  // on both days, so the combined PAX is 95,000 × 0.9 = 85,500 at once, while day 2's own PAX
+  // best (36,000) is only corrected by recalculating day 2, which moves no stored total.
+  db.prepare('UPDATE participants SET pax_index_e4 = 9000 WHERE id IN (?, ?)').run(
+    ids.ada1,
+    ids.ada2,
+  );
+  assert.equal(timing.apply(sat.id, 'recalc', {}, { actor: 'x' }).ok, true);
+  assert.equal(paxOf(), 85_500);
+  sent.length = 0;
+  assert.equal(timing.apply(sun.id, 'recalc', {}, { actor: 'x' }).ok, true);
+  assert.equal(paxOf(), 85_500);
+  const line = sent
+    .filter((m) => m.eventId === sun.id && m.name === EVENTS.RESULTS_UPDATE)
+    .flatMap((m) => m.payload.items)
+    .findLast((/** @type {any} */ i) => i.id === ids.ada2 && i.dayBestsPaxMs);
+  assert.deepEqual(line?.dayBestsPaxMs, [45_000, 40_500]);
+});
+
 test('recalculate on day 1 or day 2 gives the same combined results', (t) => {
   const { db, sat, sun, timing, run, combined } = setup(t);
   run(sat.id, '1', 50_000);

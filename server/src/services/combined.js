@@ -99,12 +99,14 @@ export function createCombiner({ db }) {
 
     /**
      * Combines the days of a multi-day event from day `fromDay` on and saves what changed.
-     * Returns, by event id, the lines that changed (whole combined lines).
+     * Returns, by event id, the lines that changed (whole combined lines). A line also counts as
+     * changed when one of its days' entries is in `movedIds` (its best moved), so viewers get the
+     * new day bests even when no stored total or place moved.
      * @param {number} multiDayId
-     * @param {{ fromDay?: number }} [options]
+     * @param {{ fromDay?: number, movedIds?: ReadonlySet<number> }} [options]
      * @returns {Map<number, CombinedItem[]>}
      */
-    recombine(multiDayId, { fromDay = 2 } = {}) {
+    recombine(multiDayId, { fromDay = 2, movedIds } = {}) {
       /** @type {Map<number, CombinedItem[]>} */
       const changed = new Map();
       const group = multiDay.getById(multiDayId);
@@ -139,10 +141,13 @@ export function createCombiner({ db }) {
             diffPrevCombinedClassMs: r.diffPrevCombinedClassMs,
             combinedFlags: r.combinedFlags,
           };
-          if (COMBINED_COLUMNS.every(([key]) => row[key] === next[key])) continue;
-          participants.saveCombined(row.id, next);
-          Object.assign(row, next);
           const rows = drivers[i].rows;
+          const same = COMBINED_COLUMNS.every(([key]) => row[key] === next[key]);
+          if (same && !rows.some((x) => x && movedIds?.has(x.id))) continue;
+          if (!same) {
+            participants.saveCombined(row.id, next);
+            Object.assign(row, next);
+          }
           items.push({
             id: row.id,
             ...next,
