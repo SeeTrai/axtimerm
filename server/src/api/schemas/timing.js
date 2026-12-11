@@ -80,8 +80,10 @@ export const ConesSchema = v.union(
       penalty: v.optional(Penalty),
     }),
     v.object({ delta: v.picklist([1, -1], 'Add or take off one cone') }),
+    // Only the penalty (DNF, off course), leaving every station's cones as they are.
+    v.strictObject({ penalty: Penalty }),
   ],
-  'Give a station and cones, or a delta of 1 or -1',
+  'Give a station and cones, a delta of 1 or -1, or a penalty',
 );
 
 export const SwapDriverSchema = v.object({ participantId: Id });

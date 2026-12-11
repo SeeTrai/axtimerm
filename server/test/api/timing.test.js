@@ -238,6 +238,11 @@ test('editing a run and cones', async (t) => {
   assert.equal((await cones.put('/runs/999999/cones', { delta: 1 })).status, 404);
   const [stored] = (await apiClient(url).get(`/events/${event.id}/runs`)).body.items;
   assert.deepEqual([stored.cones, stored.totalMs], [3, 51000]);
+  // A penalty alone keeps the cones (the app's DNF / off course buttons).
+  assert.equal((await cones.put(`/runs/${run}/cones`, { penalty: 'late' })).status, 400);
+  assert.equal((await cones.put(`/runs/${run}/cones`, { penalty: 'dnf' })).status, 200);
+  const [dnf] = (await apiClient(url).get(`/events/${event.id}/runs`)).body.items;
+  assert.deepEqual([dnf.cones, dnf.penalty], [3, 'dnf']);
 });
 
 test('one run is public, with its cone hits', async (t) => {

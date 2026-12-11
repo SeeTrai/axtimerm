@@ -52,6 +52,25 @@ test('advanced: the station can set a penalty, and leaving it out keeps the old 
   );
 });
 
+test('a penalty on its own changes only the penalty, never the cones', () => {
+  const hits = [
+    { station: 0, cones: 1 },
+    { station: 4, cones: 2 },
+  ];
+  assert.deepEqual(run11(setCones(event(hits), { runId: 11, penalty: 'dnf' })), {
+    hits,
+    cones: 3,
+    penalty: 'dnf',
+  });
+  const dnf = event(hits);
+  dnf.runs[0].penalty = 'dnf';
+  assert.equal(run11(setCones(dnf, { runId: 11, penalty: '' })).penalty, '');
+  const r = /** @type {any} */ (
+    setCones(event(), /** @type {any} */ ({ runId: 11, penalty: 'x' }))
+  );
+  assert.equal(r.code, 'validation');
+});
+
 test('basic: +1 adds to station 0, −1 never goes below 0', () => {
   assert.deepEqual(run11(setCones(event(), { runId: 11, delta: 1 })), {
     hits: [{ station: 0, cones: 1 }],
