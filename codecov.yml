@@ -40,5 +40,5 @@ component_management:
       name: database
       paths: ["server/src/db/**"]
     - component_id: web
-      name: web helpers
+      name: web modules with unit tests (Vue screens not counted)
       paths: ["web/src/**"]
