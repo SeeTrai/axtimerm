@@ -20,6 +20,8 @@ test('hardware page: connect to a port, see why it fails, use the timer buttons'
   await expect(page.getByRole('heading', { name: 'Timing hardware', level: 1 })).toBeVisible();
   await expect(page.getByTestId('hardware-state')).toBeVisible();
   await expect(page.getByLabel('Interface')).toBeVisible();
+  // Until the timer is connected, the steps to get it going are listed.
+  await expect(page.getByTestId('hardware-steps')).toContainText('Choose the serial port');
   // The timer is one per install, so only one project changes its settings.
   if (testInfo.project.name === 'phone') {
     // The event-scoped address the Time Keeper badge links to shows the same page.
@@ -33,10 +35,9 @@ test('hardware page: connect to a port, see why it fails, use the timer buttons'
   await page.getByLabel('Use timing hardware').check();
   await page.getByLabel('Interface').selectOption('tlink-direct');
   await page.getByLabel('Scoreboard').selectOption('ra6x80');
-  await page.evaluate(() => {
-    const select = /** @type {HTMLSelectElement} */ (document.querySelector('select'));
+  await page.getByLabel('Serial port').evaluate((select) => {
     const option = new Option('/dev/axtime-e2e-none', '/dev/axtime-e2e-none');
-    select.add(option);
+    /** @type {HTMLSelectElement} */ (select).add(option);
   });
   await page.getByLabel('Serial port').selectOption('/dev/axtime-e2e-none');
   await page.getByRole('button', { name: 'Save and connect' }).click();

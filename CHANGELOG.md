@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 ### Changed
+- **Raw times** is easier to work through on race day: each finish shows the car number, driver and class of its run; a search box finds a car, a driver, a time ("58.7") or a run ("run 12"); **Show** chips (All, Finishes, No run, Starts, Fixes) narrow the list with counts; every column sorts from its header; and finishes with no run get a warning with a button to list just those. On a phone the source and run fold under the other columns so nothing scrolls sideways.
+- **Timing hardware** page reworked for timing volunteers: the state at the top in plain words (what it means, the live event, timer, port and a big cars-on-course count), numbered setup steps that tick off until the timer is connected, **Fix the cars on course** with each reset explained, battery levels as bars, and on a laptop the connection, batteries and recordings beside the status.
 - The docs site (https://docs.axti.me) is easier for search engines and AI assistants to read: each guide's first paragraph is its description, every page has a canonical URL and a share card (Open Graph), and the site has a `robots.txt` that welcomes every crawler and an `llms.txt` listing the guides.
 - The docs site (https://docs.axti.me) counts page views with Cloudflare Web Analytics, which sets no cookies. Only the hosted docs site has it; the app stays offline with no analytics.
 - Security scanning: CodeQL checks the JavaScript, Vue and GitHub Actions code on every pull request and weekly, and OpenSSF Scorecard rates the repository's security practices weekly; both report under Security → Code scanning and have README badges.

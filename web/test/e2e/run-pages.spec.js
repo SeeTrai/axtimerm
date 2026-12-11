@@ -99,6 +99,26 @@ test('run pages: public run list and detail, raw times, audit log and run report
   await expect(raw).toContainText('No run');
   await expect(raw.getByRole('link', { name: 'Run 1' })).toBeVisible();
   await expect(page.getByTestId('unused-count')).toContainText('1 finish time has no run');
+  // Each finish shows its car and driver; search by car, driver, time or run, and sort.
+  await expect(raw.locator('tr[data-kind="finish"]').filter({ hasText: 'Run 1' })).toContainText(
+    '#11',
+  );
+  await page.getByLabel('Car, driver, time or run').fill('blake');
+  await expect(raw.locator('tbody tr')).toHaveCount(1);
+  await expect(raw.locator('tbody tr')).toContainText('50.000');
+  await page.getByLabel('Car, driver, time or run').fill('45.1');
+  await expect(raw.locator('tbody tr')).toHaveCount(1);
+  await page.getByLabel('Car, driver, time or run').fill('');
+  await page.getByTestId('unused-count').getByRole('button', { name: 'Show it' }).click();
+  await expect(raw.locator('tbody tr')).toHaveCount(1);
+  await expect(raw.locator('tbody tr')).toContainText('No run');
+  await page.getByRole('button', { name: /^All/ }).click();
+  await raw.getByRole('button', { name: 'Time', exact: true }).click();
+  await expect(raw.getByRole('columnheader', { name: 'Time', exact: true })).toHaveAttribute(
+    'aria-sort',
+    'ascending',
+  );
+  await expect(raw.locator('tbody tr').first()).toContainText('45.123');
 
   // The audit log, then the printable run report.
   await page.goto(base);

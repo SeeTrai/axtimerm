@@ -123,3 +123,71 @@ export function sizeText(bytes) {
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
+
+/** @param {string} value */
+export const interfaceLabel = (value) =>
+  INTERFACE_OPTIONS.find((o) => o.value === value && value !== '')?.label ?? '';
+
+/**
+ * What the state means for the person at the timing table, in one sentence (UI redesign step 20).
+ * @param {HardwareStatus} status
+ * @param {{ name: string } | null} live the live event, if any
+ */
+export function stateHelp(status, live) {
+  switch (status.state) {
+    case 'disabled':
+      return 'Timing hardware is off. Times come only from the Manual Timer and the Time Keeper.';
+    case 'stopped':
+      return 'The timer is disconnected. Press Reconnect to open its port again.';
+    case 'connecting':
+      return 'Opening the timer’s port…';
+    case 'connected':
+      return live
+        ? `Times from the timer go to ${live.name}.`
+        : 'The timer is connected, but no event is live, so its times are not recorded.';
+    case 'reconnecting':
+      return 'The timer can’t be reached. AXti.me keeps trying by itself: check the cable and the port.';
+    case 'replaying':
+      return 'A recording is playing into the live event as if the timer sent it.';
+    case 'error':
+      return 'The timer needs setting up: choose its interface and port under Connection.';
+    default:
+      return '';
+  }
+}
+
+/**
+ * The steps to get a timer going, each ticked when done, shown until the timer is connected.
+ * @param {HardwareStatus} status
+ * @param {{ name: string } | null} live
+ * @returns {{ key: string, label: string, done: boolean, detail: string }[]}
+ */
+export function setupSteps(status, live) {
+  const { settings } = status;
+  return [
+    {
+      key: 'live',
+      label: 'Make the event live',
+      done: Boolean(live),
+      detail: live ? live.name : 'Times only go to the live event: Go live on the event’s page.',
+    },
+    {
+      key: 'interface',
+      label: 'Choose the timer’s interface',
+      done: Boolean(settings.interface),
+      detail: interfaceLabel(settings.interface) || 'Which kind of timer it is.',
+    },
+    {
+      key: 'port',
+      label: 'Choose the serial port',
+      done: Boolean(settings.port),
+      detail: settings.port || 'Plug in the timer’s USB cable, then Refresh ports.',
+    },
+    {
+      key: 'connect',
+      label: 'Switch on Use timing hardware and press Save and connect',
+      done: status.state === 'connected' || status.state === 'replaying',
+      detail: settings.enabled ? stateLabel(status.state).label : 'Not switched on yet',
+    },
+  ];
+}
