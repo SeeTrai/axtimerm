@@ -28,6 +28,7 @@ import { del, get, patch, post } from './client.js';
  * @property {string} workerRole
  * @property {string} externalId
  * @property {string} notes
+ * @property {string} entryCode The code on the entry's label, for scanners (issue #157).
  */
 
 /**
@@ -35,6 +36,16 @@ import { del, get, patch, post } from './client.js';
  * @returns {Promise<{ full: boolean, items: Participant[] }>}
  */
 export const listParticipants = (eventId) => get(`/events/${eventId}/participants`);
+
+/**
+ * The entry a scanned label code names (issue #157). The public entry unless the session may see
+ * the full list; `queuedRunId` is its run in line or on course.
+ * @param {number} eventId
+ * @param {string} code
+ * @returns {Promise<{ code: string, full: boolean, entry: Participant, queuedRunId: number | null }>}
+ */
+export const lookupEntryCode = (eventId, code) =>
+  get(`/events/${eventId}/entry-code?code=${encodeURIComponent(code)}`);
 
 // Writes return the registration stream's `seq` for the change, so a screen can skip a response
 // that the live stream has already overtaken.

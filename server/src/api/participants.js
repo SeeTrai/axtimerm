@@ -9,6 +9,7 @@ import { participantsRepo } from '../db/repos/participants.js';
 import { runGroupsRepo } from '../db/repos/runGroups.js';
 import { runsRepo } from '../db/repos/runs.js';
 import { seasonClassesRepo } from '../db/repos/seasonClasses.js';
+import { parseEntryCode } from '../domain/entryCode.js';
 import { parseCsv } from '../domain/importers/csv.js';
 import {
   autoMapRegistration,
@@ -23,6 +24,7 @@ import {
   CarNumberCheckQuerySchema,
   CHECKIN_FIELDS,
   CreateParticipantSchema,
+  EntryCodeQuerySchema,
   ImportParticipantsSchema,
   TechSchema,
   ToggleSchema,
@@ -50,6 +52,7 @@ export const publicEntry = (p) => ({
   carModel: p.carModel,
   carColor: p.carColor,
   isPlaceholder: p.isPlaceholder,
+  entryCode: p.entryCode,
 });
 
 const VALIDATION = 'Please check the highlighted fields';
@@ -196,6 +199,44 @@ export function participantsRouter({ db, hub, timing }) {
     const items = participants.listByEvent(event.id);
     const full = FULL_VIEW.some((perm) => can(auth, perm, scope));
     res.json({ full, items: full ? items : items.map(publicEntry) });
+  });
+
+  // Find the entry behind a scanned label code (issue #157), for the Car Queuer and check-in in
+  // the web app and the AXti.me app. Public like the entry list above, and with the same detail.
+  // A code from another event is refused, so last week's label can't queue someone today.
+  router.get('/events/:id/entry-code', (req, res) => {
+    const event = eventById(Number(req.params.id));
+    const query = parseBody(EntryCodeQuerySchema, req.query);
+    const code = parseEntryCode(query.code);
+    if (!code) {
+      throw new HttpError('validation', 'Didn’t recognise that code', {
+        fields: { code: 'Not an AXti.me entry code' },
+      });
+    }
+    if (code.eventId !== event.id) {
+      // Named only when it is one of this club's events.
+      const other = events.getById(code.eventId);
+      throw new HttpError(
+        'conflict',
+        other && other.clubId === event.clubId
+          ? `This code is for another event (${other.name}, ${other.date})`
+          : 'This code is for another event',
+      );
+    }
+    // A different check is an old label: that entry was removed and its id given to a new one.
+    const entry = participants.getById(code.participantId);
+    if (!entry || entry.eventId !== event.id || entry.entryCode !== code.code) {
+      throw new HttpError('not_found', 'This driver isn’t registered for this event');
+    }
+    const full = FULL_VIEW.some((perm) =>
+      can(authOf(req), perm, { clubId: event.clubId, eventId: event.id }),
+    );
+    res.json({
+      code: entry.entryCode,
+      full,
+      entry: full ? entry : publicEntry(entry),
+      queuedRunId: runs.queuedId(entry.id),
+    });
   });
 
   router.post('/events/:id/participants', onEvent, (req, res) => {

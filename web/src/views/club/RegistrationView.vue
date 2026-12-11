@@ -14,6 +14,7 @@ import * as seasonsApi from '../../api/seasons.js';
 import AppDialog from '../../components/AppDialog.vue';
 import DeskHeader from '../../components/DeskHeader.vue';
 import EmptyState from '../../components/EmptyState.vue';
+import EntryQr from '../../components/EntryQr.vue';
 import FilterChips from '../../components/FilterChips.vue';
 import SearchField from '../../components/SearchField.vue';
 import { labelTab } from '../../labelTab.js';
@@ -586,6 +587,12 @@ async function removeOnce(entry, force) {
             :member-id="draftMemberId"
             :entry-id="editing?.id ?? null"
           />
+          <div v-if="editing" class="entry-code" data-testid="entry-code">
+            <EntryQr class="entry-code-qr" :code="editing.entryCode" show-text />
+            <p class="muted">
+              Entry code. It is on the car label; the Car Queuer and driver check-in can scan it.
+            </p>
+          </div>
           <div class="form-actions">
             <button class="btn" type="button" @click="dialogOpen = false">Cancel</button>
             <button class="btn" type="button" :disabled="busy" @click="save({ printLabel: true })">
@@ -602,6 +609,18 @@ async function removeOnce(entry, force) {
 </template>
 
 <style scoped>
+.entry-code {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+}
+.entry-code p {
+  margin: 0;
+}
+.entry-code-qr {
+  flex: none;
+  width: 6rem;
+}
 .reg {
   display: flex;
   flex-direction: column;

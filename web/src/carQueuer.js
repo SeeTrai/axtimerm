@@ -19,6 +19,7 @@ import { byCarNumber } from './registration.js';
  * @property {string} [carModel]
  * @property {string} [carColor]
  * @property {boolean} [isPlaceholder]
+ * @property {string} [entryCode]
  */
 
 /**
@@ -230,7 +231,8 @@ export function moveToIndex(queue, runId, toIndex) {
 export function keyAction(event) {
   if (event.ctrlKey || event.altKey || event.metaKey) return null;
   const { key } = event;
-  if (key.length === 1 && /[\p{L}\p{N} '-]/u.test(key)) return { type: 'type', char: key };
+  // `:`, `_` and `/` only for entry codes from a scanner set to another keyboard layout (#157).
+  if (key.length === 1 && /[\p{L}\p{N} '\-:_/]/u.test(key)) return { type: 'type', char: key };
   switch (key) {
     case 'Backspace':
     case 'Delete':

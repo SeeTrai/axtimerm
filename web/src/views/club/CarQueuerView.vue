@@ -2,7 +2,8 @@
 <!-- Car Queuer (phase-04b P4B.4; replaces rm's carqueuer, carqueuer2 and carqueuer3): type a car
      number (or a name on the letter pad), tap the driver to queue them, and keep the live queue in
      order. One exact number match is queued at once, with Undo. New cars go to the insertion point:
-     the start line, after any car, or last in line. -->
+     the start line, after any car, or last in line. A scanner reading the entry code on a car label
+     (issue #157) types it and presses Enter: that driver is queued, or the screen says why not. -->
 <script setup>
 import {
   ChevronDown,
@@ -34,6 +35,7 @@ import {
 import EmptyState from '../../components/EmptyState.vue';
 import OutOfGroupTag from '../../components/OutOfGroupTag.vue';
 import RunningClock from '../../components/RunningClock.vue';
+import { resolveEntryCode, SCAN_REFUSALS, scannedCode } from '../../entryCodes.js';
 import { EVENTS, useConnectionStatus } from '../../realtime/socket.js';
 import { joinStream } from '../../realtime/stream.js';
 import { isOutOfGroup } from '../../runGroupCheck.js';
@@ -99,7 +101,17 @@ const groupById = computed(() => new Map((event.value?.runGroups ?? []).map((g) 
 const runningGroup = computed(() =>
   event.value?.currentRunGroupId == null ? null : groupById.value.get(event.value.currentRunGroupId),
 );
-const found = computed(() => matchesFor(entries.value, queue.value, text.value));
+/** Whether what's typed is an entry code coming in from a scanner (shown until its Enter). */
+const scanning = computed(() => scannedCode(text.value) !== null);
+const found = computed(() =>
+  scanning.value
+    ? { mode: /** @type {const} */ ('name'), matches: [], autoAdd: null }
+    : matchesFor(entries.value, queue.value, text.value),
+);
+/** A short flash of the entry card after a scan: queued, or refused. */
+const scanFlash = ref(/** @type {'' | 'ok' | 'bad'} */ (''));
+/** @type {ReturnType<typeof setTimeout> | null} */
+let flashTimer = null;
 const currentInsert = computed(() =>
   keepInsertion(queue.value, insertAt.value, pendingIds.value),
 );
@@ -235,6 +247,7 @@ onBeforeUnmount(() => {
   leaveChrono = null;
   window.removeEventListener('keydown', onKey);
   if (eventTimer) clearInterval(eventTimer);
+  if (flashTimer) clearTimeout(flashTimer);
 });
 watch(() => route.params.id, load);
 
@@ -273,14 +286,18 @@ watch(
   },
 );
 
-/** @param {QueuerEntry | null} entry `null` queues an unknown car. */
-async function add(entry) {
+/**
+ * @param {QueuerEntry | null} entry `null` queues an unknown car.
+ * @param {{ scanned?: boolean }} [options] A scan has already taken its text off the screen, so
+ *   what is there now (the next scan coming in) stays.
+ */
+async function add(entry, { scanned = false } = {}) {
   const current = event.value;
   if (!current || busy.value) return;
   busy.value = true;
   const at = keepInsertion(queue.value, insertAt.value, pendingIds.value);
   const where = at === null ? {} : { afterRunId: at };
-  const submitted = entry ? text.value : '';
+  const submitted = entry && !scanned ? text.value : '';
   try {
     const result = await timingApi.queueAdd(
       current.id,
@@ -407,6 +424,65 @@ function addFirst() {
   const first = found.value.matches[0];
   if (first) add(first);
 }
+/** @param {'ok' | 'bad'} kind */
+function flash(kind) {
+  scanFlash.value = kind;
+  if (flashTimer) clearTimeout(flashTimer);
+  flashTimer = setTimeout(() => {
+    scanFlash.value = '';
+  }, 700);
+}
+
+/**
+ * Enter after a scanned entry code: queue that driver, or say why not. A driver missing from the
+ * list may have registered since it loaded, so the list is fetched again before refusing.
+ */
+async function scan() {
+  const current = event.value;
+  if (!current) return;
+  const typed = text.value;
+  // The scan is used up at once, before any wait: the next scan may start coming in meanwhile.
+  text.value = '';
+  letters.value = false;
+  // Asked of the server, not this page's driver list, which can be a few seconds old.
+  /** @type {Awaited<ReturnType<typeof resolveEntryCode<QueuerEntry>>>} */
+  let result;
+  try {
+    result = await resolveEntryCode(current.id, typed, participantsApi.lookupEntryCode);
+  } catch (err) {
+    flash('bad');
+    toasts.error(err);
+    return;
+  }
+  if (!result) return;
+  if (result.kind !== 'found') {
+    flash('bad');
+    toasts.push(SCAN_REFUSALS[result.kind], {
+      kind: 'error',
+      timeoutMs: 6000,
+      ...(result.kind === 'not-registered'
+        ? { action: { label: 'Queue unknown car', run: () => add(null) } }
+        : {}),
+    });
+    return;
+  }
+  const entry = result.entry;
+  const name = `#${entry.carNumber} ${entry.firstName} ${entry.lastName}`;
+  const index = queue.value.findIndex((q) => q.participantId === entry.id);
+  if (index >= 0 || result.queuedRunId != null) {
+    flash('bad');
+    toasts.push(`${name} is ${index >= 0 && index < onCourse.value.length ? 'on course' : 'already queued'}`);
+    return;
+  }
+  if (busy.value) {
+    flash('bad');
+    toasts.push(`Still queuing the last car. Scan #${entry.carNumber} again`, { kind: 'error', timeoutMs: 6000 });
+    return;
+  }
+  flash('ok');
+  await add(entry, { scanned: true });
+}
+
 /** @param {-1 | 1} delta */
 function moveInsert(delta) {
   insertAt.value = moveInsertion(queue.value, currentInsert.value, delta);
@@ -418,7 +494,11 @@ function onKey(e) {
   const target = /** @type {HTMLElement | null} */ (e.target);
   if (target?.closest('input, textarea, select, dialog, [role="dialog"]')) return;
   // Space and Enter on a focused button, link or the help toggle press it, as usual.
-  if ((e.key === ' ' || e.key === 'Enter') && target?.closest('button, a, summary')) return;
+  // But a scanner's Enter ends its code even when a button (Unknown car) still has the focus.
+  const scanEnter = e.key === 'Enter' && scanning.value;
+  if ((e.key === ' ' || e.key === 'Enter') && !scanEnter && target?.closest('button, a, summary')) {
+    return;
+  }
   const action = keyAction(e);
   if (!action) return;
   e.preventDefault();
@@ -428,7 +508,10 @@ function onKey(e) {
     type(action.char);
   } else if (action.type === 'backspace') backspace();
   else if (action.type === 'clear') text.value = '';
-  else if (action.type === 'add') addFirst();
+  else if (action.type === 'add') {
+    if (scanning.value) scan();
+    else addFirst();
+  }
   else moveInsert(action.type === 'up' ? -1 : 1);
 }
 
@@ -468,7 +551,7 @@ const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
       </p>
 
       <div class="cq-grid">
-        <div class="entry card">
+        <div class="entry card" :class="scanFlash && `scan-${scanFlash}`" data-testid="queuer-entry">
           <output class="typed" :class="{ empty: !text }" data-testid="typed" :aria-label="text ? `Typed ${text}` : 'Nothing typed'">
             {{ text || (letters ? 'Name or class' : 'Car number') }}
           </output>
@@ -484,7 +567,8 @@ const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
                 </span>
               </button>
             </li>
-            <li v-if="text.trim() && found.matches.length === 0" class="muted">
+            <li v-if="scanning" class="muted">Reading entry code…</li>
+            <li v-else-if="text.trim() && found.matches.length === 0" class="muted">
               {{ found.mode === 'name' && text.trim().length < 2 ? 'Type another letter' : 'No driver waiting with that' }}
             </li>
           </ul>
@@ -656,6 +740,13 @@ const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
   flex-direction: column;
   gap: var(--space-2);
   min-height: 0;
+}
+/* After a scan: the queuer is looking at the car, so the card flashes as well as the toast. */
+.entry.scan-ok {
+  outline: var(--focus-width) solid var(--color-ok);
+}
+.entry.scan-bad {
+  outline: var(--focus-width) solid var(--color-danger);
 }
 .typed {
   display: block;

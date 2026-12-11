@@ -79,6 +79,16 @@ export const CarNumberCheckQuerySchema = v.object({
   memberId: v.optional(v.pipe(v.string(), v.toNumber(), v.integer())),
 });
 
+/** Look up an entry by the code on its label (issue #157). Read by `parseEntryCode`. */
+export const EntryCodeQuerySchema = v.object({
+  code: v.pipe(
+    v.string('Send the scanned code'),
+    v.trim(),
+    v.minLength(1, 'Send the scanned code'),
+    v.maxLength(100),
+  ),
+});
+
 /** Import entries from a registration export (P3.4). The file is sent as text in JSON. */
 export const ImportParticipantsSchema = v.object({
   csv: v.pipe(

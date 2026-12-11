@@ -23,6 +23,7 @@ test('GET /connect is public and names this RM, what it can do and the live even
   assert.equal(none.body.api, '/api/v1');
   assert.ok(none.body.capabilities.includes('worker-pin-login'));
   assert.ok(none.body.capabilities.includes('live-status'));
+  assert.ok(none.body.capabilities.includes('entry-codes'));
   assert.equal(none.body.liveEvent, null);
 
   const club = aClub(db, { name: 'Home Club', shortName: 'home' });

@@ -1,10 +1,12 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- Driver check-in (phase-03 P3.6, rm's checkin screen): find a driver by number or name, check
      them in and mark them paid with one tap, or open the check-in sheet to fix what changed since
-     registration. Changes from other phones arrive live. -->
+     registration. Changes from other phones arrive live. A scanner reading the entry code on a car
+     label (issue #157) opens that driver's sheet; it types into the search box from anywhere on the
+     page. -->
 <script setup>
 import { CircleCheck, Printer } from '@lucide/vue';
-import { computed, reactive, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { ApiError } from '../../api/client.js';
 import * as participantsApi from '../../api/participants.js';
 import * as seasonsApi from '../../api/seasons.js';
@@ -16,6 +18,7 @@ import FilterChips from '../../components/FilterChips.vue';
 import SearchField from '../../components/SearchField.vue';
 import SelectField from '../../components/SelectField.vue';
 import { useEventEntries } from '../../composables/useEventEntries.js';
+import { findByEntryCode, SCAN_REFUSALS } from '../../entryCodes.js';
 import { labelTab } from '../../labelTab.js';
 import { labelUrl } from '../../printables.js';
 import { entryCarText, fromCheckinForm, searchEntries, toEntryForm } from '../../registration.js';
@@ -61,8 +64,14 @@ const showOptions = computed(() => [
   { value: 'unpaid', label: 'Unpaid', count: items.value.filter((p) => !p.paid).length },
   { value: 'all', label: 'All', count: items.value.length },
 ]);
-const shown = computed(() =>
-  searchEntries(items.value, filter.text).filter((p) =>
+/** What a scanned entry code in the search box names, or null for an ordinary search. */
+const scanned = computed(() =>
+  event.value ? findByEntryCode(items.value, event.value.id, filter.text) : null,
+);
+const shown = computed(() => {
+  // A scanned driver shows whatever the filter chips say, so a checked-in driver is found too.
+  if (scanned.value) return scanned.value.kind === 'found' ? [scanned.value.entry] : [];
+  return searchEntries(items.value, filter.text).filter((p) =>
     filter.show === 'todo'
       ? !p.checkedIn
       : filter.show === 'done'
@@ -70,8 +79,42 @@ const shown = computed(() =>
         : filter.show === 'unpaid'
           ? !p.paid
           : true,
-  ),
-);
+  );
+});
+
+/**
+ * Enter in the search box: a scanned code opens that driver's sheet, or says why it can't.
+ * @param {KeyboardEvent} e
+ */
+function onSearchEnter(e) {
+  const result = scanned.value;
+  if (!result) return;
+  e.preventDefault();
+  filter.text = '';
+  if (result.kind === 'found') openSheet(result.entry);
+  else toasts.push(SCAN_REFUSALS[result.kind], { kind: 'error', timeoutMs: 6000 });
+}
+
+const SEARCH_ID = 'checkin-find';
+/**
+ * A scanner types wherever the focus is: a key pressed with no field or dialog in focus goes to
+ * the search box, so a scan works without tapping the box first.
+ * @param {KeyboardEvent} e
+ */
+function onKey(e) {
+  if (sheetOpen.value || e.ctrlKey || e.altKey || e.metaKey || e.key.length !== 1) return;
+  const target = /** @type {HTMLElement | null} */ (e.target);
+  if (target?.closest('input, textarea, select, dialog, [role="dialog"]')) return;
+  // Space on a focused button presses it, as usual.
+  if (e.key === ' ' && target?.closest('button, a, summary')) return;
+  const box = document.getElementById(SEARCH_ID);
+  if (!(box instanceof HTMLInputElement)) return;
+  e.preventDefault();
+  filter.text += e.key;
+  box.focus();
+}
+onMounted(() => window.addEventListener('keydown', onKey));
+onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
 
 // Entries with a toggle on its way, so a double tap doesn't send it twice.
 const pending = ref(new Set());
@@ -225,7 +268,7 @@ async function save({ checkIn, printLabel = false }) {
       <DeskHeader title="Driver check-in" :done="checkedCount" :total="items.length" label="checked in" />
 
       <div class="filters">
-        <SearchField v-model="filter.text" label="Find a driver" placeholder="Car number or name" large />
+        <SearchField :id="SEARCH_ID" v-model="filter.text" label="Find a driver" placeholder="Car number, name or scan" large @keydown.enter="onSearchEnter" />
         <FilterChips v-model="filter.show" label="Show" :options="showOptions" />
       </div>
 

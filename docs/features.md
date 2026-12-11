@@ -112,6 +112,7 @@ A phone screen for the volunteer at the start line. Built for big thumbs and qui
 - **The queue** shows each car with run group color, car number, class, driver, car and run number, and **up**, **down** and **remove** buttons (remove asks for confirmation).
 - **Out of run group (RM 3):** a car whose driver is in another run group than the one on course is still queued, but its note says so ("Blue group, but Red is running") and its row carries a warning tag, so the Time Keeper can switch the run group or send the driver back.
 - **Keyboard support** for a laptop at the start: type numbers, Backspace/Delete to edit, Enter to add, Esc to close, arrow keys to move the insertion point.
+- **Scanning (RM 3):** a USB or Bluetooth barcode scanner (one that types like a keyboard) reads the QR code on a car label and queues that exact driver, even when two drivers share a number in different classes. A driver already in line or on course isn't queued twice; a label from another event, or a driver not registered today, is refused with a message (and **Queue unknown car** for the latter). The card flashes green or red, since you're looking at the car.
 - **Reconnect** prompt if the phone loses its connection.
 - Help text: queue at most 3 cars from the start line, so cars that pull out of line (tires, bathroom, mechanical) don't cause out-of-order runs.
 - *RM 3 console layout:* on a phone the pad comes first and the queue under it. From a tablet or half a laptop up the screen fits the window: the pad on the left, the queue on the right scrolling inside its panel. The cars on course (the front of the queue) are highlighted with a running clock, and the next car to start is marked **Next**. Drag a car by its grip to move it (works with a finger); the up and down buttons stay.
@@ -151,6 +152,7 @@ For the registration table (Registrar, Event Admin, Club Admin, Time Keeper).
 - **New:** register a new driver: first and last name, member number, email, car number, car (pick one of the member's saved cars, or enter year, make, model, color), PAX class, class, run group, worker role ("No role, just having fun" or one of the event's roles), **Paid**, **Check in**, **Rookie**.
 - **Apply to existing runs:** when you change a driver's class after they've already run, choose whether their existing runs are rescored in the new class.
 - **Save and Print Label** prints a car label straight away.
+- **Entry code (RM 3):** every entry has a code like `AXT-12-345-0A7QK` (event 12, entry 345, and a check so an old label for a removed entry finds nobody), shown as a QR code when you edit the entry and printed on car labels. The Car Queuer and Driver Check-in scan it. It holds no name or contact details.
 - **Delete** a registration (with confirmation). Once the driver has finished runs, only an event manager can remove the entry, after a second confirmation, because their runs go with it.
 - Car number check: a number can't be used twice in the event, or twice in the same class if the event uses unique numbers per class.
 - When a driver's class is chosen, RM picks the run group already assigned to that class (see [Assign Run Groups by Class](#run-groups-by-class)).
@@ -175,6 +177,7 @@ For checking drivers in as they arrive (Registrar, Event Admin, Club Admin).
   - Run group.
   - Worker role, and the worker station they're assigned to (shows who is already assigned to each station).
 - **Save & Check-in**, or **Save & Print Label**.
+- **Scanning (RM 3):** scan the QR code on a car label with a USB or Bluetooth scanner, without tapping the search box first, to open that driver's check-in sheet.
 
 ### Tech Inspector
 
@@ -318,7 +321,7 @@ Upload a JPG, PNG or PDF. It appears on the event home page for everyone.
 - *RM 3:* **Print and export** on the event page prints the results (TTOD, class results with every run, PAX, overall) and, for organizers, downloads the results CSV (overall, class or PAX order, with or without a separate penalty column), an all-runs CSV for checking the scoring, and a self-contained HTML results page to email or post on the club website in place of Post Results. Columns are in [exports.md](exports.md).
 - **Sync with RM Live** to send the event to the online live results service.
 - *RM 3:* the event page's **Live results online** card publishes the event to live.axti.me (once the club key is saved in club settings), then sends each change by itself within seconds, and catches up after the internet drops. It shows how it is going (up to date, changes waiting, offline, or what the live server refused), links to the event's online page, and has **Send everything again** and **Pause**. Only what a results sheet shows goes out, never contact details, notes or payments.
-- **Print a car label** for any driver.
+- **Print a car label** for any driver. *RM 3:* labels carry the entry's QR code for scanners (choose **Text only** under Scanning to leave it off).
 
 ---
 
