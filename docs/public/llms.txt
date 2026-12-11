@@ -1,0 +1,32 @@
+# AXti.me RM docs
+
+> Guides for AXti.me RM: free, open-source (AGPL-3.0) registration, timing and live results software for autocross (solo) events. One program runs on a Windows or Mac laptop, a Linux PC or a Raspberry Pi 4 or 5 at the event; phones, tablets and other laptops open it over the event Wi-Fi. It never needs the internet. RM 3 is in alpha testing: keep RM 2 for race day for now.
+
+The project's home page is https://axti.me (what RM is, questions and answers). Source, issues and downloads are on GitHub.
+
+## Get started
+
+- [Quick start](https://docs.axti.me/quick-start): download for Windows, Mac, Raspberry Pi or Linux, start it, set up a club, connect phones, start it with the computer
+- [Raspberry Pi](https://docs.axti.me/raspberry-pi): every command from an empty Pi to RM starting at boot, Wi-Fi, the clock, the serial port, updating
+- [Event-day network](https://docs.axti.me/event-network): the local Wi-Fi the timing computer and phones share
+- [Timing hardware](https://docs.axti.me/timing-hardware): JaCircuits Normal, JaCircuits Chrono and Race America TLink over a serial cable; the Manual Timer without hardware
+- [The demo club](https://docs.axti.me/demo): a made-up club with a live event, to try every screen
+
+## Running events
+
+- [Features by screen](https://docs.axti.me/features): everything RM does, for each event-day role (Time Keeper, Car Queuer, Cone Counter, registration, check-in, tech, announcer) and for drivers, spectators and club admins
+- [Results exports](https://docs.axti.me/exports): CSV, printable results and a self-contained HTML results page
+- [Backup and restore](https://docs.axti.me/backup-restore): backup files and the event-day USB live backup
+- [Troubleshooting](https://docs.axti.me/troubleshooting): `axtime doctor` and common problems
+
+## New releases
+
+- [Upgrading](https://docs.axti.me/upgrading): moving to a new release on each computer, and going back
+- [Moving from RM 2.x](https://docs.axti.me/moving-from-rm2): importing an RM 2.1 to 2.3.7 backup
+
+## Optional
+
+- [Benchmarks and hardware checks](https://docs.axti.me/benchmarks): measuring a machine for event day
+- [Race-day load test](https://docs.axti.me/load-test): how well the server keeps up with a busy event
+- [Source code](https://github.com/AXtime/axtime-rm) and [releases](https://github.com/AXtime/axtime-rm/releases)
+- [Live results](https://live.axti.me): the optional online companion for publishing results

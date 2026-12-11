@@ -2,6 +2,8 @@
 # The docs.axti.me home page. On GitHub, docs/README.md lists the guides instead.
 layout: home
 title: AXti.me RM docs
+titleTemplate: false
+description: Guides for AXti.me RM, free open-source registration, timing and live results software for autocross. Runs offline on a laptop or Raspberry Pi; phones follow along over the event Wi-Fi.
 hero:
   name: AXti.me RM
   text: Registration, timing and live results for autocross
