@@ -5,7 +5,15 @@ import { nextDate } from '../../src/api/multiDay.js';
 import { hashPassword } from '../../src/auth/password.js';
 import { participantsRepo } from '../../src/db/repos/participants.js';
 import { runGroupsRepo } from '../../src/db/repos/runGroups.js';
-import { aClub, anEvent, aParticipant, aSeason, aUser, TEST_HASH_PARAMS } from '../builders.js';
+import {
+  aClub,
+  anEvent,
+  aParticipant,
+  aSeason,
+  aUser,
+  someClasses,
+  TEST_HASH_PARAMS,
+} from '../builders.js';
 import { apiClient } from '../helpers/client.js';
 import { startTestServer } from '../helpers/server.js';
 
@@ -374,4 +382,38 @@ test('combined board: public read with drivers who didn’t come back, and CSV e
     headers: { cookie: admin.cookie ?? '' },
   });
   assert.equal(day1.status, 400);
+});
+
+test('a class change on day 2 rescores at once, so the combined PAX uses the new index (P14.4)', async (t) => {
+  const { db, season, loginAs, day } = await setup(t);
+  someClasses(db, season.id, [
+    ['SS', 8000],
+    ['STR', 9000],
+  ]);
+  const admin = await loginAs('admin');
+  const repo = participantsRepo(db);
+  const sat = day('2026-08-01');
+  const sun = day('2026-08-02');
+  const a1 = aParticipant(db, sat.id, { carNumber: '5', paxIndexE4: 8000 });
+  const a2 = aParticipant(db, sun.id, { carNumber: '5', paxIndexE4: 8000 });
+  assert.equal(
+    (await admin.post(`/events/${sun.id}/multi-day`, { previousEventId: sat.id })).status,
+    200,
+  );
+  assert.equal(
+    (await admin.patch(`/participants/${a2}`, { previousDayParticipantId: a1 })).status,
+    200,
+  );
+  for (const [event, rawMs] of /** @type {[typeof sat, number][]} */ ([
+    [sat, 50_000],
+    [sun, 45_000],
+  ])) {
+    assert.equal((await admin.post(`/events/${event.id}/queue`, { carNumber: '5' })).status, 201);
+    assert.equal((await admin.post(`/events/${event.id}/finish`, { rawMs })).status, 200);
+  }
+  assert.equal(repo.combinedByEvent(sun.id).get(a2)?.combinedPaxMs, 76_000);
+  assert.equal((await admin.patch(`/participants/${a2}`, { className: 'STR' })).status, 200);
+  assert.equal(repo.combineRows(sun.id).find((r) => r.id === a2)?.bestPaxMs, 40_500);
+  // The indexes now differ, so the days' PAX times are added: 40,000 + 40,500.
+  assert.equal(repo.combinedByEvent(sun.id).get(a2)?.combinedPaxMs, 80_500);
 });
