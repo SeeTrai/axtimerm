@@ -119,6 +119,23 @@ test('cones added on day 1 move day 2’s combined board and are sent to day 2�
   assert.deepEqual(line.dayBestsMs, [54_000, 45_000]);
 });
 
+test('a new time for a driver who raced only day 1 still tells day 2’s boards to look again', (t) => {
+  const { db, sat, sun, sent, run, combined } = setup(t);
+  aParticipant(db, sat.id, { carNumber: '3', paxIndexE4: 8000 });
+  run(sat.id, '1', 50_000);
+  run(sun.id, '1', 45_000);
+  const before = combined(sun.id);
+  sent.length = 0;
+  // Unranked under the default rule: cy's time moves no stored line on day 2.
+  run(sat.id, '3', 40_000);
+  assert.deepEqual(combined(sun.id), before);
+  const toSunday = sent.filter(
+    (m) => m.eventId === sun.id && m.stream === STREAMS.RESULTS && m.name === EVENTS.RESULTS_UPDATE,
+  );
+  assert.equal(toSunday.length, 1);
+  assert.deepEqual(toSunday[0].payload.items, []);
+});
+
 test('recalculate on day 1 or day 2 gives the same combined results', (t) => {
   const { db, sat, sun, timing, run, combined } = setup(t);
   run(sat.id, '1', 50_000);
