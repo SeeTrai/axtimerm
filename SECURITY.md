@@ -26,6 +26,8 @@ AXti.me RM runs on a trusted local network at an event (a laptop or Raspberry Pi
 
 Out of scope: attacks needing physical access to the server machine, or denial of service by flooding the local Wi-Fi.
 
+Within that, RM limits what one device can ask of the server, so a busy script on a phone can't slow timing down on race day: 1,200 API requests a minute per address for anyone not logged in (`rateLimit` in the config file, `0` turns every limit off), and 30 login or worker PIN tries a minute per address. Logged-in staff and event-day volunteers are never limited, so timing, registration and the queue keep working. Repeated wrong passwords or PINs for one name or role also lock that name out for a while, longer each time.
+
 ## For contributors
 - Never commit secrets, credentials or real personal data (use anonymized fixtures).
 - Follow the auth and validation rules in [conventions.md](conversion/conventions.md).

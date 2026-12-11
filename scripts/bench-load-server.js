@@ -126,6 +126,9 @@ async function runBenchServer({ drivers, runs, port, host, synchronous }) {
       AXTIME_PORT: String(port),
       AXTIME_HOST: host,
       AXTIME_LOG_LEVEL: 'warn',
+      // Every simulated phone comes from the bench laptop's one address: far more than the
+      // per-address limit for visitors who aren't logged in, which one real phone never reaches.
+      AXTIME_RATE_LIMIT: '0',
     },
     stdout: null,
   });

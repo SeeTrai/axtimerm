@@ -8,6 +8,7 @@ import {
   ConfigError,
   DEFAULT_LIVE_URL,
   DEFAULT_MSR_URL,
+  DEFAULT_REQUESTS_PER_MINUTE,
   DEFAULT_UPDATES_URL,
   DEFAULTS,
   loadConfig,
@@ -25,6 +26,7 @@ test('first run creates the config file with defaults in ./data', (t) => {
     msrEnabled: false,
     updatesUrl: DEFAULT_UPDATES_URL,
     updatesEnabled: true,
+    rateLimit: DEFAULT_REQUESTS_PER_MINUTE,
     dataDir: path.join(cwd, 'data'),
   });
   const written = JSON.parse(readFileSync(path.join(cwd, 'data', CONFIG_FILE_NAME), 'utf8'));
@@ -49,6 +51,7 @@ test('the config file overrides defaults and env vars override the file', (t) =>
     msrEnabled: false,
     updatesUrl: DEFAULT_UPDATES_URL,
     updatesEnabled: true,
+    rateLimit: DEFAULT_REQUESTS_PER_MINUTE,
     dataDir,
   });
 
@@ -64,6 +67,7 @@ test('the config file overrides defaults and env vars override the file', (t) =>
       AXTIME_LIVE_ENABLED: 'false',
       AXTIME_UPDATES_URL: 'http://127.0.0.1:9002',
       AXTIME_UPDATES_ENABLED: '0',
+      AXTIME_RATE_LIMIT: '0',
     },
   });
   assert.deepEqual(overridden, {
@@ -77,6 +81,7 @@ test('the config file overrides defaults and env vars override the file', (t) =>
     msrEnabled: true,
     updatesUrl: 'http://127.0.0.1:9002',
     updatesEnabled: false,
+    rateLimit: 0,
     dataDir,
   });
 });
@@ -119,6 +124,18 @@ test('invalid settings fail with a readable message', async (t) => {
       file: {},
       env: { AXTIME_PORT: 'abc' },
       match: /AXTIME_PORT must be a number/,
+    },
+    {
+      name: 'rate limit below 0',
+      file: { rateLimit: -1 },
+      env: {},
+      match: /rateLimit must be 0 \(off\) or more/,
+    },
+    {
+      name: 'non-numeric env rate limit',
+      file: {},
+      env: { AXTIME_RATE_LIMIT: 'lots' },
+      match: /AXTIME_RATE_LIMIT must be a number/,
     },
     {
       name: 'bad env log level',

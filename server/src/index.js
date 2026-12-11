@@ -312,6 +312,7 @@ export async function startServer({
     msrEnabled: config.msrEnabled,
     msr,
     usbBackup: usb,
+    rateLimit: config.rateLimit,
     server: {
       dataDir: config.dataDir,
       install: machine,

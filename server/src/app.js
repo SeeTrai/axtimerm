@@ -35,8 +35,9 @@ import { usersRouter } from './api/users.js';
 import { requireJsonWrites } from './api/validate.js';
 import { workersRouter } from './api/workers.js';
 import { loadSession } from './auth/middleware.js';
+import { apiRateLimit, loginRateLimit } from './auth/rateLimit.js';
 import { createLoginThrottle } from './auth/throttle.js';
-import { DEFAULT_LIVE_URL, DEFAULT_MSR_URL } from './config.js';
+import { DEFAULT_LIVE_URL, DEFAULT_MSR_URL, DEFAULT_REQUESTS_PER_MINUTE } from './config.js';
 import { msrClient } from './integrations/msr/client.js';
 import { createMsrIntegration } from './integrations/msr/index.js';
 import { secretBox } from './integrations/secretBox.js';
@@ -118,6 +119,8 @@ const CONTENT_SECURITY_POLICY = [
  *   integration; made here when not given, with a key that lasts only while the app runs.
  * @param {{ dataDir: string, install: import('./services/updates.js').InstallInfo, updates: ReturnType<typeof import('./services/updates.js').createUpdates>, updatesEnabled: boolean }} [deps.server]
  *   Server settings and the update check; `index.js` passes them.
+ * @param {number} [deps.rateLimit] API requests per minute from one address that isn't logged in;
+ *   0 turns every rate limit off, logins included (`auth/rateLimit.js`).
  * @param {(api: import('express').Router) => void} [deps.mountApi] Hook for later chunks and tests
  *   to add routes under `/api/v1`.
  * @returns {import('express').Express}
@@ -163,6 +166,7 @@ export function createApp({
       })
     : undefined,
   server,
+  rateLimit = DEFAULT_REQUESTS_PER_MINUTE,
   mountApi,
   connectInfo,
 }) {
@@ -208,8 +212,12 @@ export function createApp({
   });
   if (db) {
     api.use(loadSession(db));
+    // After the session is known: staff and volunteers are never limited (auth/rateLimit.js).
+    api.use(apiRateLimit({ perMinute: rateLimit }));
+    // One budget for both kinds of login, so switching between them doesn't double it.
+    const loginLimit = loginRateLimit({ perMinute: rateLimit === 0 ? 0 : undefined });
     api.use(setupRouter({ db, getLanUrls, backups, usb: usbBackup }));
-    api.use(authRouter({ db, throttle: createLoginThrottle({ clock }), log }));
+    api.use(authRouter({ db, throttle: createLoginThrottle({ clock }), loginLimit, log }));
     api.use(clubsRouter({ db }));
     api.use(usersRouter({ db }));
     api.use(seasonsRouter({ db, timing }));
@@ -220,7 +228,16 @@ export function createApp({
     api.use(exportsRouter({ db, clock }));
     api.use(participantsRouter({ db, hub, timing }));
     api.use(classRunGroupsRouter({ db, hub, timing }));
-    api.use(workersRouter({ db, hub, throttle: createLoginThrottle({ clock }), log, getLanUrls }));
+    api.use(
+      workersRouter({
+        db,
+        hub,
+        throttle: createLoginThrottle({ clock }),
+        loginLimit,
+        log,
+        getLanUrls,
+      }),
+    );
     if (timing) api.use(timingRouter({ db, timing }));
     if (hardware) api.use(hardwareRouter({ db, hardware, capturesDir, installId: install.id }));
     if (backups) api.use(backupsRouter({ db, backups }));

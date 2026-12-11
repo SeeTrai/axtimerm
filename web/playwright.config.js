@@ -103,6 +103,9 @@ export default defineConfig({
       // checks the paused card by answering the status read itself).
       AXTIME_MSR_ENABLED: '1',
       AXTIME_USB_ROOTS: process.env.AXTIME_E2E_USB_ROOT,
+      // Every test logs in from 127.0.0.1, in parallel: far more logins a minute than one real
+      // device makes. The limits have their own tests (server/test/auth/rateLimit.test.js).
+      AXTIME_RATE_LIMIT: '0',
     },
   },
 });

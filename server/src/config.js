@@ -28,6 +28,9 @@ export const LOG_LEVELS = /** @type {const} */ (['debug', 'info', 'warn', 'error
  *   only when an admin presses the button on the Server settings page, never by itself.
  * @property {boolean} updatesEnabled False hides the update check on this computer
  *   (`AXTIME_UPDATES_ENABLED=0` or `"updatesEnabled": false`).
+ * @property {number} rateLimit API requests per minute that one address may send without being
+ *   logged in (`auth/rateLimit.js`); 0 turns every rate limit off, logins included
+ *   (`AXTIME_RATE_LIMIT` or `"rateLimit"`).
  */
 
 /** The live results server, unless the config file or `AXTIME_LIVE_URL` names another (a test one). */
@@ -38,6 +41,14 @@ export const DEFAULT_MSR_URL = 'https://api.motorsportreg.com/rest';
 
 /** GitHub's REST API, unless the config file or `AXTIME_UPDATES_URL` names another (a test one). */
 export const DEFAULT_UPDATES_URL = 'https://api.github.com';
+
+/**
+ * API requests per minute that one address may send without being logged in, unless the config
+ * sets another number (`rateLimit`, 0 turns every limit off). Generous on purpose: a phone opening
+ * the results page sends a handful, and a club whose phones reach RM through one router (a travel
+ * router in repeater mode) shares one address. One busy script is what this stops.
+ */
+export const DEFAULT_REQUESTS_PER_MINUTE = 1200;
 
 /** Values written to a new config file on first run. The data dir is never stored in the file. */
 export const DEFAULTS = Object.freeze({
@@ -95,6 +106,13 @@ const FileSchema = v.object({
     ),
   ),
   updatesEnabled: v.optional(v.boolean('must be true or false')),
+  rateLimit: v.optional(
+    v.pipe(
+      v.number('must be a number'),
+      v.integer('must be a whole number'),
+      v.minValue(0, 'must be 0 (off) or more'),
+    ),
+  ),
 });
 
 /** Thrown for any config problem; the message is written for the person running the server. */
@@ -151,6 +169,11 @@ export function loadConfig({ env = process.env, cwd = process.cwd(), write = tru
   if (env.AXTIME_LIVE_ENABLED) fromEnv.liveEnabled = flagOf(env.AXTIME_LIVE_ENABLED);
   if (env.AXTIME_UPDATES_URL) fromEnv.updatesUrl = env.AXTIME_UPDATES_URL;
   if (env.AXTIME_UPDATES_ENABLED) fromEnv.updatesEnabled = flagOf(env.AXTIME_UPDATES_ENABLED);
+  if (env.AXTIME_RATE_LIMIT) {
+    fromEnv.rateLimit = /^\d+$/.test(env.AXTIME_RATE_LIMIT)
+      ? Number(env.AXTIME_RATE_LIMIT)
+      : env.AXTIME_RATE_LIMIT;
+  }
   const parsedEnv = v.safeParse(FileSchema, fromEnv);
   if (!parsedEnv.success) {
     const issues = describeIssues(parsedEnv.issues, {
@@ -163,6 +186,7 @@ export function loadConfig({ env = process.env, cwd = process.cwd(), write = tru
       liveEnabled: 'AXTIME_LIVE_ENABLED',
       updatesUrl: 'AXTIME_UPDATES_URL',
       updatesEnabled: 'AXTIME_UPDATES_ENABLED',
+      rateLimit: 'AXTIME_RATE_LIMIT',
     });
     throw new ConfigError(`Invalid environment variables:\n${issues}`);
   }
@@ -175,6 +199,7 @@ export function loadConfig({ env = process.env, cwd = process.cwd(), write = tru
     msrEnabled: false,
     updatesUrl: DEFAULT_UPDATES_URL,
     updatesEnabled: true,
+    rateLimit: DEFAULT_REQUESTS_PER_MINUTE,
     ...parsedFile.output,
     ...parsedEnv.output,
     dataDir,
