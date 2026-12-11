@@ -187,8 +187,9 @@ export function createApp({
   });
 
   const api = express.Router();
-  api.use(express.json({ limit: '1mb' }));
-  api.use(requireJsonWrites);
+  // Health, LAN addresses and connect are cheap reads, answered before any limit (monitoring and
+  // the restore wait use health). Bodies are parsed only after the rate limit below, so requests
+  // over the limit cost no parsing, and bad bodies count against it too.
   api.use(healthRouter({ version, clock, startedAt, getDbInfo }));
   api.use(lanRouter({ getLanUrls, getMdnsUrl }));
   const connect =
@@ -214,6 +215,10 @@ export function createApp({
     api.use(loadSession(db));
     // After the session is known: staff and volunteers are never limited (auth/rateLimit.js).
     api.use(apiRateLimit({ perMinute: rateLimit }));
+  }
+  api.use(express.json({ limit: '1mb' }));
+  api.use(requireJsonWrites);
+  if (db) {
     // One budget for both kinds of login, so switching between them doesn't double it.
     const loginLimit = loginRateLimit({ perMinute: rateLimit === 0 ? 0 : undefined });
     api.use(setupRouter({ db, getLanUrls, backups, usb: usbBackup }));

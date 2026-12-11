@@ -59,6 +59,23 @@ test('visitors who are not logged in are limited per address; staff are not', as
   assert.equal((await visitor.get('/health')).status, 200);
 });
 
+test('bad bodies count against the visitor limit, and over it nothing is parsed', async (t) => {
+  const { url } = await setup(t, { AXTIME_RATE_LIMIT: '2' });
+  /** @param {string} body */
+  const post = (body) =>
+    fetch(`${url}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body,
+    });
+  assert.equal((await post('{not json')).status, 400);
+  assert.equal((await post('{not json')).status, 400);
+  const refused = await post('{not json');
+  assert.equal(refused.status, 429, 'refused before the body is parsed');
+  const body = /** @type {{ error: { message: string } }} */ (await refused.json());
+  assert.match(body.error.message, /Too many requests from this device/);
+});
+
 test('logins are limited per address, the PIN login sharing the same budget', async (t) => {
   const { url } = await setup(t);
   const device = apiClient(url);
