@@ -20,6 +20,7 @@
     "docs:build": "npm run build --prefix docs",
     "start": "node server/src/index.js",
     "test": "node --test \"server/test/**/*.test.js\"",
+    "test:coverage": "node scripts/test-coverage.js",
     "test:hardware-coverage": "node scripts/check-hardware-coverage.js",
     "test:e2e": "npm run test:e2e --workspace web",
     "lint": "biome check .",

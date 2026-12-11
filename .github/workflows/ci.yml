@@ -51,10 +51,40 @@ jobs:
       - run: npm ci
       - run: npm run test:hardware-coverage
 
+  coverage:
+    # Line and branch coverage of the unit and integration tests, uploaded to Codecov for the PR
+    # comment and the README badge. Informational for now (codecov.yml); it doesn't block a merge.
+    name: coverage (Codecov)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write # OIDC upload, so no Codecov token secret is needed
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: npm run test:coverage
+      - uses: codecov/codecov-action@v7
+        with:
+          files: coverage/lcov.info
+          flags: unit
+          disable_search: true
+          # Pull requests from forks get no OIDC token; Codecov takes those uploads without one
+          # because the repository is public.
+          use_oidc: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork) }}
+          fail_ci_if_error: false
+
   e2e:
     name: e2e (Playwright)
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write # OIDC upload of the browser coverage to Codecov
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -64,7 +94,18 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       # Builds web/dist, starts the real server on it, and fails on any request to an outside host.
+      # With AXTIME_E2E_COVERAGE the build has source maps and Chromium records which web code ran,
+      # into coverage/e2e/lcov.info (web/test/e2e/coverage.js).
       - run: npm run test:e2e
+        env:
+          AXTIME_E2E_COVERAGE: "1"
+      - uses: codecov/codecov-action@v7
+        with:
+          files: coverage/e2e/lcov.info
+          flags: e2e
+          disable_search: true
+          use_oidc: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork) }}
+          fail_ci_if_error: false
       - if: failure()
         uses: actions/upload-artifact@v7
         with:

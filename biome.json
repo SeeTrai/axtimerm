@@ -53,6 +53,7 @@
         "**/*.vue",
         "**/vite.config.js",
         "**/playwright.config.js",
+        "**/global-setup.js",
         "**/global-teardown.js",
         "**/*.d.ts",
         "docs/.vitepress/**"

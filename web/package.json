@@ -21,6 +21,7 @@
   "devDependencies": {
     "@playwright/test": "1.65.2",
     "@vitejs/plugin-vue": "6.1.1",
+    "monocart-coverage-reports": "3.3.1",
     "vite": "8.4.1"
   }
 }

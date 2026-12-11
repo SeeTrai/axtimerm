@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Codecov settings (https://docs.codecov.com/docs/codecov-yaml). CI uploads coverage/lcov.info
+# from `npm run test:coverage` (flag unit) and coverage/e2e/lcov.info from the Playwright tests in
+# Chromium (flag e2e, web/test/e2e/coverage.js); Codecov adds them up. Both statuses are informational to start: they show on a PR but
+# never block it. Once the numbers settle, make patch coverage required (e.g. target: 80%).
+# The 95% gate on the timer code stays in CI (npm run test:hardware-coverage).
+codecov:
+  require_ci_to_pass: false
+
+coverage:
+  precision: 1
+  round: down
+  status:
+    project:
+      default:
+        target: auto
+        threshold: 1%
+        informational: true
+    patch:
+      default:
+        target: 80%
+        informational: true
+
+comment:
+  layout: "header, diff, components, files"
+  behavior: default
+  require_changes: false
+
+flag_management:
+  individual_flags:
+    - name: unit
+      paths: ["server/src/", "web/src/"]
+    - name: e2e
+      paths: ["web/src/"]
+
+component_management:
+  individual_components:
+    - component_id: domain
+      name: domain (scoring, queue, points)
+      paths: ["server/src/domain/**"]
+    - component_id: hardware
+      name: timing hardware
+      paths: ["server/src/hardware/**"]
+    - component_id: api
+      name: API
+      paths: ["server/src/api/**"]
+    - component_id: db
+      name: database
+      paths: ["server/src/db/**"]
+    - component_id: web
+      name: web (Vue screens through Playwright)
+      paths: ["web/src/**"]

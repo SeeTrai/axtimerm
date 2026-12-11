@@ -107,7 +107,7 @@ No CSS or component framework: shared Vue components plus design tokens. To keep
 | Hardware | `node:test` + recorded byte streams | `server/test/hardware/**` | Each parser against real captures, plus replay into the timing service. |
 | UI | Playwright (Chromium) | `web/test/e2e/**` | A smoke path per phase (for example: register, queue, time, see results). |
 
-- Coverage: `node --test --experimental-test-coverage`, reported in CI. Domain code must stay above 90% lines.
+- Coverage: `node --test --experimental-test-coverage` (`npm run test:coverage`), reported in CI and on each PR by Codecov with the Playwright run's browser coverage of the web app (informational to start; see `codecov.yml`). Domain code must stay above 90% lines.
 - Test data builders live in `server/test/builders.js` (`aClub()`, `anEvent()`, `aParticipant()`, `aRun()`), so tests stay short.
 - Time is injected (a `clock` parameter) in services and domain code, so tests never sleep.
 
