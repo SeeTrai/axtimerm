@@ -268,6 +268,12 @@ All of these are open to anyone on the Wi-Fi, no login needed. They update live.
 - *RM 3 layout:* each class is a card, and the cards flow into columns, so a laptop or TV shows several classes at once. A phone shows one column.
 - *RM 3 (new):* on the class view of the standings and of Event points, **class pills** at the top show one class (the address keeps it, `?class=SS`, so a TV can stay on one class; **All** shows every class). Anyone can **star** a class with the star on its card, no login needed: starred classes come first in the pills and the cards, in the order they were starred. Stars are kept on that device only, per club, and both pages share them.
 
+### Multi-day events
+
+- *RM 3 (new):* a competition over two or more days, where each driver's best from every day is added up. **Add next day** on the event page makes the next day with the same setup and carries the entries over (paid and tech carry; check-in starts again). Event setup's **Multi-day event** card links days made separately, unlinks a day, and sets **Season points** (once from the combined results, or each day) and **Drivers missing a day**.
+- Registration on day 2 shows each entry's day-1 entry, links new entries automatically (same member, else same name and number), and warns about a class change.
+- The results page of day 2 and later opens on **Combined**, **Combined PAX** and **Combined class**, with one column per day; combined CSV downloads are on Print and export. See the guide: [Multi-day events](multi-day-events.md).
+
 ---
 
 ## Event administration

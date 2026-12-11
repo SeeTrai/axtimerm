@@ -255,6 +255,12 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 | SC-05 | Per-run rank snapshot and change | P4A.4 | Done in the engine (`runSnapshot`); saved on runs from P4B |
 | SC-06 | Season standings with drops | P7.1 | Done in the domain (`computeStandings`: drops, dense ranks, events to qualify, prior rank); built from the entries' points on request (P7.2), shown at `/c/:club/seasons/:year/standings` and as a season line on driver rows (P7.3); ladies and rookie boards added (P7.4, new in RM 3) |
 | SC-07 | Season time calc methods `multiheatsumbest`, `sumallruns` | P4A.6 | Not in rm (options existed, never implemented); only if wanted |
+| MD-01 | Multi-day events: link events as days, Add next day (new in RM 3) | P14.1 | Done |
+| MD-02 | Entries across days: carry-over, auto-link, link editing, class-change warning (new) | P14.2 | Done |
+| MD-03 | Combined results: sum of day bests, combined PAX, ties, missing day, class change (new) | P14.3, P14.4 | Done, kept up to date on every rescore of any day |
+| MD-04 | Combined boards on the results page, combined CSV (new) | P14.5 | Done; announcer, event-list grouping, printable page and top-time cards are P14.5b |
+| MD-05 | Season points once from combined places, or each day (new) | P14.6 | Done; race-day Leaderboard combined view is P14.5b |
+| MD-06 | Multi-day events on live.axti.me (new) | P14.7, rm-live L22 | RM sends it; live shows it from L22 |
 
 ---
 

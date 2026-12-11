@@ -167,6 +167,8 @@ Wire fields and `multiDay` (`domain/sync/wire.js`), migration recreating the par
 ### P14.8 — Docs
 `docs/features.md` (Multi-day events section), a short guide (`docs/multi-day-events.md`, in the docs site sidebar and `docs/README.md`), CHANGELOG, feature-parity (new IDs, since rm had none), AGENTS.md gotcha if one emerges (for example "a rescore can touch two events").
 
+*As built:* `docs/multi-day-events.md` (guide, in the docs site sidebar under Running events and in `docs/README.md`), a Multi-day events section in `docs/features.md`, feature-parity rows MD-01 to MD-06, and an AGENTS.md gotcha: a timing operation on a linked day also writes the combined columns of the later days, so their caches and streams move too.
+
 ---
 
 ## Done when
