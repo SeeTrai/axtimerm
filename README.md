@@ -1,6 +1,6 @@
 # AXti.me RM
 
-[![codecov](https://codecov.io/gh/AXtime/axtime-rm/graph/badge.svg)](https://codecov.io/gh/AXtime/axtime-rm) <sub>Unit tests plus the Playwright tests in Chromium, which count the Vue screens.</sub>
+[![codecov](https://codecov.io/gh/AXtime/axtime-rm/graph/badge.svg)](https://codecov.io/gh/AXtime/axtime-rm) [![CodeQL](https://github.com/AXtime/axtime-rm/actions/workflows/codeql.yml/badge.svg)](https://github.com/AXtime/axtime-rm/actions/workflows/codeql.yml) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/AXtime/axtime-rm/badge)](https://scorecard.dev/viewer/?uri=github.com/AXtime/axtime-rm) <sub>Unit tests plus the Playwright tests in Chromium, which count the Vue screens.</sub>
 
 **Open-source registration, timing and results for autocross events.** Runs on a laptop or a Raspberry Pi at the event, needs no internet, and lets every phone on the event Wi-Fi follow live results.
 
