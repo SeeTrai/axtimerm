@@ -169,10 +169,18 @@ export const routes = [
     meta: { layout: 'public', title: 'Timer display' },
   },
   {
+    // The race-day Leaderboard is the season standings as of this event, as rm's event
+    // leaderboard was; this page finds the season and opens them.
     path: '/c/:clubShort/events/:id(\\d+)/leaderboard',
     name: 'event-leaderboard',
-    component: () => import('./views/club/LeaderboardView.vue'),
-    meta: { layout: 'public', title: 'Event leaderboard' },
+    component: () => import('./views/club/EventLeaderboardView.vue'),
+    meta: { layout: 'public', title: 'Leaderboard' },
+  },
+  {
+    path: '/c/:clubShort/events/:id(\\d+)/points',
+    name: 'event-points',
+    component: () => import('./views/club/EventPointsView.vue'),
+    meta: { layout: 'public', title: 'Event points' },
   },
   {
     path: '/c/:clubShort/seasons/:year(\\d{4})/standings',

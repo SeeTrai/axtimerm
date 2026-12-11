@@ -70,7 +70,8 @@ const TILE_GROUPS = [
     tiles: [
       { to: 'results', label: 'Live results', text: 'Class, PAX and overall results, live on any phone. No login needed.', icon: Trophy },
       { to: 'announcer', label: 'Announcer', text: 'Every finish with places gained and gaps, plus who is on course and up next.', icon: Megaphone },
-      { to: 'leaderboard', label: 'Event leaderboard', text: 'Class and PAX points this event earns, live as times come in.', icon: Medal },
+      { to: 'leaderboard', label: 'Leaderboard', text: 'Season standings as of this event, class and PAX, with this event’s points as times come in.', icon: Medal },
+      { to: 'points', label: 'Event points', text: 'Only the class and PAX points this event earns, live.', icon: Medal },
       { to: 'on-course', label: 'On course', text: 'Cars on course with running clocks, the newest finishes and who is at the start line.', icon: Car },
       { to: 'timer-display', label: 'Timer display', text: 'The last finish in huge type for a TV, with who is on course and up next.', icon: Monitor },
       { to: 'chrono', label: 'Chrono', text: 'Timer boxes for each car on course and every run with its splits, for the timing crew.', icon: Gauge },

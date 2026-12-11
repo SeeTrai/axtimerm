@@ -4,7 +4,9 @@
   The class board (grouped by class), the PAX board, or the ladies or rookie board (P7.4), as of the latest event or any event the
   visitor picks: rank and how it moved since the event before, total with drops, events, and
   every event's points, dropped ones struck through. Event columns scroll sideways on phones;
-  the driver column stays put. Prints as it shows, and downloads as CSV.
+  the driver column stays put. Prints as it shows, and downloads as CSV. The race-day
+  Leaderboard (`/events/:id/leaderboard`) opens this page as of that event. On the class board,
+  class pills jump to one class and starred classes (this device only) come first.
 -->
 <script setup>
 import { Download, Printer } from '@lucide/vue';
@@ -12,9 +14,13 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import * as eventsApi from '../../api/events.js';
 import * as seasonsApi from '../../api/seasons.js';
+import { pickedClassOf, pinStarred } from '../../classPins.js';
+import ClassPicker from '../../components/ClassPicker.vue';
+import ClassStarButton from '../../components/ClassStarButton.vue';
 import EmptyState from '../../components/EmptyState.vue';
 import PageHeader from '../../components/PageHeader.vue';
 import SelectField from '../../components/SelectField.vue';
+import { useStarredClasses } from '../../composables/useStarredClasses.js';
 import { pointsText } from '../../leaderboard.js';
 import {
   asOfOf,
@@ -128,13 +134,33 @@ onBeforeUnmount(() => {
   document.removeEventListener('visibilitychange', refreshIfVisible);
 });
 
+const { starred, toggle: toggleStar } = useStarredClasses(() => String(route.params.clubShort));
+const classList = computed(() =>
+  standings.value?.board === 'class'
+    ? pinStarred(
+        classGroupsOf(standings.value.entries).map((g) => ({ key: g.key, label: g.key, entries: g.entries })),
+        starred.value,
+      )
+    : [],
+);
+const classKeys = computed(() => classList.value.map((g) => g.key));
+// The class pill picked, kept in the address (?class=SS) so a TV can show one class.
+const pickedClass = computed({
+  get: () => pickedClassOf(route.query.class, classKeys.value),
+  set: (value) => router.replace({ query: { ...route.query, class: value || undefined } }),
+});
 const groups = computed(() => {
   const s = standings.value;
   if (!s) return [];
   return s.board === 'class'
-    ? classGroupsOf(s.entries).map((g) => ({ key: g.key, label: g.key, entries: g.entries }))
+    ? classList.value.filter((g) => !pickedClass.value || g.key === pickedClass.value)
     : [{ key: s.board, label: boardLabel(s.board), entries: s.entries }];
 });
+const eventPointsHref = computed(() =>
+  asOf.value !== null && club.value
+    ? `/c/${club.value.shortName}/events/${asOf.value}/points${board.value === 'pax' ? '?board=pax' : ''}`
+    : null,
+);
 const tabs = computed(() => visibleBoards(standings.value?.counts, board.value));
 /** @param {string} key */
 const boardLabel = (key) => tabs.value.find((b) => b.key === key)?.label ?? key;
@@ -192,9 +218,14 @@ const print = () => window.print();
           title="No points yet"
           text="Standings appear once a counting event has results for club members."
         />
-        <div v-else class="groups">
-        <section v-for="g in groups" :key="g.key" class="card group" :aria-labelledby="`st-${g.key}`">
-          <h2 :id="`st-${g.key}`">{{ g.label }} <span class="muted small">({{ g.entries.length }})</span></h2>
+        <template v-else>
+        <ClassPicker v-if="standings.board === 'class'" v-model="pickedClass" class="pills no-print" :classes="classKeys" :starred="starred" label="Show class" />
+        <div class="groups">
+        <section v-for="g in groups" :key="g.key" class="card group" :class="{ pinned: standings.board === 'class' && starred.includes(g.key) }" :aria-labelledby="`st-${g.key}`">
+          <div class="group-head">
+            <h2 :id="`st-${g.key}`">{{ g.label }} <span class="muted small">({{ g.entries.length }})</span></h2>
+            <ClassStarButton v-if="standings.board === 'class'" class="no-print" :name="g.key" :starred="starred.includes(g.key)" @toggle="toggleStar" />
+          </div>
           <div class="scroll">
             <table class="board" :data-board="g.key">
               <thead>
@@ -236,7 +267,9 @@ const print = () => window.print();
           </div>
         </section>
         </div>
+        </template>
       </div>
+      <p v-if="eventPointsHref" class="no-print"><RouterLink :to="eventPointsHref" data-testid="event-points-link">Only this event’s points</RouterLink></p>
     </template>
   </section>
 </template>
@@ -283,9 +316,23 @@ const print = () => window.print();
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 52rem), 1fr));
   align-items: start;
 }
-.group h2 {
+.pills {
+  margin-bottom: var(--space-3);
+}
+.group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
   margin-bottom: var(--space-1);
+}
+.group h2 {
+  margin: 0;
   font-size: var(--font-size-3);
+}
+/* A starred class stands out a little, as starred cars do on the results page. */
+.group.pinned {
+  box-shadow: inset var(--space-1) 0 0 var(--color-accent);
 }
 /* Event columns scroll sideways on a phone; the driver column stays in view. */
 .scroll {
