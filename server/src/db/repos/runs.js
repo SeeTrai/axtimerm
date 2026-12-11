@@ -162,6 +162,20 @@ export function runsRepo(db) {
     },
 
     /**
+     * The id of a driver's queued run (waiting or on course), or null when they aren't in line.
+     * @param {number} participantId
+     * @returns {number | null}
+     */
+    queuedId(participantId) {
+      const row = db
+        .prepare(
+          "SELECT id FROM runs WHERE participant_id = ? AND status = 'Q' ORDER BY run_number LIMIT 1",
+        )
+        .get(participantId);
+      return row ? Number(row.id) : null;
+    },
+
+    /**
      * One run (without its cone hits), or null.
      * @param {number} id
      * @returns {{ id: number, eventId: number, status: 'Q' | 'F' } | null}

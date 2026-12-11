@@ -67,6 +67,7 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 | CQ-10 | Reconnect prompt | P0.5, P4B.4 | Done (banner while reconnecting; the queue resyncs on reconnect) |
 | CQ-11 | Help text (queue at most 3 cars) | P4B.4 | Done |
 | CQ-12 | Three layouts (`carqueuer1/2/3`) | P4B.4 | Changed: one screen (P4B open question 1) |
+| CQ-13 | Scan the entry code on a car label (USB or Bluetooth scanner) | Issue #157 | New in RM 3: the scan queues that exact driver; already queued, another event's code or an unknown driver get a clear toast |
 
 ## Cone Counter (`conecounter2.jade`, `conecounter2.js`; older `conecounter`)
 | ID | Feature | RM 3 | Status |
@@ -120,6 +121,7 @@ Status as of 2026-12-06: Phase 0 merged; Phase 1 (#9–#13), Phase 2 (#18–#22)
 | DC-03 | Change car number, car, PAX class, class, run group at check-in | P3.6 | Done (pick a saved car or type one; the PAX class comes with the class) |
 | DC-04 | Assign worker role and station at check-in, seeing who's already on each station | P3.6, P3.7 | Done (station and work session on the check-in sheet, with who is on each station; saved as "assigned") |
 | DC-05 | Save & print label | P3.6, P3.8 | Done ("Check in & print label" on the check-in sheet) |
+| DC-06 | Scan the entry code on a car label | Issue #157 | New in RM 3: a scan, from anywhere on the page, opens that driver's check-in sheet |
 
 ## Tech Inspector (`techinspector.jade`)
 | ID | Feature | RM 3 | Status |

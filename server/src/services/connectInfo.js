@@ -24,6 +24,7 @@ export const CAPABILITIES = Object.freeze([
   'queue',
   'tech',
   'live-status',
+  'entry-codes',
 ]);
 
 /**

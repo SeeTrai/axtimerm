@@ -22,7 +22,7 @@ Public, never cached. It answers which RM this is, what it supports, and the liv
   "app": "axtime-rm",
   "version": "3.0.0",
   "api": "/api/v1",
-  "capabilities": ["worker-pin-login", "streams:queue", "streams:runs", "streams:results", "cones", "queue", "tech", "live-status"],
+  "capabilities": ["worker-pin-login", "streams:queue", "streams:runs", "streams:results", "cones", "queue", "tech", "live-status", "entry-codes"],
   "liveEvent": {
     "id": 12,
     "name": "Event 3",
@@ -54,3 +54,22 @@ Connect with socket.io 4 to the same address. Connections that send an `Origin` 
 - `POST /api/v1/events/<id>/worker-login` with `{ "role": "cone_counter", "pin": "123456" }` (the PIN is always 6 digits) returns the session as an `axt_sid` cookie, which ends when the PIN expires.
 - Every change goes through the HTTP API with `Content-Type: application/json`. Sockets only push from RM to the app.
 - Cones: `PUT /api/v1/runs/<id>/cones` with `{ "delta": 1 }` or `{ "delta": -1 }` for a tap, `{ "station": 3, "cones": 2 }` for a station's count, or `{ "penalty": "dnf" }` (`""`, `dnf`, `off`, `rerun`) to set only the penalty without touching any station's cones.
+
+## Entry codes (scanning a car label)
+Every entry (a driver registered for an event) has a code, printed as a QR code on its car label and shown when the entry is edited in Registration. An app's camera, or a USB or Bluetooth scanner, reads it to queue that exact driver or open their check-in. The capability is `entry-codes`.
+
+- **Format:** `AXT-<event id>-<entry id>`, for example `AXT-12-345` is entry (participant) 345 of event 12. Only capital letters, digits and `-`, so a keyboard-wedge scanner types it and presses Enter. Read it leniently: any case, and `-`, `:`, `_`, `/` or a space between the parts. The code holds no name or contact details.
+- **Check the event first:** a code whose event id isn't the event in use is from another event (last week's label). Refuse it without asking RM.
+- **Look it up:** `GET /api/v1/events/<id>/entry-code?code=AXT-12-345`, public like the entry list. With a role that sees the full entry list (Registrar, Worker Check-in, Tech Inspector and admins) `entry` is the full entry, as in `GET /events/<id>/participants`; otherwise it's the public one. `queuedRunId` is the driver's run waiting in line or on course, or `null`:
+
+```json
+{
+  "code": "AXT-12-345",
+  "full": false,
+  "entry": { "id": 345, "firstName": "Avery", "lastName": "Driver", "carNumber": "12", "className": "SS", "runGroupId": 4, "carMake": "Mazda", "carModel": "MX-5", "carColor": "Blue", "isPlaceholder": false },
+  "queuedRunId": null
+}
+```
+
+- **Refusals:** `400` (`validation`) when the text isn't an entry code, `409` (`conflict`) when it's another event's, and `404` (`not_found`) when that driver isn't registered for this event (removed since the label was printed). The `message` is ready to show.
+- **Then:** queue with `POST /api/v1/events/<id>/queue` and `{ "participantId": 345 }` (Car Queuer), or check in with `POST /api/v1/participants/345/check-in` and `{ "value": true }` (check-in roles), as the web screens do. Don't queue a driver whose `queuedRunId` isn't `null`.

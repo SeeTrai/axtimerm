@@ -494,3 +494,50 @@ test('registration changes refresh the public results stream', async (t) => {
   assert.equal((await reg.del(`/participants/${id}`)).status, 200);
   assert.deepEqual((await snapshot).items, [], 'a removed driver goes away');
 });
+
+test('an entry code finds the entry in its own event only', async (t) => {
+  const { db, url, club, season, event, other, loginAs } = await setup(t);
+  const entry = { id: aParticipant(db, event.id, { carNumber: '12', notes: 'owes $20' }) };
+  const nextWeek = anEvent(db, { clubId: club.id, seasonId: season.id }, { name: 'Event 2' });
+  const elsewhere = anEvent(db, { clubId: other.id, seasonId: aSeason(db, other.id).id });
+  const lookup = (/** @type {string} */ code, api = apiClient(url), id = event.id) =>
+    api.get(`/events/${id}/entry-code?code=${encodeURIComponent(code)}`);
+
+  const found = await lookup(`AXT-${event.id}-${entry.id}`);
+  assert.equal(found.status, 200, JSON.stringify(found.body));
+  assert.equal(found.body.code, `AXT-${event.id}-${entry.id}`);
+  assert.equal(found.body.full, false);
+  assert.equal(found.body.entry.id, entry.id);
+  assert.equal(found.body.entry.notes, undefined, 'the public see only the public entry');
+  assert.equal(found.body.queuedRunId, null);
+
+  // Scanners may flip case or type another separator.
+  const lenient = await lookup(` axt:${event.id}:${entry.id} `, await loginAs('desk'));
+  assert.equal(lenient.status, 200);
+  assert.equal(lenient.body.full, true);
+  assert.equal(lenient.body.entry.notes, 'owes $20');
+
+  someRuns(db, event.id, entry.id, { finished: 1, queued: 1 });
+  const queued = await lookup(`AXT-${event.id}-${entry.id}`);
+  assert.ok(Number.isInteger(queued.body.queuedRunId));
+
+  const otherEvent = await lookup(`AXT-${nextWeek.id}-${entry.id}`);
+  assert.equal(otherEvent.status, 409);
+  assert.match(otherEvent.body.error.message, /another event \(Event 2,/);
+  const otherClub = await lookup(`AXT-${elsewhere.id}-1`);
+  assert.equal(otherClub.status, 409);
+  assert.equal(otherClub.body.error.message, 'This code is for another event');
+
+  // An entry of another event, with this event's number in front of it.
+  const stranger = { id: aParticipant(db, nextWeek.id, { carNumber: '7' }) };
+  assert.equal((await lookup(`AXT-${event.id}-${stranger.id}`)).status, 404);
+  assert.equal((await lookup(`AXT-${event.id}-99999`)).status, 404);
+
+  for (const bad of ['12', 'AXT-', 'hello', `AXT-${event.id}`, '']) {
+    const res = await lookup(bad);
+    assert.equal(res.status, 400, bad);
+    assert.equal(res.body.error.code, 'validation');
+  }
+  assert.equal((await apiClient(url).get(`/events/${event.id}/entry-code`)).status, 400);
+  assert.equal((await lookup(`AXT-9999-${entry.id}`, apiClient(url), 9999)).status, 404);
+});

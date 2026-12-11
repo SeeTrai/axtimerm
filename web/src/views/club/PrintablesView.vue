@@ -2,12 +2,14 @@
 <!-- Event printables (phase-03 P3.8): car labels, the registration sheet, the check-in list and the
      worker assignment sheet. Pick one, then print; only the sheet itself goes to the printer.
      `?kind=labels&entry=<id>&auto=1` prints one driver's label straight away ("Save & print label"),
-     as rm's label page did. -->
+     as rm's label page did. Labels carry the entry's QR code (issue #157) for the Car Queuer and
+     check-in scanners, unless turned off. -->
 <script setup>
 import { Printer } from '@lucide/vue';
 import { computed, nextTick, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import EmptyState from '../../components/EmptyState.vue';
+import EntryQr from '../../components/EntryQr.vue';
 import PageHeader from '../../components/PageHeader.vue';
 import SelectField from '../../components/SelectField.vue';
 import { useEventEntries } from '../../composables/useEventEntries.js';
@@ -30,6 +32,7 @@ const sort = ref(fromQuery('sort', 'number'));
 const which = ref(fromQuery('which', 'all'));
 const layout = ref(fromQuery('layout', 'sheet'));
 const session = ref(fromQuery('session', '1'));
+const qr = ref(fromQuery('qr', 'on'));
 const entryId = computed(() => (route.query.entry ? Number(route.query.entry) : null));
 // The router reuses this page when only the query changes (the "All labels" link, Back), so the
 // choices follow the address too; otherwise the page and its bookmark could disagree.
@@ -41,9 +44,10 @@ watch(
     which.value = fromQuery('which', 'all');
     layout.value = fromQuery('layout', 'sheet');
     session.value = fromQuery('session', '1');
+    qr.value = fromQuery('qr', 'on');
   },
 );
-watch([kind, sort, which, layout, session], () => {
+watch([kind, sort, which, layout, session, qr], () => {
   router.replace({
     query: {
       ...route.query,
@@ -52,6 +56,7 @@ watch([kind, sort, which, layout, session], () => {
       which: which.value,
       layout: layout.value,
       session: session.value,
+      qr: qr.value,
     },
   });
 });
@@ -69,6 +74,10 @@ const whichOptions = [
 const layoutOptions = [
   { value: 'sheet', label: 'Label sheet, 30 per page (3 × 10)' },
   { value: 'single', label: 'One per page (label printer)' },
+];
+const qrOptions = [
+  { value: 'on', label: 'With the entry QR code' },
+  { value: 'off', label: 'Text only' },
 ];
 const sessionOptions = computed(() =>
   Array.from({ length: event.value?.sessions ?? 1 }, (_, i) => ({
@@ -145,6 +154,7 @@ watch(
             <SelectField v-if="kind !== 'workers'" v-model="sort" label="Order" :options="sortOptions" />
             <SelectField v-if="kind !== 'workers' && entryId === null" v-model="which" label="Drivers" :options="whichOptions" />
             <SelectField v-if="kind === 'labels'" v-model="layout" label="Labels" :options="layoutOptions" />
+            <SelectField v-if="kind === 'labels' || entryId !== null" v-model="qr" label="Scanning" :options="qrOptions" />
             <SelectField v-if="kind === 'workers'" v-model="session" label="Session" :options="sessionOptions" />
           </div>
           <p v-if="entryId !== null" class="muted">
@@ -168,10 +178,13 @@ watch(
               class="label-page"
               :class="layout === 'single' || entryId !== null ? 'single' : 'sheet'"
             >
-              <div v-for="label in page" :key="label.id" class="label" data-testid="label">
-                <strong>{{ label.lines[0] }}</strong>
-                <span class="big">{{ label.lines[1] }}</span>
-                <span>{{ label.lines[2] }}</span>
+              <div v-for="label in page" :key="label.id" class="label" :class="{ 'with-qr': qr === 'on' }" data-testid="label">
+                <EntryQr v-if="qr === 'on'" class="label-qr" :event-id="event.id" :entry-id="label.id" />
+                <span class="label-text">
+                  <strong>{{ label.lines[0] }}</strong>
+                  <span class="big">{{ label.lines[1] }}</span>
+                  <span>{{ label.lines[2] }}</span>
+                </span>
               </div>
             </div>
           </div>
@@ -321,6 +334,22 @@ watch(
 }
 .label-page.single .label {
   min-height: 1.1in;
+}
+.label-text {
+  display: grid;
+  min-width: 0;
+  overflow: hidden;
+}
+/* The QR code fills the label's height on the left; the three lines keep the rest. */
+.label.with-qr {
+  grid-template-columns: 0.9in minmax(0, 1fr);
+  column-gap: 0.08in;
+  align-items: center;
+  padding-left: 0.04in;
+}
+.label-qr {
+  width: 0.9in;
+  height: 0.9in;
 }
 .label .big {
   font-size: var(--font-size-4);
