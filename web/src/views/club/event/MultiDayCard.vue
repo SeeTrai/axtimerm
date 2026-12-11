@@ -41,8 +41,10 @@ async function load() {
   candidates.value = linkCandidates(props.event, items);
   previousId.value = candidates.value[0] ? String(candidates.value[0].id) : '';
 }
+// Season and date decide which events can be linked, and setup can change both without
+// leaving the page.
 watch(
-  () => props.event.id,
+  () => [props.event.id, props.event.seasonId, props.event.date],
   () => load().catch((err) => toasts.error(err)),
   { immediate: true },
 );
@@ -108,7 +110,11 @@ async function unlink() {
     <h2>Multi-day event</h2>
     <template v-if="multiDay">
       <p class="muted">
-        Day {{ myDay }} of {{ multiDay.days.length }}. The results add up each driver’s best from every day.
+        Day {{ myDay }} of {{ multiDay.days.length }}.
+      </p>
+      <p class="muted" data-testid="multi-day-not-yet">
+        For now each day still has its own results and counts for season points on its own. Combined results, which
+        add up each driver’s best from every day, aren’t ready yet.
       </p>
       <ol class="days">
         <li v-for="d in multiDay.days" :key="d.eventId">

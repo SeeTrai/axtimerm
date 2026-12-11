@@ -116,6 +116,7 @@ test('multi-day: add the next day, see the days, link and unlink in setup', asyn
   await expect(card.getByLabel('Next day after')).toBeVisible();
   await card.getByRole('button', { name: 'Link as next day' }).click();
   await expect(card).toContainText('Day 3 of 3');
+  await expect(card.getByTestId('multi-day-not-yet')).toBeVisible();
   await card.getByRole('button', { name: 'Unlink this day' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Unlink day' }).click();
   await expect(card.getByRole('button', { name: 'Link as next day' })).toBeVisible();
