@@ -70,6 +70,8 @@ export default defineConfig({
       { text: 'Quick start', link: '/quick-start' },
       { text: 'Features', link: '/features' },
       { text: 'Downloads', link: `${REPO_URL}/releases` },
+      { text: 'Live results', link: 'https://live.axti.me' },
+      { text: 'axti.me', link: 'https://axti.me' },
     ],
     sidebar: [
       {
@@ -116,6 +118,8 @@ export default defineConfig({
     socialLinks: [{ icon: 'github', link: REPO_URL }],
     footer: {
       message: `AXti.me RM is free software under the <a href="${REPO_URL}/blob/main/LICENSE">AGPL-3.0</a>.`,
+      copyright:
+        '<a href="https://axti.me">axti.me</a> · <a href="https://live.axti.me">Live results</a> · <a href="https://github.com/AXtime/axtime-rm">GitHub</a>',
     },
   },
 });
