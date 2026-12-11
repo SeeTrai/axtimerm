@@ -19,6 +19,7 @@ import { byCarNumber } from './registration.js';
  * @property {string} [carModel]
  * @property {string} [carColor]
  * @property {boolean} [isPlaceholder]
+ * @property {string} [entryCode]
  */
 
 /**

@@ -58,18 +58,18 @@ Connect with socket.io 4 to the same address. Connections that send an `Origin` 
 ## Entry codes (scanning a car label)
 Every entry (a driver registered for an event) has a code, printed as a QR code on its car label and shown when the entry is edited in Registration. An app's camera, or a USB or Bluetooth scanner, reads it to queue that exact driver or open their check-in. The capability is `entry-codes`.
 
-- **Format:** `AXT-<event id>-<entry id>`, for example `AXT-12-345` is entry (participant) 345 of event 12. Only capital letters, digits and `-`, so a keyboard-wedge scanner types it and presses Enter. Read it leniently: any case, and `-`, `:`, `_`, `/` or a space between the parts. The code holds no name or contact details.
+- **Format:** `AXT-<event id>-<entry id>-<check>`, for example `AXT-12-345-7QK` is entry (participant) 345 of event 12. The check is three letters or digits that RM works out from when the entry was made, so a label for a removed entry doesn't find a new entry that got its id. Every entry carries its code as `entryCode`, in the entry list and the registration stream; compare a scan with it rather than building codes yourself. Only capital letters, digits and `-`, so a keyboard-wedge scanner types it and presses Enter. Read it leniently: any case, and `-`, `:`, `_`, `/` or a space between the parts. The code holds no name or contact details.
 - **Check the event first:** a code whose event id isn't the event in use is from another event (last week's label). Refuse it without asking RM.
-- **Look it up:** `GET /api/v1/events/<id>/entry-code?code=AXT-12-345`, public like the entry list. With a role that sees the full entry list (Registrar, Worker Check-in, Tech Inspector and admins) `entry` is the full entry, as in `GET /events/<id>/participants`; otherwise it's the public one. `queuedRunId` is the driver's run waiting in line or on course, or `null`:
+- **Look it up:** `GET /api/v1/events/<id>/entry-code?code=AXT-12-345-7QK`, public like the entry list. With a role that sees the full entry list (Registrar, Worker Check-in, Tech Inspector and admins) `entry` is the full entry, as in `GET /events/<id>/participants`; otherwise it's the public one. `queuedRunId` is the driver's run waiting in line or on course, or `null`:
 
 ```json
 {
-  "code": "AXT-12-345",
+  "code": "AXT-12-345-7QK",
   "full": false,
-  "entry": { "id": 345, "firstName": "Avery", "lastName": "Driver", "carNumber": "12", "className": "SS", "runGroupId": 4, "carMake": "Mazda", "carModel": "MX-5", "carColor": "Blue", "isPlaceholder": false },
+  "entry": { "id": 345, "firstName": "Avery", "lastName": "Driver", "carNumber": "12", "className": "SS", "runGroupId": 4, "carMake": "Mazda", "carModel": "MX-5", "carColor": "Blue", "isPlaceholder": false, "entryCode": "AXT-12-345-7QK" },
   "queuedRunId": null
 }
 ```
 
-- **Refusals:** `400` (`validation`) when the text isn't an entry code, `409` (`conflict`) when it's another event's, and `404` (`not_found`) when that driver isn't registered for this event (removed since the label was printed). The `message` is ready to show.
+- **Refusals:** `400` (`validation`) when the text isn't an entry code, `409` (`conflict`) when it's another event's, and `404` (`not_found`) when that driver isn't registered for this event (removed since the label was printed, or the check doesn't match). The `message` is ready to show.
 - **Then:** queue with `POST /api/v1/events/<id>/queue` and `{ "participantId": 345 }` (Car Queuer), or check in with `POST /api/v1/participants/345/check-in` and `{ "value": true }` (check-in roles), as the web screens do. Don't queue a driver whose `queuedRunId` isn't `null`.

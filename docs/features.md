@@ -152,7 +152,7 @@ For the registration table (Registrar, Event Admin, Club Admin, Time Keeper).
 - **New:** register a new driver: first and last name, member number, email, car number, car (pick one of the member's saved cars, or enter year, make, model, color), PAX class, class, run group, worker role ("No role, just having fun" or one of the event's roles), **Paid**, **Check in**, **Rookie**.
 - **Apply to existing runs:** when you change a driver's class after they've already run, choose whether their existing runs are rescored in the new class.
 - **Save and Print Label** prints a car label straight away.
-- **Entry code (RM 3):** every entry has a code like `AXT-12-345` (event 12, entry 345), shown as a QR code when you edit the entry and printed on car labels. The Car Queuer and Driver Check-in scan it. It holds no name or contact details.
+- **Entry code (RM 3):** every entry has a code like `AXT-12-345-7QK` (event 12, entry 345, and a check so an old label for a removed entry finds nobody), shown as a QR code when you edit the entry and printed on car labels. The Car Queuer and Driver Check-in scan it. It holds no name or contact details.
 - **Delete** a registration (with confirmation). Once the driver has finished runs, only an event manager can remove the entry, after a second confirmation, because their runs go with it.
 - Car number check: a number can't be used twice in the event, or twice in the same class if the event uses unique numbers per class.
 - When a driver's class is chosen, RM picks the run group already assigned to that class (see [Assign Run Groups by Class](#run-groups-by-class)).

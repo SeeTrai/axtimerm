@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 // Entry codes (issue #157): the short text in the QR code on a driver's car label, which the Car
-// Queuer and driver check-in scan to find that exact entry. It names the event and the entry
-// (participant) id: `AXT-12-345` is entry 345 of event 12. Entry ids are unique across events, so
-// the event part is there to refuse a label from another event with a clear message, even before
-// asking the server.
+// Queuer and driver check-in scan to find that exact entry. It names the event, the entry
+// (participant) id and a check: `AXT-12-345-7QK` is entry 345 of event 12. Entry ids are unique
+// across events, so the event part is there to refuse a label from another event with a clear
+// message, even before asking the server. The check comes from when the entry was created:
+// SQLite gives a deleted entry's id to the next new one when it was the newest, so without it a
+// label printed for a removed entry would find whoever registered next.
 //
 // Why ids and not a random token: the queue is a convenience the Time Keeper sees and can fix,
 // the entry list is already public, and the security bar is "stop snoopy people and cheaters"
-// (AGENTS.md §10), so a guessable code gains a cheater nothing. Ids need no new column, survive a
-// backup or a standby copy, and keep the code short.
+// (AGENTS.md §10), so a guessable code gains a cheater nothing. Ids and the creation time need no
+// new column, survive a backup or a standby copy, and keep the code short.
 //
 // The code is plain ASCII that USB and Bluetooth "keyboard wedge" scanners type as keys followed
 // by Enter: capital letters, digits and `-` only (QR alphanumeric mode, so the code is small).
@@ -22,30 +24,44 @@ export const ENTRY_CODE_PREFIX = 'AXT';
 /** The longest text read as a code; anything longer isn't one. */
 const MAX_LENGTH = 40;
 
+/** Base 36, three characters: 46,656 values. */
+const CHECK_RANGE = 36 ** 3;
+
 /**
- * The code printed for an entry.
- * @param {number} eventId
- * @param {number} participantId
+ * The check part of an entry's code, from when the entry was created (epoch ms).
+ * @param {number} createdAt
  * @returns {string}
  */
-export function formatEntryCode(eventId, participantId) {
-  return `${ENTRY_CODE_PREFIX}-${eventId}-${participantId}`;
+export function entryCheck(createdAt) {
+  const n = ((Math.trunc(createdAt) % CHECK_RANGE) + CHECK_RANGE) % CHECK_RANGE;
+  return n.toString(36).toUpperCase().padStart(3, '0');
 }
 
 /**
- * Read a scanned or typed code. `null` when the text isn't an entry code at all.
+ * The code printed for an entry.
+ * @param {{ eventId: number, id: number, createdAt: number }} entry
+ * @returns {string}
+ */
+export function formatEntryCode({ eventId, id, createdAt }) {
+  return `${ENTRY_CODE_PREFIX}-${eventId}-${id}-${entryCheck(createdAt)}`;
+}
+
+/**
+ * Read a scanned or typed code. `null` when the text isn't a whole entry code. `code` is the
+ * code as RM prints it, to compare with an entry's `entryCode`.
  * @param {string} text
- * @returns {{ eventId: number, participantId: number } | null}
+ * @returns {{ eventId: number, participantId: number, code: string } | null}
  */
 export function parseEntryCode(text) {
   const t = String(text).trim();
   if (t.length > MAX_LENGTH) return null;
-  const m = /^axt[-:_/ ]?(\d{1,9})[-:_/ ](\d{1,9})$/i.exec(t);
+  const m = /^axt[-:_/ ]?(\d{1,9})[-:_/ ](\d{1,9})[-:_/ ]([0-9a-z]{3})$/i.exec(t);
   if (!m) return null;
   const eventId = Number(m[1]);
   const participantId = Number(m[2]);
   if (eventId < 1 || participantId < 1) return null;
-  return { eventId, participantId };
+  const code = `${ENTRY_CODE_PREFIX}-${eventId}-${participantId}-${m[3].toUpperCase()}`;
+  return { eventId, participantId, code };
 }
 
 /**

@@ -588,7 +588,7 @@ async function removeOnce(entry, force) {
             :entry-id="editing?.id ?? null"
           />
           <div v-if="editing" class="entry-code" data-testid="entry-code">
-            <EntryQr class="entry-code-qr" :event-id="event.id" :entry-id="editing.id" show-text />
+            <EntryQr class="entry-code-qr" :code="editing.entryCode" show-text />
             <p class="muted">
               Entry code. It is on the car label; the Car Queuer and driver check-in can scan it.
             </p>

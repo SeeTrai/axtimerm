@@ -28,6 +28,7 @@ import { del, get, patch, post } from './client.js';
  * @property {string} workerRole
  * @property {string} externalId
  * @property {string} notes
+ * @property {string} entryCode The code on the entry's label, for scanners (issue #157).
  */
 
 /**

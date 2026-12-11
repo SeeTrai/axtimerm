@@ -286,14 +286,18 @@ watch(
   },
 );
 
-/** @param {QueuerEntry | null} entry `null` queues an unknown car. */
-async function add(entry) {
+/**
+ * @param {QueuerEntry | null} entry `null` queues an unknown car.
+ * @param {{ scanned?: boolean }} [options] A scan has already taken its text off the screen, so
+ *   what is there now (the next scan coming in) stays.
+ */
+async function add(entry, { scanned = false } = {}) {
   const current = event.value;
   if (!current || busy.value) return;
   busy.value = true;
   const at = keepInsertion(queue.value, insertAt.value, pendingIds.value);
   const where = at === null ? {} : { afterRunId: at };
-  const submitted = entry ? text.value : '';
+  const submitted = entry && !scanned ? text.value : '';
   try {
     const result = await timingApi.queueAdd(
       current.id,
@@ -437,14 +441,14 @@ async function scan() {
   const current = event.value;
   if (!current) return;
   const typed = text.value;
+  // The scan is used up at once, before any wait: the next scan may start coming in meanwhile.
+  text.value = '';
+  letters.value = false;
   let result = findByEntryCode(entries.value, current.id, typed);
   if (result?.kind === 'not-registered') {
     await loadEntries();
     result = findByEntryCode(entries.value, current.id, typed);
   }
-  // The scan is used up; anything typed after it (the next scan) stays.
-  text.value = textAfterAdd(text.value, typed);
-  letters.value = false;
   if (!result) return;
   if (result.kind !== 'found') {
     flash('bad');
@@ -471,7 +475,7 @@ async function scan() {
     return;
   }
   flash('ok');
-  await add(entry);
+  await add(entry, { scanned: true });
 }
 
 /** @param {-1 | 1} delta */
@@ -485,7 +489,11 @@ function onKey(e) {
   const target = /** @type {HTMLElement | null} */ (e.target);
   if (target?.closest('input, textarea, select, dialog, [role="dialog"]')) return;
   // Space and Enter on a focused button, link or the help toggle press it, as usual.
-  if ((e.key === ' ' || e.key === 'Enter') && target?.closest('button, a, summary')) return;
+  // But a scanner's Enter ends its code even when a button (Unknown car) still has the focus.
+  const scanEnter = e.key === 'Enter' && scanning.value;
+  if ((e.key === ' ' || e.key === 'Enter') && !scanEnter && target?.closest('button, a, summary')) {
+    return;
+  }
   const action = keyAction(e);
   if (!action) return;
   e.preventDefault();

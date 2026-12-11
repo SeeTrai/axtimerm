@@ -9,7 +9,7 @@ import { participantsRepo } from '../db/repos/participants.js';
 import { runGroupsRepo } from '../db/repos/runGroups.js';
 import { runsRepo } from '../db/repos/runs.js';
 import { seasonClassesRepo } from '../db/repos/seasonClasses.js';
-import { formatEntryCode, parseEntryCode } from '../domain/entryCode.js';
+import { parseEntryCode } from '../domain/entryCode.js';
 import { parseCsv } from '../domain/importers/csv.js';
 import {
   autoMapRegistration,
@@ -52,6 +52,7 @@ export const publicEntry = (p) => ({
   carModel: p.carModel,
   carColor: p.carColor,
   isPlaceholder: p.isPlaceholder,
+  entryCode: p.entryCode,
 });
 
 const VALIDATION = 'Please check the highlighted fields';
@@ -222,15 +223,16 @@ export function participantsRouter({ db, hub, timing }) {
           : 'This code is for another event',
       );
     }
+    // A different check is an old label: that entry was removed and its id given to a new one.
     const entry = participants.getById(code.participantId);
-    if (!entry || entry.eventId !== event.id) {
+    if (!entry || entry.eventId !== event.id || entry.entryCode !== code.code) {
       throw new HttpError('not_found', 'This driver isn’t registered for this event');
     }
     const full = FULL_VIEW.some((perm) =>
       can(authOf(req), perm, { clubId: event.clubId, eventId: event.id }),
     );
     res.json({
-      code: formatEntryCode(event.id, entry.id),
+      code: entry.entryCode,
       full,
       entry: full ? entry : publicEntry(entry),
       queuedRunId: runs.queuedId(entry.id),

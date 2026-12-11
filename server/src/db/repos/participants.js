@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { formatEntryCode } from '../../domain/entryCode.js';
+
 /**
  * An event entry. Name, car and class are copied in at registration (phase-03 "Participant
  * snapshot"), so results never change when a member or the season's classes are edited later.
@@ -31,11 +33,12 @@
  * @property {string} notes
  * @property {number} createdAt
  * @property {number} updatedAt
+ * @property {string} entryCode The code on the entry's label, for scanners (issue #157).
  */
 
 /**
  * Fields set at registration and changeable afterwards.
- * @typedef {Partial<Omit<Participant, 'id' | 'eventId' | 'createdAt' | 'updatedAt'>>} ParticipantFields
+ * @typedef {Partial<Omit<Participant, 'id' | 'eventId' | 'createdAt' | 'updatedAt' | 'entryCode'>>} ParticipantFields
  */
 
 /** camelCase → column for the fields above. Cached results columns are the scoring service's. */
@@ -420,5 +423,10 @@ function toParticipant(row) {
     notes: row.notes,
     createdAt: Number(row.created_at),
     updatedAt: Number(row.updated_at),
+    entryCode: formatEntryCode({
+      eventId: Number(row.event_id),
+      id: Number(row.id),
+      createdAt: Number(row.created_at),
+    }),
   };
 }

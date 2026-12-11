@@ -54,9 +54,10 @@ test('entry codes: printed on labels, scanned to queue and to check in', async (
       ).json()
     ).participant;
   const avery = await register(event.id, 'Avery', '12');
-  await register(event.id, 'Blake', '121');
+  const blake = await register(event.id, 'Blake', '121');
   const old = await register(lastWeek.id, 'Avery', '12');
-  const code = `AXT-${event.id}-${avery.id}`;
+  const code = avery.entryCode;
+  expect(code).toMatch(new RegExp(`^AXT-${event.id}-${avery.id}-[0-9A-Z]{3}$`));
 
   // The label has the QR code, and the lookup the app uses finds Avery.
   const base = `/c/${CLUB.shortName}/events/${event.id}`;
@@ -70,6 +71,9 @@ test('entry codes: printed on labels, scanned to queue and to check in', async (
   await page.goto(`${base}/queue`);
   const queue = page.getByTestId('queue');
   const toasts = page.getByTestId('toasts');
+  // The driver list and the live queue are in before the scanner types.
+  await expect(page.getByTestId('typed')).toBeVisible();
+  await expect(queue).toBeAttached();
   await page.locator('body').click({ position: { x: 1, y: 1 } });
   await page.keyboard.type(code);
   await page.keyboard.press('Enter');
@@ -81,10 +85,19 @@ test('entry codes: printed on labels, scanned to queue and to check in', async (
   await page.keyboard.type(code.toLowerCase());
   await page.keyboard.press('Enter');
   await expect(toasts).toContainText('already queued');
-  await page.keyboard.type(`AXT-${lastWeek.id}-${old.id}`);
+  await page.keyboard.type(old.entryCode);
   await page.keyboard.press('Enter');
   await expect(toasts).toContainText('another event');
   await expect(queue.locator('li.row')).toHaveCount(1);
+
+  // A scan while a button has the focus (just tapped Unknown car) still reads the code: its
+  // Enter doesn't press the button again.
+  await page.getByRole('button', { name: 'Unknown car' }).click();
+  await expect(queue.locator('li.row')).toHaveCount(2);
+  await page.keyboard.type(blake.entryCode);
+  await page.keyboard.press('Enter');
+  await expect(queue.locator('[data-car="121"]')).toBeVisible();
+  await expect(queue.locator('li.row')).toHaveCount(3);
 
   // Driver check-in: a scan with nothing focused opens Avery's sheet.
   await page.goto(`${base}/check-in`);

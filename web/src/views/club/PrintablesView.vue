@@ -101,6 +101,7 @@ const rows = computed(() => {
 const labels = computed(() =>
   rows.value.map((p) => ({
     id: p.id,
+    code: p.entryCode,
     lines: labelLines(p, { clubShort: club.value?.shortName ?? '', date: dateText.value }),
   })),
 );
@@ -179,7 +180,7 @@ watch(
               :class="layout === 'single' || entryId !== null ? 'single' : 'sheet'"
             >
               <div v-for="label in page" :key="label.id" class="label" :class="{ 'with-qr': qr === 'on' }" data-testid="label">
-                <EntryQr v-if="qr === 'on'" class="label-qr" :event-id="event.id" :entry-id="label.id" />
+                <EntryQr v-if="qr === 'on'" class="label-qr" :code="label.code" />
                 <span class="label-text">
                   <strong>{{ label.lines[0] }}</strong>
                   <span class="big">{{ label.lines[1] }}</span>
@@ -340,16 +341,32 @@ watch(
   min-width: 0;
   overflow: hidden;
 }
-/* The QR code fills the label's height on the left; the three lines keep the rest. */
+/* The QR code fills the label's height on the left; the three lines keep the rest. That column
+   is narrower, so the name and the club line wrap in smaller type instead of being cut off, and
+   class and number stay on one line in big type. */
 .label.with-qr {
-  grid-template-columns: 0.9in minmax(0, 1fr);
+  grid-template-columns: 0.8in minmax(0, 1fr);
   column-gap: 0.08in;
   align-items: center;
   padding-left: 0.04in;
+  white-space: normal;
+  line-height: 1.1;
+}
+.label.with-qr .label-text > :not(.big) {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: var(--font-size-1);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+.label.with-qr .big {
+  white-space: nowrap;
 }
 .label-qr {
-  width: 0.9in;
-  height: 0.9in;
+  width: 0.8in;
+  height: 0.8in;
 }
 .label .big {
   font-size: var(--font-size-4);

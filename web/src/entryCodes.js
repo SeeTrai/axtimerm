@@ -7,7 +7,7 @@
 import { looksLikeEntryCode, parseEntryCode } from '../../server/src/domain/entryCode.js';
 
 /**
- * @template {{ id: number }} T
+ * @template {{ id: number, entryCode?: string }} T
  * @typedef {{ kind: 'found', entry: T } | { kind: 'other-event' } | { kind: 'not-registered' } | { kind: 'unreadable' }} ScanResult
  */
 
@@ -27,7 +27,7 @@ export function scannedCode(text) {
 /**
  * What a scan names in this event's entry list, or `null` when the text isn't a scan at all
  * (an ordinary search).
- * @template {{ id: number }} T
+ * @template {{ id: number, entryCode?: string }} T
  * @param {readonly T[]} items
  * @param {number} eventId
  * @param {string} text
@@ -39,7 +39,8 @@ export function findByEntryCode(items, eventId, text) {
   const code = parseEntryCode(tail);
   if (!code) return { kind: 'unreadable' };
   if (code.eventId !== eventId) return { kind: 'other-event' };
-  const entry = items.find((e) => e.id === code.participantId);
+  // A different check is an old label: that entry was removed and its id given to a new one.
+  const entry = items.find((e) => e.id === code.participantId && e.entryCode === code.code);
   return entry ? { kind: 'found', entry } : { kind: 'not-registered' };
 }
 
