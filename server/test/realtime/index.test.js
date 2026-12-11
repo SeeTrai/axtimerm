@@ -4,8 +4,9 @@ import { test } from 'node:test';
 import { io as connect } from 'socket.io-client';
 import { hashPassword } from '../../src/auth/password.js';
 import { sessionStore, tokenToId } from '../../src/auth/sessions.js';
+import { eventsRepo } from '../../src/db/repos/events.js';
 import { EVENTS, STREAMS } from '../../src/realtime/events.js';
-import { isSameOrigin } from '../../src/realtime/index.js';
+import { connectStatusWatcher, isSameOrigin } from '../../src/realtime/index.js';
 import { VERSION } from '../../src/version.js';
 import {
   aClub,
@@ -49,6 +50,35 @@ test('a client connects and receives system:hello with the server version', asyn
   const [hello] = await waitFor(socket, EVENTS.SYSTEM_HELLO);
   assert.equal(hello.version, VERSION);
   assert.equal(typeof hello.serverTime, 'number');
+});
+
+test('system:hello carries the connect info: live event and its live sync status', async (t) => {
+  const { url, running } = await start(t);
+  const club = aClub(running.db);
+  const season = aSeason(running.db, club.id);
+  const event = anEvent(running.db, { clubId: club.id, seasonId: season.id });
+  eventsRepo(running.db).setLive(event.id);
+  const socket = client(t, url);
+  const [hello] = await waitFor(socket, EVENTS.SYSTEM_HELLO);
+  assert.equal(hello.connect.app, 'axtime-rm');
+  assert.equal(hello.connect.version, VERSION);
+  assert.equal(hello.connect.liveEvent.id, event.id);
+  assert.equal(hello.connect.liveEvent.liveSync.status, 'off');
+});
+
+test('connectStatusWatcher sends system:status only when the connect info changes', () => {
+  /** @type {unknown[][]} */
+  const sent = [];
+  let info = { app: 'axtime-rm', version: '3', api: '/api/v1', capabilities: [], liveEvent: null };
+  const watcher = connectStatusWatcher({
+    io: /** @type {any} */ ({ emit: (/** @type {unknown[]} */ ...args) => sent.push(args) }),
+    connectInfo: () => /** @type {any} */ (info),
+  });
+  assert.equal(watcher.check(), false);
+  info = { ...info, liveEvent: /** @type {any} */ ({ id: 1 }) };
+  assert.equal(watcher.check(), true);
+  assert.equal(watcher.check(), false);
+  assert.deepEqual(sent, [[EVENTS.SYSTEM_STATUS, info]]);
 });
 
 test('system:ping is acknowledged with the server time', async (t) => {

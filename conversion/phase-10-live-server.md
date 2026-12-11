@@ -79,6 +79,10 @@ Added 2026-12-10 (Chris: "plan and build season standings", RM pushes and live s
 
 *As built:* `domain/sync/standings.js` (`standingsBody`), `db/repos/syncStandings.js` (published seasons, the events' live ids and numbers), `services/standingsSender.js` (its own 30 s loop beside the results sender, paused around a restore, started only when `liveEnabled`), `liveClient.postStandings`/`deleteStandings`, `sync.epoch()`. What live last took is a hash in `settings` (`sync.standings`), so no migration. The season's name is empty (RM seasons have no name; live shows the year). An entry entered at an event without points there sends `0`, not `null` (null means not entered), as RM's standings page shows it; live's contract agrees. Not yet shown in RM's live status card: a failure is only logged.
 
+### P10.9 — Connect info for apps (iOS app plan, chunk A2)
+Groundwork for the AXti.me iPhone and iPad app, which lives in its own repo. RM advertises the Bonjour service `_axtime._tcp` beside `axtime.local` (P8.4), and a public `GET /api/v1/connect` (also sent with `system:hello`, and as `system:status` when it changes) gives RM's version, its capabilities and the live event with its session, run group and live sync status, so the app can tell whether a followed car's notifications come from live.axti.me or from RM's own streams. The contract is in [docs/app-api.md](../docs/app-api.md). Not in the original plan: added when Chris decided on the app (2026-12-10).
+**Tests:** DNS-SD answers (PTR, SRV, TXT, A), the public route with and without a live event, the public sync status (word and link only, never the error), the hello payload and the change watcher.
+
 ### P10.5 — Hardening and launch
 Security review (key handling, rate limits, input validation), load test with several clubs live at once, privacy page, and DNS cutover for `live.axti.me` (Chris's domain).
 

@@ -163,6 +163,11 @@ export default defineConfig({
           { text: 'Race-day load test', link: '/load-test' },
         ],
       },
+      {
+        text: 'For app developers',
+        collapsed: true,
+        items: [{ text: 'Connecting an app', link: '/app-api' }],
+      },
     ],
     outline: { level: [2, 3] },
     search: { provider: 'local' },

@@ -52,9 +52,10 @@ function addCones(hits, delta) {
 
 /**
  * Sets cones on a run: `{ station, cones, penalty? }` from an advanced cone counter, or
- * `{ delta }` from a basic one.
+ * `{ delta }` from a basic one. `{ penalty }` alone marks a DNF or off course without touching the
+ * cones, so it can't undo a cone another counter added at the same moment (the AXti.me app).
  * @param {EventState} state
- * @param {{ runId: number, station: number, cones: number, penalty?: Penalty } | { runId: number, delta: number }} args
+ * @param {{ runId: number, station: number, cones: number, penalty?: Penalty } | { runId: number, delta: number } | { runId: number, penalty: Penalty }} args
  * @returns {{ ok: true, state: EventState } | Refusal}
  */
 export function setCones(state, args) {
@@ -69,6 +70,11 @@ export function setCones(state, args) {
       return refuse('validation', 'Cone change must be a whole number other than 0.');
     }
     hits = addCones(run.coneHits, args.delta);
+  } else if (!('station' in args)) {
+    if (!isPenalty(args.penalty))
+      return refuse('validation', 'Penalty must be empty, dnf, off or rerun.');
+    hits = [...run.coneHits];
+    penalty = args.penalty;
   } else {
     if (!isCount(args.station)) return refuse('validation', 'Station must be a whole number.');
     if (!isCount(args.cones))

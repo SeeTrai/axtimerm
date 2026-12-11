@@ -5,8 +5,13 @@
 // changes go through the HTTP API (AGENTS.md §2.7).
 
 export const EVENTS = Object.freeze({
-  /** Server → client on connect: `{ version, serverTime }`. */
+  /**
+   * Server → client on connect: `{ version, serverTime, connect }`, where `connect` is what
+   * `GET /api/v1/connect` returns (the live event and its live sync status; iOS plan A2).
+   */
   SYSTEM_HELLO: 'system:hello',
+  /** Server → every client when `connect` from `system:hello` changes: the new object. */
+  SYSTEM_STATUS: 'system:status',
   /** Client → server with an ack callback; the ack gets `{ serverTime }`. Used to check latency. */
   SYSTEM_PING: 'system:ping',
 

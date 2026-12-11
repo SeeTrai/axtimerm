@@ -81,9 +81,14 @@ function streamDefs(db, timing) {
  * @param {import('./hub.js').Hub} [deps.hub]
  * @param {ReturnType<typeof import('../services/timing.js').createTimingService>} [deps.timing]
  *   Gives the queue, runs, results and chrono streams their snapshots.
+ * @param {() => import('../services/connectInfo.js').ConnectInfo} [deps.connectInfo] Sent with
+ *   `system:hello`, so an app knows the live event and its live sync status straight away.
  * @returns {Server}
  */
-export function attachRealtime(httpServer, { log, version, clock = Date.now, db, hub, timing }) {
+export function attachRealtime(
+  httpServer,
+  { log, version, clock = Date.now, db, hub, timing, connectInfo },
+) {
   const io = new Server(httpServer, {
     // The web app bundles socket.io-client, so the server doesn't need to serve it.
     serveClient: false,
@@ -126,7 +131,11 @@ export function attachRealtime(httpServer, { log, version, clock = Date.now, db,
 
   io.on('connection', (socket) => {
     log.debug(`socket connected ${socket.id}`, { address: socket.handshake.address });
-    socket.emit(EVENTS.SYSTEM_HELLO, { version, serverTime: clock() });
+    socket.emit(EVENTS.SYSTEM_HELLO, {
+      version,
+      serverTime: clock(),
+      ...(connectInfo && { connect: connectInfo() }),
+    });
 
     socket.on(EVENTS.SYSTEM_PING, (ack) => {
       if (typeof ack === 'function') ack({ serverTime: clock() });
@@ -173,6 +182,30 @@ export function attachRealtime(httpServer, { log, version, clock = Date.now, db,
   });
 
   return io;
+}
+
+/**
+ * Tells every connected device when the live event or its live sync status changes
+ * (`system:status`). Those change in many places (going live, publishing, the sync sender's
+ * every batch), so `check` compares the whole object instead of each place announcing it;
+ * `index.js` calls it every few seconds.
+ * @param {object} deps
+ * @param {Pick<Server, 'emit'>} deps.io
+ * @param {() => import('../services/connectInfo.js').ConnectInfo} deps.connectInfo
+ * @returns {{ check: () => boolean }} `check` returns whether it sent a change.
+ */
+export function connectStatusWatcher({ io, connectInfo }) {
+  let last = JSON.stringify(connectInfo());
+  return {
+    check() {
+      const info = connectInfo();
+      const now = JSON.stringify(info);
+      if (now === last) return false;
+      last = now;
+      io.emit(EVENTS.SYSTEM_STATUS, info);
+      return true;
+    },
+  };
 }
 
 /**
