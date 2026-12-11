@@ -10,7 +10,7 @@ on:
     branches: [main]
   schedule:
     # Weekly, so new CodeQL queries run even when nothing changes.
-    - cron: '27 6 * * 1'
+    - cron: "27 6 * * 1"
   workflow_dispatch:
 
 permissions:

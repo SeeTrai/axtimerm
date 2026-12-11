@@ -10,7 +10,7 @@ on:
     branches: [main]
   # Branch protection changes don't trigger a push, so also run weekly.
   schedule:
-    - cron: '41 7 * * 1'
+    - cron: "41 7 * * 1"
   workflow_dispatch:
 
 permissions: read-all
