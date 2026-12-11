@@ -184,7 +184,7 @@ export function editBody(run, form) {
  * cone call delta (keeps each station's count), or a DNF or rerun edit that a second press takes
  * back off. `null` when nothing would change (no cones to take off).
  * @param {{ cones: number, penalty: Penalty }} run
- * @param {'coneUp' | 'coneDown' | 'dnf' | 'rerun'} fix
+ * @param {QuickFix} fix
  * @returns {{ delta: 1 | -1 } | { penalty: Penalty } | null}
  */
 export function quickFix(run, fix) {
@@ -197,7 +197,26 @@ export function quickFix(run, fix) {
       return { penalty: run.penalty === 'dnf' ? '' : 'dnf' };
     case 'rerun':
       return { penalty: run.penalty === 'rerun' ? '' : 'rerun' };
+    case 'off':
+      return { penalty: run.penalty === 'off' ? '' : 'off' };
     default:
       return null;
   }
+}
+
+/** @typedef {'coneUp' | 'coneDown' | 'dnf' | 'rerun' | 'off'} QuickFix */
+
+/**
+ * The toast for a result changed with one tap (a row's Rerun or DNF, the last finish, the run's
+ * options), and the edit its Undo sends: one tap next to the cone buttons is easy to hit by
+ * mistake, and a DNF or rerun changes the results everyone sees.
+ * @param {{ runNumber: number, penalty: Penalty }} run The run before the change.
+ * @param {Penalty} next
+ * @returns {{ message: string, undo: { penalty: Penalty } }}
+ */
+export function resultChange(run, next) {
+  const message = next
+    ? `Run ${run.runNumber}: ${PENALTY_LABELS[next]}`
+    : `Run ${run.runNumber}: ${PENALTY_LABELS[run.penalty]} taken off`;
+  return { message, undo: { penalty: run.penalty } };
 }
