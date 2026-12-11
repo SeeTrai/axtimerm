@@ -386,7 +386,8 @@ async function saveNextDay() {
         <form class="form" novalidate @submit.prevent="saveNextDay">
           <p class="muted">
             A new event with this day’s setup: location, cone penalty, run limit, run groups and
-            class run groups. The results add up each driver’s best from every day.
+            class run groups. Combined results across the days aren’t ready yet: for now each day
+            is scored on its own.
           </p>
           <FormField
             v-if="!multiDay"
