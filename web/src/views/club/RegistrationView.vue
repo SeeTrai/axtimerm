@@ -4,7 +4,7 @@
      step 7: on a laptop the register panel sits beside the entries and the page fits the window,
      with only the list scrolling; on a tablet the panel sits above the list. -->
 <script setup>
-import { CircleCheck, Layers, Pencil, Printer, Trash2, Upload, UserPlus } from '@lucide/vue';
+import { CircleCheck, CopyPlus, Layers, Pencil, Printer, Trash2, Upload, UserPlus } from '@lucide/vue';
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { ApiError } from '../../api/client.js';
@@ -17,7 +17,9 @@ import EmptyState from '../../components/EmptyState.vue';
 import EntryQr from '../../components/EntryQr.vue';
 import FilterChips from '../../components/FilterChips.vue';
 import SearchField from '../../components/SearchField.vue';
+import SelectField from '../../components/SelectField.vue';
 import { labelTab } from '../../labelTab.js';
+import { linkOptions, previousDayLine } from '../../multiDay.js';
 import { labelUrl } from '../../printables.js';
 import { EVENTS } from '../../realtime/socket.js';
 import { joinStream } from '../../realtime/stream.js';
@@ -55,6 +57,12 @@ const event = ref(null);
 const classOptions = ref([]);
 /** @type {import('vue').Ref<Participant[]>} */
 const items = ref([]);
+// On a later day of a multi-day event (phase-14): the day before and its entries.
+/** @type {import('vue').Ref<{ id: number, name: string, date: string, dayNumber: number } | null>} */
+const previousDayEvent = ref(null);
+/** @type {import('vue').Ref<import('../../api/participants.js').PreviousDayEntry[]>} */
+const previousItems = ref([]);
+const previousById = computed(() => new Map(previousItems.value.map((p) => [p.id, p])));
 // The `seq` of the newest stream message applied (null before the snapshot). Once the live stream
 // has sent its snapshot, it is newer than any list loaded over HTTP, and a write's HTTP response
 // carrying a `seq` at or below this is already applied or overtaken (a later edit, or a delete
@@ -84,6 +92,8 @@ async function load() {
   error.value = '';
   event.value = null;
   items.value = [];
+  previousDayEvent.value = null;
+  previousItems.value = [];
   try {
     await clubs.load();
     const { event: found } = await eventsApi.getEvent(Number(route.params.id));
@@ -107,11 +117,14 @@ async function load() {
         error.value = `Live updates are off (${reason}). Reload the page to try again.`;
       },
     });
-    const [classes, list] = await Promise.all([
+    const [classes, list, before] = await Promise.all([
       seasonsApi.listClasses(found.seasonId),
       participantsApi.listParticipants(found.id),
+      found.dayNumber > 1 ? participantsApi.previousDay(found.id) : null,
     ]);
     if (mine !== loadCount) return;
+    previousDayEvent.value = before?.event ?? null;
+    previousItems.value = before?.items ?? [];
     classOptions.value = classes.items.map((/** @type {{ name: string }} */ c) => ({
       value: c.name,
       label: c.name,
@@ -254,6 +267,23 @@ const formError = ref('');
 /** @type {import('vue').Ref<Record<string, string>>} */
 const fields = ref({});
 const draft = reactive(toEntryForm());
+// The edited entry's entry on the day before ('' for none), on a later day of a multi-day event.
+const draftPreviousId = ref('');
+const previousOptions = computed(() => [
+  { value: '', label: `Not at ${previousDayEvent.value?.name ?? 'the day before'}` },
+  ...linkOptions(previousItems.value, items.value, editing.value?.id ?? null).map((p) => ({
+    value: String(p.id),
+    label: `#${p.carNumber} ${p.firstName} ${p.lastName} (${p.className})`,
+  })),
+]);
+/** @param {Participant} entry */
+const dayLine = (entry) =>
+  previousDayLine(
+    entry,
+    entry.previousDayParticipantId === null
+      ? undefined
+      : previousById.value.get(entry.previousDayParticipantId),
+  );
 /** @type {import('vue').Ref<number | null>} */
 const draftMemberId = ref(null);
 /** @type {import('vue').Ref<Participant | null>} */
@@ -282,6 +312,8 @@ function startRegister(member) {
 /** @param {Participant} entry */
 function startEdit(entry) {
   Object.assign(draft, toEntryForm({ entry }));
+  draftPreviousId.value =
+    entry.previousDayParticipantId === null ? '' : String(entry.previousDayParticipantId);
   draftMemberId.value = entry.memberId;
   editing.value = entry;
   formError.value = '';
@@ -299,6 +331,12 @@ async function save({ printLabel = false } = {}) {
   if (Object.keys(errors).length > 0) {
     formError.value = 'Please check the highlighted fields';
     return;
+  }
+  if (editing.value && previousDayEvent.value) {
+    const chosen = draftPreviousId.value === '' ? null : Number(draftPreviousId.value);
+    if (chosen !== editing.value.previousDayParticipantId) {
+      Object.assign(body, { previousDayParticipantId: chosen });
+    }
   }
   // RG-07 "Save and print label" (P3.8).
   const tab = printLabel ? labelTab() : null;
@@ -360,6 +398,33 @@ const onGroup = (entry, e) =>
 const onPaid = (entry, e) =>
   quickUpdate(entry, { paid: /** @type {HTMLInputElement} */ (e.target).checked }, e);
 
+// Carry the day before's entries in: new entries for drivers not here yet, links for the rest.
+const carrying = ref(false);
+async function carryOver() {
+  const current = event.value;
+  const before = previousDayEvent.value;
+  if (!current || !before) return;
+  const ok = await confirm.ask({
+    title: `Carry over from ${before.name}?`,
+    message:
+      'Every driver of the day before who isn’t entered here yet gets an entry, with the same car, number, class and run group, already paid and teched if they were. Check-in starts again. Drivers already here are linked to their entry of the day before.',
+    confirmLabel: 'Carry over',
+  });
+  if (!ok) return;
+  carrying.value = true;
+  try {
+    const res = await participantsApi.carryOver(current.id);
+    const parts = [`${res.created} added`, `${res.linked} linked`];
+    if (res.skipped.length > 0) parts.push(`${res.skipped.length} skipped: ${res.skipped.map((x) => x.reason).join('; ')}`);
+    toasts.success(`Carried over: ${parts.join(', ')}`);
+    previousItems.value = (await participantsApi.previousDay(current.id)).items;
+  } catch (err) {
+    toasts.error(err);
+  } finally {
+    carrying.value = false;
+  }
+}
+
 /** @param {Participant} entry */
 async function remove(entry) {
   const ok = await confirm.ask({
@@ -419,6 +484,9 @@ async function removeOnce(entry, force) {
         :extra="`${checkedCount} checked in`"
       >
         <template #actions>
+          <button v-if="previousDayEvent" class="btn" type="button" :disabled="carrying" @click="carryOver">
+            <CopyPlus :size="18" aria-hidden="true" /> Carry over from day {{ previousDayEvent.dayNumber }}
+          </button>
           <RouterLink class="btn" :to="`${base}/print`">
             <Printer :size="18" aria-hidden="true" /> Print
           </RouterLink>
@@ -514,6 +582,13 @@ async function removeOnce(entry, force) {
                       <span v-if="entry.isRookie" class="tag">Rookie</span>
                     </span>
                     <span class="muted small">{{ [entryCarText(entry), entry.workerRole].filter(Boolean).join(' · ') }}</span>
+                    <span v-if="previousDayEvent" class="small prev-day" data-testid="previous-day">
+                      <template v-if="dayLine(entry).text">
+                        Day {{ previousDayEvent.dayNumber }}: {{ dayLine(entry).text }}
+                        <span v-if="dayLine(entry).changedClass" class="tag warn">Class changed: no combined class place</span>
+                      </template>
+                      <span v-else class="muted">Not at day {{ previousDayEvent.dayNumber }}</span>
+                    </span>
                   </th>
                   <td>
                     <select
@@ -586,6 +661,14 @@ async function removeOnce(entry, force) {
             :is-new="editing === null"
             :member-id="draftMemberId"
             :entry-id="editing?.id ?? null"
+          />
+          <SelectField
+            v-if="editing && previousDayEvent"
+            v-model="draftPreviousId"
+            :label="`Same driver at ${previousDayEvent.name}`"
+            :options="previousOptions"
+            :error="fields.previousDayParticipantId"
+            hint="Their best from each day adds up in the combined results."
           />
           <div v-if="editing" class="entry-code" data-testid="entry-code">
             <EntryQr class="entry-code-qr" :code="editing.entryCode" show-text />
@@ -777,6 +860,11 @@ async function removeOnce(entry, force) {
   border-radius: var(--radius-1);
   font-size: var(--font-size-1);
   font-weight: 600;
+}
+.tag.warn {
+  border-color: var(--color-warn);
+  background: var(--color-warn-soft);
+  color: var(--color-text);
 }
 .small {
   display: block;

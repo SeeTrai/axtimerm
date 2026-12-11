@@ -256,12 +256,14 @@ const canAddDay = computed(
     (multiDay.value === null || multiDay.value.days.at(-1)?.eventId === event.value?.id),
 );
 const nextDayOpen = ref(false);
-const nextDayForm = reactive({ name: '', date: '', multiDayName: '' });
+const nextDayForm = reactive({ name: '', date: '', multiDayName: '', carryEntries: true });
 /** @type {import('vue').Ref<Record<string, string>>} */
 const nextDayErrors = ref({});
 function openNextDay() {
   if (!event.value) return;
-  Object.assign(nextDayForm, nextDayDefaults(event.value, multiDay.value));
+  Object.assign(nextDayForm, nextDayDefaults(event.value, multiDay.value), {
+    carryEntries: counts.value.registered > 0,
+  });
   nextDayErrors.value = {};
   nextDayOpen.value = true;
 }
@@ -275,9 +277,14 @@ async function saveNextDay() {
       name: nextDayForm.name.trim() || undefined,
       date: nextDayForm.date || undefined,
       multiDayName: multiDay.value ? undefined : nextDayForm.multiDayName.trim() || undefined,
+      carryEntries: nextDayForm.carryEntries,
     });
     nextDayOpen.value = false;
-    toasts.success(`${res.event.name} added`);
+    toasts.success(
+      res.carried
+        ? `${res.event.name} added with ${res.carried.created} entries`
+        : `${res.event.name} added`,
+    );
     await router.push(`/c/${route.params.clubShort}/events/${res.event.id}`);
   } catch (err) {
     if (err instanceof ApiError && err.fields) nextDayErrors.value = err.fields;
@@ -398,6 +405,10 @@ async function saveNextDay() {
           />
           <FormField v-model="nextDayForm.name" label="Next day’s name" :error="nextDayErrors.name" />
           <FormField v-model="nextDayForm.date" type="date" label="Date" :error="nextDayErrors.date" />
+          <label class="check">
+            <input v-model="nextDayForm.carryEntries" type="checkbox" />
+            Carry over this day’s {{ counts.registered }} entries (paid and tech carry; check-in starts again)
+          </label>
           <div class="form-actions">
             <button class="btn btn-primary" type="submit" :disabled="busy">Add day</button>
             <button class="btn" type="button" @click="nextDayOpen = false">Cancel</button>

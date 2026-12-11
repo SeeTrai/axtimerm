@@ -66,8 +66,8 @@ export const updateEvent = (id, changes) => patch(`/events/${id}`, changes);
 /**
  * Add next day: a copy of this day's setup as the next day.
  * @param {number} id
- * @param {{ name?: string, date?: string, multiDayName?: string }} body
- * @returns {Promise<{ event: Event, multiDay: MultiDay }>}
+ * @param {{ name?: string, date?: string, multiDayName?: string, carryEntries?: boolean, keepPaid?: boolean, keepTech?: boolean }} body
+ * @returns {Promise<{ event: Event, multiDay: MultiDay, carried: { created: number, linked: number, skipped: { name: string, carNumber: string, reason: string }[] } | null }>}
  */
 export const addNextDay = (id, body) => post(`/events/${id}/next-day`, body);
 

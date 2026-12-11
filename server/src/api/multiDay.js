@@ -6,6 +6,7 @@ import { auditRepo } from '../db/repos/audit.js';
 import { eventsRepo } from '../db/repos/events.js';
 import { multiDayRepo } from '../db/repos/multiDay.js';
 import { runGroupsRepo } from '../db/repos/runGroups.js';
+import { carryOverService } from '../services/carryOver.js';
 import { HttpError } from './errors.js';
 import { LinkDaySchema, NextDaySchema, UpdateMultiDaySchema } from './schemas/multiDay.js';
 import { parseBody } from './validate.js';
@@ -31,6 +32,7 @@ export function multiDayRouter({ db }) {
   const multiDay = multiDayRepo(db);
   const runGroups = runGroupsRepo(db);
   const audit = auditRepo(db);
+  const carry = carryOverService(db);
 
   /** @param {import('express').Request} req */
   const actorOf = (req) => {
@@ -116,19 +118,23 @@ export function multiDayRouter({ db }) {
         });
       }
       group = multiDay.appendDay(group.id, created.id);
+      const day = /** @type {import('../db/repos/events.js').Event} */ (events.getById(created.id));
+      const carried = body.carryEntries
+        ? carry.carryOver(day, { keepPaid: body.keepPaid, keepTech: body.keepTech })
+        : null;
       audit.record({
         actor: actorOf(req),
         clubId: event.clubId,
         eventId: created.id,
         action: 'event.next_day',
-        detail: { fromEventId: event.id, multiDayId: group.id, dayNumber },
+        detail: {
+          fromEventId: event.id,
+          multiDayId: group.id,
+          dayNumber,
+          carried: carried && { created: carried.created, skipped: carried.skipped.length },
+        },
       });
-      return {
-        event: withGroups(
-          /** @type {import('../db/repos/events.js').Event} */ (events.getById(created.id)),
-        ),
-        multiDay: group,
-      };
+      return { event: withGroups(day), multiDay: group, carried };
     });
     res.status(201).json(result);
   });

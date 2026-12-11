@@ -20,6 +20,10 @@ export const NextDaySchema = v.object({
   date: v.optional(DateSchema),
   /** The multi-day event's name, when this makes a new one (defaults to this event's name). */
   multiDayName: v.optional(NameSchema),
+  /** Copy this day's entries into the new day, linked (P14.2); paid and tech carry with them. */
+  carryEntries: v.optional(v.boolean('Must be true or false'), false),
+  keepPaid: v.optional(v.boolean('Must be true or false'), true),
+  keepTech: v.optional(v.boolean('Must be true or false'), true),
 });
 
 /** Link this event as the next day after an earlier event. */

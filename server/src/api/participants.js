@@ -18,10 +18,12 @@ import {
 } from '../domain/importers/registrationCsv.js';
 import { EVENTS, STREAMS } from '../realtime/events.js';
 import { regSnapshotOf } from '../realtime/snapshots.js';
+import { carryOverService } from '../services/carryOver.js';
 import { HttpError } from './errors.js';
 import { ImportModeSchema, MemberSearchQuerySchema } from './schemas/members.js';
 import {
   CarNumberCheckQuerySchema,
+  CarryOverSchema,
   CHECKIN_FIELDS,
   CreateParticipantSchema,
   EntryCodeQuerySchema,
@@ -83,6 +85,7 @@ export function participantsRouter({ db, hub, timing }) {
   const audit = auditRepo(db);
   const runs = runsRepo(db);
   const regSnapshot = regSnapshotOf(db);
+  const carry = carryOverService(db);
 
   /** @param {import('express').Request} req */
   const actorOf = (req) => {
@@ -191,6 +194,90 @@ export function participantsRouter({ db, hub, timing }) {
       });
     }
   }
+
+  /**
+   * A link to the day before must name an entry of the day before that no other entry of this
+   * day is linked to (phase-14).
+   * @param {import('../db/repos/events.js').Event} event
+   * @param {number} entryId
+   * @param {number | null} previousId
+   */
+  function assertPreviousDay(event, entryId, previousId) {
+    if (previousId === null) return;
+    const fromId = carry.previousEventId(event);
+    const previous = participants.getById(previousId);
+    if (fromId === null || !previous || previous.eventId !== fromId) {
+      throw new HttpError('validation', VALIDATION, {
+        fields: { previousDayParticipantId: 'Choose an entry of the day before' },
+      });
+    }
+    const other = participants
+      .listByEvent(event.id)
+      .find((p) => p.previousDayParticipantId === previousId && p.id !== entryId);
+    if (other) {
+      throw new HttpError('conflict', 'That entry is already linked', {
+        fields: {
+          previousDayParticipantId: `Already linked to ${other.firstName} ${other.lastName} (car ${other.carNumber})`,
+        },
+      });
+    }
+  }
+
+  // The day before's entries, for linking on a later day of a multi-day event (phase-14).
+  router.get('/events/:id/previous-day', onCheckinEvent, (req, res) => {
+    const event = eventById(Number(req.params.id));
+    const fromId = carry.previousEventId(event);
+    if (fromId === null) {
+      res.json({ event: null, items: [] });
+      return;
+    }
+    const from = /** @type {import('../db/repos/events.js').Event} */ (events.getById(fromId));
+    /** @type {Map<number, number>} */
+    const linkedFrom = new Map();
+    for (const p of participants.listByEvent(event.id)) {
+      if (p.previousDayParticipantId !== null) linkedFrom.set(p.previousDayParticipantId, p.id);
+    }
+    const results = participants.resultsByEvent(fromId);
+    res.json({
+      event: { id: from.id, name: from.name, date: from.date, dayNumber: from.dayNumber },
+      items: participants
+        .listByEvent(fromId)
+        .filter((p) => !p.isPlaceholder)
+        .map((p) => ({
+          id: p.id,
+          firstName: p.firstName,
+          lastName: p.lastName,
+          carNumber: p.carNumber,
+          className: p.className,
+          paxClass: p.paxClass,
+          bestMs: results.get(p.id)?.bestMs ?? 0,
+          linkedFromId: linkedFrom.get(p.id) ?? null,
+        })),
+    });
+  });
+
+  // Carry the day before's entries in: new entries for drivers not here yet, links for the rest.
+  router.post('/events/:id/carry-over', onEvent, (req, res) => {
+    const options = parseBody(CarryOverSchema, req.body);
+    const event = eventById(Number(req.params.id));
+    if (carry.previousEventId(event) === null) {
+      throw new HttpError('conflict', 'This event is not a later day of a multi-day event');
+    }
+    const result = db.transaction(() => {
+      const done = carry.carryOver(event, options);
+      audit.record({
+        actor: actorOf(req),
+        clubId: event.clubId,
+        eventId: event.id,
+        action: 'participant.carry_over',
+        detail: { created: done.created, linked: done.linked, skipped: done.skipped.length },
+      });
+      return done;
+    });
+    hub.publish(event.id, STREAMS.REG, EVENTS.REG_INIT, regSnapshot(event.id));
+    timing?.publishResults(event.id);
+    res.json(result);
+  });
 
   router.get('/events/:id/participants', (req, res) => {
     const event = eventById(Number(req.params.id));
@@ -324,6 +411,8 @@ export function participantsRouter({ db, hub, timing }) {
         workerRole: body.workerRole,
         notes: body.notes,
       });
+      // On a later day of a multi-day event, the same driver's entry on the day before.
+      carry.autoLink(event, id);
       audit.record({
         actor: actorOf(req),
         clubId: event.clubId,
@@ -454,7 +543,7 @@ export function participantsRouter({ db, hub, timing }) {
           });
           if (addCar) done.carsAdded += 1;
         }
-        participants.create({
+        const createdId = participants.create({
           eventId: event.id,
           memberId,
           firstName: entry.firstName,
@@ -469,6 +558,7 @@ export function participantsRouter({ db, hub, timing }) {
           paid: entry.paid,
           notes: entry.notes,
         });
+        carry.autoLink(event, createdId);
         done.registered += 1;
       }
       audit.record({
@@ -543,8 +633,9 @@ export function participantsRouter({ db, hub, timing }) {
           throw new HttpError('forbidden', `Only registration can change ${other.join(', ')}`);
         }
       }
+      const { previousDayParticipantId, ...rest } = changes;
       /** @type {import('../db/repos/participants.js').ParticipantFields} */
-      const update = { ...changes };
+      const update = { ...rest };
       let className = current.className;
       // Edit forms send the class every time. Only a real change re-snapshots: the season's
       // index or flags may have changed since registration, and an unrelated edit (paid, notes)
@@ -561,6 +652,10 @@ export function participantsRouter({ db, hub, timing }) {
         assertNumberFree(event, changes.carNumber ?? current.carNumber, className, current.id);
       }
       assertRunGroup(event, changes.runGroupId);
+      if (previousDayParticipantId !== undefined) {
+        assertPreviousDay(event, current.id, previousDayParticipantId);
+        participants.setPreviousDay(current.id, previousDayParticipantId);
+      }
       const updated = /** @type {import('../db/repos/participants.js').Participant} */ (
         participants.update(current.id, update)
       );
