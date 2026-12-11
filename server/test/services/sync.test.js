@@ -498,6 +498,15 @@ test('multi-day: day 2 sends combined results and day bests, and a day-1 correct
     .filter((r) => r.kind === 'event')
     .map((r) => r.eventId);
   assert.deepEqual(eventRows.sort(), [s.event.id, sun.id].sort());
+  for (const b of s.sync.takeBatches()) s.sync.ack(b, { events: [] });
+  assert.equal(s.repo.pending().length, 0);
+  // Each day's event row lists every day's name and date, so a new date on day 2 sends both.
+  eventsRepo(s.db).update(sun.id, { date: '2026-05-03' });
+  const afterDate = s.repo
+    .pending()
+    .filter((r) => r.kind === 'event')
+    .map((r) => r.eventId);
+  assert.deepEqual(afterDate.sort(), [s.event.id, sun.id].sort());
 });
 
 test('an event that is not a day sends multiDay null and no combined fields', (t) => {

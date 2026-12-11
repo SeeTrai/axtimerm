@@ -21,9 +21,11 @@ BEGIN
   SELECT club_id, event_id, live_id, 'participant', NEW.id, 0 FROM sync_state WHERE event_id = NEW.event_id;
 END;
 
--- A day joins, leaves or moves: every published day of the old and the new multi-day event (and
+-- A day joins, leaves or moves, or a day's name or date changes (each day's event row lists
+-- every day's name and date): every published day of the old and the new multi-day event (and
 -- this event) sends its event row again.
-CREATE TRIGGER sync_events_multi_day AFTER UPDATE OF multi_day_id, day_number ON events
+CREATE TRIGGER sync_events_multi_day AFTER UPDATE OF multi_day_id, day_number, name, date ON events
+WHEN OLD.multi_day_id IS NOT NULL OR NEW.multi_day_id IS NOT NULL
 BEGIN
   DELETE FROM sync_outbox
   WHERE kind = 'event' AND row_id = 0 AND live_id IN (
@@ -75,3 +77,8 @@ BEGIN
   WHERE s.enabled = 1 AND s.event_id <> NEW.event_id
     AND e.multi_day_id = (SELECT multi_day_id FROM events WHERE id = NEW.event_id);
 END;
+
+-- Days already published before this upgrade send their whole event next, so the live server gets
+-- the multi-day fields at once.
+UPDATE sync_state SET needs_full = 1, full_gen = full_gen + 1
+WHERE event_id IN (SELECT id FROM events WHERE multi_day_id IS NOT NULL);
