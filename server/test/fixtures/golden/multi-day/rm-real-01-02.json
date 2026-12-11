@@ -1,0 +1,3101 @@
+{
+  "description": "Two-day pair made from rm-real-01 (day 1) and rm-real-02 (day 2): each class's entries paired in id order (the fixtures are anonymized per event, so a pair is not the same real driver; the times are real). Day bests are rm's stored bests. Expected values were worked out separately from the engine; see README.",
+  "drivers": [
+    {
+      "id": "d2:p077",
+      "carNumber": "77",
+      "className": "AM",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 47186, "bestPaxMs": 47186, "paxIndexE4": 10000, "classKey": "AM" },
+        { "bestMs": 0, "bestPaxMs": 0, "paxIndexE4": 10000, "classKey": "AM" }
+      ]
+    },
+    {
+      "id": "d2:p078",
+      "carNumber": "78",
+      "className": "AM",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 46331, "bestPaxMs": 46331, "paxIndexE4": 10000, "classKey": "AM" },
+        { "bestMs": 75205, "bestPaxMs": 75205, "paxIndexE4": 10000, "classKey": "AM" }
+      ]
+    },
+    {
+      "id": "d2:p079",
+      "carNumber": "79",
+      "className": "AM",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        null,
+        { "bestMs": 65417, "bestPaxMs": 65417, "paxIndexE4": 10000, "classKey": "AM" }
+      ]
+    },
+    {
+      "id": "d2:p015",
+      "carNumber": "15",
+      "className": "AS",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 54289, "bestPaxMs": 45222, "paxIndexE4": 8330, "classKey": "AS" },
+        { "bestMs": 70887, "bestPaxMs": 58765, "paxIndexE4": 8290, "classKey": "AS" }
+      ]
+    },
+    {
+      "id": "d2:p059",
+      "carNumber": "59",
+      "className": "AS",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 55178, "bestPaxMs": 45963, "paxIndexE4": 8330, "classKey": "AS" },
+        { "bestMs": 70838, "bestPaxMs": 58724, "paxIndexE4": 8290, "classKey": "AS" }
+      ]
+    },
+    {
+      "id": "d2:p094",
+      "carNumber": "94",
+      "className": "AS",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 62439, "bestPaxMs": 52011, "paxIndexE4": 8330, "classKey": "AS" },
+        { "bestMs": 69998, "bestPaxMs": 58028, "paxIndexE4": 8290, "classKey": "AS" }
+      ]
+    },
+    {
+      "id": "d1:p071",
+      "carNumber": "71",
+      "className": "AS",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 52300, "bestPaxMs": 43565, "paxIndexE4": 8330, "classKey": "AS" },
+        null
+      ]
+    },
+    {
+      "id": "d1:p086",
+      "carNumber": "86",
+      "className": "AS",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 54883, "bestPaxMs": 45717, "paxIndexE4": 8330, "classKey": "AS" },
+        null
+      ]
+    },
+    {
+      "id": "d2:p087",
+      "carNumber": "87",
+      "className": "ASP",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 52889, "bestPaxMs": 45801, "paxIndexE4": 8660, "classKey": "ASP" },
+        { "bestMs": 64926, "bestPaxMs": 56160, "paxIndexE4": 8650, "classKey": "ASP" }
+      ]
+    },
+    {
+      "id": "d2:p116",
+      "carNumber": "116",
+      "className": "ASP",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 46679, "bestPaxMs": 40424, "paxIndexE4": 8660, "classKey": "ASP" },
+        { "bestMs": 65501, "bestPaxMs": 56658, "paxIndexE4": 8650, "classKey": "ASP" }
+      ]
+    },
+    {
+      "id": "d1:p067",
+      "carNumber": "67",
+      "className": "ASP",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 49948, "bestPaxMs": 43254, "paxIndexE4": 8660, "classKey": "ASP" },
+        null
+      ]
+    },
+    {
+      "id": "d1:p085",
+      "carNumber": "85",
+      "className": "ASP",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 48872, "bestPaxMs": 42323, "paxIndexE4": 8660, "classKey": "ASP" },
+        null
+      ]
+    },
+    {
+      "id": "d1:p087",
+      "carNumber": "87",
+      "className": "ASP",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 55134, "bestPaxMs": 47746, "paxIndexE4": 8660, "classKey": "ASP" },
+        null
+      ]
+    },
+    {
+      "id": "d2:p012",
+      "carNumber": "12",
+      "className": "BS",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 51343, "bestPaxMs": 42666, "paxIndexE4": 8310, "classKey": "BS" },
+        { "bestMs": 75653, "bestPaxMs": 62489, "paxIndexE4": 8260, "classKey": "BS" }
+      ]
+    },
+    {
+      "id": "d2:p056",
+      "carNumber": "56",
+      "className": "BS",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 47742, "bestPaxMs": 39673, "paxIndexE4": 8310, "classKey": "BS" },
+        { "bestMs": 63025, "bestPaxMs": 52058, "paxIndexE4": 8260, "classKey": "BS" }
+      ]
+    },
+    {
+      "id": "d2:p062",
+      "carNumber": "62",
+      "className": "BS",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 0, "bestPaxMs": 0, "paxIndexE4": 8310, "classKey": "BS" },
+        { "bestMs": 62753, "bestPaxMs": 51833, "paxIndexE4": 8260, "classKey": "BS" }
+      ]
+    },
+    {
+      "id": "d2:p081",
+      "carNumber": "81",
+      "className": "BS",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 0, "bestPaxMs": 0, "paxIndexE4": 8310, "classKey": "BS" },
+        { "bestMs": 70132, "bestPaxMs": 57929, "paxIndexE4": 8260, "classKey": "BS" }
+      ]
+    },
+    {
+      "id": "d2:p118",
+      "carNumber": "118",
+      "className": "BS",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 54034, "bestPaxMs": 44902, "paxIndexE4": 8310, "classKey": "BS" },
+        { "bestMs": 75071, "bestPaxMs": 62008, "paxIndexE4": 8260, "classKey": "BS" }
+      ]
+    },
+    {
+      "id": "d2:p011",
+      "carNumber": "11",
+      "className": "BSP",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 50099, "bestPaxMs": 43235, "paxIndexE4": 8630, "classKey": "BSP" },
+        { "bestMs": 76293, "bestPaxMs": 65840, "paxIndexE4": 8630, "classKey": "BSP" }
+      ]
+    },
+    {
+      "id": "d2:p022",
+      "carNumber": "22",
+      "className": "BSP",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 49868, "bestPaxMs": 43036, "paxIndexE4": 8630, "classKey": "BSP" },
+        { "bestMs": 71814, "bestPaxMs": 61975, "paxIndexE4": 8630, "classKey": "BSP" }
+      ]
+    },
+    {
+      "id": "d2:p026",
+      "carNumber": "26",
+      "className": "BSP",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 47458, "bestPaxMs": 40956, "paxIndexE4": 8630, "classKey": "BSP" },
+        { "bestMs": 71729, "bestPaxMs": 61902, "paxIndexE4": 8630, "classKey": "BSP" }
+      ]
+    },
+    {
+      "id": "d2:p060",
+      "carNumber": "60",
+      "className": "BSP",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 45239, "bestPaxMs": 39041, "paxIndexE4": 8630, "classKey": "BSP" },
+        { "bestMs": 72424, "bestPaxMs": 62501, "paxIndexE4": 8630, "classKey": "BSP" }
+      ]
+    },
+    {
+      "id": "d2:p071",
+      "carNumber": "71",
+      "className": "BSP",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 48012, "bestPaxMs": 41434, "paxIndexE4": 8630, "classKey": "BSP" },
+        { "bestMs": 62058, "bestPaxMs": 53556, "paxIndexE4": 8630, "classKey": "BSP" }
+      ]
+    },
+    {
+      "id": "d2:p073",
+      "carNumber": "73",
+      "className": "BSP",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 48392, "bestPaxMs": 41762, "paxIndexE4": 8630, "classKey": "BSP" },
+        { "bestMs": 65977, "bestPaxMs": 56938, "paxIndexE4": 8630, "classKey": "BSP" }
+      ]
+    },
+    {
+      "id": "d1:p075",
+      "carNumber": "75",
+      "className": "BSP",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 52368, "bestPaxMs": 45193, "paxIndexE4": 8630, "classKey": "BSP" },
+        null
+      ]
+    },
+    {
+      "id": "d1:p104",
+      "carNumber": "104",
+      "className": "BSP",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 61468, "bestPaxMs": 53046, "paxIndexE4": 8630, "classKey": "BSP" },
+        null
+      ]
+    },
+    {
+      "id": "d1:p130",
+      "carNumber": "130",
+      "className": "BSP",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 48357, "bestPaxMs": 41732, "paxIndexE4": 8630, "classKey": "BSP" },
+        null
+      ]
+    },
+    {
+      "id": "d1:p096",
+      "carNumber": "96",
+      "className": "CAM",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 54245, "bestPaxMs": 45023, "paxIndexE4": 8300, "classKey": "CAM" },
+        null
+      ]
+    },
+    {
+      "id": "d2:p031",
+      "carNumber": "31",
+      "className": "CS",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 50930, "bestPaxMs": 41813, "paxIndexE4": 8210, "classKey": "CS" },
+        { "bestMs": 69016, "bestPaxMs": 56179, "paxIndexE4": 8140, "classKey": "CS" }
+      ]
+    },
+    {
+      "id": "d2:p086",
+      "carNumber": "86",
+      "className": "CS",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 51243, "bestPaxMs": 42070, "paxIndexE4": 8210, "classKey": "CS" },
+        { "bestMs": 72089, "bestPaxMs": 58680, "paxIndexE4": 8140, "classKey": "CS" }
+      ]
+    },
+    {
+      "id": "d2:p103",
+      "carNumber": "103",
+      "className": "CS",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        null,
+        { "bestMs": 70968, "bestPaxMs": 57767, "paxIndexE4": 8140, "classKey": "CS" }
+      ]
+    },
+    {
+      "id": "d2:p104",
+      "carNumber": "104",
+      "className": "CS",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        null,
+        { "bestMs": 70725, "bestPaxMs": 57570, "paxIndexE4": 8140, "classKey": "CS" }
+      ]
+    },
+    {
+      "id": "d2:p089",
+      "carNumber": "89",
+      "className": "CSP",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 51069, "bestPaxMs": 43970, "paxIndexE4": 8610, "classKey": "CSP" },
+        { "bestMs": 66054, "bestPaxMs": 56872, "paxIndexE4": 8610, "classKey": "CSP" }
+      ]
+    },
+    {
+      "id": "d2:p090",
+      "carNumber": "90",
+      "className": "CSP",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 51856, "bestPaxMs": 44648, "paxIndexE4": 8610, "classKey": "CSP" },
+        { "bestMs": 62906, "bestPaxMs": 54162, "paxIndexE4": 8610, "classKey": "CSP" }
+      ]
+    },
+    {
+      "id": "d2:p096",
+      "carNumber": "96",
+      "className": "CSP",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 48548, "bestPaxMs": 41799, "paxIndexE4": 8610, "classKey": "CSP" },
+        { "bestMs": 65856, "bestPaxMs": 56702, "paxIndexE4": 8610, "classKey": "CSP" }
+      ]
+    },
+    {
+      "id": "d1:p128",
+      "carNumber": "128",
+      "className": "CSP",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 49296, "bestPaxMs": 42443, "paxIndexE4": 8610, "classKey": "CSP" },
+        null
+      ]
+    },
+    {
+      "id": "d1:p019",
+      "carNumber": "19",
+      "className": "CSPL",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": true,
+      "segments": [
+        { "bestMs": 51739, "bestPaxMs": 44547, "paxIndexE4": 8610, "classKey": "CSPL" },
+        null
+      ]
+    },
+    {
+      "id": "d2:p004",
+      "carNumber": "4",
+      "className": "DM",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 47191, "bestPaxMs": 43415, "paxIndexE4": 9200, "classKey": "DM" },
+        { "bestMs": 68179, "bestPaxMs": 62588, "paxIndexE4": 9180, "classKey": "DM" }
+      ]
+    },
+    {
+      "id": "d1:p108",
+      "carNumber": "108",
+      "className": "DM",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 48402, "bestPaxMs": 44529, "paxIndexE4": 9200, "classKey": "DM" },
+        null
+      ]
+    },
+    {
+      "id": "d2:p006",
+      "carNumber": "6",
+      "className": "DP",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        null,
+        { "bestMs": 68901, "bestPaxMs": 60563, "paxIndexE4": 8790, "classKey": "DP" }
+      ]
+    },
+    {
+      "id": "d2:p030",
+      "carNumber": "30",
+      "className": "DP",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        null,
+        { "bestMs": 64443, "bestPaxMs": 56645, "paxIndexE4": 8790, "classKey": "DP" }
+      ]
+    },
+    {
+      "id": "d2:p028",
+      "carNumber": "28",
+      "className": "DS",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 56782, "bestPaxMs": 46277, "paxIndexE4": 8150, "classKey": "DS" },
+        { "bestMs": 67448, "bestPaxMs": 54767, "paxIndexE4": 8120, "classKey": "DS" }
+      ]
+    },
+    {
+      "id": "d2:p047",
+      "carNumber": "47",
+      "className": "DS",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 54701, "bestPaxMs": 44581, "paxIndexE4": 8150, "classKey": "DS" },
+        { "bestMs": 67899, "bestPaxMs": 55133, "paxIndexE4": 8120, "classKey": "DS" }
+      ]
+    },
+    {
+      "id": "d2:p061",
+      "carNumber": "61",
+      "className": "DS",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        null,
+        { "bestMs": 74975, "bestPaxMs": 60879, "paxIndexE4": 8120, "classKey": "DS" }
+      ]
+    },
+    {
+      "id": "d2:p105",
+      "carNumber": "105",
+      "className": "DS",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        null,
+        { "bestMs": 69729, "bestPaxMs": 56619, "paxIndexE4": 8120, "classKey": "DS" }
+      ]
+    },
+    {
+      "id": "d2:p007",
+      "carNumber": "7",
+      "className": "DSP",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 53520, "bestPaxMs": 45759, "paxIndexE4": 8550, "classKey": "DSP" },
+        { "bestMs": 69891, "bestPaxMs": 59686, "paxIndexE4": 8540, "classKey": "DSP" }
+      ]
+    },
+    {
+      "id": "d1:p041",
+      "carNumber": "41",
+      "className": "DSP",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 51324, "bestPaxMs": 43882, "paxIndexE4": 8550, "classKey": "DSP" },
+        null
+      ]
+    },
+    {
+      "id": "d2:p054",
+      "carNumber": "54",
+      "className": "EM",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 54063, "bestPaxMs": 50062, "paxIndexE4": 9260, "classKey": "EM" },
+        { "bestMs": 69278, "bestPaxMs": 63874, "paxIndexE4": 9220, "classKey": "EM" }
+      ]
+    },
+    {
+      "id": "d2:p111",
+      "carNumber": "111",
+      "className": "EM",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [null, { "bestMs": 0, "bestPaxMs": 0, "paxIndexE4": 9220, "classKey": "EM" }]
+    },
+    {
+      "id": "d1:p002",
+      "carNumber": "2",
+      "className": "EP",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 49031, "bestPaxMs": 42951, "paxIndexE4": 8760, "classKey": "EP" },
+        null
+      ]
+    },
+    {
+      "id": "d2:p005",
+      "carNumber": "5",
+      "className": "ES",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 53879, "bestPaxMs": 43857, "paxIndexE4": 8140, "classKey": "ES" },
+        { "bestMs": 70259, "bestPaxMs": 56769, "paxIndexE4": 8080, "classKey": "ES" }
+      ]
+    },
+    {
+      "id": "d2:p010",
+      "carNumber": "10",
+      "className": "ES",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 48631, "bestPaxMs": 39585, "paxIndexE4": 8140, "classKey": "ES" },
+        { "bestMs": 66185, "bestPaxMs": 53477, "paxIndexE4": 8080, "classKey": "ES" }
+      ]
+    },
+    {
+      "id": "d2:p024",
+      "carNumber": "24",
+      "className": "ES",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 57127, "bestPaxMs": 46501, "paxIndexE4": 8140, "classKey": "ES" },
+        { "bestMs": 73355, "bestPaxMs": 59270, "paxIndexE4": 8080, "classKey": "ES" }
+      ]
+    },
+    {
+      "id": "d2:p025",
+      "carNumber": "25",
+      "className": "ES",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 52006, "bestPaxMs": 42332, "paxIndexE4": 8140, "classKey": "ES" },
+        { "bestMs": 66223, "bestPaxMs": 53508, "paxIndexE4": 8080, "classKey": "ES" }
+      ]
+    },
+    {
+      "id": "d2:p027",
+      "carNumber": "27",
+      "className": "ES",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 46953, "bestPaxMs": 38219, "paxIndexE4": 8140, "classKey": "ES" },
+        { "bestMs": 73490, "bestPaxMs": 59379, "paxIndexE4": 8080, "classKey": "ES" }
+      ]
+    },
+    {
+      "id": "d2:p035",
+      "carNumber": "35",
+      "className": "ES",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 58011, "bestPaxMs": 47220, "paxIndexE4": 8140, "classKey": "ES" },
+        { "bestMs": 72799, "bestPaxMs": 58821, "paxIndexE4": 8080, "classKey": "ES" }
+      ]
+    },
+    {
+      "id": "d2:p043",
+      "carNumber": "43",
+      "className": "ES",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 54668, "bestPaxMs": 44499, "paxIndexE4": 8140, "classKey": "ES" },
+        { "bestMs": 69940, "bestPaxMs": 56511, "paxIndexE4": 8080, "classKey": "ES" }
+      ]
+    },
+    {
+      "id": "d2:p058",
+      "carNumber": "58",
+      "className": "ES",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 51384, "bestPaxMs": 41826, "paxIndexE4": 8140, "classKey": "ES" },
+        { "bestMs": 70924, "bestPaxMs": 57306, "paxIndexE4": 8080, "classKey": "ES" }
+      ]
+    },
+    {
+      "id": "d2:p102",
+      "carNumber": "102",
+      "className": "ES",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        null,
+        { "bestMs": 76414, "bestPaxMs": 61742, "paxIndexE4": 8080, "classKey": "ES" }
+      ]
+    },
+    {
+      "id": "d2:p109",
+      "carNumber": "109",
+      "className": "ES",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        null,
+        { "bestMs": 65577, "bestPaxMs": 52986, "paxIndexE4": 8080, "classKey": "ES" }
+      ]
+    },
+    {
+      "id": "d2:p019",
+      "carNumber": "19",
+      "className": "ESP",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 46522, "bestPaxMs": 39497, "paxIndexE4": 8490, "classKey": "ESP" },
+        { "bestMs": 63431, "bestPaxMs": 53852, "paxIndexE4": 8490, "classKey": "ESP" }
+      ]
+    },
+    {
+      "id": "d2:p098",
+      "carNumber": "98",
+      "className": "ESP",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 49014, "bestPaxMs": 41612, "paxIndexE4": 8490, "classKey": "ESP" },
+        { "bestMs": 65179, "bestPaxMs": 55336, "paxIndexE4": 8490, "classKey": "ESP" }
+      ]
+    },
+    {
+      "id": "d1:p127",
+      "carNumber": "127",
+      "className": "ESP",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 47985, "bestPaxMs": 40739, "paxIndexE4": 8490, "classKey": "ESP" },
+        null
+      ]
+    },
+    {
+      "id": "d2:p020",
+      "carNumber": "20",
+      "className": "FP",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 54082, "bestPaxMs": 47754, "paxIndexE4": 8830, "classKey": "FP" },
+        { "bestMs": 74688, "bestPaxMs": 65725, "paxIndexE4": 8800, "classKey": "FP" }
+      ]
+    },
+    {
+      "id": "d2:p001",
+      "carNumber": "1",
+      "className": "FS",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 50535, "bestPaxMs": 41337, "paxIndexE4": 8180, "classKey": "FS" },
+        { "bestMs": 75261, "bestPaxMs": 60961, "paxIndexE4": 8100, "classKey": "FS" }
+      ]
+    },
+    {
+      "id": "d2:p002",
+      "carNumber": "2",
+      "className": "FS",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 54863, "bestPaxMs": 44877, "paxIndexE4": 8180, "classKey": "FS" },
+        { "bestMs": 70028, "bestPaxMs": 56722, "paxIndexE4": 8100, "classKey": "FS" }
+      ]
+    },
+    {
+      "id": "d2:p003",
+      "carNumber": "3",
+      "className": "FS",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 50233, "bestPaxMs": 41090, "paxIndexE4": 8180, "classKey": "FS" },
+        { "bestMs": 83393, "bestPaxMs": 67548, "paxIndexE4": 8100, "classKey": "FS" }
+      ]
+    },
+    {
+      "id": "d2:p013",
+      "carNumber": "13",
+      "className": "FS",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 57729, "bestPaxMs": 47222, "paxIndexE4": 8180, "classKey": "FS" },
+        { "bestMs": 66304, "bestPaxMs": 53706, "paxIndexE4": 8100, "classKey": "FS" }
+      ]
+    },
+    {
+      "id": "d2:p050",
+      "carNumber": "50",
+      "className": "FS",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 58533, "bestPaxMs": 47879, "paxIndexE4": 8180, "classKey": "FS" },
+        { "bestMs": 0, "bestPaxMs": 0, "paxIndexE4": 8100, "classKey": "FS" }
+      ]
+    },
+    {
+      "id": "d2:p053",
+      "carNumber": "53",
+      "className": "FS",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        null,
+        { "bestMs": 70051, "bestPaxMs": 56741, "paxIndexE4": 8100, "classKey": "FS" }
+      ]
+    },
+    {
+      "id": "d2:p072",
+      "carNumber": "72",
+      "className": "FS",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        null,
+        { "bestMs": 70865, "bestPaxMs": 57400, "paxIndexE4": 8100, "classKey": "FS" }
+      ]
+    },
+    {
+      "id": "d2:p074",
+      "carNumber": "74",
+      "className": "FS",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        null,
+        { "bestMs": 67604, "bestPaxMs": 54759, "paxIndexE4": 8100, "classKey": "FS" }
+      ]
+    },
+    {
+      "id": "d2:p082",
+      "carNumber": "82",
+      "className": "FS",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        null,
+        { "bestMs": 65821, "bestPaxMs": 53315, "paxIndexE4": 8100, "classKey": "FS" }
+      ]
+    },
+    {
+      "id": "d2:p095",
+      "carNumber": "95",
+      "className": "FS",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        null,
+        { "bestMs": 75331, "bestPaxMs": 61018, "paxIndexE4": 8100, "classKey": "FS" }
+      ]
+    },
+    {
+      "id": "d2:p107",
+      "carNumber": "107",
+      "className": "FS",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [null, { "bestMs": 0, "bestPaxMs": 0, "paxIndexE4": 8100, "classKey": "FS" }]
+    },
+    {
+      "id": "d2:p108",
+      "carNumber": "108",
+      "className": "FS",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        null,
+        { "bestMs": 72542, "bestPaxMs": 58759, "paxIndexE4": 8100, "classKey": "FS" }
+      ]
+    },
+    {
+      "id": "d2:p125",
+      "carNumber": "125",
+      "className": "FS",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        null,
+        { "bestMs": 70983, "bestPaxMs": 57496, "paxIndexE4": 8100, "classKey": "FS" }
+      ]
+    },
+    {
+      "id": "d2:p009",
+      "carNumber": "9",
+      "className": "FSP",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 48161, "bestPaxMs": 40407, "paxIndexE4": 8390, "classKey": "FSP" },
+        { "bestMs": 66622, "bestPaxMs": 55962, "paxIndexE4": 8400, "classKey": "FSP" }
+      ]
+    },
+    {
+      "id": "d2:p017",
+      "carNumber": "17",
+      "className": "GS",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 49026, "bestPaxMs": 39514, "paxIndexE4": 8060, "classKey": "GS" },
+        { "bestMs": 64706, "bestPaxMs": 52153, "paxIndexE4": 8060, "classKey": "GS" }
+      ]
+    },
+    {
+      "id": "d2:p021",
+      "carNumber": "21",
+      "className": "GS",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 52081, "bestPaxMs": 41977, "paxIndexE4": 8060, "classKey": "GS" },
+        { "bestMs": 69237, "bestPaxMs": 55805, "paxIndexE4": 8060, "classKey": "GS" }
+      ]
+    },
+    {
+      "id": "d2:p038",
+      "carNumber": "38",
+      "className": "GS",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 47777, "bestPaxMs": 38508, "paxIndexE4": 8060, "classKey": "GS" },
+        { "bestMs": 70013, "bestPaxMs": 56430, "paxIndexE4": 8060, "classKey": "GS" }
+      ]
+    },
+    {
+      "id": "d2:p039",
+      "carNumber": "39",
+      "className": "GS",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 56343, "bestPaxMs": 45412, "paxIndexE4": 8060, "classKey": "GS" },
+        { "bestMs": 66414, "bestPaxMs": 53529, "paxIndexE4": 8060, "classKey": "GS" }
+      ]
+    },
+    {
+      "id": "d2:p040",
+      "carNumber": "40",
+      "className": "GS",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 54176, "bestPaxMs": 43665, "paxIndexE4": 8060, "classKey": "GS" },
+        { "bestMs": 69715, "bestPaxMs": 56190, "paxIndexE4": 8060, "classKey": "GS" }
+      ]
+    },
+    {
+      "id": "d2:p068",
+      "carNumber": "68",
+      "className": "GS",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 57996, "bestPaxMs": 46744, "paxIndexE4": 8060, "classKey": "GS" },
+        { "bestMs": 67767, "bestPaxMs": 54620, "paxIndexE4": 8060, "classKey": "GS" }
+      ]
+    },
+    {
+      "id": "d2:p119",
+      "carNumber": "119",
+      "className": "GS",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 49675, "bestPaxMs": 40038, "paxIndexE4": 8060, "classKey": "GS" },
+        { "bestMs": 71721, "bestPaxMs": 57807, "paxIndexE4": 8060, "classKey": "GS" }
+      ]
+    },
+    {
+      "id": "d2:p120",
+      "carNumber": "120",
+      "className": "GS",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        null,
+        { "bestMs": 69068, "bestPaxMs": 55668, "paxIndexE4": 8060, "classKey": "GS" }
+      ]
+    },
+    {
+      "id": "d2:p064",
+      "carNumber": "64",
+      "className": "HS",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 53561, "bestPaxMs": 42688, "paxIndexE4": 7970, "classKey": "HS" },
+        { "bestMs": 72804, "bestPaxMs": 57951, "paxIndexE4": 7960, "classKey": "HS" }
+      ]
+    },
+    {
+      "id": "d1:p056",
+      "carNumber": "56",
+      "className": "HS",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 49840, "bestPaxMs": 39722, "paxIndexE4": 7970, "classKey": "HS" },
+        null
+      ]
+    },
+    {
+      "id": "d2:p023",
+      "carNumber": "23",
+      "className": "KM",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 41194, "bestPaxMs": 39422, "paxIndexE4": 9570, "classKey": "KM" },
+        { "bestMs": 56111, "bestPaxMs": 53586, "paxIndexE4": 9550, "classKey": "KM" }
+      ]
+    },
+    {
+      "id": "d2:p029",
+      "carNumber": "29",
+      "className": "SM",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 57806, "bestPaxMs": 50291, "paxIndexE4": 8700, "classKey": "SM" },
+        { "bestMs": 74261, "bestPaxMs": 64607, "paxIndexE4": 8700, "classKey": "SM" }
+      ]
+    },
+    {
+      "id": "d2:p049",
+      "carNumber": "49",
+      "className": "SM",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 48615, "bestPaxMs": 42295, "paxIndexE4": 8700, "classKey": "SM" },
+        { "bestMs": 62842, "bestPaxMs": 54672, "paxIndexE4": 8700, "classKey": "SM" }
+      ]
+    },
+    {
+      "id": "d2:p083",
+      "carNumber": "83",
+      "className": "SM",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 49997, "bestPaxMs": 43497, "paxIndexE4": 8700, "classKey": "SM" },
+        { "bestMs": 70052, "bestPaxMs": 60945, "paxIndexE4": 8700, "classKey": "SM" }
+      ]
+    },
+    {
+      "id": "d2:p084",
+      "carNumber": "84",
+      "className": "SM",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 47989, "bestPaxMs": 41750, "paxIndexE4": 8700, "classKey": "SM" },
+        { "bestMs": 69992, "bestPaxMs": 60893, "paxIndexE4": 8700, "classKey": "SM" }
+      ]
+    },
+    {
+      "id": "d2:p085",
+      "carNumber": "85",
+      "className": "SM",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 44878, "bestPaxMs": 39043, "paxIndexE4": 8700, "classKey": "SM" },
+        { "bestMs": 60597, "bestPaxMs": 52719, "paxIndexE4": 8700, "classKey": "SM" }
+      ]
+    },
+    {
+      "id": "d2:p092",
+      "carNumber": "92",
+      "className": "SM",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 53704, "bestPaxMs": 46722, "paxIndexE4": 8700, "classKey": "SM" },
+        { "bestMs": 68228, "bestPaxMs": 59358, "paxIndexE4": 8700, "classKey": "SM" }
+      ]
+    },
+    {
+      "id": "d2:p112",
+      "carNumber": "112",
+      "className": "SM",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 56123, "bestPaxMs": 48827, "paxIndexE4": 8700, "classKey": "SM" },
+        { "bestMs": 80444, "bestPaxMs": 69986, "paxIndexE4": 8700, "classKey": "SM" }
+      ]
+    },
+    {
+      "id": "d2:p113",
+      "carNumber": "113",
+      "className": "SM",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 51405, "bestPaxMs": 44722, "paxIndexE4": 8700, "classKey": "SM" },
+        { "bestMs": 78333, "bestPaxMs": 68149, "paxIndexE4": 8700, "classKey": "SM" }
+      ]
+    },
+    {
+      "id": "d2:p115",
+      "carNumber": "115",
+      "className": "SM",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 46561, "bestPaxMs": 40508, "paxIndexE4": 8700, "classKey": "SM" },
+        { "bestMs": 76337, "bestPaxMs": 66413, "paxIndexE4": 8700, "classKey": "SM" }
+      ]
+    },
+    {
+      "id": "d2:p122",
+      "carNumber": "122",
+      "className": "SM",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 55290, "bestPaxMs": 48102, "paxIndexE4": 8700, "classKey": "SM" },
+        { "bestMs": 64685, "bestPaxMs": 56275, "paxIndexE4": 8700, "classKey": "SM" }
+      ]
+    },
+    {
+      "id": "d1:p129",
+      "carNumber": "129",
+      "className": "SM",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 52765, "bestPaxMs": 45905, "paxIndexE4": 8700, "classKey": "SM" },
+        null
+      ]
+    },
+    {
+      "id": "d2:p018",
+      "carNumber": "18",
+      "className": "SMF",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 49461, "bestPaxMs": 42091, "paxIndexE4": 8510, "classKey": "SMF" },
+        { "bestMs": 72774, "bestPaxMs": 62076, "paxIndexE4": 8530, "classKey": "SMF" }
+      ]
+    },
+    {
+      "id": "d2:p033",
+      "carNumber": "33",
+      "className": "SMF",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 51370, "bestPaxMs": 43715, "paxIndexE4": 8510, "classKey": "SMF" },
+        { "bestMs": 68565, "bestPaxMs": 58485, "paxIndexE4": 8530, "classKey": "SMF" }
+      ]
+    },
+    {
+      "id": "d2:p044",
+      "carNumber": "44",
+      "className": "SMF",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 48712, "bestPaxMs": 41453, "paxIndexE4": 8510, "classKey": "SMF" },
+        { "bestMs": 64212, "bestPaxMs": 54772, "paxIndexE4": 8530, "classKey": "SMF" }
+      ]
+    },
+    {
+      "id": "d2:p052",
+      "carNumber": "52",
+      "className": "SMF",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 46717, "bestPaxMs": 39756, "paxIndexE4": 8510, "classKey": "SMF" },
+        { "bestMs": 73714, "bestPaxMs": 62878, "paxIndexE4": 8530, "classKey": "SMF" }
+      ]
+    },
+    {
+      "id": "d2:p066",
+      "carNumber": "66",
+      "className": "SMF",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 62306, "bestPaxMs": 53022, "paxIndexE4": 8510, "classKey": "SMF" },
+        { "bestMs": 66303, "bestPaxMs": 56556, "paxIndexE4": 8530, "classKey": "SMF" }
+      ]
+    },
+    {
+      "id": "d2:p076",
+      "carNumber": "76",
+      "className": "SMF",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 53203, "bestPaxMs": 45275, "paxIndexE4": 8510, "classKey": "SMF" },
+        { "bestMs": 63343, "bestPaxMs": 54031, "paxIndexE4": 8530, "classKey": "SMF" }
+      ]
+    },
+    {
+      "id": "d2:p106",
+      "carNumber": "106",
+      "className": "SMF",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 55178, "bestPaxMs": 46956, "paxIndexE4": 8510, "classKey": "SMF" },
+        { "bestMs": 69432, "bestPaxMs": 59225, "paxIndexE4": 8530, "classKey": "SMF" }
+      ]
+    },
+    {
+      "id": "d2:p008",
+      "carNumber": "8",
+      "className": "SS",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 55687, "bestPaxMs": 46944, "paxIndexE4": 8430, "classKey": "SS" },
+        { "bestMs": 74176, "bestPaxMs": 61936, "paxIndexE4": 8350, "classKey": "SS" }
+      ]
+    },
+    {
+      "id": "d2:p051",
+      "carNumber": "51",
+      "className": "SS",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 56898, "bestPaxMs": 47965, "paxIndexE4": 8430, "classKey": "SS" },
+        { "bestMs": 78692, "bestPaxMs": 65707, "paxIndexE4": 8350, "classKey": "SS" }
+      ]
+    },
+    {
+      "id": "d2:p075",
+      "carNumber": "75",
+      "className": "SS",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 0, "bestPaxMs": 0, "paxIndexE4": 8430, "classKey": "SS" },
+        { "bestMs": 72298, "bestPaxMs": 60368, "paxIndexE4": 8350, "classKey": "SS" }
+      ]
+    },
+    {
+      "id": "d2:p048",
+      "carNumber": "48",
+      "className": "SSM",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 48254, "bestPaxMs": 42560, "paxIndexE4": 8820, "classKey": "SSM" },
+        { "bestMs": 65737, "bestPaxMs": 57980, "paxIndexE4": 8820, "classKey": "SSM" }
+      ]
+    },
+    {
+      "id": "d2:p055",
+      "carNumber": "55",
+      "className": "SSM",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 54525, "bestPaxMs": 48091, "paxIndexE4": 8820, "classKey": "SSM" },
+        { "bestMs": 69727, "bestPaxMs": 61499, "paxIndexE4": 8820, "classKey": "SSM" }
+      ]
+    },
+    {
+      "id": "d2:p069",
+      "carNumber": "69",
+      "className": "SSM",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 50332, "bestPaxMs": 44392, "paxIndexE4": 8820, "classKey": "SSM" },
+        { "bestMs": 66011, "bestPaxMs": 58221, "paxIndexE4": 8820, "classKey": "SSM" }
+      ]
+    },
+    {
+      "id": "d2:p093",
+      "carNumber": "93",
+      "className": "SSM",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 52151, "bestPaxMs": 45997, "paxIndexE4": 8820, "classKey": "SSM" },
+        { "bestMs": 75958, "bestPaxMs": 66994, "paxIndexE4": 8820, "classKey": "SSM" }
+      ]
+    },
+    {
+      "id": "d2:p110",
+      "carNumber": "110",
+      "className": "SSM",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 52332, "bestPaxMs": 46156, "paxIndexE4": 8820, "classKey": "SSM" },
+        { "bestMs": 69583, "bestPaxMs": 61372, "paxIndexE4": 8820, "classKey": "SSM" }
+      ]
+    },
+    {
+      "id": "d2:p114",
+      "carNumber": "114",
+      "className": "SSM",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 52082, "bestPaxMs": 45936, "paxIndexE4": 8820, "classKey": "SSM" },
+        { "bestMs": 69887, "bestPaxMs": 61640, "paxIndexE4": 8820, "classKey": "SSM" }
+      ]
+    },
+    {
+      "id": "d1:p105",
+      "carNumber": "105",
+      "className": "SSM",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 57737, "bestPaxMs": 50924, "paxIndexE4": 8820, "classKey": "SSM" },
+        null
+      ]
+    },
+    {
+      "id": "d1:p117",
+      "carNumber": "117",
+      "className": "SSM",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 46490, "bestPaxMs": 41004, "paxIndexE4": 8820, "classKey": "SSM" },
+        null
+      ]
+    },
+    {
+      "id": "d2:p063",
+      "carNumber": "63",
+      "className": "SSP",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 56811, "bestPaxMs": 49539, "paxIndexE4": 8720, "classKey": "SSP" },
+        { "bestMs": 75339, "bestPaxMs": 65620, "paxIndexE4": 8710, "classKey": "SSP" }
+      ]
+    },
+    {
+      "id": "d2:p067",
+      "carNumber": "67",
+      "className": "SSP",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 53617, "bestPaxMs": 46754, "paxIndexE4": 8720, "classKey": "SSP" },
+        { "bestMs": 75548, "bestPaxMs": 65802, "paxIndexE4": 8710, "classKey": "SSP" }
+      ]
+    },
+    {
+      "id": "d2:p080",
+      "carNumber": "80",
+      "className": "SSP",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 54187, "bestPaxMs": 47251, "paxIndexE4": 8720, "classKey": "SSP" },
+        { "bestMs": 68464, "bestPaxMs": 59632, "paxIndexE4": 8710, "classKey": "SSP" }
+      ]
+    },
+    {
+      "id": "d2:p117",
+      "carNumber": "117",
+      "className": "SSP",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 51150, "bestPaxMs": 44602, "paxIndexE4": 8720, "classKey": "SSP" },
+        { "bestMs": 0, "bestPaxMs": 0, "paxIndexE4": 8710, "classKey": "SSP" }
+      ]
+    },
+    {
+      "id": "d1:p089",
+      "carNumber": "89",
+      "className": "SSP",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 55187, "bestPaxMs": 48123, "paxIndexE4": 8720, "classKey": "SSP" },
+        null
+      ]
+    },
+    {
+      "id": "d2:p014",
+      "carNumber": "14",
+      "className": "STF",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 49328, "bestPaxMs": 39511, "paxIndexE4": 8010, "classKey": "STF" },
+        { "bestMs": 66794, "bestPaxMs": 53501, "paxIndexE4": 8010, "classKey": "STF" }
+      ]
+    },
+    {
+      "id": "d2:p045",
+      "carNumber": "45",
+      "className": "STF",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        null,
+        { "bestMs": 66801, "bestPaxMs": 53507, "paxIndexE4": 8010, "classKey": "STF" }
+      ]
+    },
+    {
+      "id": "d2:p046",
+      "carNumber": "46",
+      "className": "STF",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        null,
+        { "bestMs": 69403, "bestPaxMs": 55591, "paxIndexE4": 8010, "classKey": "STF" }
+      ]
+    },
+    {
+      "id": "d2:p101",
+      "carNumber": "101",
+      "className": "STF",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        null,
+        { "bestMs": 65886, "bestPaxMs": 52774, "paxIndexE4": 8010, "classKey": "STF" }
+      ]
+    },
+    {
+      "id": "d2:p034",
+      "carNumber": "34",
+      "className": "STR",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 45000, "bestPaxMs": 37710, "paxIndexE4": 8380, "classKey": "STR" },
+        { "bestMs": 66908, "bestPaxMs": 56068, "paxIndexE4": 8380, "classKey": "STR" }
+      ]
+    },
+    {
+      "id": "d2:p036",
+      "carNumber": "36",
+      "className": "STR",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 0, "bestPaxMs": 0, "paxIndexE4": 8380, "classKey": "STR" },
+        { "bestMs": 64668, "bestPaxMs": 54191, "paxIndexE4": 8380, "classKey": "STR" }
+      ]
+    },
+    {
+      "id": "d2:p037",
+      "carNumber": "37",
+      "className": "STR",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 47262, "bestPaxMs": 39605, "paxIndexE4": 8380, "classKey": "STR" },
+        { "bestMs": 63355, "bestPaxMs": 53091, "paxIndexE4": 8380, "classKey": "STR" }
+      ]
+    },
+    {
+      "id": "d2:p065",
+      "carNumber": "65",
+      "className": "STR",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 47042, "bestPaxMs": 39421, "paxIndexE4": 8380, "classKey": "STR" },
+        { "bestMs": 69830, "bestPaxMs": 58517, "paxIndexE4": 8380, "classKey": "STR" }
+      ]
+    },
+    {
+      "id": "d2:p070",
+      "carNumber": "70",
+      "className": "STR",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 54106, "bestPaxMs": 45340, "paxIndexE4": 8380, "classKey": "STR" },
+        { "bestMs": 75507, "bestPaxMs": 63274, "paxIndexE4": 8380, "classKey": "STR" }
+      ]
+    },
+    {
+      "id": "d2:p091",
+      "carNumber": "91",
+      "className": "STR",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 45813, "bestPaxMs": 38391, "paxIndexE4": 8380, "classKey": "STR" },
+        { "bestMs": 67477, "bestPaxMs": 56545, "paxIndexE4": 8380, "classKey": "STR" }
+      ]
+    },
+    {
+      "id": "d2:p099",
+      "carNumber": "99",
+      "className": "STR",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 45936, "bestPaxMs": 38494, "paxIndexE4": 8380, "classKey": "STR" },
+        { "bestMs": 64413, "bestPaxMs": 53978, "paxIndexE4": 8380, "classKey": "STR" }
+      ]
+    },
+    {
+      "id": "d2:p100",
+      "carNumber": "100",
+      "className": "STR",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 48711, "bestPaxMs": 40819, "paxIndexE4": 8380, "classKey": "STR" },
+        { "bestMs": 69021, "bestPaxMs": 57839, "paxIndexE4": 8380, "classKey": "STR" }
+      ]
+    },
+    {
+      "id": "d2:p123",
+      "carNumber": "123",
+      "className": "STR",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 52343, "bestPaxMs": 43863, "paxIndexE4": 8380, "classKey": "STR" },
+        { "bestMs": 68312, "bestPaxMs": 57245, "paxIndexE4": 8380, "classKey": "STR" }
+      ]
+    },
+    {
+      "id": "d2:p042",
+      "carNumber": "42",
+      "className": "STS",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 48634, "bestPaxMs": 40317, "paxIndexE4": 8290, "classKey": "STS" },
+        { "bestMs": 65738, "bestPaxMs": 54431, "paxIndexE4": 8280, "classKey": "STS" }
+      ]
+    },
+    {
+      "id": "d1:p030",
+      "carNumber": "30",
+      "className": "STS",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 49576, "bestPaxMs": 41098, "paxIndexE4": 8290, "classKey": "STS" },
+        null
+      ]
+    },
+    {
+      "id": "d1:p031",
+      "carNumber": "31",
+      "className": "STS",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 55265, "bestPaxMs": 45814, "paxIndexE4": 8290, "classKey": "STS" },
+        null
+      ]
+    },
+    {
+      "id": "d1:p072",
+      "carNumber": "72",
+      "className": "STS",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 52628, "bestPaxMs": 43628, "paxIndexE4": 8290, "classKey": "STS" },
+        null
+      ]
+    },
+    {
+      "id": "d1:p081",
+      "carNumber": "81",
+      "className": "STS",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 49518, "bestPaxMs": 41050, "paxIndexE4": 8290, "classKey": "STS" },
+        null
+      ]
+    },
+    {
+      "id": "d2:p032",
+      "carNumber": "32",
+      "className": "STU",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 0, "bestPaxMs": 0, "paxIndexE4": 8460, "classKey": "STU" },
+        { "bestMs": 76611, "bestPaxMs": 64659, "paxIndexE4": 8440, "classKey": "STU" }
+      ]
+    },
+    {
+      "id": "d2:p121",
+      "carNumber": "121",
+      "className": "STU",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 55420, "bestPaxMs": 46885, "paxIndexE4": 8460, "classKey": "STU" },
+        { "bestMs": 73313, "bestPaxMs": 61876, "paxIndexE4": 8440, "classKey": "STU" }
+      ]
+    },
+    {
+      "id": "d2:p124",
+      "carNumber": "124",
+      "className": "STU",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        null,
+        { "bestMs": 96344, "bestPaxMs": 81314, "paxIndexE4": 8440, "classKey": "STU" }
+      ]
+    },
+    {
+      "id": "d2:p016",
+      "carNumber": "16",
+      "className": "STX",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 50366, "bestPaxMs": 41652, "paxIndexE4": 8270, "classKey": "STX" },
+        { "bestMs": 74080, "bestPaxMs": 61560, "paxIndexE4": 8310, "classKey": "STX" }
+      ]
+    },
+    {
+      "id": "d2:p041",
+      "carNumber": "41",
+      "className": "STX",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 52205, "bestPaxMs": 43173, "paxIndexE4": 8270, "classKey": "STX" },
+        { "bestMs": 69797, "bestPaxMs": 58001, "paxIndexE4": 8310, "classKey": "STX" }
+      ]
+    },
+    {
+      "id": "d2:p057",
+      "carNumber": "57",
+      "className": "STX",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 47161, "bestPaxMs": 39002, "paxIndexE4": 8270, "classKey": "STX" },
+        { "bestMs": 63100, "bestPaxMs": 52436, "paxIndexE4": 8310, "classKey": "STX" }
+      ]
+    },
+    {
+      "id": "d2:p088",
+      "carNumber": "88",
+      "className": "STX",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 55438, "bestPaxMs": 45847, "paxIndexE4": 8270, "classKey": "STX" },
+        { "bestMs": 64920, "bestPaxMs": 53948, "paxIndexE4": 8310, "classKey": "STX" }
+      ]
+    },
+    {
+      "id": "d1:p063",
+      "carNumber": "63",
+      "className": "STX",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 47389, "bestPaxMs": 39190, "paxIndexE4": 8270, "classKey": "STX" },
+        null
+      ]
+    },
+    {
+      "id": "d1:p064",
+      "carNumber": "64",
+      "className": "STX",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 49385, "bestPaxMs": 40841, "paxIndexE4": 8270, "classKey": "STX" },
+        null
+      ]
+    },
+    {
+      "id": "d1:p068",
+      "carNumber": "68",
+      "className": "STX",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 49143, "bestPaxMs": 40641, "paxIndexE4": 8270, "classKey": "STX" },
+        null
+      ]
+    },
+    {
+      "id": "d1:p078",
+      "carNumber": "78",
+      "className": "STX",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 46393, "bestPaxMs": 38367, "paxIndexE4": 8270, "classKey": "STX" },
+        null
+      ]
+    },
+    {
+      "id": "d1:p099",
+      "carNumber": "99",
+      "className": "STX",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 56308, "bestPaxMs": 46566, "paxIndexE4": 8270, "classKey": "STX" },
+        null
+      ]
+    },
+    {
+      "id": "d2:p097",
+      "carNumber": "97",
+      "className": "XP",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 48616, "bestPaxMs": 44046, "paxIndexE4": 9060, "classKey": "XP" },
+        { "bestMs": 65730, "bestPaxMs": 59485, "paxIndexE4": 9050, "classKey": "XP" }
+      ]
+    },
+    {
+      "id": "d1:p131",
+      "carNumber": "131",
+      "className": "XP",
+      "paxClass": "",
+      "isFun": false,
+      "isLadies": false,
+      "segments": [
+        { "bestMs": 52839, "bestPaxMs": 47872, "paxIndexE4": 9060, "classKey": "XP" },
+        null
+      ]
+    }
+  ],
+  "expected": [
+    {
+      "id": "d2:p077",
+      "combinedMs": 47186,
+      "combinedPaxMs": 47186,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d2:p078",
+      "combinedMs": 121536,
+      "combinedPaxMs": 121536,
+      "rankCombinedOverall": 47,
+      "rankCombinedPax": 94,
+      "rankCombinedClass": 1
+    },
+    {
+      "id": "d2:p079",
+      "combinedMs": 65417,
+      "combinedPaxMs": 65417,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d2:p015",
+      "combinedMs": 125176,
+      "combinedPaxMs": 103987,
+      "rankCombinedOverall": 71,
+      "rankCombinedPax": 59,
+      "rankCombinedClass": 1
+    },
+    {
+      "id": "d2:p059",
+      "combinedMs": 126016,
+      "combinedPaxMs": 104687,
+      "rankCombinedOverall": 74,
+      "rankCombinedPax": 63,
+      "rankCombinedClass": 2
+    },
+    {
+      "id": "d2:p094",
+      "combinedMs": 132437,
+      "combinedPaxMs": 110039,
+      "rankCombinedOverall": 91,
+      "rankCombinedPax": 84,
+      "rankCombinedClass": 3
+    },
+    {
+      "id": "d1:p071",
+      "combinedMs": 52300,
+      "combinedPaxMs": 43565,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d1:p086",
+      "combinedMs": 54883,
+      "combinedPaxMs": 45717,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d2:p087",
+      "combinedMs": 117815,
+      "combinedPaxMs": 101961,
+      "rankCombinedOverall": 33,
+      "rankCombinedPax": 50,
+      "rankCombinedClass": 2
+    },
+    {
+      "id": "d2:p116",
+      "combinedMs": 112180,
+      "combinedPaxMs": 97082,
+      "rankCombinedOverall": 11,
+      "rankCombinedPax": 21,
+      "rankCombinedClass": 1
+    },
+    {
+      "id": "d1:p067",
+      "combinedMs": 49948,
+      "combinedPaxMs": 43254,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d1:p085",
+      "combinedMs": 48872,
+      "combinedPaxMs": 42323,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d1:p087",
+      "combinedMs": 55134,
+      "combinedPaxMs": 47746,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d2:p012",
+      "combinedMs": 126996,
+      "combinedPaxMs": 105155,
+      "rankCombinedOverall": 77,
+      "rankCombinedPax": 65,
+      "rankCombinedClass": 2
+    },
+    {
+      "id": "d2:p056",
+      "combinedMs": 110767,
+      "combinedPaxMs": 91731,
+      "rankCombinedOverall": 8,
+      "rankCombinedPax": 3,
+      "rankCombinedClass": 1
+    },
+    {
+      "id": "d2:p062",
+      "combinedMs": 62753,
+      "combinedPaxMs": 51833,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d2:p081",
+      "combinedMs": 70132,
+      "combinedPaxMs": 57929,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d2:p118",
+      "combinedMs": 129105,
+      "combinedPaxMs": 106910,
+      "rankCombinedOverall": 82,
+      "rankCombinedPax": 73,
+      "rankCombinedClass": 3
+    },
+    {
+      "id": "d2:p011",
+      "combinedMs": 126392,
+      "combinedPaxMs": 109076,
+      "rankCombinedOverall": 76,
+      "rankCombinedPax": 81,
+      "rankCombinedClass": 6
+    },
+    {
+      "id": "d2:p022",
+      "combinedMs": 121682,
+      "combinedPaxMs": 105011,
+      "rankCombinedOverall": 48,
+      "rankCombinedPax": 64,
+      "rankCombinedClass": 5
+    },
+    {
+      "id": "d2:p026",
+      "combinedMs": 119187,
+      "combinedPaxMs": 102858,
+      "rankCombinedOverall": 36,
+      "rankCombinedPax": 56,
+      "rankCombinedClass": 4
+    },
+    {
+      "id": "d2:p060",
+      "combinedMs": 117663,
+      "combinedPaxMs": 101543,
+      "rankCombinedOverall": 30,
+      "rankCombinedPax": 48,
+      "rankCombinedClass": 3
+    },
+    {
+      "id": "d2:p071",
+      "combinedMs": 110070,
+      "combinedPaxMs": 94990,
+      "rankCombinedOverall": 4,
+      "rankCombinedPax": 15,
+      "rankCombinedClass": 1
+    },
+    {
+      "id": "d2:p073",
+      "combinedMs": 114369,
+      "combinedPaxMs": 98700,
+      "rankCombinedOverall": 18,
+      "rankCombinedPax": 29,
+      "rankCombinedClass": 2
+    },
+    {
+      "id": "d1:p075",
+      "combinedMs": 52368,
+      "combinedPaxMs": 45193,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d1:p104",
+      "combinedMs": 61468,
+      "combinedPaxMs": 53046,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d1:p130",
+      "combinedMs": 48357,
+      "combinedPaxMs": 41732,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d1:p096",
+      "combinedMs": 54245,
+      "combinedPaxMs": 45023,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d2:p031",
+      "combinedMs": 119946,
+      "combinedPaxMs": 97992,
+      "rankCombinedOverall": 38,
+      "rankCombinedPax": 26,
+      "rankCombinedClass": 1
+    },
+    {
+      "id": "d2:p086",
+      "combinedMs": 123332,
+      "combinedPaxMs": 100750,
+      "rankCombinedOverall": 59,
+      "rankCombinedPax": 40,
+      "rankCombinedClass": 2
+    },
+    {
+      "id": "d2:p103",
+      "combinedMs": 70968,
+      "combinedPaxMs": 57767,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d2:p104",
+      "combinedMs": 70725,
+      "combinedPaxMs": 57570,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d2:p089",
+      "combinedMs": 117123,
+      "combinedPaxMs": 100842,
+      "rankCombinedOverall": 29,
+      "rankCombinedPax": 41,
+      "rankCombinedClass": 3
+    },
+    {
+      "id": "d2:p090",
+      "combinedMs": 114762,
+      "combinedPaxMs": 98810,
+      "rankCombinedOverall": 21,
+      "rankCombinedPax": 30,
+      "rankCombinedClass": 2
+    },
+    {
+      "id": "d2:p096",
+      "combinedMs": 114404,
+      "combinedPaxMs": 98501,
+      "rankCombinedOverall": 20,
+      "rankCombinedPax": 27,
+      "rankCombinedClass": 1
+    },
+    {
+      "id": "d1:p128",
+      "combinedMs": 49296,
+      "combinedPaxMs": 42443,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d1:p019",
+      "combinedMs": 51739,
+      "combinedPaxMs": 44547,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d2:p004",
+      "combinedMs": 115370,
+      "combinedPaxMs": 106003,
+      "rankCombinedOverall": 24,
+      "rankCombinedPax": 68,
+      "rankCombinedClass": 1
+    },
+    {
+      "id": "d1:p108",
+      "combinedMs": 48402,
+      "combinedPaxMs": 44529,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d2:p006",
+      "combinedMs": 68901,
+      "combinedPaxMs": 60563,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d2:p030",
+      "combinedMs": 64443,
+      "combinedPaxMs": 56645,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d2:p028",
+      "combinedMs": 124230,
+      "combinedPaxMs": 101044,
+      "rankCombinedOverall": 65,
+      "rankCombinedPax": 44,
+      "rankCombinedClass": 2
+    },
+    {
+      "id": "d2:p047",
+      "combinedMs": 122600,
+      "combinedPaxMs": 99714,
+      "rankCombinedOverall": 55,
+      "rankCombinedPax": 34,
+      "rankCombinedClass": 1
+    },
+    {
+      "id": "d2:p061",
+      "combinedMs": 74975,
+      "combinedPaxMs": 60879,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d2:p105",
+      "combinedMs": 69729,
+      "combinedPaxMs": 56619,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d2:p007",
+      "combinedMs": 123411,
+      "combinedPaxMs": 105445,
+      "rankCombinedOverall": 61,
+      "rankCombinedPax": 66,
+      "rankCombinedClass": 1
+    },
+    {
+      "id": "d1:p041",
+      "combinedMs": 51324,
+      "combinedPaxMs": 43882,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d2:p054",
+      "combinedMs": 123341,
+      "combinedPaxMs": 113936,
+      "rankCombinedOverall": 60,
+      "rankCombinedPax": 90,
+      "rankCombinedClass": 1
+    },
+    {
+      "id": "d2:p111",
+      "combinedMs": 0,
+      "combinedPaxMs": 0,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d1:p002",
+      "combinedMs": 49031,
+      "combinedPaxMs": 42951,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d2:p005",
+      "combinedMs": 124138,
+      "combinedPaxMs": 100626,
+      "rankCombinedOverall": 64,
+      "rankCombinedPax": 38,
+      "rankCombinedClass": 5
+    },
+    {
+      "id": "d2:p010",
+      "combinedMs": 114816,
+      "combinedPaxMs": 93062,
+      "rankCombinedOverall": 23,
+      "rankCombinedPax": 9,
+      "rankCombinedClass": 1
+    },
+    {
+      "id": "d2:p024",
+      "combinedMs": 130482,
+      "combinedPaxMs": 105771,
+      "rankCombinedOverall": 87,
+      "rankCombinedPax": 67,
+      "rankCombinedClass": 7
+    },
+    {
+      "id": "d2:p025",
+      "combinedMs": 118229,
+      "combinedPaxMs": 95840,
+      "rankCombinedOverall": 35,
+      "rankCombinedPax": 16,
+      "rankCombinedClass": 2
+    },
+    {
+      "id": "d2:p027",
+      "combinedMs": 120443,
+      "combinedPaxMs": 97598,
+      "rankCombinedOverall": 43,
+      "rankCombinedPax": 22,
+      "rankCombinedClass": 3
+    },
+    {
+      "id": "d2:p035",
+      "combinedMs": 130810,
+      "combinedPaxMs": 106041,
+      "rankCombinedOverall": 88,
+      "rankCombinedPax": 69,
+      "rankCombinedClass": 8
+    },
+    {
+      "id": "d2:p043",
+      "combinedMs": 124608,
+      "combinedPaxMs": 101010,
+      "rankCombinedOverall": 68,
+      "rankCombinedPax": 43,
+      "rankCombinedClass": 6
+    },
+    {
+      "id": "d2:p058",
+      "combinedMs": 122308,
+      "combinedPaxMs": 99132,
+      "rankCombinedOverall": 54,
+      "rankCombinedPax": 32,
+      "rankCombinedClass": 4
+    },
+    {
+      "id": "d2:p102",
+      "combinedMs": 76414,
+      "combinedPaxMs": 61742,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d2:p109",
+      "combinedMs": 65577,
+      "combinedPaxMs": 52986,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d2:p019",
+      "combinedMs": 109953,
+      "combinedPaxMs": 93350,
+      "rankCombinedOverall": 3,
+      "rankCombinedPax": 10,
+      "rankCombinedClass": 1
+    },
+    {
+      "id": "d2:p098",
+      "combinedMs": 114193,
+      "combinedPaxMs": 96949,
+      "rankCombinedOverall": 16,
+      "rankCombinedPax": 19,
+      "rankCombinedClass": 2
+    },
+    {
+      "id": "d1:p127",
+      "combinedMs": 47985,
+      "combinedPaxMs": 40739,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d2:p020",
+      "combinedMs": 128770,
+      "combinedPaxMs": 113479,
+      "rankCombinedOverall": 81,
+      "rankCombinedPax": 88,
+      "rankCombinedClass": 1
+    },
+    {
+      "id": "d2:p001",
+      "combinedMs": 125796,
+      "combinedPaxMs": 102298,
+      "rankCombinedOverall": 73,
+      "rankCombinedPax": 52,
+      "rankCombinedClass": 3
+    },
+    {
+      "id": "d2:p002",
+      "combinedMs": 124891,
+      "combinedPaxMs": 101599,
+      "rankCombinedOverall": 70,
+      "rankCombinedPax": 49,
+      "rankCombinedClass": 2
+    },
+    {
+      "id": "d2:p003",
+      "combinedMs": 133626,
+      "combinedPaxMs": 108638,
+      "rankCombinedOverall": 92,
+      "rankCombinedPax": 78,
+      "rankCombinedClass": 4
+    },
+    {
+      "id": "d2:p013",
+      "combinedMs": 124033,
+      "combinedPaxMs": 100928,
+      "rankCombinedOverall": 63,
+      "rankCombinedPax": 42,
+      "rankCombinedClass": 1
+    },
+    {
+      "id": "d2:p050",
+      "combinedMs": 58533,
+      "combinedPaxMs": 47879,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d2:p053",
+      "combinedMs": 70051,
+      "combinedPaxMs": 56741,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d2:p072",
+      "combinedMs": 70865,
+      "combinedPaxMs": 57400,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d2:p074",
+      "combinedMs": 67604,
+      "combinedPaxMs": 54759,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d2:p082",
+      "combinedMs": 65821,
+      "combinedPaxMs": 53315,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d2:p095",
+      "combinedMs": 75331,
+      "combinedPaxMs": 61018,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d2:p107",
+      "combinedMs": 0,
+      "combinedPaxMs": 0,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d2:p108",
+      "combinedMs": 72542,
+      "combinedPaxMs": 58759,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d2:p125",
+      "combinedMs": 70983,
+      "combinedPaxMs": 57496,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d2:p009",
+      "combinedMs": 114783,
+      "combinedPaxMs": 96369,
+      "rankCombinedOverall": 22,
+      "rankCombinedPax": 18,
+      "rankCombinedClass": 1
+    },
+    {
+      "id": "d2:p017",
+      "combinedMs": 113732,
+      "combinedPaxMs": 91667,
+      "rankCombinedOverall": 14,
+      "rankCombinedPax": 2,
+      "rankCombinedClass": 1
+    },
+    {
+      "id": "d2:p021",
+      "combinedMs": 121318,
+      "combinedPaxMs": 97782,
+      "rankCombinedOverall": 45,
+      "rankCombinedPax": 23,
+      "rankCombinedClass": 3
+    },
+    {
+      "id": "d2:p038",
+      "combinedMs": 117790,
+      "combinedPaxMs": 94938,
+      "rankCombinedOverall": 32,
+      "rankCombinedPax": 14,
+      "rankCombinedClass": 2
+    },
+    {
+      "id": "d2:p039",
+      "combinedMs": 122757,
+      "combinedPaxMs": 98942,
+      "rankCombinedOverall": 57,
+      "rankCombinedPax": 31,
+      "rankCombinedClass": 5
+    },
+    {
+      "id": "d2:p040",
+      "combinedMs": 123891,
+      "combinedPaxMs": 99856,
+      "rankCombinedOverall": 62,
+      "rankCombinedPax": 36,
+      "rankCombinedClass": 6
+    },
+    {
+      "id": "d2:p068",
+      "combinedMs": 125763,
+      "combinedPaxMs": 101364,
+      "rankCombinedOverall": 72,
+      "rankCombinedPax": 47,
+      "rankCombinedClass": 7
+    },
+    {
+      "id": "d2:p119",
+      "combinedMs": 121396,
+      "combinedPaxMs": 97845,
+      "rankCombinedOverall": 46,
+      "rankCombinedPax": 24,
+      "rankCombinedClass": 4
+    },
+    {
+      "id": "d2:p120",
+      "combinedMs": 69068,
+      "combinedPaxMs": 55668,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d2:p064",
+      "combinedMs": 126365,
+      "combinedPaxMs": 100639,
+      "rankCombinedOverall": 75,
+      "rankCombinedPax": 39,
+      "rankCombinedClass": 1
+    },
+    {
+      "id": "d1:p056",
+      "combinedMs": 49840,
+      "combinedPaxMs": 39722,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d2:p023",
+      "combinedMs": 97305,
+      "combinedPaxMs": 93008,
+      "rankCombinedOverall": 1,
+      "rankCombinedPax": 7,
+      "rankCombinedClass": 1
+    },
+    {
+      "id": "d2:p029",
+      "combinedMs": 132067,
+      "combinedPaxMs": 114898,
+      "rankCombinedOverall": 89,
+      "rankCombinedPax": 91,
+      "rankCombinedClass": 9
+    },
+    {
+      "id": "d2:p049",
+      "combinedMs": 111457,
+      "combinedPaxMs": 96967,
+      "rankCombinedOverall": 9,
+      "rankCombinedPax": 20,
+      "rankCombinedClass": 2
+    },
+    {
+      "id": "d2:p083",
+      "combinedMs": 120049,
+      "combinedPaxMs": 104442,
+      "rankCombinedOverall": 40,
+      "rankCombinedPax": 62,
+      "rankCombinedClass": 5
+    },
+    {
+      "id": "d2:p084",
+      "combinedMs": 117981,
+      "combinedPaxMs": 102643,
+      "rankCombinedOverall": 34,
+      "rankCombinedPax": 55,
+      "rankCombinedClass": 3
+    },
+    {
+      "id": "d2:p085",
+      "combinedMs": 105475,
+      "combinedPaxMs": 91763,
+      "rankCombinedOverall": 2,
+      "rankCombinedPax": 4,
+      "rankCombinedClass": 1
+    },
+    {
+      "id": "d2:p092",
+      "combinedMs": 121932,
+      "combinedPaxMs": 106080,
+      "rankCombinedOverall": 50,
+      "rankCombinedPax": 70,
+      "rankCombinedClass": 6
+    },
+    {
+      "id": "d2:p112",
+      "combinedMs": 136567,
+      "combinedPaxMs": 118813,
+      "rankCombinedOverall": 94,
+      "rankCombinedPax": 93,
+      "rankCombinedClass": 10
+    },
+    {
+      "id": "d2:p113",
+      "combinedMs": 129738,
+      "combinedPaxMs": 112872,
+      "rankCombinedOverall": 85,
+      "rankCombinedPax": 86,
+      "rankCombinedClass": 8
+    },
+    {
+      "id": "d2:p115",
+      "combinedMs": 122898,
+      "combinedPaxMs": 106921,
+      "rankCombinedOverall": 58,
+      "rankCombinedPax": 74,
+      "rankCombinedClass": 7
+    },
+    {
+      "id": "d2:p122",
+      "combinedMs": 119975,
+      "combinedPaxMs": 104378,
+      "rankCombinedOverall": 39,
+      "rankCombinedPax": 61,
+      "rankCombinedClass": 4
+    },
+    {
+      "id": "d1:p129",
+      "combinedMs": 52765,
+      "combinedPaxMs": 45905,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d2:p018",
+      "combinedMs": 122235,
+      "combinedPaxMs": 104167,
+      "rankCombinedOverall": 53,
+      "rankCombinedPax": 60,
+      "rankCombinedClass": 5
+    },
+    {
+      "id": "d2:p033",
+      "combinedMs": 119935,
+      "combinedPaxMs": 102200,
+      "rankCombinedOverall": 37,
+      "rankCombinedPax": 51,
+      "rankCombinedClass": 3
+    },
+    {
+      "id": "d2:p044",
+      "combinedMs": 112924,
+      "combinedPaxMs": 96225,
+      "rankCombinedOverall": 12,
+      "rankCombinedPax": 17,
+      "rankCombinedClass": 1
+    },
+    {
+      "id": "d2:p052",
+      "combinedMs": 120431,
+      "combinedPaxMs": 102634,
+      "rankCombinedOverall": 42,
+      "rankCombinedPax": 54,
+      "rankCombinedClass": 4
+    },
+    {
+      "id": "d2:p066",
+      "combinedMs": 128609,
+      "combinedPaxMs": 109578,
+      "rankCombinedOverall": 79,
+      "rankCombinedPax": 82,
+      "rankCombinedClass": 7
+    },
+    {
+      "id": "d2:p076",
+      "combinedMs": 116546,
+      "combinedPaxMs": 99306,
+      "rankCombinedOverall": 27,
+      "rankCombinedPax": 33,
+      "rankCombinedClass": 2
+    },
+    {
+      "id": "d2:p106",
+      "combinedMs": 124610,
+      "combinedPaxMs": 106181,
+      "rankCombinedOverall": 69,
+      "rankCombinedPax": 71,
+      "rankCombinedClass": 6
+    },
+    {
+      "id": "d2:p008",
+      "combinedMs": 129863,
+      "combinedPaxMs": 108880,
+      "rankCombinedOverall": 86,
+      "rankCombinedPax": 80,
+      "rankCombinedClass": 1
+    },
+    {
+      "id": "d2:p051",
+      "combinedMs": 135590,
+      "combinedPaxMs": 113672,
+      "rankCombinedOverall": 93,
+      "rankCombinedPax": 89,
+      "rankCombinedClass": 2
+    },
+    {
+      "id": "d2:p075",
+      "combinedMs": 72298,
+      "combinedPaxMs": 60368,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d2:p048",
+      "combinedMs": 113991,
+      "combinedPaxMs": 100540,
+      "rankCombinedOverall": 15,
+      "rankCombinedPax": 37,
+      "rankCombinedClass": 1
+    },
+    {
+      "id": "d2:p055",
+      "combinedMs": 124252,
+      "combinedPaxMs": 109590,
+      "rankCombinedOverall": 66,
+      "rankCombinedPax": 83,
+      "rankCombinedClass": 5
+    },
+    {
+      "id": "d2:p069",
+      "combinedMs": 116343,
+      "combinedPaxMs": 102614,
+      "rankCombinedOverall": 26,
+      "rankCombinedPax": 53,
+      "rankCombinedClass": 2
+    },
+    {
+      "id": "d2:p093",
+      "combinedMs": 128109,
+      "combinedPaxMs": 112992,
+      "rankCombinedOverall": 78,
+      "rankCombinedPax": 87,
+      "rankCombinedClass": 6
+    },
+    {
+      "id": "d2:p110",
+      "combinedMs": 121915,
+      "combinedPaxMs": 107529,
+      "rankCombinedOverall": 49,
+      "rankCombinedPax": 75,
+      "rankCombinedClass": 3
+    },
+    {
+      "id": "d2:p114",
+      "combinedMs": 121969,
+      "combinedPaxMs": 107576,
+      "rankCombinedOverall": 51,
+      "rankCombinedPax": 76,
+      "rankCombinedClass": 4
+    },
+    {
+      "id": "d1:p105",
+      "combinedMs": 57737,
+      "combinedPaxMs": 50924,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d1:p117",
+      "combinedMs": 46490,
+      "combinedPaxMs": 41004,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d2:p063",
+      "combinedMs": 132150,
+      "combinedPaxMs": 115159,
+      "rankCombinedOverall": 90,
+      "rankCombinedPax": 92,
+      "rankCombinedClass": 3
+    },
+    {
+      "id": "d2:p067",
+      "combinedMs": 129165,
+      "combinedPaxMs": 112556,
+      "rankCombinedOverall": 83,
+      "rankCombinedPax": 85,
+      "rankCombinedClass": 2
+    },
+    {
+      "id": "d2:p080",
+      "combinedMs": 122651,
+      "combinedPaxMs": 106883,
+      "rankCombinedOverall": 56,
+      "rankCombinedPax": 72,
+      "rankCombinedClass": 1
+    },
+    {
+      "id": "d2:p117",
+      "combinedMs": 51150,
+      "combinedPaxMs": 44602,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d1:p089",
+      "combinedMs": 55187,
+      "combinedPaxMs": 48123,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d2:p014",
+      "combinedMs": 116122,
+      "combinedPaxMs": 93013,
+      "rankCombinedOverall": 25,
+      "rankCombinedPax": 8,
+      "rankCombinedClass": 1
+    },
+    {
+      "id": "d2:p045",
+      "combinedMs": 66801,
+      "combinedPaxMs": 53507,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d2:p046",
+      "combinedMs": 69403,
+      "combinedPaxMs": 55591,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d2:p101",
+      "combinedMs": 65886,
+      "combinedPaxMs": 52774,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d2:p034",
+      "combinedMs": 111908,
+      "combinedPaxMs": 93778,
+      "rankCombinedOverall": 10,
+      "rankCombinedPax": 11,
+      "rankCombinedClass": 3
+    },
+    {
+      "id": "d2:p036",
+      "combinedMs": 64668,
+      "combinedPaxMs": 54191,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d2:p037",
+      "combinedMs": 110617,
+      "combinedPaxMs": 92697,
+      "rankCombinedOverall": 7,
+      "rankCombinedPax": 6,
+      "rankCombinedClass": 2
+    },
+    {
+      "id": "d2:p065",
+      "combinedMs": 116872,
+      "combinedPaxMs": 97938,
+      "rankCombinedOverall": 28,
+      "rankCombinedPax": 25,
+      "rankCombinedClass": 5
+    },
+    {
+      "id": "d2:p070",
+      "combinedMs": 129613,
+      "combinedPaxMs": 108615,
+      "rankCombinedOverall": 84,
+      "rankCombinedPax": 77,
+      "rankCombinedClass": 8
+    },
+    {
+      "id": "d2:p091",
+      "combinedMs": 113290,
+      "combinedPaxMs": 94937,
+      "rankCombinedOverall": 13,
+      "rankCombinedPax": 13,
+      "rankCombinedClass": 4
+    },
+    {
+      "id": "d2:p099",
+      "combinedMs": 110349,
+      "combinedPaxMs": 92472,
+      "rankCombinedOverall": 6,
+      "rankCombinedPax": 5,
+      "rankCombinedClass": 1
+    },
+    {
+      "id": "d2:p100",
+      "combinedMs": 117732,
+      "combinedPaxMs": 98659,
+      "rankCombinedOverall": 31,
+      "rankCombinedPax": 28,
+      "rankCombinedClass": 6
+    },
+    {
+      "id": "d2:p123",
+      "combinedMs": 120655,
+      "combinedPaxMs": 101108,
+      "rankCombinedOverall": 44,
+      "rankCombinedPax": 45,
+      "rankCombinedClass": 7
+    },
+    {
+      "id": "d2:p042",
+      "combinedMs": 114372,
+      "combinedPaxMs": 94748,
+      "rankCombinedOverall": 19,
+      "rankCombinedPax": 12,
+      "rankCombinedClass": 1
+    },
+    {
+      "id": "d1:p030",
+      "combinedMs": 49576,
+      "combinedPaxMs": 41098,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d1:p031",
+      "combinedMs": 55265,
+      "combinedPaxMs": 45814,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d1:p072",
+      "combinedMs": 52628,
+      "combinedPaxMs": 43628,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d1:p081",
+      "combinedMs": 49518,
+      "combinedPaxMs": 41050,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d2:p032",
+      "combinedMs": 76611,
+      "combinedPaxMs": 64659,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d2:p121",
+      "combinedMs": 128733,
+      "combinedPaxMs": 108761,
+      "rankCombinedOverall": 80,
+      "rankCombinedPax": 79,
+      "rankCombinedClass": 1
+    },
+    {
+      "id": "d2:p124",
+      "combinedMs": 96344,
+      "combinedPaxMs": 81314,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d2:p016",
+      "combinedMs": 124446,
+      "combinedPaxMs": 103212,
+      "rankCombinedOverall": 67,
+      "rankCombinedPax": 57,
+      "rankCombinedClass": 4
+    },
+    {
+      "id": "d2:p041",
+      "combinedMs": 122002,
+      "combinedPaxMs": 101174,
+      "rankCombinedOverall": 52,
+      "rankCombinedPax": 46,
+      "rankCombinedClass": 3
+    },
+    {
+      "id": "d2:p057",
+      "combinedMs": 110261,
+      "combinedPaxMs": 91438,
+      "rankCombinedOverall": 5,
+      "rankCombinedPax": 1,
+      "rankCombinedClass": 1
+    },
+    {
+      "id": "d2:p088",
+      "combinedMs": 120358,
+      "combinedPaxMs": 99795,
+      "rankCombinedOverall": 41,
+      "rankCombinedPax": 35,
+      "rankCombinedClass": 2
+    },
+    {
+      "id": "d1:p063",
+      "combinedMs": 47389,
+      "combinedPaxMs": 39190,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d1:p064",
+      "combinedMs": 49385,
+      "combinedPaxMs": 40841,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d1:p068",
+      "combinedMs": 49143,
+      "combinedPaxMs": 40641,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d1:p078",
+      "combinedMs": 46393,
+      "combinedPaxMs": 38367,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d1:p099",
+      "combinedMs": 56308,
+      "combinedPaxMs": 46566,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    },
+    {
+      "id": "d2:p097",
+      "combinedMs": 114346,
+      "combinedPaxMs": 103531,
+      "rankCombinedOverall": 17,
+      "rankCombinedPax": 58,
+      "rankCombinedClass": 1
+    },
+    {
+      "id": "d1:p131",
+      "combinedMs": 52839,
+      "combinedPaxMs": 47872,
+      "rankCombinedOverall": 0,
+      "rankCombinedPax": 0,
+      "rankCombinedClass": 0
+    }
+  ]
+}
