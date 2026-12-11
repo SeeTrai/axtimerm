@@ -40,10 +40,16 @@ export function matchPreviousDay(entry, previous, taken) {
       (p.memberId === null || entry.memberId === null || p.memberId === entry.memberId),
   );
   if (entry.memberId !== null) {
-    const byMember = open.filter((p) => p.memberId === entry.memberId);
-    if (byMember.length === 1) return byMember[0].id;
-    // A member with two cars has two entries: the car number tells them apart below.
-    if (byMember.length > 1) return onlyOne(byMember, entry);
+    // Count the member's entries before leaving out the linked ones: with two cars, the second
+    // must still be told apart by number once the first is linked.
+    const byMember = previous.filter((p) => !p.isPlaceholder && p.memberId === entry.memberId);
+    if (byMember.length === 1) return taken.has(byMember[0].id) ? null : byMember[0].id;
+    // A member with two cars has two entries: the car number tells them apart (the member already
+    // says who it is, so a corrected name doesn't matter).
+    if (byMember.length > 1) {
+      const sameCar = byMember.filter((p) => norm(p.carNumber) === norm(entry.carNumber));
+      return sameCar.length === 1 && !taken.has(sameCar[0].id) ? sameCar[0].id : null;
+    }
   }
   return onlyOne(open, entry);
 }
