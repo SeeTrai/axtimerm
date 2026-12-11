@@ -36,6 +36,7 @@ Each phase is broken into **chunks**. A chunk is about one pull request (a few d
 | 10 | [phase-10-live-server.md](phase-10-live-server.md) | New live.axti.me online results |
 | 11 | [phase-11-motorsportreg.md](phase-11-motorsportreg.md) | Optional MotorsportReg integration |
 | 12 | [phase-12-standby-usb-backup.md](phase-12-standby-usb-backup.md) | Event-day USB live backup and warm standby, with easy restores |
+| 14 | [phase-14-multi-day-events.md](phase-14-multi-day-events.md) | Multi-day events: each driver's best per day added up into a combined result |
 
 ## Dependency order
 ```
@@ -44,6 +45,7 @@ P0 ─► P1 ─► P2 ─► P3 ─► P4A ─► P4B ─► P5 ─► P6 ─�
                           └─ P4A can start right after P0 (pure code, no DB needed)
 P8 ─► P9, P10 ─► P11
 P8 ─► P12
+P6, P7, P10 ─► P14
 ```
 P4A (the pure scoring engine) has no dependency on the database or UI, so it can be built in parallel with Phases 1 to 3.
 
