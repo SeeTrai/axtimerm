@@ -119,15 +119,32 @@ test('startMdns answers a Bonjour browse from the responder facing the phone', a
       return /** @type {any} */ (opened[ip]);
     },
   });
+  // Each network hears the service announced as soon as its responder starts.
+  for (const [ip, mdns] of Object.entries(opened)) {
+    assert.equal(mdns.sent.length, 1);
+    const hello = /** @type {any} */ (mdns.sent[0][0]);
+    assert.deepEqual(
+      hello.answers.map((/** @type {any} */ r) => r.type),
+      ['PTR', 'SRV', 'TXT', 'A'],
+    );
+    assert.equal(hello.answers[3].data, ip);
+    assert.ok(hello.answers.every((/** @type {any} */ r) => r.ttl > 0));
+  }
   const questions = [{ name: SERVICE_TYPE, type: 'PTR' }];
   for (const mdns of Object.values(opened)) {
     mdns.emit('query', { id: 0, questions }, { address: '192.168.4.101', port: 5353 });
   }
-  assert.equal(opened['192.168.4.20'].sent.length, 1);
-  assert.equal(opened['10.0.0.5'].sent.length, 0);
-  const sent = /** @type {any} */ (opened['192.168.4.20'].sent[0][0]);
+  assert.equal(opened['192.168.4.20'].sent.length, 2);
+  assert.equal(opened['10.0.0.5'].sent.length, 1);
+  const sent = /** @type {any} */ (opened['192.168.4.20'].sent[1][0]);
   assert.equal(sent.answers[0].data, fullName);
   responder.stop();
+  // Stopping says goodbye (TTL 0) on each network before closing.
+  for (const mdns of Object.values(opened)) {
+    const bye = /** @type {any} */ (mdns.sent.at(-1)?.[0]);
+    assert.ok(bye.answers.every((/** @type {any} */ r) => r.ttl === 0));
+    assert.ok(mdns.destroyed);
+  }
 });
 
 /** A stand-in for multicast-dns that records what is sent. */

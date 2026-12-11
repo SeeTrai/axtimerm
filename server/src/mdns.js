@@ -117,6 +117,34 @@ export function mdnsAnswer(query, { host, addresses, remote, service }) {
 }
 
 /**
+ * An unsolicited announcement of our service from one address, so an app that is already
+ * browsing sees RM as soon as it starts; with `goodbye`, the same records with TTL 0, which tell
+ * browsers to drop RM straight away when it stops (RFC 6762 §8.3 and §10.1).
+ * @param {{ host: string, ip: string, service: MdnsService, goodbye?: boolean }} options
+ * @returns {{ answers: object[] }}
+ */
+export function serviceAnnouncement({ host, ip, service, goodbye = false }) {
+  const full = `${service.instance}.${SERVICE_TYPE}`;
+  /** @param {number} ttl */
+  const life = (ttl) => (goodbye ? 0 : ttl);
+  return {
+    answers: [
+      { name: SERVICE_TYPE, type: 'PTR', class: 'IN', ttl: life(4500), data: full },
+      {
+        name: full,
+        type: 'SRV',
+        class: 'IN',
+        ttl: life(120),
+        flush: true,
+        data: { priority: 0, weight: 0, port: service.port, target: host },
+      },
+      { name: full, type: 'TXT', class: 'IN', ttl: life(4500), flush: true, data: service.txt },
+      { name: host, type: 'A', class: 'IN', ttl: life(120), flush: true, data: ip },
+    ],
+  };
+}
+
+/**
  * @typedef {object} MdnsResponder
  * @property {() => boolean} active Whether at least one network is being answered on right now.
  * @property {() => void} stop
@@ -152,15 +180,33 @@ export async function startMdns({
   let stopped = false;
   let warned = false;
 
-  /** @param {string} ip @param {import('multicast-dns').MulticastDNS} mdns */
-  function drop(ip, mdns) {
+  /**
+   * Sends our service records from one responder; a socket that has already failed just skips it.
+   * @param {string} ip @param {import('multicast-dns').MulticastDNS} mdns @param {boolean} goodbye
+   */
+  function announce(ip, mdns, goodbye) {
+    if (!service) return;
+    try {
+      // Plain records; multicast-dns's types want dns-packet's narrower ones.
+      mdns.respond(/** @type {any} */ (serviceAnnouncement({ host, ip, service, goodbye })));
+    } catch (err) {
+      log.debug(`Could not announce ${SERVICE_TYPE} on ${ip}`, { err });
+    }
+  }
+
+  /**
+   * @param {string} ip @param {import('multicast-dns').MulticastDNS} mdns
+   * @param {{ goodbye?: boolean }} [options] Say goodbye first, while the socket still works.
+   */
+  function drop(ip, mdns, { goodbye = false } = {}) {
     if (responders.get(ip) === mdns) responders.delete(ip);
+    if (goodbye) announce(ip, mdns, true);
     mdns.destroy();
   }
 
   async function sync() {
     const wanted = new Set(lanAddresses(interfaces()).map((a) => a.address));
-    for (const [ip, mdns] of responders) if (!wanted.has(ip)) drop(ip, mdns);
+    for (const [ip, mdns] of responders) if (!wanted.has(ip)) drop(ip, mdns, { goodbye: true });
     for (const ip of wanted) {
       if (responders.has(ip) || stopped) continue;
       let mdns;
@@ -177,6 +223,7 @@ export async function startMdns({
         return;
       }
       responders.set(ip, mdns);
+      announce(ip, mdns, false);
       mdns.on('error', (err) => {
         log.warn(`${host} stopped answering on ${ip}; use the IP address instead`, { err });
         drop(ip, mdns);
@@ -206,7 +253,7 @@ export async function startMdns({
     stop: () => {
       stopped = true;
       clearInterval(timer);
-      for (const [ip, mdns] of responders) drop(ip, mdns);
+      for (const [ip, mdns] of responders) drop(ip, mdns, { goodbye: true });
     },
   };
 }

@@ -51,5 +51,5 @@ Connect with socket.io 4 to the same address. Connections that send an `Origin` 
 
 ## Signing in as a volunteer
 - `GET /api/v1/events/<id>/worker-roles` lists the roles that have a working PIN for the event.
-- `POST /api/v1/events/<id>/worker-login` with `{ "role": "cone_counter", "pin": "1234" }` returns the session as an `axt_sid` cookie, which ends when the PIN expires.
+- `POST /api/v1/events/<id>/worker-login` with `{ "role": "cone_counter", "pin": "123456" }` (the PIN is always 6 digits) returns the session as an `axt_sid` cookie, which ends when the PIN expires.
 - Every change goes through the HTTP API with `Content-Type: application/json`. Sockets only push from RM to the app.
