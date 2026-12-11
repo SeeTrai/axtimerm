@@ -245,7 +245,8 @@ export function multiDayRouter({ db, timing }) {
       return {
         multiDay: multiDayId === null ? null : multiDay.getById(multiDayId),
         linksChanged,
-        cleared,
+        // The day that left always gets a fresh snapshot, so its open pages drop the combined tabs.
+        cleared: [...new Set([event.id, ...cleared])],
       };
     });
     const { cleared, ...body } = result;
