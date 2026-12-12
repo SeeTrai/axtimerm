@@ -160,6 +160,8 @@ Results page Combined tabs (default on day 2+), day 1 link and "Combined: P3", a
 
 ### P14.7 — Live sync
 Wire fields and `multiDay` (`domain/sync/wire.js`), migration recreating the participant sync trigger with the combined columns, `sync-protocol.md` here and in rm-live in the same pair of PRs, standings event name. The rm-live chunk is planned in its own repo.
+
+*As built:* migration `016_multi_day_sync.sql` (participant trigger recreated with the combined columns; triggers that queue the days' `event` rows on a link, day number, name, rule or publish change). `wire.js`: `eventData` takes `multiDay` (always present, `null` off a day), `participantData` takes the combined input and adds `COMBINED_FIELDS`, `dayBestMs` and `dayBestPaxMs` only on day 2 and later, so a day-1 or ordinary entry's payload is unchanged. `services/sync.js` builds both. The protocol text is the new "Multi-day events" section of `sync-protocol.md`, added in the same words to AXtime/rm-live. A change that only moves the per-day bests (a relink) without moving any stored combined column isn't queued; the next whole-event send or result change carries it.
 **Tests:** wire picks only the listed fields; a day-1 correction puts day 2's participants in the outbox; an unlinked event's wire is unchanged apart from `multiDay: null`.
 
 ### P14.8 — Docs
