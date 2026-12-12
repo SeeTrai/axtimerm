@@ -94,6 +94,54 @@ test('multi-day: add the next day, see the days, link and unlink in setup', asyn
     'Day 1: #22 · SS',
   );
 
+  // Time runs on both days. Day 2 now: Avery (changed class), Blake (not linked), Casey (Blake's
+  // day 1 entry). Combined: Avery 50 + 45 = 95, Casey 49 + 47 = 96, Blake only day 2.
+  /** @param {number} eventId @param {string} carNumber @param {number} rawMs */
+  const timeRun = async (eventId, carNumber, rawMs) => {
+    expect((await api.post(`/api/v1/events/${eventId}/queue`, { data: { carNumber } })).ok()).toBe(
+      true,
+    );
+    expect((await api.post(`/api/v1/events/${eventId}/finish`, { data: { rawMs } })).ok()).toBe(
+      true,
+    );
+  };
+  await timeRun(sat.id, '11', 50_000);
+  await timeRun(sat.id, '22', 49_000);
+  await timeRun(sunId, '11', 45_000);
+  await timeRun(sunId, '33', 47_000);
+  await timeRun(sunId, '22', 44_000);
+  await page.goto(`/c/${CLUB.shortName}/events/${sunId}/results`);
+  await expect(page.getByTestId('multi-day-banner')).toContainText(`Day 2 of Weekend ${tag}`);
+  // Day 2 opens on the combined board.
+  await expect(page.getByRole('tab', { name: 'Combined', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  const rows = page.getByTestId('combined-row');
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(0)).toContainText('#11');
+  await expect(rows.nth(0)).toContainText('1:35.000');
+  await expect(rows.nth(0)).toContainText('Changed class');
+  await expect(rows.nth(1)).toContainText('#33');
+  await expect(rows.nth(1)).toContainText('+1.000');
+  await expect(rows.nth(2)).toContainText('#22');
+  // A correction on day 1 (3 cones on Avery's run, 2 s each) reaches day 2's board by itself.
+  const satRuns = (await (await api.get(`/api/v1/events/${sat.id}/runs?status=F`)).json()).items;
+  const averyRun = satRuns.find((/** @type {any} */ r) => r.rawMs === 50_000);
+  expect(
+    (await api.put(`/api/v1/runs/${averyRun.id}/cones`, { data: { station: 0, cones: 3 } })).ok(),
+  ).toBe(true);
+  await expect(rows.nth(0)).toContainText('#33');
+  await expect(rows.nth(1)).toContainText('#11');
+  await expect(rows.nth(1)).toContainText('1:41.000');
+  // Day 1 links to the combined board.
+  await page.goto(`/c/${CLUB.shortName}/events/${sat.id}/results`);
+  await page
+    .getByTestId('multi-day-banner')
+    .getByRole('link', { name: /Combined results/ })
+    .click();
+  await expect(page.getByTestId('combined-table')).toBeVisible();
+
   await page.goto(`/c/${CLUB.shortName}/events/${sunId}`);
   const days = page.getByTestId('multi-day');
   await expect(days).toContainText(`Day 2 of Weekend ${tag}`);
@@ -120,6 +168,20 @@ test('multi-day: add the next day, see the days, link and unlink in setup', asyn
   await card.getByRole('button', { name: 'Unlink this day' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Unlink day' }).click();
   await expect(card.getByRole('button', { name: 'Link as next day' })).toBeVisible();
+
+  // An open results page follows a link or unlink: the combined tabs come and go.
+  await page.goto(`/c/${CLUB.shortName}/events/${mon.id}/results`);
+  const combinedTab = page.getByRole('tab', { name: 'Combined', exact: true });
+  await expect(page.getByTestId('updated')).toContainText('Updated');
+  await expect(combinedTab).toHaveCount(0);
+  expect(
+    (
+      await api.post(`/api/v1/events/${mon.id}/multi-day`, { data: { previousEventId: sunId } })
+    ).ok(),
+  ).toBe(true);
+  await expect(combinedTab).toBeVisible();
+  expect((await api.delete(`/api/v1/events/${mon.id}/multi-day`, { data: {} })).ok()).toBe(true);
+  await expect(combinedTab).toHaveCount(0);
 
   expect(outsideRequests).toEqual([]);
 });

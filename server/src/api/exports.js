@@ -13,7 +13,8 @@ import { participantsRepo } from '../db/repos/participants.js';
 import { runsRepo } from '../db/repos/runs.js';
 import { formatCsv } from '../domain/csv.js';
 import { resultsHtml } from '../domain/exports/html.js';
-import { allRunsCsvRows, resultsCsvRows } from '../domain/exports/results.js';
+import { allRunsCsvRows, combinedCsvRows, resultsCsvRows } from '../domain/exports/results.js';
+import { createCombiner } from '../services/combined.js';
 import { HttpError } from './errors.js';
 import { NoQuerySchema, ResultsCsvQuerySchema } from './schemas/exports.js';
 import { parseBody } from './validate.js';
@@ -54,6 +55,7 @@ export function exportsRouter({ db, clock = Date.now }) {
     return event;
   }
 
+  const combiner = createCombiner({ db });
   const canPublish = requirePermission('results.publish', {
     resolve: (req) => {
       const event = eventOf(req);
@@ -99,12 +101,27 @@ export function exportsRouter({ db, clock = Date.now }) {
   router.get('/events/:id/export.csv', canPublish, (req, res) => {
     const { board, penaltyColumn } = parseBody(ResultsCsvQuerySchema, req.query);
     const event = eventOf(req);
-    const data = readEvent(event.id);
-    sendCsv(
-      res,
-      `${baseName(event)}-${board}.csv`,
-      resultsCsvRows({ ...data, board, penaltyColumn }),
-    );
+    if (board === 'overall' || board === 'pax' || board === 'class') {
+      const data = readEvent(event.id);
+      sendCsv(
+        res,
+        `${baseName(event)}-${board}.csv`,
+        resultsCsvRows({ ...data, board, penaltyColumn }),
+      );
+      return;
+    }
+    // A combined board (phase-14 P14.5): only on day 2 or later of a multi-day event.
+    const combined = combiner.board(event);
+    if (!combined) {
+      throw new HttpError(
+        'validation',
+        'Combined results are only on day 2 or later of a multi-day event',
+        {
+          fields: { board: 'This event has no combined results' },
+        },
+      );
+    }
+    sendCsv(res, `${baseName(event)}-${board}.csv`, combinedCsvRows({ ...combined, board }));
   });
 
   router.get('/events/:id/runs.csv', canPublish, (req, res) => {

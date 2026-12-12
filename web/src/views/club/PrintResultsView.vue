@@ -73,6 +73,11 @@ const print = () => window.print();
           <li><a :href="urls.resultsCsv('class', 'combined')" download><Download :size="16" aria-hidden="true" /> Results CSV (class order)</a></li>
           <li><a :href="urls.resultsCsv('pax', 'combined')" download><Download :size="16" aria-hidden="true" /> Results CSV (PAX order)</a></li>
           <li><a :href="urls.resultsCsv('overall', 'separate')" download><Download :size="16" aria-hidden="true" /> Results CSV with a separate penalty column</a></li>
+          <template v-if="event.multiDayId !== null && event.dayNumber > 1">
+            <li><a :href="urls.resultsCsv('combined-overall', 'combined')" download data-testid="combined-csv"><Download :size="16" aria-hidden="true" /> Combined results CSV (all days, overall order)</a></li>
+            <li><a :href="urls.resultsCsv('combined-class', 'combined')" download><Download :size="16" aria-hidden="true" /> Combined results CSV (all days, class order)</a></li>
+            <li><a :href="urls.resultsCsv('combined-pax', 'combined')" download><Download :size="16" aria-hidden="true" /> Combined results CSV (all days, PAX order)</a></li>
+          </template>
           <li><a :href="urls.runsCsv" download><Download :size="16" aria-hidden="true" /> All runs CSV</a></li>
           <li><a :href="urls.html" download><Download :size="16" aria-hidden="true" /> HTML results page</a></li>
         </ul>

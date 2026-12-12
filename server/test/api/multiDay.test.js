@@ -323,6 +323,67 @@ test('linking, a link edit and unlinking combine the days again (P14.4)', async 
   assert.equal(repo.combinedByEvent(sun.id).get(a2)?.rankCombinedOverall, 0);
 });
 
+test('combined board: public read with drivers who didn’t come back, and CSV export (P14.5)', async (t) => {
+  const { url, db, loginAs, day } = await setup(t);
+  const admin = await loginAs('admin');
+  const repo = participantsRepo(db);
+  const sat = day('2026-08-01');
+  const sun = day('2026-08-02');
+  const best = (/** @type {number} */ id, /** @type {number} */ ms) =>
+    db.prepare('UPDATE participants SET best_ms = ?, best_pax_ms = ? WHERE id = ?').run(ms, ms, id);
+  const ada1 = aParticipant(db, sat.id, { carNumber: '1', firstName: 'Ada', lastName: 'One' });
+  const bea1 = aParticipant(db, sat.id, { carNumber: '2', firstName: 'Bea', lastName: 'Two' });
+  const cy1 = aParticipant(db, sat.id, { carNumber: '3', firstName: 'Cy', lastName: 'Three' });
+  const ada2 = aParticipant(db, sun.id, { carNumber: '1', firstName: 'Ada', lastName: 'One' });
+  const bea2 = aParticipant(db, sun.id, { carNumber: '2', firstName: 'Bea', lastName: 'Two' });
+  repo.setPreviousDay(ada2, ada1);
+  repo.setPreviousDay(bea2, bea1);
+  best(ada1, 50_000);
+  best(bea1, 49_000);
+  best(cy1, 40_000);
+  best(ada2, 45_000);
+  best(bea2, 47_000);
+  assert.equal(
+    (await admin.post(`/events/${sun.id}/multi-day`, { previousEventId: sat.id })).status,
+    200,
+  );
+
+  const anyone = apiClient(url);
+  const { body } = await anyone.get(`/events/${sun.id}/combined`);
+  assert.deepEqual(
+    body.board.lines.map((/** @type {any} */ l) => [
+      l.firstName,
+      l.dayNumber,
+      l.combinedMs,
+      l.rankCombinedOverall,
+      l.dayBestsMs,
+    ]),
+    [
+      ['Ada', 2, 95_000, 1, [50_000, 45_000]],
+      ['Bea', 2, 96_000, 2, [49_000, 47_000]],
+      ['Cy', 1, 40_000, 0, [40_000, 0]],
+    ],
+  );
+  assert.equal('email' in body.board.lines[0], false);
+  assert.equal((await anyone.get(`/events/${sat.id}/combined`)).body.board, null);
+
+  const csv = await fetch(`${url}/api/v1/events/${sun.id}/export.csv?board=combined-overall`, {
+    headers: { cookie: admin.cookie ?? '' },
+  });
+  assert.equal(csv.status, 200);
+  const rows = (await csv.text()).replace(/^﻿/, '').trim().split(/\r?\n/);
+  assert.deepEqual(rows, [
+    'FirstName,LastName,CarNumber,Class,Day 1,Day 2,Combined,Combined Indexed,Days,ClassRank,IndexRank,OverallRank,Changed class',
+    'Ada,One,1,SS,50.000,45.000,95.000,95.000,2,1,1,1,',
+    'Bea,Two,2,SS,49.000,47.000,96.000,96.000,2,2,2,2,',
+    'Cy,Three,3,SS,40.000,,40.000,40.000,1,,,,',
+  ]);
+  const day1 = await fetch(`${url}/api/v1/events/${sat.id}/export.csv?board=combined-pax`, {
+    headers: { cookie: admin.cookie ?? '' },
+  });
+  assert.equal(day1.status, 400);
+});
+
 test('a class change on day 2 rescores at once, so the combined PAX uses the new index (P14.4)', async (t) => {
   const { db, season, loginAs, day } = await setup(t);
   someClasses(db, season.id, [

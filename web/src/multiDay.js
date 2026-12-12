@@ -93,3 +93,90 @@ export function linkOptions(previous, entries, entryId) {
     .filter((p) => !taken.has(p.id))
     .sort((a, b) => a.carNumber.localeCompare(b.carNumber, undefined, { numeric: true }));
 }
+
+/** The combined boards' tabs on the results page of day 2 and later (phase-14 P14.5). */
+export const COMBINED_TABS = Object.freeze([
+  { key: 'combined', label: 'Combined' },
+  { key: 'combined-pax', label: 'Combined PAX' },
+  { key: 'combined-class', label: 'Combined class' },
+]);
+
+/** @typedef {import('./api/events.js').CombinedLine} CombinedLine */
+
+const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+
+/** `combinedFlags` bits, as the server sets them. */
+export const CHANGED_CLASS = 1;
+
+/**
+ * Placed drivers first by place, then the rest: more days with a time first, then time, then car.
+ * @param {readonly CombinedLine[]} lines
+ * @param {(l: CombinedLine) => number} rankOf
+ * @param {(l: CombinedLine) => number} [timeOf]
+ */
+function byPlace(lines, rankOf, timeOf = (l) => l.combinedMs) {
+  return [...lines].sort(
+    (a, b) =>
+      (rankOf(a) || Number.POSITIVE_INFINITY) - (rankOf(b) || Number.POSITIVE_INFINITY) ||
+      b.combinedDays - a.combinedDays ||
+      (timeOf(a) || Number.POSITIVE_INFINITY) - (timeOf(b) || Number.POSITIVE_INFINITY) ||
+      collator.compare(a.carNumber, b.carNumber),
+  );
+}
+
+/**
+ * The combined overall or PAX board in order.
+ * @param {readonly CombinedLine[]} lines
+ * @param {'combined' | 'combined-pax'} tab
+ */
+export const combinedOrder = (lines, tab) =>
+  tab === 'combined-pax'
+    ? byPlace(
+        lines,
+        (l) => l.rankCombinedPax,
+        (l) => l.combinedPaxMs,
+      )
+    : byPlace(lines, (l) => l.rankCombinedOverall);
+
+/**
+ * The combined class board: a group per class key (PAX class, else class), each in place order. A
+ * group of a PAX class is on PAX time, as on a single day.
+ * @param {readonly CombinedLine[]} lines
+ */
+export function combinedClassGroups(lines) {
+  /** @type {Map<string, CombinedLine[]>} */
+  const groups = new Map();
+  for (const l of lines) {
+    const key = l.paxClass || l.className.replaceAll(':', '');
+    const list = groups.get(key);
+    if (list) list.push(l);
+    else groups.set(key, [l]);
+  }
+  return [...groups.entries()]
+    .sort(([a], [b]) => collator.compare(a, b))
+    .map(([key, list]) => {
+      const usesPax = list.some((l) => l.paxClass !== '');
+      return {
+        key,
+        usesPax,
+        lines: byPlace(
+          list,
+          (l) => l.rankCombinedClass,
+          (l) => (usesPax ? l.combinedPaxMs : l.combinedMs),
+        ),
+      };
+    });
+}
+
+/**
+ * Whether a combined board has anything to show yet: a time on any day.
+ * @param {{ lines: readonly CombinedLine[] } | null} board
+ */
+export const hasCombinedTimes = (board) => board?.lines.some((l) => l.combinedDays > 0) ?? false;
+
+/**
+ * A gap for the combined board: "+1.234", or "" for the leader and unplaced drivers.
+ * @param {number} rank
+ * @param {number} diffMs
+ */
+export const combinedGap = (rank, diffMs) => (rank > 1 && diffMs > 0 ? `+${formatMs(diffMs)}` : '');

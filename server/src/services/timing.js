@@ -566,6 +566,17 @@ export function createTimingService({ db, hub, clock = Date.now }) {
             movedIds,
           })
         : new Map();
+    // A driver who raced only the earlier days shows on the later days' combined boards but has
+    // no stored line there, so a change to their time can move no stored column. Every later
+    // day still gets an update, empty or not, so open boards read themselves again.
+    if (event.multiDayId !== null && (name === 'recalc' || bestsMoved)) {
+      for (const day of multiDay.getById(event.multiDayId)?.days ?? []) {
+        const later = name === 'recalc' || day.dayNumber > event.dayNumber;
+        if (day.dayNumber > 1 && day.eventId !== eventId && later && !combined.has(day.eventId)) {
+          combined.set(day.eventId, []);
+        }
+      }
+    }
     const oldStats = current.stats;
     const statsChanged = JSON.stringify(oldStats) !== JSON.stringify(scored.stats);
     if (statsChanged) stats.save(eventId, scored.stats);
