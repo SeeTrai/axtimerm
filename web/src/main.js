@@ -21,10 +21,21 @@ const app = createApp(App).use(createPinia()).use(router);
 setUnauthorizedHandler(() => {
   const auth = useAuthStore();
   if (!auth.loggedIn) return;
+  // A role sign-in that ended goes back to its event's PIN page, not the username login.
+  const workerEventId = auth.isWorker ? auth.me.eventId : null;
   auth.sessionEnded();
   const route = router.currentRoute.value;
   if (route.meta.requiresAuth || route.meta.permission) {
-    router.replace({ name: 'login', query: { next: route.fullPath } });
+    const clubShort = route.params.clubShort;
+    router.replace(
+      workerEventId != null && typeof clubShort === 'string'
+        ? {
+            name: 'event-login',
+            params: { clubShort, id: String(workerEventId) },
+            query: { next: route.fullPath, ended: '1' },
+          }
+        : { name: 'login', query: { next: route.fullPath } },
+    );
   }
 });
 

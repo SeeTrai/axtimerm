@@ -4,6 +4,7 @@
 import AppHeader from '../components/AppHeader.vue';
 import DemoBanner from '../components/DemoBanner.vue';
 import EventBar from '../components/EventBar.vue';
+import SignInEndingBanner from '../components/SignInEndingBanner.vue';
 import SkipLink from '../components/SkipLink.vue';
 import UsbBackupBar from '../components/UsbBackupBar.vue';
 </script>
@@ -13,6 +14,7 @@ import UsbBackupBar from '../components/UsbBackupBar.vue';
     <SkipLink />
     <AppHeader />
     <DemoBanner />
+    <SignInEndingBanner />
     <UsbBackupBar />
     <EventBar />
     <main id="main" class="layout-main" tabindex="-1">

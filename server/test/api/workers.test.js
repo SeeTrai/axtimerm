@@ -206,6 +206,62 @@ test('a new PIN or a removed one logs out its sessions; expired PINs stop workin
   assert.deepEqual((await apiClient(url).get(`/events/${event.id}/worker-roles`)).body.items, []);
 });
 
+test('PIN logins end 12 hours after sign-in (Time Keeper 24), even with a week-long PIN', async (t) => {
+  const { url, db, event, loginAs } = await setup(t);
+  const admin = await loginAs('admin');
+  const made = await admin.post(`/events/${event.id}/worker-pins`, {
+    roles: ['cone_counter', 'time_keeper'],
+    expiresAt: Date.now() + 7 * 24 * HOUR - 60_000,
+  });
+  const pinOf = (/** @type {string} */ role) =>
+    made.body.items.find((/** @type {any} */ i) => i.role === role).pin;
+  const cones = apiClient(url);
+  const tk = apiClient(url);
+  const before = Date.now();
+  const conesLogin = await cones.post(`/events/${event.id}/worker-login`, {
+    role: 'cone_counter',
+    pin: pinOf('cone_counter'),
+  });
+  const tkLogin = await tk.post(`/events/${event.id}/worker-login`, {
+    role: 'time_keeper',
+    pin: pinOf('time_keeper'),
+  });
+  assert.equal(conesLogin.status, 200);
+  assert.equal(tkLogin.status, 200);
+  // The cookie and the screen's warning both know when it ends.
+  const maxAge = Number(/Max-Age=(\d+)/.exec(conesLogin.headers.get('set-cookie') ?? '')?.[1]);
+  assert.ok(maxAge <= 12 * 3600 && maxAge > 12 * 3600 - 60, `cookie Max-Age ${maxAge}`);
+  assert.ok(conesLogin.body.sessionEndsInMs <= 12 * HOUR);
+  assert.ok(conesLogin.body.sessionEndsInMs > 12 * HOUR - 60_000);
+  const tkMe = await tk.get('/auth/me');
+  assert.ok(tkMe.body.sessionEndsInMs > 24 * HOUR - 60_000 - (Date.now() - before));
+  assert.equal((await admin.get('/auth/me')).body.sessionEndsInMs, undefined, 'users slide');
+
+  // 12 hours and a minute later (moving sign-in back stands in for waiting).
+  const shift = (/** @type {number} */ ms) =>
+    db
+      .prepare('UPDATE sessions SET created_at = created_at - ? WHERE event_id = ?')
+      .run(ms, event.id);
+  shift(12 * HOUR + 60_000);
+  assert.equal((await cones.get('/auth/me')).body.role, undefined, 'the Cone Counter is out');
+  assert.equal(
+    (
+      await cones.post(`/events/${event.id}/worker-login`, {
+        role: 'cone_counter',
+        pin: pinOf('cone_counter'),
+      })
+    ).status,
+    200,
+    'signing in again with the PIN starts a fresh 12 hours',
+  );
+  assert.equal((await cones.get('/auth/me')).body.role, 'cone_counter');
+  const tkLater = await tk.get('/auth/me');
+  assert.equal(tkLater.body.role, 'time_keeper', 'the Time Keeper is still in');
+  assert.ok(tkLater.body.sessionEndsInMs <= 12 * HOUR);
+  shift(12 * HOUR);
+  assert.equal((await tk.get('/auth/me')).body.role, undefined, 'and out after 24 hours');
+});
+
 test('PIN login is throttled', async (t) => {
   const { url, event, loginAs } = await setup(t);
   const admin = await loginAs('admin');

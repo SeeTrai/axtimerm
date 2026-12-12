@@ -28,6 +28,11 @@ export function setUnauthorizedHandler(handler) {
   onUnauthorized = handler;
 }
 
+/** The session is known to be over without a 401 (a role sign-in reached its end time). */
+export function reportUnauthorized() {
+  onUnauthorized();
+}
+
 /**
  * @param {string} method
  * @param {string} path Relative to /api/v1, for example '/health'.

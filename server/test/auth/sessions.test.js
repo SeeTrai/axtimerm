@@ -3,9 +3,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   sessionStore,
+  TIME_KEEPER_SESSION_TTL_MS,
   TOUCH_INTERVAL_MS,
   tokenToId,
   USER_SESSION_TTL_MS,
+  WORKER_SESSION_TTL_MS,
+  workerSessionTtlMs,
 } from '../../src/auth/sessions.js';
 import { aClub, aUser } from '../builders.js';
 import { testDb } from '../helpers/db.js';
@@ -79,6 +82,63 @@ test('worker sessions keep their fixed end time', (t) => {
   assert.equal(store.load(token)?.expiresAt, end);
   clock.now = end;
   assert.equal(store.load(token), null);
+});
+
+test('worker sessions end 12 hours after sign-in, the Time Keeper 24, or with the PIN', (t) => {
+  const { store, club, clock } = setup(t);
+  assert.equal(WORKER_SESSION_TTL_MS, 12 * 60 * 60 * 1000);
+  assert.equal(TIME_KEEPER_SESSION_TTL_MS, 24 * 60 * 60 * 1000);
+  const week = clock.now + 7 * 24 * 60 * 60 * 1000;
+  const start = clock.now;
+  /** @param {string} role @param {number} expiresAt */
+  const signIn = (role, expiresAt) =>
+    store.create({ userId: null, workerPinId: 3, role, clubId: club.id, eventId: 10, expiresAt });
+  for (const [role, ttl] of /** @type {const} */ ([
+    ['cone_counter', WORKER_SESSION_TTL_MS],
+    ['registrar', WORKER_SESSION_TTL_MS],
+    ['time_keeper', TIME_KEEPER_SESSION_TTL_MS],
+  ])) {
+    assert.equal(workerSessionTtlMs(role), ttl, role);
+    clock.now = start;
+    const { token, session } = signIn(role, week);
+    assert.equal(session.expiresAt, start + ttl, `${role}: capped though the PIN lasts a week`);
+    // Used all along, it still ends on time: worker sessions never slide.
+    for (let t = start; t < start + ttl; t += 60 * 60 * 1000) {
+      clock.now = t;
+      assert.ok(store.load(token), `${role} at ${(t - start) / 3_600_000} h`);
+    }
+    clock.now = start + ttl - 1;
+    assert.equal(store.load(token, { touch: false })?.expiresAt, start + ttl);
+    clock.now = start + ttl;
+    assert.equal(store.load(token), null, `${role} ends`);
+  }
+  // A PIN that ends sooner still wins.
+  clock.now = start;
+  const soon = start + 2 * 60 * 60 * 1000;
+  assert.equal(signIn('time_keeper', soon).session.expiresAt, soon);
+});
+
+test('a worker session saved before the limit existed is capped from its sign-in', (t) => {
+  const { db, store, club, clock } = setup(t);
+  const start = clock.now;
+  const { token, session } = store.create({
+    userId: null,
+    workerPinId: 3,
+    role: 'car_queuer',
+    clubId: club.id,
+    eventId: 10,
+    expiresAt: start + 60 * 60 * 1000,
+  });
+  // As an older version wrote it: ending with a week-long PIN.
+  db.prepare('UPDATE sessions SET expires_at = ? WHERE id = ?').run(
+    start + 7 * 24 * 60 * 60 * 1000,
+    session.id,
+  );
+  clock.now = start + WORKER_SESSION_TTL_MS - 1;
+  assert.equal(store.load(token)?.expiresAt, start + WORKER_SESSION_TTL_MS);
+  clock.now = start + WORKER_SESSION_TTL_MS;
+  assert.equal(store.load(token), null);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM sessions').get()?.n, 0, 'removed');
 });
 
 test('destroy, destroyForUser and purgeExpired', (t) => {

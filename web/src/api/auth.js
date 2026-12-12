@@ -9,6 +9,7 @@ import { get, post } from './client.js';
  * @property {number | null} [eventId]
  * @property {string[]} [permissions]
  * @property {string} [csrfToken]
+ * @property {number} [sessionEndsInMs] Event role (PIN) sign-ins only: time left before it ends.
  */
 
 /** @returns {Promise<{ needsSetup: boolean }>} */
