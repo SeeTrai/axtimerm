@@ -194,6 +194,7 @@ CREATE TABLE events (
   is_live             INTEGER NOT NULL DEFAULT 0,  -- at most one live event per install (partial unique index)
   course_map_path     TEXT,
   course_designer     TEXT NOT NULL DEFAULT '',
+  results_settled     INTEGER NOT NULL DEFAULT 0,  -- keep the results as published: never rescored (017)
   data_rev            INTEGER NOT NULL DEFAULT 0,  -- set by triggers from the install-wide data_rev_seq whenever the event's drivers or runs change (007), so values never repeat; the timing service's in-memory copy checks it
   settings_json       TEXT NOT NULL DEFAULT '{}',
   legacy_id           TEXT,

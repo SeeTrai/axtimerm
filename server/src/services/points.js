@@ -211,19 +211,21 @@ export function createPointsService({ db }) {
     /**
      * Rescores every event of the season (so new points tables or season settings reach every
      * entry), then recounts the club's member totals. Running it twice changes nothing more.
+     * Events whose results are settled keep them.
      * @param {number} seasonId
      * @param {object} deps
      * @param {ReturnType<typeof import('./timing.js').createTimingService>} deps.timing
      * @param {string | null} deps.actor
-     * @returns {{ events: number, members: number } | null} Null for an unknown season.
+     * @returns {{ events: number, settled: number, members: number } | null} Null for an unknown season.
      */
     recalcSeason(seasonId, { timing, actor }) {
       const season = seasons.getById(seasonId);
       if (!season) return null;
-      const list = events.listByClub(season.clubId, { seasonId });
+      const all = events.listByClub(season.clubId, { seasonId });
+      const list = all.filter((e) => !e.resultsSettled);
       for (const event of list) timing.apply(event.id, 'recalc', {}, { actor });
       const members = points.refreshMemberTotals(season.clubId);
-      return { events: list.length, members };
+      return { events: list.length, settled: all.length - list.length, members };
     },
   };
 }

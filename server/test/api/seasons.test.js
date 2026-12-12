@@ -231,6 +231,6 @@ test('season recalculation: club admins only, no body, rescores and audits', asy
   assert.equal((await admin.post('/seasons/999/recalc', {})).status, 404);
   const done = await admin.post(path, {});
   assert.equal(done.status, 200);
-  assert.deepEqual(done.body, { events: 0, members: 0 });
+  assert.deepEqual(done.body, { events: 0, settled: 0, members: 0 });
   assert.equal(audits('season.recalc'), 1);
 });

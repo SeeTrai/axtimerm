@@ -31,6 +31,13 @@ const options = computed(() => targetOptions(preview.value?.clubs ?? []));
 const chosen = computed(() =>
   (preview.value?.preview.clubs ?? []).filter((c) => targets.value[c.rmId] !== 'skip'),
 );
+// Missing events get a notice of their own: everything else in the list is minor next to them.
+const missingEvents = computed(() =>
+  preview.value?.preview.warnings.find((w) => w.code === 'missing_events'),
+);
+const otherWarnings = computed(() =>
+  (preview.value?.preview.warnings ?? []).filter((w) => w.code !== 'missing_events'),
+);
 const conePenaltyEvents = computed(() =>
   chosen.value.reduce((n, c) => n + c.conePenaltyEvents, 0),
 );
@@ -120,10 +127,14 @@ function cancel() {
         RM {{ preview.preview.version || '?' }} backup (database {{ preview.preview.dbVersion || '?' }}).
       </p>
 
-      <div v-if="preview.preview.warnings.length" class="warnings stack" data-testid="rm-warnings">
+      <p v-if="missingEvents" class="alert" role="alert" data-testid="rm-missing-events">
+        <strong>{{ missingEvents.count.toLocaleString() }}</strong> · {{ missingEvents.message }}
+      </p>
+
+      <div v-if="otherWarnings.length" class="warnings stack" data-testid="rm-warnings">
         <h3>Read this first</h3>
         <ul>
-          <li v-for="w in preview.preview.warnings" :key="w.code">
+          <li v-for="w in otherWarnings" :key="w.code">
             <strong>{{ w.count.toLocaleString() }}</strong> · {{ w.message }}
           </li>
         </ul>
@@ -138,6 +149,11 @@ function cancel() {
         </p>
         <p v-if="c.importedAs" class="muted">
           Imported before into {{ c.importedAs.name }}; importing again updates it.
+        </p>
+        <p v-if="c.settledEvents > 0" data-testid="rm-settled">
+          {{ plural(c.settledEvents, 'event') }} from before {{ preview.preview.settledBefore }}
+          {{ c.settledEvents === 1 ? 'keeps' : 'keep' }} the results RM 2 stored.
+          {{ c.settledEvents < c.events ? 'The others are scored again from their runs.' : '' }}
         </p>
         <SelectField
           v-model="targets[c.rmId]"
@@ -183,7 +199,8 @@ function cancel() {
       </ul>
 
       <h3>Results compared with RM 2</h3>
-      <p data-testid="rm-diff">
+      <p v-if="done.diff.settled">{{ done.diff.settled }}</p>
+      <p v-if="done.diff.events > 0" data-testid="rm-diff">
         {{ done.diff.eventsMatching }} of {{ plural(done.diff.events, 'event') }}
         {{ done.diff.events === 1 ? 'matches' : 'match' }} RM 2 exactly.
         <template v-if="done.diff.changes > 0">
@@ -220,11 +237,7 @@ function cancel() {
           </tr>
         </tbody>
       </table>
-      <p v-for="s in done.diff.standings" :key="s.seasonYear" class="muted">
-        Season {{ s.seasonYear }} standings: {{ s.entries }} entries differ from RM 2's saved copy,
-        {{ s.followEvents }} of them because event results changed. RM 2 saved its standings only
-        when they were last worked out, so its copy can be out of date.
-      </p>
+      <p v-for="s in done.diff.standings" :key="s.seasonYear" class="muted">{{ s.text }}</p>
       <p class="row">
         <a class="btn" :href="rmImportApi.reportUrl(done.report.html)" :download="done.report.html">
           <Download :size="16" aria-hidden="true" /> Full report (web page)

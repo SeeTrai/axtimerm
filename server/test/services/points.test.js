@@ -105,7 +105,7 @@ test('season recalculation applies new points tables, recounts members, and is i
   // Points are on the entries, so nothing changes until the events are rescored.
   assert.equal(points.standings(season.id)?.class[0].totalE3, 20_000);
   const first = points.recalcSeason(season.id, { timing, actor: 'admin' });
-  assert.deepEqual(first, { events: 2, members: 2 });
+  assert.deepEqual(first, { events: 2, settled: 0, members: 2 });
   const after = points.standings(season.id);
   assert.equal(after?.class[0].totalE3, 40_000);
   assert.deepEqual(

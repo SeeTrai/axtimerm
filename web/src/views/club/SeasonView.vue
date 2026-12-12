@@ -68,14 +68,15 @@ async function recalc() {
   const ok = await confirm.ask({
     title: `Recalculate the ${target.year} standings?`,
     message:
-      'Every event of the season is scored again with the current classes, points tables and settings. Results that already match don’t change.',
+      'Every event of the season is scored again with the current classes, points tables and settings. Results that already match don’t change, and events with settled results keep them.',
     confirmLabel: 'Recalculate',
   });
   if (!ok) return;
   recalculating.value = true;
   try {
     const done = await seasonsApi.recalcSeason(target.id);
-    toasts.success(`Recalculated ${done.events} ${done.events === 1 ? 'event' : 'events'}`);
+    const kept = done.settled > 0 ? `, kept ${done.settled} with settled results` : '';
+    toasts.success(`Recalculated ${done.events} ${done.events === 1 ? 'event' : 'events'}${kept}`);
   } catch (err) {
     toasts.error(err);
   } finally {

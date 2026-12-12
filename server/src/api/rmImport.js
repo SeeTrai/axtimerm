@@ -72,7 +72,7 @@ export function rmImportRouter({ db, timing, importsDir, backups, clock = Date.n
       writeFileSync(pendingFile(token), bytes);
       res.json({
         token,
-        preview: previewRmImport(db, read.model, read.report),
+        preview: previewRmImport(db, read.model, read.report, { clock }),
         clubs: clubsRepo(db)
           .list()
           .map((c) => ({ id: c.id, name: c.name, shortName: c.shortName })),
@@ -123,6 +123,7 @@ export function rmImportRouter({ db, timing, importsDir, backups, clock = Date.n
         targets,
         only,
         conePenalty: body.conePenalty,
+        readWarnings: read.report.warnings,
         actor: authOf(req)?.user?.username ?? null,
       });
       rmSync(file, { force: true });

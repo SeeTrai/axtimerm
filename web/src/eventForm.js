@@ -21,6 +21,7 @@
  * @property {'basic' | 'advanced'} coneCounterMode
  * @property {boolean} uniqueNumberPerClass
  * @property {string} courseDesigner
+ * @property {boolean} [resultsSettled] Only on an event whose results are settled, to reopen them.
  */
 
 /** @typedef {{ id?: number, name: string, color: string, label: string }} RunGroupRow */
@@ -57,6 +58,8 @@ export function toEventForm(event, defaults = {}) {
     coneCounterMode: event?.coneCounterMode ?? 'advanced',
     uniqueNumberPerClass: event?.uniqueNumberPerClass ?? defaults.uniqueNumberPerClass ?? false,
     courseDesigner: event?.courseDesigner ?? '',
+    // Present but undefined when not settled, so saving a reopened event hides the choice.
+    resultsSettled: event?.resultsSettled || undefined,
   };
 }
 
@@ -113,6 +116,7 @@ export function fromEventForm(form) {
     coneCounterMode: form.coneCounterMode,
     uniqueNumberPerClass: form.uniqueNumberPerClass,
     courseDesigner: form.courseDesigner.trim(),
+    ...(form.resultsSettled === undefined ? {} : { resultsSettled: form.resultsSettled }),
   };
   return { body, errors };
 }

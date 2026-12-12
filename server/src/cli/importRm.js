@@ -94,7 +94,12 @@ export async function importRm({
     const done = runRmImport(
       { db, timing, importsDir: path.join(config.dataDir, 'imports') },
       read.model,
-      { targets, conePenalty, actor: 'axtime import-rm' },
+      {
+        targets,
+        conePenalty,
+        readWarnings: read.report.warnings,
+        actor: 'axtime import-rm',
+      },
     );
     return { ok: true, message: resultText(done, config.dataDir) };
   } finally {
@@ -112,6 +117,11 @@ function previewText(p) {
           ? ` Imported before as /c/${c.importedAs.shortName}; importing again updates it.`
           : ''),
     );
+    if (c.settledEvents > 0) {
+      lines.push(
+        `  ${c.settledEvents} events from before ${p.settledBefore} keep the results RM 2 stored.`,
+      );
+    }
     if (c.conePenaltyEvents > 0) {
       lines.push(
         `  ${c.conePenaltyEvents} events were scored with another cone penalty than their setting (see --cone-penalty).`,
@@ -137,12 +147,15 @@ function resultText(r, dataDir) {
   }
   for (const w of r.warnings) lines.push(`Note (${w.count}): ${w.message}`);
   const d = r.diff;
-  lines.push(
-    `Results compared with RM 2: ${d.eventsMatching} of ${d.events} events match exactly; ${d.changes} results differ.`,
-  );
+  if (d.settled) lines.push(d.settled);
+  if (d.events > 0)
+    lines.push(
+      `Results compared with RM 2: ${d.eventsMatching} of ${d.events} events match exactly; ${d.changes} results differ.`,
+    );
   for (const [reason, count] of Object.entries(d.reasons)) {
     lines.push(`  ${count}: ${REASONS[/** @type {keyof typeof REASONS} */ (reason)] ?? reason}`);
   }
+  for (const s of d.standings) lines.push(s.text);
   lines.push(
     `Report: ${path.join(dataDir, 'imports', r.report.html)} (and .csv)`,
     '',

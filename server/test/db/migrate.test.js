@@ -86,9 +86,20 @@ test('016: days published before the upgrade send their whole event next (P14.7)
   migrate(db, { dir: before });
   const club = aClub(db);
   const scope = { clubId: club.id, seasonId: aSeason(db, club.id).id };
-  const sat = anEvent(db, scope, { date: '2026-05-02' });
-  const sun = anEvent(db, scope, { date: '2026-05-03' });
-  const lone = anEvent(db, scope, { date: '2026-06-06' });
+  // The old schema lacks later columns, so the events are written without the repo.
+  const anOldEvent = (/** @type {string} */ date) => ({
+    id: Number(
+      db
+        .prepare(
+          `INSERT INTO events (club_id, season_id, name, date, cone_penalty_ms, created_at, updated_at)
+           VALUES (?, ?, 'Old', ?, 2000, 0, 0)`,
+        )
+        .run(scope.clubId, scope.seasonId, date).lastInsertRowid,
+    ),
+  });
+  const sat = anOldEvent('2026-05-02');
+  const sun = anOldEvent('2026-05-03');
+  const lone = anOldEvent('2026-06-06');
   const group = multiDayRepo(db).create({ eventId: sat.id, ...scope, name: 'Twin' });
   multiDayRepo(db).appendDay(group.id, sun.id);
   const sync = syncRepo(db);
