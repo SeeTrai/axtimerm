@@ -587,7 +587,7 @@ test('multi-day: publishing, pausing and publishing a day again resends the othe
       })
       .find((/** @type {any} */ e) => e.liveId === 'live-1');
     const row = batch?.changes.find((/** @type {any} */ c) => c.kind === 'event');
-    return row ? row.data.multiDay.days[1].liveId : undefined;
+    return row ? /** @type {any} */ (row.data).multiDay.days[1].liveId : undefined;
   };
 
   s.sync.publish(sun.id);
