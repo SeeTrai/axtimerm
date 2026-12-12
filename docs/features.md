@@ -313,6 +313,7 @@ Upload a JPG, PNG or PDF. It appears on the event home page for everyone.
 ### Recalculate Event
 
 - Rescores every run and ranking in the event from scratch.
+- *RM 3:* refused on an event whose results are settled (past seasons [imported from RM 2](moving-from-rm2.md#results-of-past-seasons)) until they are reopened in Event setup.
 
 ### Audit Report
 
@@ -371,7 +372,7 @@ For Club Admins.
 ### Season leaderboards
 
 - Pick an event to see the class championship and PAX standings as of that event.
-- **Recalc Leaderboards** rebuilds a season's standings from all its events.
+- **Recalc Leaderboards** rebuilds a season's standings from all its events. *RM 3:* events with settled results keep them.
 - Drops: only each driver's best N events count.
 - *RM 3:* public at `/c/:club/seasons/:year/standings`, linked from the club home page. **Class** (grouped by class) and **PAX** tabs, plus **Ladies** and **Rookies** when anyone ran in a ladies class or as a rookie (new in RM 3: each event is placed among the ladies, or the rookies, on PAX time, with points from the PAX points table); each driver's place and how it moved since the event before (▲2, ▼1, new), total with drops, events attended and every event's points, dropped ones struck through. Drivers short of the events to qualify are marked and ranked after the rest. **As of** picks any event of the season. On a phone the event columns scroll sideways with the driver column fixed. **Print** prints the board shown; **CSV** downloads it (see [exports](exports.md)). Standings are worked out from the events' results each time, so a corrected run shows at once; **Recalculate standings** on the admin season page applies changed points tables or settings to past events.
 - *RM 3 layout:* each class is a card. On a wide screen two classes sit side by side, and "not yet qualified" shows under the driver's name. Printing keeps one class after another.

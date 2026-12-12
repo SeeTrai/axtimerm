@@ -42,6 +42,17 @@ test('import from RM 2: a wrong file is refused, a backup is previewed, imported
   const backup = aSmallRmBackup();
   backup.docs.clubs[0].name = 'Imported Valley Autocross';
   backup.docs.clubs[0].shortName = 'IVA';
+  // The 2015 event has published results, which stay; this year's event is scored again.
+  Object.assign(backup.docs.participants[0], { bestTime: 47, rank: 1 });
+  const year = new Date().getFullYear();
+  const [importedClub] = backup.docs.clubs;
+  backup.season(importedClub, { seasonYear: year });
+  const current = backup.event(importedClub, {
+    season: year,
+    date: `1/2/${year}`,
+    dateInt: year * 10000 + 102,
+  });
+  backup.run(backup.participant(current, backup.docs.members[0]), { rawTime: 48.9 });
   await input.setInputFiles({
     name: 'rm-backup.zip',
     mimeType: 'application/zip',
@@ -49,7 +60,10 @@ test('import from RM 2: a wrong file is refused, a backup is previewed, imported
   });
   const preview = page.getByTestId('rm-preview');
   await expect(preview.getByRole('heading', { name: 'Imported Valley Autocross' })).toBeVisible();
-  await expect(preview).toContainText('3 members, 1 event');
+  await expect(preview).toContainText('3 members, 2 events');
+  await expect(page.getByTestId('rm-settled')).toContainText(
+    `1 event from before ${year} keeps the results RM 2 stored.`,
+  );
   await expect(page.getByTestId('rm-warnings')).toBeVisible();
   await expect(preview.getByLabel('Import Imported Valley Autocross into')).toHaveValue('new');
 
@@ -57,6 +71,7 @@ test('import from RM 2: a wrong file is refused, a backup is previewed, imported
   const done = page.getByTestId('rm-done');
   await expect(done.getByRole('heading', { name: 'Imported' })).toBeVisible({ timeout: 15_000 });
   await expect(done).toContainText('3 members');
+  await expect(done).toContainText('keeps the times, places and points RM 2 stored');
   await expect(page.getByTestId('rm-diff')).toContainText('of 1 event matches RM 2 exactly');
 
   const link = done.getByRole('link', { name: 'Full report (spreadsheet)' });
@@ -65,5 +80,21 @@ test('import from RM 2: a wrong file is refused, a backup is previewed, imported
 
   await done.getByRole('link', { name: 'Imported Valley Autocross' }).click();
   await expect(page).toHaveURL(/\/c\/[a-z0-9-]+$/);
+
+  // The settled event can be reopened in its setup, and only there.
+  const clubPath = new URL(page.url()).pathname;
+  const { items: clubs } = await (await page.request.get('/api/v1/clubs')).json();
+  const { id: clubId } = clubs.find(
+    (/** @type {{ shortName: string }} */ c) => `/c/${c.shortName}` === clubPath,
+  );
+  const { items } = await (await page.request.get(`/api/v1/clubs/${clubId}/events`)).json();
+  const settled = items.find((/** @type {{ resultsSettled: boolean }} */ e) => e.resultsSettled);
+  await page.goto(`${clubPath}/events/${settled.id}/setup`);
+  const keep = page.getByLabel('Keep the results as they were published');
+  await expect(keep).toBeChecked();
+  await keep.uncheck();
+  await page.getByRole('button', { name: 'Save event' }).click();
+  await expect(page.getByText('Event saved')).toBeVisible();
+  await expect(keep).toHaveCount(0);
   expect(outsideRequests).toEqual([]);
 });

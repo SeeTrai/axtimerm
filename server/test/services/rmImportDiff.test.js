@@ -5,8 +5,14 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { eventsRepo } from '../../src/db/repos/events.js';
+import { legacyRepo } from '../../src/db/repos/legacy.js';
+import { participantsRepo } from '../../src/db/repos/participants.js';
+import { runsRepo } from '../../src/db/repos/runs.js';
 import { readRmBackup } from '../../src/domain/importers/rm/read.js';
+import { storedResult } from '../../src/domain/importers/rm/settled.js';
 import { createHub } from '../../src/realtime/hub.js';
+import { createPointsService } from '../../src/services/points.js';
 import {
   buildDiffReport,
   importRmModel,
@@ -27,16 +33,19 @@ const fixtures = [1, 2, 3, 4, 5].map((n) =>
  * @param {import('node:test').TestContext} t
  * @param {{ docs: import('../helpers/rmBackup.js').RmBackupDocs }} b
  * @param {'scored' | 'setting'} [conePenalty]
+ * @param {number} [settleBefore]
  */
-function importAndDiff(t, b, conePenalty) {
+function importAndDiff(t, b, conePenalty, settleBefore) {
   const db = testDb(t);
   const timing = createTimingService({ db, hub: createHub({ clock: () => 0 }), clock: () => 0 });
   const read = readRmBackup(rmBackupFiles(b.docs));
   assert.ok(read.ok);
-  const result = importRmModel(db, read.model, { conePenalty });
+  const result = importRmModel(db, read.model, { conePenalty, settleBefore });
   rescoreImport({ db, timing }, result);
   return {
     db,
+    timing,
+    model: read.model,
     result,
     report: buildDiffReport(db, read.model, result, {
       now: Date.UTC(2026, 11, 8),
@@ -197,4 +206,121 @@ test("a changed result in one season does not explain another season's standings
       (c) => c.memberRmId === member._id && c.board === 'pax' && c.field === 'totalE3',
     );
   assert.equal(total?.reason, 'old_copy');
+});
+
+/** @param {import('../../src/db/sqlite.js').Db} db @param {number} eventId */
+const resultsOf = (db, eventId) =>
+  [...participantsRepo(db).resultsByEvent(eventId)]
+    .sort(([a], [b]) => a - b)
+    .map(([, r]) => ({
+      bestMs: r.bestMs,
+      bestPaxMs: r.bestPaxMs,
+      rankOverall: r.rankOverall,
+      rankClass: r.rankClass,
+      rankPax: r.rankPax,
+      classPointsE3: r.classPointsE3,
+      paxPointsE3: r.paxPointsE3,
+    }));
+
+test('events of past seasons keep every result rm stored, through recalculations too', (t) => {
+  const { db, timing, model, result, report } = importAndDiff(
+    t,
+    goldenRmBackup(fixtures),
+    'setting',
+    2026,
+  );
+  assert.deepEqual(report.events, []);
+  assert.deepEqual(report.settled, { events: 5, beforeYear: 2026 });
+  for (const { rmId, eventId, conePenalty } of result.clubs[0].events) {
+    assert.equal(eventsRepo(db).getById(eventId)?.resultsSettled, true);
+    assert.equal(conePenalty.scoredMs, null);
+    const sort = (/** @type {object[]} */ list) => list.map((x) => JSON.stringify(x)).sort();
+    const stored = model.participants
+      .filter((p) => p.eventId === rmId)
+      .map((p) => storedResult(p.stored));
+    assert.deepEqual(sort(resultsOf(db, eventId)), sort(stored));
+    const before = resultsOf(db, eventId);
+    const refused = timing.apply(eventId, 'recalc', {}, { actor: null });
+    assert.equal(refused.ok, false);
+    assert.equal(!refused.ok && refused.code, 'conflict');
+    assert.deepEqual(resultsOf(db, eventId), before);
+  }
+  const done = createPointsService({ db }).recalcSeason(result.clubs[0].seasonIds[0], {
+    timing,
+    actor: null,
+  });
+  assert.deepEqual([done?.events, done?.settled], [0, 1]);
+});
+
+test('only seasons before the given year are settled; the current one is scored', (t) => {
+  const b = aSmallRmBackup();
+  const [club] = b.docs.clubs;
+  // A published best that no run explains.
+  Object.assign(b.docs.participants[0], { bestTime: 47, rank: 1, classPoints: 12.5 });
+  b.season(club, { seasonYear: 2016 });
+  const now = b.event(club, { season: 2016, date: '7/1/2016', dateInt: 20160701 });
+  const entry = b.participant(now, b.docs.members[0], { bestTime: 47 });
+  b.run(entry, { rawTime: 48.9 });
+
+  const { db, result, report } = importAndDiff(t, b, 'scored', 2016);
+  const [past, current] = result.clubs[0].events.map((e) => e.eventId);
+  assert.deepEqual(
+    [eventsRepo(db).getById(past)?.resultsSettled, resultsOf(db, past)[0].bestMs],
+    [true, 47000],
+  );
+  assert.equal(resultsOf(db, past)[0].classPointsE3, 12500);
+  assert.equal([...participantsRepo(db).resultsByEvent(past)][0][1].totalRuns, 2);
+  assert.ok(
+    runsRepo(db)
+      .listByEvent(past)
+      .every((r) => r.totalMs > 0 || r.penalty !== ''),
+  );
+  assert.deepEqual(
+    [eventsRepo(db).getById(current)?.resultsSettled, resultsOf(db, current)[0].bestMs],
+    [false, 48900],
+  );
+  assert.deepEqual(
+    report.events.map((e) => e.eventId),
+    [current],
+  );
+  const files = saveDiffReport(tempDir(t), report);
+  assert.match(readFileSync(files.csv, 'utf8'), /Results kept,,,"1 event from before 2016 keeps/);
+  assert.match(readFileSync(files.html, 'utf8'), /scored the other events again/);
+});
+
+test('reopened results are scored again, and importing again settles them', (t) => {
+  const b = aSmallRmBackup();
+  Object.assign(b.docs.participants[0], { bestTime: 47, rank: 1 });
+  const { db, timing, model, result } = importAndDiff(t, b, 'scored', 2016);
+  const [{ eventId }] = result.clubs[0].events;
+  eventsRepo(db).update(eventId, { resultsSettled: false });
+  assert.equal(timing.apply(eventId, 'recalc', {}, { actor: null }).ok, true);
+  assert.equal(resultsOf(db, eventId)[0].bestMs, 48900);
+
+  const again = () => {
+    const r = importRmModel(db, model, {
+      targets: { [b.docs.clubs[0]._id]: result.clubs[0].clubId },
+      settleBefore: 2016,
+    });
+    rescoreImport({ db, timing }, r);
+    return r;
+  };
+  assert.ok(again().clubs[0].events[0].settled);
+  assert.equal(resultsOf(db, eventId)[0].bestMs, 47000);
+
+  // Runs added in RM 3 after reopening are the club's correction: not settled over.
+  eventsRepo(db).update(eventId, { resultsSettled: false });
+  const run = runsRepo(db).listByEvent(eventId)[0];
+  db.prepare('UPDATE runs SET legacy_id = NULL WHERE id = ?').run(run.id);
+  assert.equal(legacyRepo(db).countOwnRuns(eventId), 1);
+  assert.equal(again().clubs[0].events[0].settled, null);
+  assert.equal(eventsRepo(db).getById(eventId)?.resultsSettled, false);
+  assert.equal(resultsOf(db, eventId)[0].bestMs, 48900);
+});
+
+test('a past event rm never scored is scored by RM 3', (t) => {
+  const { db, result } = importAndDiff(t, aSmallRmBackup(), 'scored', 2016);
+  const [{ eventId, settled }] = result.clubs[0].events;
+  assert.equal(settled, null);
+  assert.equal(resultsOf(db, eventId)[0].bestMs, 48900);
 });

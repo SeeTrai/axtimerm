@@ -48,9 +48,10 @@ export const createSeason = (clubId, body) => post(`/clubs/${clubId}/seasons`, b
 export const updateSeason = (id, changes) => patch(`/seasons/${id}`, changes);
 
 /**
- * Rescores every event of the season and recounts member totals (P7.2).
+ * Rescores every event of the season and recounts member totals (P7.2). Events with
+ * settled results keep them.
  * @param {number} id
- * @returns {Promise<{ events: number, members: number }>}
+ * @returns {Promise<{ events: number, settled: number, members: number }>}
  */
 export const recalcSeason = (id) => post(`/seasons/${id}/recalc`, {});
 

@@ -38,6 +38,19 @@ const coneModes = [
       </div>
     </fieldset>
 
+    <fieldset v-if="form.resultsSettled !== undefined">
+      <legend>Settled results</legend>
+      <label class="check">
+        <input v-model="form.resultsSettled" type="checkbox" />
+        Keep the results as they were published
+      </label>
+      <p class="muted">
+        Nothing scores this event again. Untick and save to correct its runs: the next change or
+        recalculation scores the whole event with RM 3's rules, which can move places and points. Importing
+        the RM 2 backup again brings the published results back.
+      </p>
+    </fieldset>
+
     <fieldset>
       <legend>Points</legend>
       <div class="grid">

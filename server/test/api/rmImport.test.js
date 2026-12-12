@@ -5,6 +5,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { hashPassword } from '../../src/auth/password.js';
 import { clubsRepo } from '../../src/db/repos/clubs.js';
+import { eventsRepo } from '../../src/db/repos/events.js';
 import { aClub, aUser, TEST_HASH_PARAMS } from '../builders.js';
 import { apiClient } from '../helpers/client.js';
 import { aSmallRmBackup, rmBackupZip } from '../helpers/rmBackup.js';
@@ -176,4 +177,34 @@ test('a file that is not a backup, or a bad apply body, is refused with the fiel
   assert.equal(created.status, 200);
   assert.equal(created.body.clubs[0].created, true);
   assert.equal(created.body.clubs[0].shortName, 'sva');
+});
+
+test('past seasons keep rm’s results: in the preview, the import, and until reopened', async (t) => {
+  const { url, db, club, loginAs } = await setup(t);
+  const owner = await loginAs('owner');
+  const b = aSmallRmBackup();
+  Object.assign(b.docs.participants[0], { bestTime: 47, rank: 1 });
+  const preview = await upload(url, owner.cookie, rmBackupZip(b.docs));
+  assert.equal(preview.body.preview.settledBefore, new Date().getFullYear());
+  assert.equal(preview.body.preview.clubs[0].settledEvents, 1);
+  const done = await owner.post('/rm-import/apply', {
+    token: preview.body.token,
+    clubs: [{ rmId: b.docs.clubs[0]._id, target: club.id }],
+    conePenalty: 'scored',
+  });
+  assert.equal(done.body.diff.events, 0);
+  assert.match(done.body.diff.settled, /^1 event from before \d{4} keeps/);
+
+  const admin = await loginAs('admin');
+  const [event] = eventsRepo(db).listByClub(club.id);
+  assert.equal((await admin.get(`/events/${event.id}`)).body.event.resultsSettled, true);
+  const refused = await admin.post(`/events/${event.id}/recalc`, {});
+  assert.equal(refused.status, 409, JSON.stringify(refused.body));
+  assert.match(refused.body.error.message, /reopen the results in Event setup/);
+
+  const at = `/events/${event.id}`;
+  assert.equal((await apiClient(url).patch(at, { resultsSettled: false })).status, 401);
+  assert.equal((await admin.patch(at, { resultsSettled: 'no' })).status, 400);
+  assert.equal((await admin.patch(at, { resultsSettled: false })).body.event.resultsSettled, false);
+  assert.equal((await admin.post(`/events/${event.id}/recalc`, {})).status, 200);
 });

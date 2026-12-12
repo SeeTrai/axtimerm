@@ -2,9 +2,12 @@
 
 AXti.me RM 3 can import everything a club kept in RM 2.x (2.1 to 2.3.7): the club, its users,
 members with their cars and contact details, seasons with classes, PAX indexes and points tables,
-and every event with its entries, runs and timer times. It then scores every event and season
-again with RM 3's engine and gives you a report of any result that came out different, with the
-reason.
+and every event with its entries, runs and timer times.
+
+- **Events of past seasons keep the results RM 2 stored**: times, places and points. They were
+  published and settled long ago, so RM 3 doesn't score them again.
+- **Events of this year's season are scored again** with RM 3's engine, and a report lists any
+  result that came out different, with the reason.
 
 ## 1. Get an RM 2 backup
 On the RM 2 computer, open the club's **Backup** page and make a backup (label it, for example,
@@ -24,16 +27,31 @@ bottom of a club's home page). Choose the zip. Nothing is imported yet: the page
   deleted, damaged lines in a file, or members that share a name. If it says **Events are
   missing**, the backup is damaged: use another backup from about the same time if you have one,
 - where each club goes: **A new club**, into one of your clubs, or not at all,
-- if some events were scored in RM 2 with another cone penalty than their setting (RM 2 didn't
+- how many events are from past seasons and keep their results,
+- if some of this year's events were scored in RM 2 with another cone penalty than their setting (RM 2 didn't
   rescore after the setting changed), which penalty to use. Keeping the one RM 2 scored with keeps
   the results as they were published.
 
 Choose **Import**. RM 3 makes a backup of this computer first (kind "Before an RM 2 import" on
-the Backups page), imports each club in one step (all or nothing), and rescores. A two-season club
+the Backups page), imports each club in one step (all or nothing), and scores this
+year's events again. A two-season club
 with 18,000 runs takes about a second on a laptop.
 
 Importing the same backup again (for example a newer one from the same RM 2) updates what the
 first import wrote instead of adding copies. Entries and runs added in RM 3 since then are kept.
+
+### Results of past seasons
+"Past" means a season before the year on the RM 3 computer's clock when you import. The results
+of those events are settled: changing a run or recalculating the event is refused, and
+**Recalculate** on the season skips them. Season standings are added up from the points RM 2 stored
+on each event, with your season's rules for drops and minimums.
+
+To correct an old event, open its **Event setup**, untick **Keep the results as they were
+published** and save. The next change or recalculation then scores the whole event with RM 3's
+rules, which can move other places and points too. Importing the backup again brings RM 2's results
+back, unless you added runs to the event in RM 3.
+
+An old event with runs but no stored results at all is scored by RM 3.
 
 ### From the command line
 With AXti.me stopped:
@@ -48,8 +66,8 @@ axtime import-rm <backup.zip> --cone-penalty setting    # use each event's cone 
 Add `--data-dir <folder>` if AXti.me keeps its data somewhere other than the default.
 
 ## 3. Check the results report
-After the import the page lists, for each club, what was imported, how many events match RM 2
-exactly, and why the others differ. **Full report** downloads the details as a web page and as a
+After the import the page lists, for each club, what was imported, how many events kept RM 2's
+results, how many of the events scored again match RM 2 exactly, and why the others differ. **Full report** downloads the details as a web page and as a
 spreadsheet; both are also saved in the `imports` folder of the data folder. Common reasons:
 
 | Reason | What happened |

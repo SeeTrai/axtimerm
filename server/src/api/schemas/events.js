@@ -91,6 +91,7 @@ export const UpdateEventSchema = v.pipe(
     coneCounterMode: v.optional(Settings.coneCounterMode),
     uniqueNumberPerClass: v.optional(Settings.uniqueNumberPerClass),
     courseDesigner: v.optional(Settings.courseDesigner),
+    resultsSettled: v.optional(v.boolean('Must be true or false')),
   }),
   v.check((body) => Object.values(body).some((value) => value !== undefined), 'Nothing to change'),
 );

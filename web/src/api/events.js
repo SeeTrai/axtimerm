@@ -34,6 +34,7 @@ import { del, get, patch, post, put, upload } from './client.js';
  * @property {string} courseDesigner
  * @property {number | null} multiDayId The multi-day event this is a day of.
  * @property {number} dayNumber Which day (1, 2, …); 0 when not a day of one.
+ * @property {boolean} resultsSettled Results are kept as published: nothing scores them again.
  * @property {RunGroup[]} [runGroups] On single-event answers.
  */
 

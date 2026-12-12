@@ -150,6 +150,11 @@ function cancel() {
         <p v-if="c.importedAs" class="muted">
           Imported before into {{ c.importedAs.name }}; importing again updates it.
         </p>
+        <p v-if="c.settledEvents > 0" data-testid="rm-settled">
+          {{ plural(c.settledEvents, 'event') }} from before {{ preview.preview.settledBefore }}
+          {{ c.settledEvents === 1 ? 'keeps' : 'keep' }} the results RM 2 stored.
+          {{ c.settledEvents < c.events ? 'The others are scored again from their runs.' : '' }}
+        </p>
         <SelectField
           v-model="targets[c.rmId]"
           :label="`Import ${c.name} into`"
@@ -194,7 +199,8 @@ function cancel() {
       </ul>
 
       <h3>Results compared with RM 2</h3>
-      <p data-testid="rm-diff">
+      <p v-if="done.diff.settled">{{ done.diff.settled }}</p>
+      <p v-if="done.diff.events > 0" data-testid="rm-diff">
         {{ done.diff.eventsMatching }} of {{ plural(done.diff.events, 'event') }}
         {{ done.diff.events === 1 ? 'matches' : 'match' }} RM 2 exactly.
         <template v-if="done.diff.changes > 0">

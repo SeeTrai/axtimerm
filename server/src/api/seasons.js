@@ -142,7 +142,7 @@ export function seasonsRouter({ db, timing }) {
     parseBody(NoBodySchema, req.body);
     const season = seasonOf(req);
     if (!timing) throw new HttpError('internal', 'Timing is not running');
-    const done = /** @type {{ events: number, members: number }} */ (
+    const done = /** @type {{ events: number, settled: number, members: number }} */ (
       createPointsService({ db }).recalcSeason(season.id, { timing, actor: actorOf(req) })
     );
     audit.record({

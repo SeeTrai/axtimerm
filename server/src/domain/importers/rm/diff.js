@@ -5,6 +5,7 @@
 // The reasons follow server/test/fixtures/golden/KNOWN_DIFFERENCES.md. Pure.
 
 import { toMs } from './map.js';
+import { storedResult } from './settled.js';
 
 /** @typedef {import('./read.js').RmParticipant} RmParticipant */
 /** @typedef {import('./read.js').RmRun} RmRun */
@@ -190,17 +191,8 @@ export function diffEvent({ event, eventId, participants, runs, results, conePen
     const now = results.get(p.id);
     if (!now) continue;
     const own = runsOf.get(p.id) ?? [];
-    const s = p.stored;
     /** @type {Record<Field, number>} */
-    const stored = {
-      bestMs: toMs(s.bestTime),
-      bestPaxMs: toMs(s.bestPaxTime),
-      rankOverall: s.rankOverall,
-      rankClass: s.rankClass,
-      rankPax: s.rankPax,
-      classPointsE3: Math.round(s.classPoints * 1000),
-      paxPointsE3: Math.round(s.paxPoints * 1000),
-    };
+    const stored = storedResult(p.stored);
     const timeSame = stored.bestMs === now.bestMs;
     const paxSame = Math.abs(stored.bestPaxMs - now.bestPaxMs) <= 1;
     const hasCones = own.some((r) => r.cones > 0 && r.status === 'F');
@@ -426,7 +418,9 @@ export function diffStandings({ board, rm, now, pointsChanged, memberIds, stored
  * @typedef {object} DiffReport
  * @property {string} createdAt ISO time.
  * @property {string} rmVersion
- * @property {EventDiff[]} events In date order.
+ * @property {EventDiff[]} events The events RM 3 scored again, in date order.
+ * @property {{ events: number, beforeYear: number }} settled Events of seasons before this year,
+ *   which keep rm's results and so have nothing to compare.
  * @property {StandingsDiff[]} standings
  * @property {{ count: number, message: string }[]} notes What the backup had lost (DATA_LOST).
  */
@@ -485,6 +479,13 @@ export function csvCell(value) {
 }
 
 /**
+ * Which events kept rm's results, in words.
+ * @param {DiffReport['settled']} s
+ */
+export const settledText = (s) =>
+  `${s.events} ${s.events === 1 ? 'event' : 'events'} from before ${s.beforeYear} ${s.events === 1 ? 'keeps' : 'keep'} the times, places and points RM 2 stored. RM 3 doesn't score them again. Season standings are added up from those points.`;
+
+/**
  * One season's standings comparison in a sentence or two, for the command line and the page.
  * @param {{ seasonYear: number, missingEvents: number[], points: number, placeOnly: number }} s
  */
@@ -516,6 +517,19 @@ export function diffReportCsv(report) {
       '',
       '',
       `${n.count}: ${n.message}`,
+    ]);
+  }
+  if (report.settled.events > 0) {
+    lines.push([
+      '',
+      'Past seasons',
+      '',
+      '',
+      '',
+      'Results kept',
+      '',
+      '',
+      settledText(report.settled),
     ]);
   }
   for (const e of report.events) {
@@ -587,7 +601,10 @@ export function diffReportHtml(report) {
     '<style>body{font:15px/1.4 system-ui,sans-serif;margin:1.5rem;color:#222}table{border-collapse:collapse;margin:.5rem 0 1.5rem}th,td{border:1px solid #ccc;padding:.25rem .5rem;text-align:left;vertical-align:top}th{background:#f3f3f3}td.n{text-align:right;font-variant-numeric:tabular-nums}.note{background:#fff7e0;padding:.5rem;border-left:4px solid #e0a800}</style>',
     '</head><body>',
     '<h1>RM 2 import: results compared</h1>',
-    `<p>Made ${esc(report.createdAt)} from an RM ${esc(report.rmVersion)} backup. RM 3 scored every imported event again from its runs. ${report.events.length} events checked; ${total === 0 ? 'every result matches what RM 2 showed.' : `${total} results differ in ${changed.length} events, listed below with the reason.`}</p>`,
+    `<p>Made ${esc(report.createdAt)} from an RM ${esc(report.rmVersion)} backup.${report.settled.events > 0 ? ` ${esc(settledText(report.settled))}` : ''}</p>`,
+    report.events.length === 0
+      ? ''
+      : `<p>RM 3 scored the ${report.settled.events > 0 ? 'other' : 'imported'} events again from their runs. ${report.events.length} events checked; ${total === 0 ? 'every result matches what RM 2 showed.' : `${total} results differ in ${changed.length} events, listed below with the reason.`}</p>`,
     ...report.notes.map((n) => `<p class="note"><b>${n.count}</b> · ${esc(n.message)}</p>`),
   ];
   for (const e of changed) {

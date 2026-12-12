@@ -287,7 +287,8 @@ export function participantsRepo(db) {
     },
 
     /**
-     * Writes an entry's cached results. Only the timing service calls this.
+     * Writes an entry's cached results. Only the timing service calls this, and the RM 2 import
+     * for results it keeps as published.
      * @param {number} id
      * @param {import('../../domain/scoring/types.js').ParticipantResults} results
      */

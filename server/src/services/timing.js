@@ -382,6 +382,8 @@ export function createTimingService({ db, hub, clock = Date.now }) {
     const now = clock();
     const event = events.getById(eventId);
     if (!event) return { refusal: refuse('not_found', 'No such event.') };
+    // Every operation ends in a rescore, which would replace results that are settled.
+    if (event.resultsSettled) return { refusal: refuse('conflict', SETTLED) };
 
     // Recalculate is the way to rebuild everything from what is stored, so it never trusts memory.
     const current = load(eventId, { fresh: name === 'recalc' });
@@ -935,6 +937,9 @@ export function createTimingService({ db, hub, clock = Date.now }) {
     },
   };
 }
+
+const SETTLED =
+  'The results of this event are settled, so nothing changes them. To correct them, reopen the results in Event setup first.';
 
 /** Carries a refusal out of the transaction so it rolls back. */
 class Refused extends Error {

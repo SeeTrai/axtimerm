@@ -8,6 +8,7 @@ import path from 'node:path';
 import { unzipSync } from 'fflate';
 import { auditRepo } from '../db/repos/audit.js';
 import { clubsRepo } from '../db/repos/clubs.js';
+import { eventStatsRepo } from '../db/repos/eventStats.js';
 import { eventsRepo } from '../db/repos/events.js';
 import { legacyRepo } from '../db/repos/legacy.js';
 import { membersRepo } from '../db/repos/members.js';
@@ -27,6 +28,7 @@ import {
   diffReportCsv,
   diffReportHtml,
   diffStandings,
+  settledText,
   standingsText,
   storedStandings,
 } from '../domain/importers/rm/diff.js';
@@ -39,10 +41,13 @@ import {
   mapRunGroups,
   mapSeason,
   mapUser,
+  penaltyOf,
   seasonFromEvents,
   toMs,
 } from '../domain/importers/rm/map.js';
 import { DATA_LOST, RM_BACKUP_FILES, readRmBackup } from '../domain/importers/rm/read.js';
+import { settleResults } from '../domain/importers/rm/settled.js';
+import { scoreEvent } from '../domain/scoring/index.js';
 import { classGroupOf } from '../domain/scoring/rankings.js';
 import { createPointsService } from './points.js';
 
@@ -200,7 +205,8 @@ export function targetProblem(db, model, targets, only = null) {
  * @property {boolean} created
  * @property {number[]} seasonIds Seasons the import wrote, to rescore afterwards.
  * @property {number[]} eventIds
- * @property {{ rmId: string, eventId: number, conePenalty: { settingMs: number, scoredMs: number | null, usedMs: number } }[]} events
+ * @property {{ rmId: string, eventId: number, conePenalty: { settingMs: number, scoredMs: number | null, usedMs: number }, settled: ReadonlyMap<number, import('../domain/importers/rm/read.js').RmStoredResult> | null }[]} events
+ *   `settled`: rm's results by entry id, for an event that keeps them; null when it is scored.
  * @property {Record<string, { created: number, updated: number }>} counts
  */
 
@@ -208,6 +214,7 @@ export function targetProblem(db, model, targets, only = null) {
  * @typedef {object} ImportResult
  * @property {ImportedClub[]} clubs
  * @property {import('../domain/importers/rm/read.js').RmWarning[]} warnings
+ * @property {number} settleBefore
  */
 
 /**
@@ -216,7 +223,8 @@ export function targetProblem(db, model, targets, only = null) {
  * (`legacy_id`) and updates it. Cached results are left at zero: call `rescoreImport` after.
  * @param {import('../db/sqlite.js').Db} db
  * @param {import('../domain/importers/rm/read.js').RmModel} model
- * @param {{ targets?: ClubTargets, only?: string[] | null, actor?: string | null, conePenalty?: 'scored' | 'setting' }} [options]
+ * @param {{ targets?: ClubTargets, only?: string[] | null, actor?: string | null, conePenalty?: 'scored' | 'setting', settleBefore?: number }} [options]
+ *   `settleBefore`: events of seasons before this year keep the results rm stored (0 = none).
  *   `only` limits the import to these rm club ids. `conePenalty` (default 'scored'): when an
  *   event's results were scored with another cone penalty than its setting says, keep the
  *   penalty the results used, so they stay as rm published them; 'setting' uses the setting.
@@ -225,7 +233,7 @@ export function targetProblem(db, model, targets, only = null) {
 export function importRmModel(
   db,
   model,
-  { targets = {}, only = null, actor = null, conePenalty = 'scored' } = {},
+  { targets = {}, only = null, actor = null, conePenalty = 'scored', settleBefore = 0 } = {},
 ) {
   /** @type {Map<string, import('../domain/importers/rm/read.js').RmWarning>} */
   const warnings = new Map();
@@ -249,11 +257,16 @@ export function importRmModel(
     if (only && !only.includes(rmClub.id)) continue;
     clubs.push(
       db.transaction(() =>
-        importClub(db, model, rmClub, targets[rmClub.id], { warn, actor, conePenalty }),
+        importClub(db, model, rmClub, targets[rmClub.id], {
+          warn,
+          actor,
+          conePenalty,
+          settleBefore,
+        }),
       ),
     );
   }
-  return { clubs, warnings: [...warnings.values()] };
+  return { clubs, warnings: [...warnings.values()], settleBefore };
 }
 
 /**
@@ -261,10 +274,10 @@ export function importRmModel(
  * @param {import('../domain/importers/rm/read.js').RmModel} model
  * @param {import('../domain/importers/rm/read.js').RmClub} rmClub
  * @param {number | 'new' | undefined} target
- * @param {{ warn: (code: string, message: string, example?: string) => void, actor: string | null, conePenalty: 'scored' | 'setting' }} options
+ * @param {{ warn: (code: string, message: string, example?: string) => void, actor: string | null, conePenalty: 'scored' | 'setting', settleBefore: number }} options
  * @returns {ImportedClub}
  */
-function importClub(db, model, rmClub, target, { warn, actor, conePenalty }) {
+function importClub(db, model, rmClub, target, { warn, actor, conePenalty, settleBefore }) {
   const legacy = legacyRepo(db);
   const clubs = clubsRepo(db);
   /** @type {Record<string, { created: number, updated: number }>} */
@@ -435,7 +448,15 @@ function importClub(db, model, rmClub, target, { warn, actor, conePenalty }) {
       [...eventParts.map((p) => p.runGroup), ...eventRuns.map((r) => r.runGroup)],
       DEFAULT_RUN_GROUPS,
     );
-    const penalty = conePenaltyFor(e, eventRuns, conePenalty);
+    let eventId = eventIds.get(e.id);
+    const eventCreated = eventId === undefined;
+    // Runs added in RM 3 since the last import belong to the club, and deleting an entry would
+    // take its runs with it: such an event keeps its entries, runs and results as they are.
+    const ownRuns = eventId !== undefined && legacy.countOwnRuns(eventId) > 0;
+    const settle = !ownRuns && keepsResults(e, eventParts, eventRuns, settleBefore);
+    // Settled results keep the penalty they were scored with, whatever is chosen for the rest.
+    const found = conePenaltyFor(e, eventRuns, settle ? 'scored' : conePenalty);
+    const penalty = settle ? { ...found, scoredMs: null } : found;
     if (penalty.scoredMs !== null) {
       warn(
         'cone_penalty',
@@ -445,9 +466,11 @@ function importClub(db, model, rmClub, target, { warn, actor, conePenalty }) {
         e.name,
       );
     }
-    const eventFields = { ...mapEvent(e), conePenaltyMs: penalty.usedMs };
-    let eventId = eventIds.get(e.id);
-    const eventCreated = eventId === undefined;
+    const eventFields = {
+      ...mapEvent(e),
+      conePenaltyMs: penalty.usedMs,
+      ...(ownRuns ? {} : { resultsSettled: settle }),
+    };
     if (eventId === undefined) {
       eventId = events.create({ clubId, seasonId, ...eventFields }, groupsWanted).id;
       legacy.setLegacyId('events', eventId, e.id);
@@ -461,7 +484,6 @@ function importClub(db, model, rmClub, target, { warn, actor, conePenalty }) {
     }
     count('events', eventCreated);
     importedEvents.push(eventId);
-    eventResults.push({ rmId: e.id, eventId, conePenalty: penalty });
     const groupId = new Map(runGroups.list(eventId).map((g) => [g.name.toLowerCase(), g.id]));
     const groupOf = (/** @type {string} */ name) => groupId.get(name.toLowerCase()) ?? null;
     runGroups.replaceClassGroups(
@@ -472,9 +494,6 @@ function importClub(db, model, rmClub, target, { warn, actor, conePenalty }) {
       }),
     );
 
-    // Runs added in RM 3 since the last import belong to the club, and deleting an entry would
-    // take its runs with it: such an event keeps its entries and runs (checked before any write).
-    const ownRuns = legacy.countOwnRuns(eventId) > 0;
     const partIds = legacy.idMap('participants', eventId);
     /** @type {Set<number>} */
     const kept = new Set();
@@ -496,6 +515,14 @@ function importClub(db, model, rmClub, target, { warn, actor, conePenalty }) {
       count('participants', isNew);
     }
     if (!ownRuns) legacy.removeImportedParticipantsExcept(eventId, kept);
+    eventResults.push({
+      rmId: e.id,
+      eventId,
+      conePenalty: penalty,
+      settled: settle
+        ? new Map(eventParts.map((p) => [/** @type {number} */ (partIds.get(p.id)), p.stored]))
+        : null,
+    });
 
     // Runs are written again whole: the import owns an event's runs unless runs were added in
     // RM 3 since, which would clash with rm's run numbers.
@@ -512,6 +539,10 @@ function importClub(db, model, rmClub, target, { warn, actor, conePenalty }) {
           participantId: /** @type {number} */ (partIds.get(r.participantId)),
           runGroupId: groupOf(r.runGroup),
         }),
+        // A settled run keeps the totals rm showed; scoring fills in the others.
+        ...(settle && r.status === 'F' && penaltyOf(r) === ''
+          ? { totalMs: toMs(r.stored.totalTime), paxMs: toMs(r.stored.paxTime) }
+          : {}),
         id: -(i + 1),
         eventId: /** @type {number} */ (eventId),
       }));
@@ -544,7 +575,12 @@ function importClub(db, model, rmClub, target, { warn, actor, conePenalty }) {
     actor,
     clubId,
     action: 'rm.import',
-    detail: { rmVersion: model.version, dbVersion: model.dbVersion, counts },
+    detail: {
+      rmVersion: model.version,
+      dbVersion: model.dbVersion,
+      counts,
+      settledEvents: eventResults.filter((e) => e.settled).length,
+    },
   });
   return {
     rmId: rmClub.id,
@@ -577,7 +613,63 @@ function groupBy(list, key) {
 }
 
 /**
- * Rescores what an import wrote: every event of every season it touched, then the season
+ * Whether an event keeps the results rm stored: it belongs to a season before `settleBefore`,
+ * unless it has runs that rm never scored (then scoring it can't change anything published).
+ * @param {import('../domain/importers/rm/read.js').RmEvent} event
+ * @param {readonly import('../domain/importers/rm/read.js').RmParticipant[]} entries
+ * @param {readonly import('../domain/importers/rm/read.js').RmRun[]} runs
+ * @param {number} settleBefore
+ */
+const keepsResults = (event, entries, runs, settleBefore) =>
+  event.season < settleBefore &&
+  (runs.length === 0 || entries.some((p) => p.stored.bestTime > 0 || p.stored.rankOverall > 0));
+
+/**
+ * Writes rm's stored results on a settled event's entries. RM 3 still counts each driver's runs,
+ * cones and DNFs, because rm's counters were unreliable (KNOWN_DIFFERENCES.md).
+ * @param {import('../db/sqlite.js').Db} db
+ * @param {number} eventId
+ * @param {ReadonlyMap<number, import('../domain/importers/rm/read.js').RmStoredResult>} stored
+ */
+function settleEvent(db, eventId, stored) {
+  const participants = participantsRepo(db);
+  const runs = runsRepo(db);
+  const event = /** @type {import('../db/repos/events.js').Event} */ (
+    eventsRepo(db).getById(eventId)
+  );
+  const scored = scoreEvent({
+    participants: participants.listByEvent(eventId),
+    runs: runs.listByEvent(eventId),
+    eventRules: { conePenaltyMs: event.conePenaltyMs, maxRuns: event.maxRunsPerDriver },
+    // Points come from rm, so no points tables are needed.
+    seasonRules: {
+      classPoints: [],
+      paxPoints: [],
+      classMethod: 'table',
+      minClassPoints: 0,
+      minPaxPoints: 0,
+    },
+  });
+  const kept = new Map(runs.listByEvent(eventId).map((r) => [r.id, r]));
+  const { participants: settled, stats } = settleResults(scored.participants, stored);
+  db.transaction(() => {
+    for (const p of settled) participants.saveResults(p.id, p);
+    runs.saveChanges(eventId, {
+      inserted: [],
+      updated: scored.runs.map((r) => ({
+        ...r,
+        totalMs: kept.get(r.id)?.totalMs || r.totalMs,
+        paxMs: kept.get(r.id)?.paxMs || r.paxMs,
+      })),
+      deleted: [],
+    });
+    eventStatsRepo(db).save(eventId, stats);
+  });
+}
+
+/**
+ * Scores what an import wrote: rm's stored results on settled events, then a rescore of every
+ * other event of every season it touched, then the season
  * standings and member totals (P9.2; the diff against rm's stored results is P9.3).
  * @param {{ db: import('../db/sqlite.js').Db, timing: ReturnType<typeof import('./timing.js').createTimingService> }} deps
  * @param {ImportResult} result
@@ -586,6 +678,7 @@ function groupBy(list, key) {
 export function rescoreImport({ db, timing }, result, { actor = null } = {}) {
   const points = createPointsService({ db });
   for (const club of result.clubs) {
+    for (const e of club.events) if (e.settled) settleEvent(db, e.eventId, e.settled);
     for (const seasonId of club.seasonIds) points.recalcSeason(seasonId, { timing, actor });
     // Entries were written straight to the database (renamed, added or removed on a re-import),
     // which the rescore's incremental updates don't carry: open results pages get a fresh list.
@@ -624,6 +717,7 @@ export function buildDiffReport(db, model, result, { now = Date.now(), readWarni
     /** @type {import('../domain/importers/rm/diff.js').EventDiff[]} */
     const clubDiffs = [];
     for (const imported of club.events) {
+      if (imported.settled) continue;
       const e = /** @type {import('../domain/importers/rm/read.js').RmEvent} */ (
         rmEvents.get(imported.rmId)
       );
@@ -743,6 +837,10 @@ export function buildDiffReport(db, model, result, { now = Date.now(), readWarni
     createdAt: new Date(now).toISOString(),
     rmVersion: model.version,
     events: eventDiffs,
+    settled: {
+      events: result.clubs.flatMap((c) => c.events).filter((e) => e.settled).length,
+      beforeYear: result.settleBefore,
+    },
     standings,
     notes: readWarnings
       .filter((w) => DATA_LOST.includes(w.code))
@@ -846,22 +944,38 @@ export function saveDiffReport(dataDir, report, folder = 'imports') {
  * @property {number} runs
  * @property {string | null} firstDate
  * @property {string | null} lastDate
- * @property {number} conePenaltyEvents Events scored with another cone penalty than their setting.
+ * @property {number} conePenaltyEvents Events to score again that rm scored with another cone
+ *   penalty than their setting.
+ * @property {number} settledEvents Events of past seasons, which keep the results rm stored.
  */
+
+/**
+ * Seasons before this one are settled: their results were published long ago.
+ * @param {() => number} clock
+ */
+const currentYear = (clock) => new Date(clock()).getFullYear();
 
 /**
  * What an import would do, without writing anything (P9.4 preview, `axtime import-rm --dry-run`).
  * @param {import('../db/sqlite.js').Db} db
  * @param {import('../domain/importers/rm/read.js').RmModel} model
  * @param {import('../domain/importers/rm/read.js').RmReadReport} report
+ * @param {{ clock?: () => number }} [options]
  */
-export function previewRmImport(db, model, report) {
+export function previewRmImport(db, model, report, { clock = Date.now } = {}) {
+  const settledBefore = currentYear(clock);
+  const partsByEvent = groupBy(model.participants, (p) => p.eventId);
   const known = legacyRepo(db).idMap('clubs');
   const clubs = clubsRepo(db);
   const runsByEvent = groupBy(model.runs, (r) => r.eventId);
   /** @type {PreviewClub[]} */
   const list = model.clubs.map((c) => {
     const events = model.events.filter((e) => e.clubId === c.id);
+    const settled = new Set(
+      events.filter((e) =>
+        keepsResults(e, partsByEvent.get(e.id) ?? [], runsByEvent.get(e.id) ?? [], settledBefore),
+      ),
+    );
     const dates = events.map((e) => e.date).sort();
     const id = known.get(c.id);
     const existing = id === undefined ? null : clubs.getById(id);
@@ -878,8 +992,11 @@ export function previewRmImport(db, model, report) {
       firstDate: dates[0] ?? null,
       lastDate: dates.at(-1) ?? null,
       conePenaltyEvents: events.filter(
-        (e) => conePenaltyFor(e, runsByEvent.get(e.id) ?? [], 'scored').scoredMs !== null,
+        (e) =>
+          !settled.has(e) &&
+          conePenaltyFor(e, runsByEvent.get(e.id) ?? [], 'scored').scoredMs !== null,
       ).length,
+      settledEvents: settled.size,
     };
   });
   return {
@@ -887,6 +1004,7 @@ export function previewRmImport(db, model, report) {
     dbVersion: report.dbVersion,
     counts: report.counts,
     warnings: report.warnings,
+    settledBefore,
     clubs: list,
   };
 }
@@ -912,6 +1030,7 @@ export function summarizeDiff(report) {
     for (const c of e.changes) reasons[c.reason] = (reasons[c.reason] ?? 0) + 1;
   }
   return {
+    settled: report.settled.events > 0 ? settledText(report.settled) : null,
     events: report.events.length,
     eventsMatching: report.events.filter((e) => e.changes.length === 0).length,
     changes: report.events.reduce((n, e) => n + e.changes.length, 0),
@@ -947,7 +1066,7 @@ export function summarizeDiff(report) {
  *   `readWarnings`: `report.warnings` from reading the backup, so lost data is named again here.
  */
 export function runRmImport({ db, timing, importsDir, clock = Date.now }, model, options) {
-  const result = importRmModel(db, model, options);
+  const result = importRmModel(db, model, { ...options, settleBefore: currentYear(clock) });
   rescoreImport({ db, timing }, result, { actor: options.actor ?? null });
   const { readWarnings = [] } = options;
   const report = buildDiffReport(db, model, result, { now: clock(), readWarnings });

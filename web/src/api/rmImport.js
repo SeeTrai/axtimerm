@@ -21,12 +21,13 @@ import { post, upload } from './client.js';
  * @property {string | null} firstDate
  * @property {string | null} lastDate
  * @property {number} conePenaltyEvents
+ * @property {number} settledEvents Events of past seasons, which keep RM 2's results.
  */
 
 /**
  * @typedef {object} RmPreview
  * @property {string} token Names the upload for the import.
- * @property {{ version: string, dbVersion: string, counts: Record<string, number>, warnings: RmImportWarning[], clubs: RmPreviewClub[] }} preview
+ * @property {{ version: string, dbVersion: string, counts: Record<string, number>, warnings: RmImportWarning[], settledBefore: number, clubs: RmPreviewClub[] }} preview
  * @property {{ id: number, name: string, shortName: string }[]} clubs This install's clubs.
  */
 
@@ -34,7 +35,7 @@ import { post, upload } from './client.js';
  * @typedef {object} RmImported
  * @property {{ rmId: string, clubId: number, name: string, shortName: string, created: boolean, counts: Record<string, { created: number, updated: number }> }[]} clubs
  * @property {RmImportWarning[]} warnings
- * @property {{ events: number, eventsMatching: number, changes: number, reasons: Record<string, number>, differing: { eventId: number, date: string, name: string, drivers: number, changes: number, reasons: string[], conePenalty: { settingMs: number, scoredMs: number, usedMs: number } | null }[], standings: { seasonYear: number, missingEvents: number[], points: number, placeOnly: number, text: string }[] }} diff
+ * @property {{ settled: string | null, events: number, eventsMatching: number, changes: number, reasons: Record<string, number>, differing: { eventId: number, date: string, name: string, drivers: number, changes: number, reasons: string[], conePenalty: { settingMs: number, scoredMs: number, usedMs: number } | null }[], standings: { seasonYear: number, missingEvents: number[], points: number, placeOnly: number, text: string }[] }} diff
  * @property {{ html: string, csv: string }} report File names of the comparison report.
  * @property {string | null} backup The backup made just before.
  */
