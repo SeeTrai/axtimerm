@@ -35,6 +35,7 @@ import { usersRouter } from './api/users.js';
 import { requireJsonWrites } from './api/validate.js';
 import { workersRouter } from './api/workers.js';
 import { loadSession } from './auth/middleware.js';
+import { apiRateLimit, limitsOf, loginRateLimit } from './auth/rateLimit.js';
 import { createLoginThrottle } from './auth/throttle.js';
 import { DEFAULT_LIVE_URL, DEFAULT_MSR_URL } from './config.js';
 import { msrClient } from './integrations/msr/client.js';
@@ -118,6 +119,8 @@ const CONTENT_SECURITY_POLICY = [
  *   integration; made here when not given, with a key that lasts only while the app runs.
  * @param {{ dataDir: string, install: import('./services/updates.js').InstallInfo, updates: ReturnType<typeof import('./services/updates.js').createUpdates>, updatesEnabled: boolean }} [deps.server]
  *   Server settings and the update check; `index.js` passes them.
+ * @param {import('./auth/rateLimit.js').Limits} [deps.limits] Rate limits; the defaults when
+ *   not given (`auth/rateLimit.js`).
  * @param {(api: import('express').Router) => void} [deps.mountApi] Hook for later chunks and tests
  *   to add routes under `/api/v1`.
  * @returns {import('express').Express}
@@ -163,6 +166,7 @@ export function createApp({
       })
     : undefined,
   server,
+  limits = limitsOf(),
   mountApi,
   connectInfo,
 }) {
@@ -183,8 +187,9 @@ export function createApp({
   });
 
   const api = express.Router();
-  api.use(express.json({ limit: '1mb' }));
-  api.use(requireJsonWrites);
+  // Health, LAN addresses and connect are cheap reads, answered before any limit (monitoring and
+  // the restore wait use health). Bodies are parsed only after the rate limit below, so requests
+  // over the limit cost no parsing, and bad bodies count against it too.
   api.use(healthRouter({ version, clock, startedAt, getDbInfo }));
   api.use(lanRouter({ getLanUrls, getMdnsUrl }));
   const connect =
@@ -208,8 +213,16 @@ export function createApp({
   });
   if (db) {
     api.use(loadSession(db));
+    // After the session is known: volunteers are counted per session, others per address.
+    api.use(apiRateLimit(limits));
+  }
+  api.use(express.json({ limit: '1mb' }));
+  api.use(requireJsonWrites);
+  if (db) {
+    // One budget for both kinds of login, so switching between them doesn't double it.
+    const loginLimit = loginRateLimit(limits);
     api.use(setupRouter({ db, getLanUrls, backups, usb: usbBackup }));
-    api.use(authRouter({ db, throttle: createLoginThrottle({ clock }), log }));
+    api.use(authRouter({ db, throttle: createLoginThrottle({ clock }), loginLimit, log }));
     api.use(clubsRouter({ db }));
     api.use(usersRouter({ db }));
     api.use(seasonsRouter({ db, timing }));
@@ -220,7 +233,16 @@ export function createApp({
     api.use(exportsRouter({ db, clock }));
     api.use(participantsRouter({ db, hub, timing }));
     api.use(classRunGroupsRouter({ db, hub, timing }));
-    api.use(workersRouter({ db, hub, throttle: createLoginThrottle({ clock }), log, getLanUrls }));
+    api.use(
+      workersRouter({
+        db,
+        hub,
+        throttle: createLoginThrottle({ clock }),
+        loginLimit,
+        log,
+        getLanUrls,
+      }),
+    );
     if (timing) api.use(timingRouter({ db, timing }));
     if (hardware) api.use(hardwareRouter({ db, hardware, capturesDir, installId: install.id }));
     if (backups) api.use(backupsRouter({ db, backups }));

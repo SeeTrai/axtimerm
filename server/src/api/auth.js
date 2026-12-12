@@ -2,6 +2,7 @@
 import { Router } from 'express';
 import { authOf, requireAuth } from '../auth/middleware.js';
 import { hashPassword, needsRehash, verifyPassword } from '../auth/password.js';
+import { limitsOf, loginRateLimit } from '../auth/rateLimit.js';
 import {
   clearSessionCookie,
   sessionCookie,
@@ -24,10 +25,12 @@ const BAD_LOGIN = 'Wrong username or password';
  * @param {object} deps
  * @param {import('../db/sqlite.js').Db} deps.db
  * @param {ReturnType<typeof import('../auth/throttle.js').createLoginThrottle>} deps.throttle
+ * @param {import('express').RequestHandler} [deps.loginLimit] Tries per address
+ *   (`auth/rateLimit.js`), shared by every login route.
  * @param {import('../log.js').Logger} deps.log
  * @returns {import('express').Router}
  */
-export function authRouter({ db, throttle, log }) {
+export function authRouter({ db, throttle, loginLimit = loginRateLimit(limitsOf()), log }) {
   const router = Router();
   const users = usersRepo(db);
   const clubs = clubsRepo(db);
@@ -37,7 +40,7 @@ export function authRouter({ db, throttle, log }) {
   // wrong password and doesn't reveal which usernames exist.
   const dummyHash = hashPassword('not a real password');
 
-  router.post('/auth/login', async (req, res) => {
+  router.post('/auth/login', loginLimit, async (req, res) => {
     const { username, password, clubShort } = parseBody(LoginSchema, req.body);
     const key = `${req.ip}|${username.toLowerCase()}`;
     const gate = throttle.reserve(key);

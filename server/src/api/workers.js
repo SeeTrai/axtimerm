@@ -4,6 +4,7 @@ import { Router } from 'express';
 import { authOf, requirePermission } from '../auth/middleware.js';
 import { hashPassword, verifyPassword } from '../auth/password.js';
 import { ROLES } from '../auth/permissions.js';
+import { limitsOf, loginRateLimit } from '../auth/rateLimit.js';
 import { sessionCookie, sessionStore } from '../auth/sessions.js';
 import { auditRepo } from '../db/repos/audit.js';
 import { clubsRepo } from '../db/repos/clubs.js';
@@ -43,11 +44,20 @@ const localMidnight = (y, m, d) => new Date(y, m, d).getTime();
  * @param {import('../db/sqlite.js').Db} deps.db
  * @param {import('../realtime/hub.js').Hub} deps.hub
  * @param {ReturnType<typeof import('../auth/throttle.js').createLoginThrottle>} deps.throttle
+ * @param {import('express').RequestHandler} [deps.loginLimit] Tries per address
+ *   (`auth/rateLimit.js`), shared by every login route.
  * @param {import('../log.js').Logger} deps.log
  * @param {() => string[]} [deps.getLanUrls] This computer's addresses, for the QR cards.
  * @returns {import('express').Router}
  */
-export function workersRouter({ db, hub, throttle, log, getLanUrls = () => [] }) {
+export function workersRouter({
+  db,
+  hub,
+  throttle,
+  loginLimit = loginRateLimit(limitsOf()),
+  log,
+  getLanUrls = () => [],
+}) {
   const router = Router();
   const events = eventsRepo(db);
   const clubs = clubsRepo(db);
@@ -195,7 +205,7 @@ export function workersRouter({ db, hub, throttle, log, getLanUrls = () => [] })
     });
   });
 
-  router.post('/events/:id/worker-login', async (req, res) => {
+  router.post('/events/:id/worker-login', loginLimit, async (req, res) => {
     const { role, pin } = parseBody(WorkerLoginSchema, req.body);
     const event = eventById(Number(req.params.id));
     const key = `${req.ip}|event:${event.id}|${role}`;

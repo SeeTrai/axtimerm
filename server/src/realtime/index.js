@@ -2,9 +2,11 @@
 import { Server } from 'socket.io';
 import { authResolver } from '../auth/middleware.js';
 import { can } from '../auth/permissions.js';
+import { limitsOf } from '../auth/rateLimit.js';
 import { eventsRepo } from '../db/repos/events.js';
 import { EVENTS, STREAMS } from './events.js';
 import { roomFor } from './hub.js';
+import { socketLimits } from './limits.js';
 import { regSnapshotOf } from './snapshots.js';
 
 // Event streams and resync (conventions §6): clients join `event:<id>:<stream>` rooms and get
@@ -83,19 +85,27 @@ function streamDefs(db, timing) {
  *   Gives the queue, runs, results and chrono streams their snapshots.
  * @param {() => import('../services/connectInfo.js').ConnectInfo} [deps.connectInfo] Sent with
  *   `system:hello`, so an app knows the live event and its live sync status straight away.
+ * @param {import('../auth/rateLimit.js').Limits} [deps.limits] Connections per address and
+ *   messages per connection; the defaults when not given.
  * @returns {Server}
  */
 export function attachRealtime(
   httpServer,
-  { log, version, clock = Date.now, db, hub, timing, connectInfo },
+  { log, version, clock = Date.now, db, hub, timing, connectInfo, limits = limitsOf() },
 ) {
+  const limiter = socketLimits(limits, { clock });
   const io = new Server(httpServer, {
     // The web app bundles socket.io-client, so the server doesn't need to serve it.
     serveClient: false,
     // No `cors` option: only our own pages may connect. Browsers don't apply CORS to
-    // WebSockets, so check the Origin header ourselves too.
-    allowRequest: (req, callback) => callback(null, isSameOrigin(req)),
+    // WebSockets, so check the Origin header ourselves too. Called for each new connection's
+    // handshake only, where the per-address limits are checked too; a refused client retries.
+    allowRequest: (req, callback) => callback(null, isSameOrigin(req) && limiter.allow(req)),
   });
+
+  // Connections per address are counted on the engine's own connections, so one that never
+  // joins socket.io's channel counts too (realtime/limits.js).
+  io.engine.on('connection', (/** @type {any} */ raw) => limiter.track(raw));
 
   const resolveAuth = db ? authResolver(db) : () => null;
   const events = db ? eventsRepo(db) : null;
@@ -130,6 +140,7 @@ export function attachRealtime(
   });
 
   io.on('connection', (socket) => {
+    limiter.limitJoins(socket, EVENTS.STREAM_JOIN);
     log.debug(`socket connected ${socket.id}`, { address: socket.handshake.address });
     socket.emit(EVENTS.SYSTEM_HELLO, {
       version,

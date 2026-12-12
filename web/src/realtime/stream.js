@@ -2,6 +2,9 @@
 import { seqAction } from './seq.js';
 import { EVENTS, socket } from './socket.js';
 
+/** How long a join refused by the server's rate limit waits before it is tried again. */
+const RETRY_AFTER_LIMIT_MS = 15_000;
+
 /**
  * @typedef {object} StreamHandlers
  * @property {(snapshot: any) => void} onInit
@@ -27,6 +30,14 @@ export function joinStream(eventId, stream, initEvent, messageEvents, handlers) 
   function join() {
     socket.emit(EVENTS.STREAM_JOIN, { eventId, stream, seq }, (/** @type {any} */ reply) => {
       if (stopped) return;
+      // Too many joins this minute from this tab (server realtime/limits.js): try again shortly
+      // instead of showing an error; the limit is far above what a person flicking screens sends.
+      if (reply?.error === 'rate_limited') {
+        setTimeout(() => {
+          if (!stopped && socket.connected) join();
+        }, RETRY_AFTER_LIMIT_MS);
+        return;
+      }
       if (!reply?.ok) handlers.onError?.(reply?.error ?? 'error');
       // When up to date nothing follows; otherwise `initEvent` brings the snapshot.
     });

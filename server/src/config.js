@@ -28,6 +28,13 @@ export const LOG_LEVELS = /** @type {const} */ (['debug', 'info', 'warn', 'error
  *   only when an admin presses the button on the Server settings page, never by itself.
  * @property {boolean} updatesEnabled False hides the update check on this computer
  *   (`AXTIME_UPDATES_ENABLED=0` or `"updatesEnabled": false`).
+ * @property {number} rateLimit API requests per minute that one address may send without being
+ *   logged in (`auth/rateLimit.js`); 0 turns every rate limit off, logins and realtime included
+ *   (`AXTIME_RATE_LIMIT` or `"rateLimit"`).
+ * @property {number} sessionRateLimit API requests per minute for one logged-in session, staff or
+ *   volunteer; 0 turns it off (`AXTIME_SESSION_RATE_LIMIT` or `"sessionRateLimit"`).
+ * @property {number} socketsPerAddress Realtime connections open at once from one address; 0
+ *   turns it off (`AXTIME_SOCKETS_PER_ADDRESS` or `"socketsPerAddress"`).
  */
 
 /** The live results server, unless the config file or `AXTIME_LIVE_URL` names another (a test one). */
@@ -38,6 +45,28 @@ export const DEFAULT_MSR_URL = 'https://api.motorsportreg.com/rest';
 
 /** GitHub's REST API, unless the config file or `AXTIME_UPDATES_URL` names another (a test one). */
 export const DEFAULT_UPDATES_URL = 'https://api.github.com';
+
+/**
+ * API requests per minute that one address may send without being logged in, unless the config
+ * sets another number (`rateLimit`, 0 turns every limit off). A phone opening a results page
+ * sends about half a dozen, and live results then come over the realtime connection, not HTTP.
+ * Raise it if the phones reach RM through one router that gives them all one address (a travel
+ * router in repeater mode).
+ */
+export const DEFAULT_REQUESTS_PER_MINUTE = 300;
+
+/**
+ * API requests per minute for one logged-in session (`sessionRateLimit`). Volunteers send a few
+ * a minute; a busy registration desk importing and searching sends a few dozen. Timer hardware
+ * doesn't use HTTP, so this never slows timing.
+ */
+export const DEFAULT_SESSION_REQUESTS_PER_MINUTE = 600;
+
+/**
+ * Realtime connections open at once from one address (`socketsPerAddress`). The web app opens one
+ * per browser tab: a laptop running the Time Keeper, the announcer and two TV displays uses four.
+ */
+export const DEFAULT_SOCKETS_PER_ADDRESS = 20;
 
 /** Values written to a new config file on first run. The data dir is never stored in the file. */
 export const DEFAULTS = Object.freeze({
@@ -95,6 +124,27 @@ const FileSchema = v.object({
     ),
   ),
   updatesEnabled: v.optional(v.boolean('must be true or false')),
+  rateLimit: v.optional(
+    v.pipe(
+      v.number('must be a number'),
+      v.integer('must be a whole number'),
+      v.minValue(0, 'must be 0 (off) or more'),
+    ),
+  ),
+  sessionRateLimit: v.optional(
+    v.pipe(
+      v.number('must be a number'),
+      v.integer('must be a whole number'),
+      v.minValue(0, 'must be 0 (off) or more'),
+    ),
+  ),
+  socketsPerAddress: v.optional(
+    v.pipe(
+      v.number('must be a number'),
+      v.integer('must be a whole number'),
+      v.minValue(0, 'must be 0 (off) or more'),
+    ),
+  ),
 });
 
 /** Thrown for any config problem; the message is written for the person running the server. */
@@ -151,6 +201,14 @@ export function loadConfig({ env = process.env, cwd = process.cwd(), write = tru
   if (env.AXTIME_LIVE_ENABLED) fromEnv.liveEnabled = flagOf(env.AXTIME_LIVE_ENABLED);
   if (env.AXTIME_UPDATES_URL) fromEnv.updatesUrl = env.AXTIME_UPDATES_URL;
   if (env.AXTIME_UPDATES_ENABLED) fromEnv.updatesEnabled = flagOf(env.AXTIME_UPDATES_ENABLED);
+  for (const [key, name] of /** @type {const} */ ([
+    ['rateLimit', 'AXTIME_RATE_LIMIT'],
+    ['sessionRateLimit', 'AXTIME_SESSION_RATE_LIMIT'],
+    ['socketsPerAddress', 'AXTIME_SOCKETS_PER_ADDRESS'],
+  ])) {
+    const value = env[name];
+    if (value) fromEnv[key] = /^\d+$/.test(value) ? Number(value) : value;
+  }
   const parsedEnv = v.safeParse(FileSchema, fromEnv);
   if (!parsedEnv.success) {
     const issues = describeIssues(parsedEnv.issues, {
@@ -163,6 +221,9 @@ export function loadConfig({ env = process.env, cwd = process.cwd(), write = tru
       liveEnabled: 'AXTIME_LIVE_ENABLED',
       updatesUrl: 'AXTIME_UPDATES_URL',
       updatesEnabled: 'AXTIME_UPDATES_ENABLED',
+      rateLimit: 'AXTIME_RATE_LIMIT',
+      sessionRateLimit: 'AXTIME_SESSION_RATE_LIMIT',
+      socketsPerAddress: 'AXTIME_SOCKETS_PER_ADDRESS',
     });
     throw new ConfigError(`Invalid environment variables:\n${issues}`);
   }
@@ -175,6 +236,9 @@ export function loadConfig({ env = process.env, cwd = process.cwd(), write = tru
     msrEnabled: false,
     updatesUrl: DEFAULT_UPDATES_URL,
     updatesEnabled: true,
+    rateLimit: DEFAULT_REQUESTS_PER_MINUTE,
+    sessionRateLimit: DEFAULT_SESSION_REQUESTS_PER_MINUTE,
+    socketsPerAddress: DEFAULT_SOCKETS_PER_ADDRESS,
     ...parsedFile.output,
     ...parsedEnv.output,
     dataDir,
