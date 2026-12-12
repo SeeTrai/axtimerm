@@ -613,19 +613,16 @@ export function buildDiffReport(db, model, result, { now = Date.now(), readWarni
   const partsByEvent = groupBy(model.participants, (p) => p.eventId);
   const runsByEvent = groupBy(model.runs, (r) => r.eventId);
   const rmEvents = new Map(model.events.map((e) => [e.id, e]));
+  const partsById = new Map(model.participants.map((p) => [p.id, p]));
 
   /** @type {import('../domain/importers/rm/diff.js').EventDiff[]} */
   const eventDiffs = [];
   /** @type {import('../domain/importers/rm/diff.js').DiffReport['standings']} */
   const standings = [];
   for (const club of result.clubs) {
-    /** rm member ids whose points changed in an event, per board. */
-    const changedMembers = {
-      class: /** @type {Set<string>} */ (new Set()),
-      pax: /** @type {Set<string>} */ (new Set()),
-    };
     const allMembers = new Set(model.members.map((m) => m.id));
-    const partMember = new Map(model.participants.map((p) => [p.id, p.memberId]));
+    /** @type {import('../domain/importers/rm/diff.js').EventDiff[]} */
+    const clubDiffs = [];
     for (const imported of club.events) {
       const e = /** @type {import('../domain/importers/rm/read.js').RmEvent} */ (
         rmEvents.get(imported.rmId)
@@ -646,12 +643,8 @@ export function buildDiffReport(db, model, result, { now = Date.now(), readWarni
         results,
         conePenalty: imported.conePenalty,
       });
-      for (const c of diff.changes) {
-        const m = partMember.get(c.participantRmId);
-        if (m && c.field === 'classPointsE3') changedMembers.class.add(m);
-        if (m && c.field === 'paxPointsE3') changedMembers.pax.add(m);
-      }
       eventDiffs.push(diff);
+      clubDiffs.push(diff);
     }
 
     const rmOfMember = new Map(
@@ -685,8 +678,8 @@ export function buildDiffReport(db, model, result, { now = Date.now(), readWarni
           (x) =>
             /** @type {import('../domain/importers/rm/read.js').RmEvent} */ (rmEvents.get(x.rmId)),
         )
-        .filter((e) => e.season === season.year);
-      const numbers = new Set(seasonEvents.map((e) => e.eventNumber));
+        .filter((e) => e.season === season.year && e.countForPoints);
+      const numbers = new Set(seasonEvents.map((e) => e.standingsNumber));
       const counted = new Set(
         [...rmBoards.class, ...rmBoards.pax].flatMap((x) => [...(x.eventPointsE3?.keys() ?? [])]),
       );
@@ -700,9 +693,12 @@ export function buildDiffReport(db, model, result, { now = Date.now(), readWarni
         });
         continue;
       }
-      const storedPoints = storedEventPoints(
-        seasonEvents.filter((e) => e.countForPoints && e.date <= last.e.date),
-        partsByEvent,
+      const covered = seasonEvents.filter((e) => e.date <= last.e.date);
+      const storedPoints = storedEventPoints(covered, partsByEvent);
+      const coveredIds = new Set(covered.map((e) => e.id));
+      const pointsChanged = changedPoints(
+        clubDiffs.filter((d) => coveredIds.has(d.eventRmId)),
+        partsById,
       );
       const event = events.getById(last.x.eventId);
       const ours = event
@@ -734,7 +730,7 @@ export function buildDiffReport(db, model, result, { now = Date.now(), readWarni
             board,
             rm: rmBoards[board],
             now: mapped(ours[board]),
-            changedMembers: changedMembers[board],
+            pointsChanged: pointsChanged[board],
             memberIds: allMembers,
             storedPoints: storedPoints[board],
           }),
@@ -754,6 +750,35 @@ export function buildDiffReport(db, model, result, { now = Date.now(), readWarni
   };
 }
 
+/** @param {string} member @param {string} classKey */
+const memberClass = (member, classKey) => `${member}\u0000${classKey.toUpperCase()}`;
+
+/** The class group an entry scores in. @param {import('../domain/importers/rm/read.js').RmParticipant} p */
+const entryGroup = (p) => classGroupOf({ className: p.axClass.name, paxClass: p.axClass.paxClass });
+
+/**
+ * Whose points the rescore changed in these events, per board, for `diffStandings`.
+ * @param {import('../domain/importers/rm/diff.js').EventDiff[]} diffs
+ * @param {ReadonlyMap<string, import('../domain/importers/rm/read.js').RmParticipant>} partsById
+ */
+function changedPoints(diffs, partsById) {
+  /** @type {Set<string>} */
+  const inClass = new Set();
+  /** @type {Set<string>} */
+  const inPax = new Set();
+  for (const c of diffs.flatMap((d) => d.changes)) {
+    const p = partsById.get(c.participantRmId);
+    if (!p?.memberId) continue;
+    if (c.field === 'classPointsE3') inClass.add(memberClass(p.memberId, entryGroup(p)));
+    if (c.field === 'paxPointsE3') inPax.add(p.memberId);
+  }
+  return {
+    class: (/** @type {string} */ member, /** @type {string} */ classKey) =>
+      inClass.has(memberClass(member, classKey)),
+    pax: (/** @type {string} */ member) => inPax.has(member),
+  };
+}
+
 /**
  * The points rm stored on each member's entries, by event number, for `diffStandings`.
  * @param {import('../domain/importers/rm/read.js').RmEvent[]} events
@@ -762,20 +787,17 @@ export function buildDiffReport(db, model, result, { now = Date.now(), readWarni
 function storedEventPoints(events, partsByEvent) {
   /** @type {Map<string, Map<number, number[]>>} */
   const byKey = new Map();
-  const classKeyOf = (/** @type {string} */ member, /** @type {string} */ classKey) =>
-    `${member}\u0000${classKey.toUpperCase()}`;
   for (const e of events) {
     for (const p of partsByEvent.get(e.id) ?? []) {
       if (!p.memberId) continue;
-      const group = classGroupOf({ className: p.axClass.name, paxClass: p.axClass.paxClass });
       for (const [key, points] of /** @type {[string, number][]} */ ([
-        [classKeyOf(p.memberId, group), p.stored.classPoints],
+        [memberClass(p.memberId, entryGroup(p)), p.stored.classPoints],
         [p.memberId, p.stored.paxPoints],
       ])) {
         const byEvent = byKey.get(key) ?? new Map();
         byKey.set(key, byEvent);
-        byEvent.set(e.eventNumber, [
-          ...(byEvent.get(e.eventNumber) ?? []),
+        byEvent.set(e.standingsNumber, [
+          ...(byEvent.get(e.standingsNumber) ?? []),
           Math.round(points * 1000),
         ]);
       }
@@ -785,7 +807,7 @@ function storedEventPoints(events, partsByEvent) {
   const none = new Map();
   return {
     class: (/** @type {string} */ member, /** @type {string} */ classKey) =>
-      byKey.get(classKeyOf(member, classKey)) ?? none,
+      byKey.get(memberClass(member, classKey)) ?? none,
     pax: (/** @type {string} */ member) => byKey.get(member) ?? none,
   };
 }

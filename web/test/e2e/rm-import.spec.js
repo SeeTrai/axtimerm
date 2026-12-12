@@ -26,6 +26,19 @@ test('import from RM 2: a wrong file is refused, a backup is previewed, imported
   });
   await expect(page.getByRole('alert')).toBeVisible();
 
+  // A backup that lost an event says so above everything else it found.
+  const damaged = aSmallRmBackup();
+  const [club] = damaged.docs.clubs;
+  damaged.participant(damaged.event(club), damaged.docs.members[0]);
+  damaged.docs.events.pop();
+  await input.setInputFiles({
+    name: 'damaged.zip',
+    mimeType: 'application/zip',
+    buffer: Buffer.from(rmBackupZip(damaged.docs)),
+  });
+  await expect(page.getByTestId('rm-missing-events')).toContainText('1 · Events are missing');
+  await expect(page.getByTestId('rm-warnings')).not.toContainText('Events are missing');
+
   const backup = aSmallRmBackup();
   backup.docs.clubs[0].name = 'Imported Valley Autocross';
   backup.docs.clubs[0].shortName = 'IVA';

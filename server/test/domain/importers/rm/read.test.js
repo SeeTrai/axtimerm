@@ -114,6 +114,9 @@ test('a cut-off events.json says first that events are missing, and how many', (
   const files = rmBackupFiles(b.docs);
   const lines = files['events.json'].split('\n');
   files['events.json'] = `${lines[0]}\n${lines[1].slice(0, 200)}`;
+  // Bad records in another file don't hide which file lost the events.
+  const members = JSON.parse(files['members.json']);
+  files['members.json'] = JSON.stringify([null, null, null, null, null, ...members]);
   const result = readRmBackup(files);
   assert.ok(result.ok);
   const [first] = result.report.warnings;

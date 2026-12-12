@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  countStandings,
   csvCell,
   diffStandings,
   impliedConePenaltyMs,
@@ -81,7 +82,7 @@ test('standings: rm boards are read leniently; place and points differences are 
     board: 'class',
     rm,
     now,
-    changedMembers: new Set(['m2']),
+    pointsChanged: (id) => id === 'm2',
     memberIds: new Set(['m1', 'm2', 'm3']),
     storedPoints: () => new Map(),
   });
@@ -89,6 +90,7 @@ test('standings: rm boards are read leniently; place and points differences are 
     {
       board: 'class',
       classKey: 'SS',
+      memberRmId: 'm2',
       driver: 'B Sample',
       field: 'rank',
       rm: 2,
@@ -98,6 +100,7 @@ test('standings: rm boards are read leniently; place and points differences are 
     {
       board: 'class',
       classKey: 'SS',
+      memberRmId: 'm2',
       driver: 'B Sample',
       field: 'totalE3',
       rm: 18500,
@@ -107,6 +110,7 @@ test('standings: rm boards are read leniently; place and points differences are 
     {
       board: 'class',
       classKey: 'SS',
+      memberRmId: 'm3',
       driver: 'C Sample',
       field: 'rank',
       rm: null,
@@ -116,6 +120,7 @@ test('standings: rm boards are read leniently; place and points differences are 
     {
       board: 'class',
       classKey: 'SS',
+      memberRmId: 'm3',
       driver: 'C Sample',
       field: 'totalE3',
       rm: null,
@@ -164,7 +169,7 @@ test('standings: each difference says why', () => {
       entry('puzzle', 5, 7000),
       { ...entry('merged-new', 6), driver: 'merged sample' },
     ],
-    changedMembers: new Set(['changed']),
+    pointsChanged: (id) => id === 'changed',
     memberIds: new Set(['moved', 'changed', 'old', 'puzzle', 'merged-new']),
     storedPoints: (id) => new Map([[1, [id === 'old' ? 8000 : 10_000]]]),
   });
@@ -195,10 +200,34 @@ test('standings: a gone member is not matched by name when two drivers share it'
     board: 'pax',
     rm,
     now,
-    changedMembers: new Set(),
+    pointsChanged: () => false,
     memberIds: new Set(['a', 'b']),
     storedPoints: () => new Map(),
   });
   assert.equal(changes.filter((c) => c.rm === null).length, 4);
   assert.equal(changes.filter((c) => c.reason === 'member_gone').length, 2);
+});
+
+test('standings: two drivers with the same name are counted apart', () => {
+  const change = (
+    /** @type {string} */ memberRmId,
+    /** @type {'place_only' | 'old_copy'} */ reason,
+  ) =>
+    /** @type {import('../../../../src/domain/importers/rm/diff.js').StandingsChange} */ ({
+      board: 'pax',
+      classKey: '',
+      memberRmId,
+      driver: 'Same Name',
+      field: 'rank',
+      rm: 1,
+      now: 2,
+      reason,
+    });
+  const n = countStandings({
+    seasonYear: 2015,
+    eventName: '',
+    missingEvents: [],
+    changes: [change('a', 'old_copy'), change('b', 'place_only')],
+  });
+  assert.deepEqual([n.entries, n.points, n.placeOnly], [2, 1, 1]);
 });

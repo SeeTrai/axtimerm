@@ -125,7 +125,7 @@ function aSeasonWithStandings() {
 
 test('standings that count events the backup has lost are named, not compared', (t) => {
   const b = aSeasonWithStandings();
-  const last = b.event(b.docs.clubs[0], { eventNumber: 3 });
+  const last = b.event(b.docs.clubs[0], { eventNumber: 3, actualEventNumber: 3 });
   last.paxLeaderBoard = [{ ...b.docs.events[0].paxLeaderBoard[0], event2: 9, event3: 8 }];
   const lost = b.event(b.docs.clubs[0], { eventNumber: 2 });
   b.docs.events.pop();
@@ -157,4 +157,44 @@ test('standings are compared on the last points event, not on a later test day',
   const { report } = importAndDiff(t, b);
   assert.equal(report.standings.length, 1);
   assert.equal(report.standings[0].eventName, b.docs.events[0].name);
+});
+
+test("a test day with the lost event's number does not stand in for it", (t) => {
+  const b = aSeasonWithStandings();
+  b.docs.events[0].paxLeaderBoard[0].event2 = 9;
+  b.event(b.docs.clubs[0], { eventNumber: 2, actualEventNumber: 2, countForPoints: false });
+  const { report } = importAndDiff(t, b);
+  assert.deepEqual(report.standings[0].missingEvents, [2]);
+});
+
+test('a gap in the event numbers is not a lost event: rm numbers its standings by date', (t) => {
+  const b = aSeasonWithStandings();
+  const [first] = b.docs.events;
+  // Event #2 was deleted in rm and the season worked out again: #3 is the boards' second event.
+  const third = b.event(b.docs.clubs[0], { eventNumber: 3, actualEventNumber: 2 });
+  third.paxLeaderBoard = [{ ...first.paxLeaderBoard[0], event2: 9, totalwDrops: 19 }];
+  const { report } = importAndDiff(t, b);
+  assert.deepEqual(report.standings[0].missingEvents, []);
+  assert.ok(report.standings[0].changes.length > 0);
+});
+
+test("a changed result in one season does not explain another season's standings", (t) => {
+  const b = aSeasonWithStandings();
+  const [club] = b.docs.clubs;
+  const [member] = b.docs.members;
+  b.docs.participants[0].paxPoints = 10;
+  // 2014: rm stored points for the driver that the rescore doesn't give (no runs).
+  b.season(club, { seasonYear: 2014 });
+  const before = b.event(club, { season: 2014, date: '7/1/2014', dateInt: 20140701 });
+  b.participant(before, member, { paxPoints: 10 });
+  // 2015's board predates its results.
+  b.docs.events[0].paxLeaderBoard[0].totalwDrops = 5;
+  b.docs.events[0].paxLeaderBoard[0].event1 = 5;
+  const { report } = importAndDiff(t, b);
+  const total = report.standings
+    .find((s) => s.seasonYear === 2015)
+    ?.changes.find(
+      (c) => c.memberRmId === member._id && c.board === 'pax' && c.field === 'totalE3',
+    );
+  assert.equal(total?.reason, 'old_copy');
 });

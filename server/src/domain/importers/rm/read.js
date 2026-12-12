@@ -141,6 +141,8 @@ export const DATA_LOST = ['missing_events', 'bad_line', 'damaged_file'];
  * @property {string} date YYYY-MM-DD
  * @property {number} season Season year.
  * @property {number} eventNumber
+ * @property {number} standingsNumber The event's column in rm's standings boards (`event3`). A season
+ *   recalculation numbers points events by date, whatever `eventNumber` says.
  * @property {boolean} countForPoints
  * @property {string} location
  * @property {number} sessions
@@ -475,6 +477,11 @@ class Warnings {
     }
   }
 
+  /** @param {string} code */
+  count(code) {
+    return this.byCode.get(code)?.count ?? 0;
+  }
+
   /** @returns {RmWarning[]} Missing events first: they matter more than everything else. */
   list() {
     const first = (/** @type {RmWarning} */ w) => (w.code === 'missing_events' ? 0 : 1);
@@ -795,13 +802,16 @@ export function readRmBackup(files) {
 
   /** @type {Record<string, Record<string, any>[]>} */
   const raw = {};
+  let eventsDamaged = false;
   for (const name of Object.keys(KNOWN_FIELDS)) {
     const text = files[`${name}.json`];
     if (typeof text !== 'string') {
       raw[name] = [];
       continue;
     }
+    const badLines = warnings.count('bad_line');
     const split = splitDocuments(`${name}.json`, text, warnings);
+    if (name === 'events') eventsDamaged = warnings.count('bad_line') > badLines;
     if ('problem' in split) {
       if (!OPTIONAL.includes(`${name}.json`)) return { ok: false, problem: split.problem };
       // A damaged optional file costs only its own records; the event history can still come in.
@@ -994,6 +1004,7 @@ export function readRmBackup(files) {
       date,
       season,
       eventNumber: int(doc.eventNumber),
+      standingsNumber: int(doc.actualEventNumber) || int(doc.eventNumber),
       countForPoints: bool(doc.countForPoints, true),
       location: str(obj(doc.location).name),
       sessions: Math.max(1, int(doc.sessions, 1)),
@@ -1031,10 +1042,7 @@ export function readRmBackup(files) {
     }
   }
 
-  // A cut-off events.json loses whole events while their entries and runs are still there.
-  const eventsDamaged = warnings
-    .list()
-    .some((w) => w.code === 'bad_line' && w.examples.some((x) => x.startsWith('events.json')));
+  // A cut-off events.json (`eventsDamaged`) loses whole events while their entries and runs are still there.
   /** @type {Set<string>} */
   const missingEvents = new Set();
 

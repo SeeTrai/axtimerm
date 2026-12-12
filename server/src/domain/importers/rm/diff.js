@@ -35,11 +35,12 @@ export const REASONS = Object.freeze({
 /** @typedef {keyof typeof REASONS} Reason */
 
 /**
- * Why a season standings entry differs. `place_only`: most differences in the real backup, where
- * a few entries moved everyone below them. `member_gone`: rm's board keeps the id of a member that
- * was later merged or deleted (KNOWN_DIFFERENCES.md, `rm-relinked-member`). rm saved standings on an event when they were worked
- * out, not after every change, so its copy is often older than the results (two 2015 boards in
- * the real backup were saved before their event had results; KNOWN_DIFFERENCES.md, P7.1).
+ * Why a season standings entry differs. rm saved standings on an event when they were worked out,
+ * not after every change, so its copy is often older than the results (two 2015 boards in the
+ * real backup were saved before their event had results; KNOWN_DIFFERENCES.md, P7.1).
+ * `place_only`: most differences in the real backup, where a few entries moved everyone below
+ * them. `member_gone`: rm's board keeps the id of a member that was later merged or deleted
+ * (KNOWN_DIFFERENCES.md, `rm-relinked-member`).
  */
 export const STANDINGS_REASONS = Object.freeze({
   follows_events: "Follows this driver's changed event results.",
@@ -48,7 +49,7 @@ export const STANDINGS_REASONS = Object.freeze({
   member_gone:
     "RM 2's saved standings name a member who is no longer in the backup (deleted, or merged into another member).",
   old_copy:
-    "RM 2's saved standings don't match the event points RM 2 itself stored for this driver: they were saved before those results changed.",
+    "RM 2's saved standings don't match the event points RM 2 itself stored for this driver: they were saved before those results, or the driver's member record, changed.",
   unexplained:
     'No known cause. rm saved its standings when they were last worked out, so its copy can be older than the results: compare with the standings the club published.',
 });
@@ -264,6 +265,7 @@ export function diffEvent({ event, eventId, participants, runs, results, conePen
  * @typedef {object} StandingsChange
  * @property {'class' | 'pax'} board
  * @property {string} classKey '' on the PAX board.
+ * @property {string} memberRmId
  * @property {string} driver
  * @property {'rank' | 'totalE3'} field
  * @property {number | null} rm null when rm had no entry for the driver.
@@ -320,6 +322,7 @@ export function storedStandings(board, kind) {
 
 /**
  * Whether rm's standings entry disagrees with the event points rm stored on the driver's entries.
+ * An entry only RM 3 has carries no board points, so any stored points disagree with it.
  * @param {StandingsEntry} entry
  * @param {ReadonlyMap<number, readonly number[]>} stored Points × 1000 by event number; a list,
  *   since a driver can have two entries in an event.
@@ -374,14 +377,14 @@ function relinkMembers(rm, now, memberIds, key) {
  * @param {'class' | 'pax'} input.board
  * @param {readonly StandingsEntry[]} input.rm
  * @param {readonly StandingsEntry[]} input.now Same shape, member ids mapped back to rm's.
- * @param {ReadonlySet<string>} input.changedMembers rm member ids whose points for this board
- *   changed in an event.
+ * @param {(memberRmId: string, classKey: string) => boolean} input.pointsChanged Whether the
+ *   rescore changed the member's points for this board in an event it covers.
  * @param {ReadonlySet<string>} input.memberIds Every rm member id in the backup.
  * @param {(memberRmId: string, classKey: string) => ReadonlyMap<number, readonly number[]>} input.storedPoints
  *   The event points (× 1000) rm stored on the member's entries, by event number.
  * @returns {StandingsChange[]}
  */
-export function diffStandings({ board, rm, now, changedMembers, memberIds, storedPoints }) {
+export function diffStandings({ board, rm, now, pointsChanged, memberIds, storedPoints }) {
   const key = (/** @type {StandingsEntry} */ e) =>
     `${e.memberRmId}\u0000${e.classKey.toUpperCase()}`;
   const ours = new Map(now.map((e) => [key(e), e]));
@@ -395,9 +398,9 @@ export function diffStandings({ board, rm, now, changedMembers, memberIds, store
     /** @type {StandingsChange['reason']} */
     let reason = 'unexplained';
     if (a && b && a.totalE3 === b.totalE3) reason = 'place_only';
-    else if (changedMembers.has(e.memberRmId)) reason = 'follows_events';
+    else if (pointsChanged(e.memberRmId, e.classKey)) reason = 'follows_events';
     else if (a && !memberIds.has(a.memberRmId)) reason = 'member_gone';
-    else if (a && isOldCopy(a, storedPoints(a.memberRmId, a.classKey))) reason = 'old_copy';
+    else if (isOldCopy(e, storedPoints(e.memberRmId, e.classKey))) reason = 'old_copy';
     for (const field of /** @type {const} */ (['rank', 'totalE3'])) {
       const before = a ? a[field] : null;
       const after = b ? b[field] : null;
@@ -405,6 +408,7 @@ export function diffStandings({ board, rm, now, changedMembers, memberIds, store
       changes.push({
         board,
         classKey: e.classKey,
+        memberRmId: e.memberRmId,
         driver: e.driver,
         field,
         rm: before,
@@ -431,14 +435,14 @@ export function diffStandings({ board, rm, now, changedMembers, memberIds, store
  * @typedef {object} StandingsDiff
  * @property {number} seasonYear
  * @property {string} eventName The event rm's copy was saved on.
- * @property {number[]} missingEvents Numbers of events rm's copy counts that the backup doesn't
- *   have. Then the two can't be compared and `changes` is empty.
+ * @property {number[]} missingEvents Numbers of points events rm's copy counts that the backup
+ *   doesn't have. Then the two can't be compared and `changes` is empty.
  * @property {StandingsChange[]} changes
  */
 
 /** @param {{ missingEvents: number[] }} s */
 const notCompared = (s) =>
-  `Not compared. RM 2's standings count ${s.missingEvents.length === 1 ? 'an event that is' : 'events that are'} not in this backup (${s.missingEvents.map((n) => `#${n}`).join(', ')}), so RM 3's standings for this season are incomplete.`;
+  `Not compared. RM 2's standings count ${s.missingEvents.length === 1 ? 'a points event' : 'points events'} this backup doesn't have (${s.missingEvents.map((n) => `#${n}`).join(', ')}), so RM 3's standings for this season are incomplete.`;
 
 /**
  * How many standings entries differ, and how.
@@ -446,7 +450,7 @@ const notCompared = (s) =>
  */
 export function countStandings(s) {
   const entry = (/** @type {StandingsChange} */ c) =>
-    `${c.board}\u0000${c.classKey}\u0000${c.driver}`;
+    `${c.board}\u0000${c.classKey}\u0000${c.memberRmId}`;
   const count = (/** @type {StandingsChange[]} */ list) => new Set(list.map(entry)).size;
   const entries = count(s.changes);
   const points = count(s.changes.filter((c) => c.reason !== 'place_only'));
