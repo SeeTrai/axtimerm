@@ -4,7 +4,7 @@ Some clubs run one competition over two days (or more): a "doubleheader" weekend
 
 ## Setting it up
 
-**Add the next day.** On day 1's event page, press **Add next day**. RM makes the next day with the same setup: location, cone penalty, run limit, splits, run groups and which classes run in which group. It is dated the day after (you can change the date), and it's named after the whole event, for example "Spring Doubleheader Day 2". Leave **Carry over this day's entries** ticked to copy every entry to the new day:
+**Add the next day.** On day 1's event page, press **Add next day**. RM makes the next day with the same setup: location, cone penalty, run limit, splits, run groups and which classes run in which group. It is dated the day after (you can change the date). The dialog also asks for the **Name of the whole event**, which starts as day 1's name: change it to the weekend's name, for example "Spring Doubleheader", and the new day is named after it ("Spring Doubleheader Day 2"). Leave **Carry over this day's entries** ticked to copy every entry to the new day:
 
 - Name, car, number, class, member, run group and worker job come along.
 - **Paid** and **tech** carry over.
@@ -12,7 +12,7 @@ Some clubs run one competition over two days (or more): a "doubleheader" weekend
 
 Add day 3 the same way, from day 2.
 
-**Days made separately** (or imported from RM 2.x) can be linked afterwards. Open the later day's **Event setup**. On the **Multi-day event** card, pick the earlier event under **Next day after** and press **Link as next day**. Both events must be in the same season, and the earlier one must have the earlier date.
+**Days made separately** (or imported from RM 2.x) can be linked afterwards. Open the later day's **Event setup**. On the **Multi-day event** card, pick the earlier event under **Next day after** and press **Link as next day**. Both events must be in the same season, and the earlier one must have the earlier date. The earlier event must be a single day or the last day of its multi-day event, and the later one must not be a day of another multi-day event yet.
 
 **Unlink a day** from the same card. Its own results stay as they are, and the combined results leave it out.
 
@@ -31,7 +31,7 @@ The results page of day 2 (and later) opens on the **Combined**, **Combined PAX*
 
 - **Combined time** is the sum of each day's best time, cones included.
 - **Combined PAX:** when a driver's PAX index is the same every day, it is applied once to the combined time. When it isn't (a class change), each day's PAX time is added up.
-- **Ties** go to the driver with the better single-day best, then the next day.
+- **Ties** go to the driver with the better single-day best, then their next-best day, and so on.
 - **A driver missing a day** shows "—" for that day. Event setup's **Drivers missing a day** decides what happens to them:
   - **Listed without a place** (the default).
   - **Placed after drivers with every day.** They are ordered by how many days they have, then by time.
@@ -46,7 +46,7 @@ The combined results update by themselves. A cone added on day 1 moves day 2's c
 
 **Season points** on the Multi-day event card decides how the weekend counts:
 
-- **Once, from the combined results** (the default). The whole event is one points event in the season standings, named after it. Points come from the combined class and PAX places. Only the last day's own **Counts for points** setting matters.
+- **Once, from the combined results** (the default). The whole event is one points event in the season standings, named after it. Points come from the combined class and PAX places. Only the last day's own **Counts for season points** setting matters.
 - **Each day on its own.** Every day is its own points event, as if the days weren't linked. The combined results are then for show, for example for weekend trophies.
 
 ## Live results
