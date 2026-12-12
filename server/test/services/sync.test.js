@@ -562,3 +562,38 @@ test('multi-day: a relinked day-2 entry goes again, even when no combined value 
   parts.setPreviousDay(ada2, s.ids.bea);
   assert.equal(queued(), true);
 });
+
+test('multi-day: publishing, pausing and publishing a day again resends the other days (P14.7)', (t) => {
+  const s = setup(t);
+  const sun = anEvent(s.db, { clubId: s.club.id, seasonId: s.season.id }, { date: '2026-05-02' });
+  const days = multiDayRepo(s.db);
+  const group = days.create({
+    eventId: s.event.id,
+    clubId: s.club.id,
+    seasonId: s.season.id,
+    name: 'Twin',
+  });
+  days.appendDay(group.id, sun.id);
+  s.sync.setClubKey(s.club.id, 'key-1');
+  s.sync.publish(s.event.id);
+  for (const b of s.sync.takeBatches()) s.sync.ack(b, { events: [] });
+  /** Day 1's queued event row's view of day 2's live id, or undefined when none is queued. */
+  const sundayAsSeenFromSaturday = () => {
+    const batch = s.sync
+      .takeBatches()
+      .flatMap((b) => {
+        s.sync.ack(b, { events: [] });
+        return b.body.events;
+      })
+      .find((/** @type {any} */ e) => e.liveId === 'live-1');
+    const row = batch?.changes.find((/** @type {any} */ c) => c.kind === 'event');
+    return row ? row.data.multiDay.days[1].liveId : undefined;
+  };
+
+  s.sync.publish(sun.id);
+  assert.equal(sundayAsSeenFromSaturday(), 'live-2');
+  s.sync.pause(sun.id);
+  assert.equal(sundayAsSeenFromSaturday(), null);
+  s.sync.publish(sun.id);
+  assert.equal(sundayAsSeenFromSaturday(), 'live-2');
+});
