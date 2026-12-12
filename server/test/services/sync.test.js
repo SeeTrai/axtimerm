@@ -520,3 +520,45 @@ test('an event that is not a day sends multiDay null and no combined fields', (t
   assert.equal('combinedMs' in p, false);
   assert.equal('dayBestMs' in p, false);
 });
+
+test('multi-day: a relinked day-2 entry goes again, even when no combined value moves (P14.7)', (t) => {
+  const s = setup(t);
+  const sun = anEvent(s.db, { clubId: s.club.id, seasonId: s.season.id }, { date: '2026-05-02' });
+  const ada2 = aParticipant(s.db, sun.id, { carNumber: '1', paxIndexE4: 8570 });
+  const parts = participantsRepo(s.db);
+  parts.setPreviousDay(ada2, s.ids.ada);
+  const days = multiDayRepo(s.db);
+  const group = days.create({
+    eventId: s.event.id,
+    clubId: s.club.id,
+    seasonId: s.season.id,
+    name: 'Twin',
+  });
+  days.appendDay(group.id, sun.id);
+  for (const [eventId, car] of [
+    [s.event.id, '1'],
+    [s.event.id, '2'],
+    [sun.id, '1'],
+  ]) {
+    s.timing.apply(
+      /** @type {number} */ (eventId),
+      'queueAdd',
+      { carNumber: car, session: 1 },
+      s.who,
+    );
+    s.timing.apply(/** @type {number} */ (eventId), 'finishNext', { rawMs: 50_000 }, s.who);
+  }
+  s.sync.setClubKey(s.club.id, 'key-1');
+  s.sync.publish(sun.id);
+  for (const b of s.sync.takeBatches()) s.sync.ack(b, { events: [] });
+  const queued = () =>
+    s.repo
+      .pending()
+      .some((r) => r.eventId === sun.id && r.kind === 'participant' && r.rowId === ada2);
+  assert.equal(queued(), false);
+
+  // Relinked to Bea's day-1 entry, with the same best: no combined value moves, but the day
+  // bests come from another entry now.
+  parts.setPreviousDay(ada2, s.ids.bea);
+  assert.equal(queued(), true);
+});

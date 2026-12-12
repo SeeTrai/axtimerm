@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: AGPL-3.0-only
 -- Live sync of multi-day events (phase-14 P14.7, conversion/sync-protocol.md "Multi-day events").
--- An entry's combined results (migration 015) go to the live server like its own results, and a
+-- An entry's combined results (migration 015) go to the live server like its own results (and
+-- again when its link to the day before changes, which moves its day bests), and a
 -- day's event row (which carries the multi-day name, rules and every day's live id) is sent again
 -- whenever any of that changes.
 
@@ -12,7 +13,8 @@ CREATE TRIGGER sync_participants_update AFTER UPDATE OF event_id, first_name, la
   diff_class_ms, diff_prev_class_ms, diff_pax_ms, diff_prev_pax_ms, class_points_e3, pax_points_e3,
   combined_ms, combined_pax_ms, combined_days, rank_combined_overall, diff_combined_overall_ms,
   diff_prev_combined_overall_ms, rank_combined_pax, diff_combined_pax_ms, diff_prev_combined_pax_ms,
-  rank_combined_class, diff_combined_class_ms, diff_prev_combined_class_ms, combined_flags ON participants
+  rank_combined_class, diff_combined_class_ms, diff_prev_combined_class_ms, combined_flags,
+  previous_day_participant_id ON participants
 WHEN EXISTS (SELECT 1 FROM sync_state WHERE event_id = NEW.event_id AND enabled = 1)
 BEGIN
   DELETE FROM sync_outbox
