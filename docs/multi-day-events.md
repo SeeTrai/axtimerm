@@ -27,7 +27,7 @@ Each entry shows the same driver's entry on the day before, for example "Day 1: 
 
 ## Combined results
 
-The results page of day 2 (and later) opens on the **Combined**, **Combined PAX** and **Combined class** tabs. The day's own tabs are still there. Each row shows the driver's best from every day, the combined time and the gap. Earlier days link to the combined results.
+The results page of day 2 (and later) has **Combined**, **Combined PAX** and **Combined class** tabs beside the day's own tabs. It opens on **Combined** once anyone has a combined time; before that (a fresh day 2) it opens on the day's own results. Each row shows the driver's best from every day, the combined time and the gap. Earlier days link to the combined results.
 
 - **Combined time** is the sum of each day's best time, cones included.
 - **Combined PAX:** when a driver's PAX index is the same every day, it is applied once to the combined time. When it isn't (a class change), each day's PAX time is added up.
