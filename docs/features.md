@@ -272,7 +272,7 @@ All of these are open to anyone on the Wi-Fi, no login needed. They update live.
 
 - *RM 3 (new):* a competition over two or more days, where each driver's best from every day is added up. **Add next day** on the event page makes the next day with the same setup and carries the entries over (paid and tech carry; check-in starts again). Event setup's **Multi-day event** card links days made separately, unlinks a day, and sets **Season points** (once from the combined results, or each day) and **Drivers missing a day**.
 - Registration on day 2 shows each entry's day-1 entry, links new entries automatically (same member, else same name and number), and warns when a class change moves the driver to another class group (no combined class place).
-- The results page of day 2 and later opens on **Combined**, **Combined PAX** and **Combined class**, with one column per day; combined CSV downloads are on Print and export. See the guide: [Multi-day events](multi-day-events.md).
+- The results page of day 2 and later has **Combined**, **Combined PAX** and **Combined class** tabs with one column per day (it opens on **Combined** once there are combined times); combined CSV downloads are on Print and export. See the guide: [Multi-day events](multi-day-events.md).
 
 ---
 
