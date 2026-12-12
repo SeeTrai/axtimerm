@@ -94,7 +94,12 @@ export async function importRm({
     const done = runRmImport(
       { db, timing, importsDir: path.join(config.dataDir, 'imports') },
       read.model,
-      { targets, conePenalty, actor: 'axtime import-rm' },
+      {
+        targets,
+        conePenalty,
+        readWarnings: read.report.warnings,
+        actor: 'axtime import-rm',
+      },
     );
     return { ok: true, message: resultText(done, config.dataDir) };
   } finally {
@@ -143,6 +148,7 @@ function resultText(r, dataDir) {
   for (const [reason, count] of Object.entries(d.reasons)) {
     lines.push(`  ${count}: ${REASONS[/** @type {keyof typeof REASONS} */ (reason)] ?? reason}`);
   }
+  for (const s of d.standings) lines.push(s.text);
   lines.push(
     `Report: ${path.join(dataDir, 'imports', r.report.html)} (and .csv)`,
     '',

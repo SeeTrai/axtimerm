@@ -90,6 +90,7 @@ test('orphans are skipped with a warning; a participant without a member keeps i
 
   const { model, report } = read(b);
   assert.deepEqual(codes(report), {
+    missing_events: 1,
     event_user: 1,
     orphan_participant: 1,
     orphan_time: 1,
@@ -100,6 +101,32 @@ test('orphans are skipped with a warning; a participant without a member keeps i
   assert.ok(kept);
   assert.equal(kept.memberId, null);
   assert.equal(model.runs.filter((r) => r.participantId === lost._id).length, 1);
+});
+
+test('a cut-off events.json says first that events are missing, and how many', () => {
+  const b = aSmallRmBackup();
+  const [club] = b.docs.clubs;
+  for (let i = 0; i < 2; i++) {
+    const event = b.event(club);
+    b.participant(event, b.docs.members[0]);
+    b.participant(event, b.docs.members[1]);
+  }
+  const files = rmBackupFiles(b.docs);
+  const lines = files['events.json'].split('\n');
+  files['events.json'] = `${lines[0]}\n${lines[1].slice(0, 200)}`;
+  const result = readRmBackup(files);
+  assert.ok(result.ok);
+  const [first] = result.report.warnings;
+  assert.deepEqual([first.code, first.count], ['missing_events', 2]);
+  assert.match(first.message, /events\.json in this backup is damaged or cut short/);
+});
+
+test('an event skipped for its date is not also called missing', () => {
+  const b = aSmallRmBackup();
+  b.participant(b.event(b.docs.clubs[0], { date: 'soon', dateInt: 0 }), b.docs.members[0]);
+  const { report } = read(b);
+  assert.equal(codes(report).bad_date, 1);
+  assert.equal(codes(report).missing_events, undefined);
 });
 
 test('older documents: member id in driver.id, full name only, club by name, no season', () => {

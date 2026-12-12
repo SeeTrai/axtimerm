@@ -21,7 +21,8 @@ bottom of a club's home page). Choose the zip. Nothing is imported yet: the page
 
 - what is in the backup (members, events and runs per club, and the dates they cover),
 - **Read this first**: what RM 3 skipped or wants you to check, such as runs whose driver was
-  deleted, damaged lines in a file, or members that share a name,
+  deleted, damaged lines in a file, or members that share a name. If it says **Events are
+  missing**, the backup is damaged: use another backup from about the same time if you have one,
 - where each club goes: **A new club**, into one of your clubs, or not at all,
 - if some events were scored in RM 2 with another cone penalty than their setting (RM 2 didn't
   rescore after the setting changed), which penalty to use. Keeping the one RM 2 scored with keeps
@@ -61,9 +62,16 @@ spreadsheet; both are also saved in the `imports` folder of the data folder. Com
 | RM 2 didn't rescore | A run was changed or deleted in RM 2 without the event being rescored. |
 | Follows another driver's result | Places and points moved because someone else's result changed. |
 
-Season standings are compared with the copy RM 2 saved, which RM 2 only updated when someone
-worked the standings out again, so it is often out of date. Compare with the standings the club
-published if a difference matters.
+Season standings are compared with the copy RM 2 saved on the season's last points event. RM 2 only
+updated it when someone worked the standings out again, so it is often out of date. Compare with the
+standings the club published if a difference matters. Common reasons:
+
+| Reason | What happened |
+|---|---|
+| Only the place differs | The driver's points match. Other drivers' entries differ, which moved the place. |
+| Member no longer in the backup | RM 2's copy still names a member who was deleted or merged into another. |
+| Doesn't match RM 2's own event points | RM 2 saved its copy before those results changed. |
+| Not compared | RM 2's copy counts events that are missing from the backup, so the season is incomplete in RM 3. |
 
 ## 4. After the import
 1. **Passwords.** RM 3 stores passwords so that nobody can read them, so none come over. Give each

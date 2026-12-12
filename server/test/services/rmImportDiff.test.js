@@ -38,7 +38,10 @@ function importAndDiff(t, b, conePenalty) {
   return {
     db,
     result,
-    report: buildDiffReport(db, read.model, result, { now: Date.UTC(2026, 11, 8) }),
+    report: buildDiffReport(db, read.model, result, {
+      now: Date.UTC(2026, 11, 8),
+      readWarnings: read.report.warnings,
+    }),
   };
 }
 
@@ -108,4 +111,50 @@ test('the report is saved as HTML and CSV in the data folder', (t) => {
   const line = csv.find((l) => l.includes('Best time'));
   assert.ok(line?.includes(",'=SUM(1) Number1,"), line); // never a spreadsheet formula
   assert.ok(line?.includes('49.000,48.900'));
+});
+
+/** One driver with 10 points at event #1, and rm's standings saying so. */
+function aSeasonWithStandings() {
+  const b = aSmallRmBackup();
+  const [member] = b.docs.members;
+  b.docs.events[0].paxLeaderBoard = [
+    { driver: 'Driver Number1', memberId: member._id, rank: 1, totalwDrops: 10, event1: 10 },
+  ];
+  return b;
+}
+
+test('standings that count events the backup has lost are named, not compared', (t) => {
+  const b = aSeasonWithStandings();
+  const last = b.event(b.docs.clubs[0], { eventNumber: 3 });
+  last.paxLeaderBoard = [{ ...b.docs.events[0].paxLeaderBoard[0], event2: 9, event3: 8 }];
+  const lost = b.event(b.docs.clubs[0], { eventNumber: 2 });
+  b.docs.events.pop();
+  b.participant(lost, b.docs.members[0]);
+
+  const { report } = importAndDiff(t, b);
+  assert.deepEqual(
+    report.standings.map((s) => [s.seasonYear, s.eventName, s.missingEvents, s.changes]),
+    [[2015, last.name, [2], []]],
+  );
+  assert.equal(report.notes.length, 1);
+
+  const files = saveDiffReport(tempDir(t), report);
+  const csv = readFileSync(files.csv, 'utf8').split('\r\n');
+  assert.match(csv[1], /^,Whole backup,,,,Read this first,,,.*Events are missing/);
+  assert.equal(csv.filter((l) => l.includes('Not compared')).length, 1);
+  assert.equal(csv.filter((l) => /standings.*: (place|points)/.test(l)).length, 0);
+  const html = readFileSync(files.html, 'utf8');
+  assert.match(html, /Events are missing/);
+  assert.match(html, /Not compared\..*\(#2\)/);
+});
+
+test('standings are compared on the last points event, not on a later test day', (t) => {
+  const b = aSeasonWithStandings();
+  const testDay = b.event(b.docs.clubs[0], { eventNumber: 0, countForPoints: false });
+  testDay.paxLeaderBoard = [
+    { driver: 'Driver Number2', memberId: b.docs.members[1]._id, rank: 1, totalwDrops: 1 },
+  ];
+  const { report } = importAndDiff(t, b);
+  assert.equal(report.standings.length, 1);
+  assert.equal(report.standings[0].eventName, b.docs.events[0].name);
 });

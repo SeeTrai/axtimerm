@@ -123,6 +123,7 @@ export function rmImportRouter({ db, timing, importsDir, backups, clock = Date.n
         targets,
         only,
         conePenalty: body.conePenalty,
+        readWarnings: read.report.warnings,
         actor: authOf(req)?.user?.username ?? null,
       });
       rmSync(file, { force: true });

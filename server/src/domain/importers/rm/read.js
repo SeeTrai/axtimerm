@@ -34,6 +34,12 @@ const REQUIRED = ['versions.json', 'clubs.json', 'events.json', 'participants.js
 const OPTIONAL = ['users.json', 'times.json'];
 
 /**
+ * Warnings that mean part of the history is gone, not just tidied. They are shown again after the
+ * import and at the top of the diff report, where numbers would otherwise look wrong for no reason.
+ */
+export const DATA_LOST = ['missing_events', 'bad_line', 'damaged_file'];
+
+/**
  * @typedef {object} RmCar
  * @property {number | null} year
  * @property {string} make
@@ -469,9 +475,10 @@ class Warnings {
     }
   }
 
-  /** @returns {RmWarning[]} */
+  /** @returns {RmWarning[]} Missing events first: they matter more than everything else. */
   list() {
-    return [...this.byCode.values()];
+    const first = (/** @type {RmWarning} */ w) => (w.code === 'missing_events' ? 0 : 1);
+    return [...this.byCode.values()].sort((a, b) => first(a) - first(b));
   }
 }
 
@@ -1011,6 +1018,8 @@ export function readRmBackup(files) {
     });
   }
   const eventIds = new Set(events.map((e) => e.id));
+  // Events skipped above (no club, no date) have their own warning; they are not missing.
+  const rawEventIds = new Set(raw.events.map((doc) => mongoId(doc._id)));
   const eventClubs = new Map(events.map((e) => [e.id, e.clubId]));
   for (const e of events) {
     if (!seasons.some((s) => s.clubId === e.clubId && s.year === e.season)) {
@@ -1022,11 +1031,19 @@ export function readRmBackup(files) {
     }
   }
 
+  // A cut-off events.json loses whole events while their entries and runs are still there.
+  const eventsDamaged = warnings
+    .list()
+    .some((w) => w.code === 'bad_line' && w.examples.some((x) => x.startsWith('events.json')));
+  /** @type {Set<string>} */
+  const missingEvents = new Set();
+
   /** @type {RmParticipant[]} */
   const participants = [];
   for (const { id, doc } of withIds('participants', raw.participants, warnings)) {
     const eventId = mongoId(doc.eventId);
     if (!eventId || !eventIds.has(eventId)) {
+      if (eventId && !rawEventIds.has(eventId)) missingEvents.add(eventId);
       warnings.add(
         'orphan_participant',
         'Entries for an event that is not in the backup were skipped.',
@@ -1098,6 +1115,15 @@ export function readRmBackup(files) {
         totalReruns: int(doc.totalReruns),
       },
     });
+  }
+  for (const id of missingEvents) {
+    warnings.add(
+      'missing_events',
+      eventsDamaged
+        ? 'Events are missing: events.json in this backup is damaged or cut short. Their entries and runs were left out, so their seasons are incomplete. If you have another backup from about the same time, import that one instead.'
+        : 'Events are missing: the backup has their entries but not the events themselves (deleted in RM 2, or a damaged copy). Their entries and runs were left out.',
+      id,
+    );
   }
   /** @type {Map<string, string>} participant id → event id */
   const participantEvent = new Map(participants.map((p) => [p.id, p.eventId]));

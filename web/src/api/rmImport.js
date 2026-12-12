@@ -34,7 +34,7 @@ import { post, upload } from './client.js';
  * @typedef {object} RmImported
  * @property {{ rmId: string, clubId: number, name: string, shortName: string, created: boolean, counts: Record<string, { created: number, updated: number }> }[]} clubs
  * @property {RmImportWarning[]} warnings
- * @property {{ events: number, eventsMatching: number, changes: number, reasons: Record<string, number>, differing: { eventId: number, date: string, name: string, drivers: number, changes: number, reasons: string[], conePenalty: { settingMs: number, scoredMs: number, usedMs: number } | null }[], standings: { seasonYear: number, entries: number, followEvents: number }[] }} diff
+ * @property {{ events: number, eventsMatching: number, changes: number, reasons: Record<string, number>, differing: { eventId: number, date: string, name: string, drivers: number, changes: number, reasons: string[], conePenalty: { settingMs: number, scoredMs: number, usedMs: number } | null }[], standings: { seasonYear: number, missingEvents: number[], points: number, placeOnly: number, text: string }[] }} diff
  * @property {{ html: string, csv: string }} report File names of the comparison report.
  * @property {string | null} backup The backup made just before.
  */

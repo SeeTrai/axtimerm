@@ -22,10 +22,12 @@ import { timerEventsRepo } from '../db/repos/timerEvents.js';
 import { usersRepo } from '../db/repos/users.js';
 import {
   conePenaltyFor,
+  countStandings,
   diffEvent,
   diffReportCsv,
   diffReportHtml,
   diffStandings,
+  standingsText,
   storedStandings,
 } from '../domain/importers/rm/diff.js';
 import {
@@ -40,7 +42,8 @@ import {
   seasonFromEvents,
   toMs,
 } from '../domain/importers/rm/map.js';
-import { RM_BACKUP_FILES, readRmBackup } from '../domain/importers/rm/read.js';
+import { DATA_LOST, RM_BACKUP_FILES, readRmBackup } from '../domain/importers/rm/read.js';
+import { classGroupOf } from '../domain/scoring/rankings.js';
 import { createPointsService } from './points.js';
 
 /** A zip may unpack to this many times its size (JSON compresses about 10:1) plus slack. */
@@ -592,15 +595,17 @@ export function rescoreImport({ db, timing }, result, { actor = null } = {}) {
 
 /**
  * Compares what rm stored with RM 3's rescore (P9.3): every imported event's results, then each
- * season's final standings as rm stored them on its last event that had them. Call after
+ * season's final standings as rm stored them on its last points event that had them. A season
+ * whose stored standings count events the backup has lost is named but not compared. Call after
  * `rescoreImport`.
  * @param {import('../db/sqlite.js').Db} db
  * @param {import('../domain/importers/rm/read.js').RmModel} model
  * @param {ImportResult} result
- * @param {{ now?: number }} [options]
+ * @param {{ now?: number, readWarnings?: readonly import('../domain/importers/rm/read.js').RmWarning[] }} [options]
+ *   `readWarnings`: what reading the backup warned about.
  * @returns {import('../domain/importers/rm/diff.js').DiffReport}
  */
-export function buildDiffReport(db, model, result, { now = Date.now() } = {}) {
+export function buildDiffReport(db, model, result, { now = Date.now(), readWarnings = [] } = {}) {
   const legacy = legacyRepo(db);
   const participants = participantsRepo(db);
   const points = createPointsService({ db });
@@ -614,8 +619,12 @@ export function buildDiffReport(db, model, result, { now = Date.now() } = {}) {
   /** @type {import('../domain/importers/rm/diff.js').DiffReport['standings']} */
   const standings = [];
   for (const club of result.clubs) {
-    /** @type {Set<string>} rm member ids with a changed event result */
-    const changedMembers = new Set();
+    /** rm member ids whose points changed in an event, per board. */
+    const changedMembers = {
+      class: /** @type {Set<string>} */ (new Set()),
+      pax: /** @type {Set<string>} */ (new Set()),
+    };
+    const allMembers = new Set(model.members.map((m) => m.id));
     const partMember = new Map(model.participants.map((p) => [p.id, p.memberId]));
     for (const imported of club.events) {
       const e = /** @type {import('../domain/importers/rm/read.js').RmEvent} */ (
@@ -639,7 +648,8 @@ export function buildDiffReport(db, model, result, { now = Date.now() } = {}) {
       });
       for (const c of diff.changes) {
         const m = partMember.get(c.participantRmId);
-        if (m) changedMembers.add(m);
+        if (m && c.field === 'classPointsE3') changedMembers.class.add(m);
+        if (m && c.field === 'paxPointsE3') changedMembers.pax.add(m);
       }
       eventDiffs.push(diff);
     }
@@ -650,7 +660,8 @@ export function buildDiffReport(db, model, result, { now = Date.now() } = {}) {
     for (const seasonId of club.seasonIds) {
       const season = seasonsRepo(db).getById(seasonId);
       if (!season) continue;
-      // rm stored the standings on each event; the last one that has them is the final word.
+      // rm stored the standings on each event; the last points event that has them is the final
+      // word. An event that doesn't count (a test day) has a board of its own entries only.
       const withBoards = club.events
         .map((x) => ({
           x,
@@ -659,11 +670,40 @@ export function buildDiffReport(db, model, result, { now = Date.now() } = {}) {
         .filter(
           ({ e }) =>
             e.season === season.year &&
+            e.countForPoints &&
             e.storedStandings.class.length + e.storedStandings.pax.length > 0,
         )
         .sort((a, b) => (a.e.date < b.e.date ? -1 : a.e.date > b.e.date ? 1 : 0));
       const last = withBoards.at(-1);
       if (!last) continue;
+      const rmBoards = {
+        class: storedStandings(last.e.storedStandings.class, 'class'),
+        pax: storedStandings(last.e.storedStandings.pax, 'pax'),
+      };
+      const seasonEvents = club.events
+        .map(
+          (x) =>
+            /** @type {import('../domain/importers/rm/read.js').RmEvent} */ (rmEvents.get(x.rmId)),
+        )
+        .filter((e) => e.season === season.year);
+      const numbers = new Set(seasonEvents.map((e) => e.eventNumber));
+      const counted = new Set(
+        [...rmBoards.class, ...rmBoards.pax].flatMap((x) => [...(x.eventPointsE3?.keys() ?? [])]),
+      );
+      const missingEvents = [...counted].filter((n) => !numbers.has(n)).sort((a, b) => a - b);
+      if (missingEvents.length > 0) {
+        standings.push({
+          seasonYear: season.year,
+          eventName: last.e.name,
+          missingEvents,
+          changes: [],
+        });
+        continue;
+      }
+      const storedPoints = storedEventPoints(
+        seasonEvents.filter((e) => e.countForPoints && e.date <= last.e.date),
+        partsByEvent,
+      );
       const event = events.getById(last.x.eventId);
       const ours = event
         ? points.standings(seasonId, { asOf: { id: event.id, date: event.date } })
@@ -688,20 +728,17 @@ export function buildDiffReport(db, model, result, { now = Date.now() } = {}) {
       standings.push({
         seasonYear: season.year,
         eventName: last.e.name,
-        changes: [
-          ...diffStandings({
-            board: 'class',
-            rm: storedStandings(last.e.storedStandings.class, 'class'),
-            now: mapped(ours.class),
-            changedMembers,
+        missingEvents,
+        changes: /** @type {const} */ (['class', 'pax']).flatMap((board) =>
+          diffStandings({
+            board,
+            rm: rmBoards[board],
+            now: mapped(ours[board]),
+            changedMembers: changedMembers[board],
+            memberIds: allMembers,
+            storedPoints: storedPoints[board],
           }),
-          ...diffStandings({
-            board: 'pax',
-            rm: storedStandings(last.e.storedStandings.pax, 'pax'),
-            now: mapped(ours.pax),
-            changedMembers,
-          }),
-        ],
+        ),
       });
     }
   }
@@ -711,6 +748,45 @@ export function buildDiffReport(db, model, result, { now = Date.now() } = {}) {
     rmVersion: model.version,
     events: eventDiffs,
     standings,
+    notes: readWarnings
+      .filter((w) => DATA_LOST.includes(w.code))
+      .map((w) => ({ count: w.count, message: w.message })),
+  };
+}
+
+/**
+ * The points rm stored on each member's entries, by event number, for `diffStandings`.
+ * @param {import('../domain/importers/rm/read.js').RmEvent[]} events
+ * @param {ReadonlyMap<string, import('../domain/importers/rm/read.js').RmParticipant[]>} partsByEvent
+ */
+function storedEventPoints(events, partsByEvent) {
+  /** @type {Map<string, Map<number, number[]>>} */
+  const byKey = new Map();
+  const classKeyOf = (/** @type {string} */ member, /** @type {string} */ classKey) =>
+    `${member}\u0000${classKey.toUpperCase()}`;
+  for (const e of events) {
+    for (const p of partsByEvent.get(e.id) ?? []) {
+      if (!p.memberId) continue;
+      const group = classGroupOf({ className: p.axClass.name, paxClass: p.axClass.paxClass });
+      for (const [key, points] of /** @type {[string, number][]} */ ([
+        [classKeyOf(p.memberId, group), p.stored.classPoints],
+        [p.memberId, p.stored.paxPoints],
+      ])) {
+        const byEvent = byKey.get(key) ?? new Map();
+        byKey.set(key, byEvent);
+        byEvent.set(e.eventNumber, [
+          ...(byEvent.get(e.eventNumber) ?? []),
+          Math.round(points * 1000),
+        ]);
+      }
+    }
+  }
+  /** @type {Map<number, number[]>} */
+  const none = new Map();
+  return {
+    class: (/** @type {string} */ member, /** @type {string} */ classKey) =>
+      byKey.get(classKeyOf(member, classKey)) ?? none,
+    pax: (/** @type {string} */ member) => byKey.get(member) ?? none,
   };
 }
 
@@ -793,6 +869,16 @@ export function previewRmImport(db, model, report) {
   };
 }
 
+/** @param {import('../domain/importers/rm/diff.js').StandingsDiff} s */
+function standingsSummary(s) {
+  const summary = {
+    seasonYear: s.seasonYear,
+    missingEvents: s.missingEvents,
+    ...countStandings(s),
+  };
+  return { ...summary, text: standingsText(summary) };
+}
+
 /**
  * A short account of a diff report, for the screen and the command line.
  * @param {import('../domain/importers/rm/diff.js').DiffReport} report
@@ -826,15 +912,7 @@ export function summarizeDiff(report) {
                 usedMs: e.usedConePenaltyMs,
               },
       })),
-    standings: report.standings.map((s) => ({
-      seasonYear: s.seasonYear,
-      entries: new Set(s.changes.map((c) => `${c.board}\u0000${c.classKey}\u0000${c.driver}`)).size,
-      followEvents: new Set(
-        s.changes
-          .filter((c) => c.reason === 'follows_events')
-          .map((c) => `${c.board}\u0000${c.classKey}\u0000${c.driver}`),
-      ).size,
-    })),
+    standings: report.standings.map(standingsSummary),
   };
 }
 
@@ -843,12 +921,14 @@ export function summarizeDiff(report) {
  * first. Returns what the screen and the command line show.
  * @param {{ db: import('../db/sqlite.js').Db, timing: ReturnType<typeof import('./timing.js').createTimingService>, importsDir: string, clock?: () => number }} deps
  * @param {import('../domain/importers/rm/read.js').RmModel} model
- * @param {{ targets?: ClubTargets, only?: string[] | null, conePenalty?: 'scored' | 'setting', actor?: string | null }} options
+ * @param {{ targets?: ClubTargets, only?: string[] | null, conePenalty?: 'scored' | 'setting', actor?: string | null, readWarnings?: readonly import('../domain/importers/rm/read.js').RmWarning[] }} options
+ *   `readWarnings`: `report.warnings` from reading the backup, so lost data is named again here.
  */
 export function runRmImport({ db, timing, importsDir, clock = Date.now }, model, options) {
   const result = importRmModel(db, model, options);
   rescoreImport({ db, timing }, result, { actor: options.actor ?? null });
-  const report = buildDiffReport(db, model, result, { now: clock() });
+  const { readWarnings = [] } = options;
+  const report = buildDiffReport(db, model, result, { now: clock(), readWarnings });
   const files = saveReportFiles(importsDir, report);
   return {
     clubs: result.clubs.map((c) => ({
@@ -859,7 +939,7 @@ export function runRmImport({ db, timing, importsDir, clock = Date.now }, model,
       shortName: clubsRepo(db).getById(c.clubId)?.shortName ?? '',
       counts: c.counts,
     })),
-    warnings: result.warnings,
+    warnings: [...readWarnings.filter((w) => DATA_LOST.includes(w.code)), ...result.warnings],
     diff: summarizeDiff(report),
     report: { html: path.basename(files.html), csv: path.basename(files.csv) },
   };
