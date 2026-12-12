@@ -2,7 +2,7 @@
 import { Router } from 'express';
 import { authOf, requireAuth } from '../auth/middleware.js';
 import { hashPassword, needsRehash, verifyPassword } from '../auth/password.js';
-import { loginRateLimit } from '../auth/rateLimit.js';
+import { limitsOf, loginRateLimit } from '../auth/rateLimit.js';
 import {
   clearSessionCookie,
   sessionCookie,
@@ -30,7 +30,7 @@ const BAD_LOGIN = 'Wrong username or password';
  * @param {import('../log.js').Logger} deps.log
  * @returns {import('express').Router}
  */
-export function authRouter({ db, throttle, loginLimit = loginRateLimit(), log }) {
+export function authRouter({ db, throttle, loginLimit = loginRateLimit(limitsOf()), log }) {
   const router = Router();
   const users = usersRepo(db);
   const clubs = clubsRepo(db);

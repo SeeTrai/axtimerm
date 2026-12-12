@@ -12,7 +12,9 @@ const PASSWORD = 'a long test password';
 
 /** @param {import('node:test').TestContext} t */
 async function setup(t) {
-  const { url, running } = await startTestServer(t);
+  // The permission matrix logs in as every role, more often a minute than the login limit allows
+  // one address (auth/rateLimit.js has its own tests).
+  const { url, running } = await startTestServer(t, { env: { AXTIME_RATE_LIMIT: '0' } });
   const { db } = running;
   const club = aClub(db);
   const other = aClub(db);

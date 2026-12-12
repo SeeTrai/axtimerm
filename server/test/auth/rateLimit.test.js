@@ -25,14 +25,12 @@ async function setup(t, env = {}) {
   return { url };
 }
 
-test('visitors who are not logged in are limited per address; staff are not', async (t) => {
-  const { url } = await setup(t, { AXTIME_RATE_LIMIT: '3' });
+test('visitors are limited per address, staff and volunteers per session', async (t) => {
+  const { url } = await setup(t, { AXTIME_RATE_LIMIT: '3', AXTIME_SESSION_RATE_LIMIT: '5' });
   const staff = apiClient(url);
-  // The login is a request from someone not logged in yet, so it counts: 1 of 3.
-  assert.equal(
-    (await staff.post('/auth/login', { username: 'timing', password: PASSWORD })).status,
-    200,
-  );
+  // The login is a request from someone not logged in yet, so it counts: 1 of the address's 3.
+  const login = await staff.post('/auth/login', { username: 'timing', password: PASSWORD });
+  assert.equal(login.status, 200);
 
   const visitor = apiClient(url);
   assert.equal((await visitor.get('/auth/me')).status, 200);
@@ -49,12 +47,16 @@ test('visitors who are not logged in are limited per address; staff are not', as
   assert.match(refused.body.error.message, /Too many requests from this device/);
   assert.ok(Number(refused.headers.get('retry-after')) > 0);
 
-  // A logged-in volunteer on the same address keeps working, however busy.
-  for (let i = 0; i < 10; i++) {
+  // The logged-in session on the same address has its own, separate budget.
+  for (let i = 0; i < 5; i++) {
     const me = await staff.get('/auth/me');
-    assert.equal(me.status, 200);
+    assert.equal(me.status, 200, `request ${i + 1}`);
     assert.equal(me.body.user.username, 'timing');
   }
+  const overSession = await staff.get('/auth/me');
+  assert.equal(overSession.status, 429);
+  assert.match(overSession.body.error.message, /Too many requests from this device/);
+
   // Health is answered before any limit (monitoring and the restore wait use it).
   assert.equal((await visitor.get('/health')).status, 200);
 });

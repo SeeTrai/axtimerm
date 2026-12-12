@@ -9,6 +9,8 @@ import {
   DEFAULT_LIVE_URL,
   DEFAULT_MSR_URL,
   DEFAULT_REQUESTS_PER_MINUTE,
+  DEFAULT_SESSION_REQUESTS_PER_MINUTE,
+  DEFAULT_SOCKETS_PER_ADDRESS,
   DEFAULT_UPDATES_URL,
   DEFAULTS,
   loadConfig,
@@ -27,6 +29,8 @@ test('first run creates the config file with defaults in ./data', (t) => {
     updatesUrl: DEFAULT_UPDATES_URL,
     updatesEnabled: true,
     rateLimit: DEFAULT_REQUESTS_PER_MINUTE,
+    sessionRateLimit: DEFAULT_SESSION_REQUESTS_PER_MINUTE,
+    socketsPerAddress: DEFAULT_SOCKETS_PER_ADDRESS,
     dataDir: path.join(cwd, 'data'),
   });
   const written = JSON.parse(readFileSync(path.join(cwd, 'data', CONFIG_FILE_NAME), 'utf8'));
@@ -52,6 +56,8 @@ test('the config file overrides defaults and env vars override the file', (t) =>
     updatesUrl: DEFAULT_UPDATES_URL,
     updatesEnabled: true,
     rateLimit: DEFAULT_REQUESTS_PER_MINUTE,
+    sessionRateLimit: DEFAULT_SESSION_REQUESTS_PER_MINUTE,
+    socketsPerAddress: DEFAULT_SOCKETS_PER_ADDRESS,
     dataDir,
   });
 
@@ -68,6 +74,8 @@ test('the config file overrides defaults and env vars override the file', (t) =>
       AXTIME_UPDATES_URL: 'http://127.0.0.1:9002',
       AXTIME_UPDATES_ENABLED: '0',
       AXTIME_RATE_LIMIT: '0',
+      AXTIME_SESSION_RATE_LIMIT: '100',
+      AXTIME_SOCKETS_PER_ADDRESS: '5',
     },
   });
   assert.deepEqual(overridden, {
@@ -82,6 +90,8 @@ test('the config file overrides defaults and env vars override the file', (t) =>
     updatesUrl: 'http://127.0.0.1:9002',
     updatesEnabled: false,
     rateLimit: 0,
+    sessionRateLimit: 100,
+    socketsPerAddress: 5,
     dataDir,
   });
 });

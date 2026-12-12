@@ -4,6 +4,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { createApp } from './app.js';
+import { limitsOf } from './auth/rateLimit.js';
 import { sessionStore } from './auth/sessions.js';
 import { ConfigError, loadConfig } from './config.js';
 import { defaultDataDir } from './dataDir.js';
@@ -288,6 +289,7 @@ export async function startServer({
     sync,
     liveEnabled: config.liveEnabled,
   });
+  const limits = limitsOf(config);
   const app = createApp({
     connectInfo,
     log,
@@ -316,7 +318,7 @@ export async function startServer({
     msrEnabled: config.msrEnabled,
     msr,
     usbBackup: usb,
-    rateLimit: config.rateLimit,
+    limits,
     server: {
       dataDir: config.dataDir,
       install: machine,
@@ -326,6 +328,7 @@ export async function startServer({
   });
   const server = http.createServer(app);
   const io = attachRealtime(server, {
+    limits,
     log,
     version: VERSION,
     db: openDb,

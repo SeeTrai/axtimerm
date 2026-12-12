@@ -201,7 +201,7 @@ The heart of the app. This phase is usable **without timing hardware**.
 - **Feature inventory:** a checklist in [feature-inventory.md](feature-inventory.md) lists every rm route and screen (around 150 routes, 89 views), marked ported, merged or dropped, so nothing gets lost.
 - **Issues:** one GitHub issue per phase (milestone) with sub-issues per screen, in this repo.
 - **Branching:** short-lived feature branches, PRs into `main`, with `main` always releasable.
-- **Security:** no secrets in git, scrypt for passwords, role checks on every API route, the CSRF-safe same-site cookie setting, input validation on every write, rate-limited login, and a per-address request limit for visitors who aren't logged in (`server/src/auth/rateLimit.js`; staff and event-day volunteers are never limited).
+- **Security:** no secrets in git, scrypt for passwords, role checks on every API route, the CSRF-safe same-site cookie setting, input validation on every write, rate-limited login, and rate limits on the API (per address for visitors, per session for staff and volunteers; `server/src/auth/rateLimit.js`) and on realtime connections (`server/src/realtime/limits.js`).
 
 ## 6. Risks and mitigations
 

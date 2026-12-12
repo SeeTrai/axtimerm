@@ -4,7 +4,7 @@ import { Router } from 'express';
 import { authOf, requirePermission } from '../auth/middleware.js';
 import { hashPassword, verifyPassword } from '../auth/password.js';
 import { ROLES } from '../auth/permissions.js';
-import { loginRateLimit } from '../auth/rateLimit.js';
+import { limitsOf, loginRateLimit } from '../auth/rateLimit.js';
 import { sessionCookie, sessionStore } from '../auth/sessions.js';
 import { auditRepo } from '../db/repos/audit.js';
 import { clubsRepo } from '../db/repos/clubs.js';
@@ -54,7 +54,7 @@ export function workersRouter({
   db,
   hub,
   throttle,
-  loginLimit = loginRateLimit(),
+  loginLimit = loginRateLimit(limitsOf()),
   log,
   getLanUrls = () => [],
 }) {
