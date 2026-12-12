@@ -79,6 +79,27 @@ const link = () =>
     toasts.success('Linked as the next day');
   });
 
+const POINTS_OPTIONS = [
+  { value: 'combined', label: 'Once, from the combined results' },
+  { value: 'each_day', label: 'Each day on its own' },
+];
+const MISSING_OPTIONS = [
+  { value: 'unranked', label: 'Listed without a place' },
+  { value: 'after', label: 'Placed after drivers with every day' },
+];
+const pointsHint = computed(() =>
+  multiDay.value?.pointsFrom === 'each_day'
+    ? 'Every day is its own points event; the combined results are for show.'
+    : `The whole event is one points event, scored on the last day from the combined places, and named “${multiDay.value?.name}” in the standings. Earlier days don’t count on their own.`,
+);
+
+/** @param {{ pointsFrom?: string, missingDay?: string }} changes */
+const saveRules = (changes) =>
+  run(async () => {
+    multiDay.value = (await eventsApi.updateMultiDay(props.event.id, changes)).multiDay;
+    toasts.success('Saved');
+  });
+
 const saveName = () =>
   run(async () => {
     multiDay.value = (await eventsApi.updateMultiDay(props.event.id, { name: name.value.trim() }))
@@ -114,7 +135,6 @@ async function unlink() {
       </p>
       <p class="muted" data-testid="multi-day-not-yet">
         Combined results, which add up each driver’s best from every day, are on the results page of day 2 and later.
-        For now each day still counts for season points on its own.
       </p>
       <ol class="days">
         <li v-for="d in multiDay.days" :key="d.eventId">
@@ -129,6 +149,23 @@ async function unlink() {
           <button class="btn" type="button" :disabled="busy" @click="unlink">Unlink this day</button>
         </div>
       </form>
+      <div class="form" data-testid="multi-day-rules">
+        <SelectField
+          :model-value="multiDay.pointsFrom"
+          label="Season points"
+          :options="POINTS_OPTIONS"
+          :disabled="busy"
+          @update:model-value="(v) => saveRules({ pointsFrom: v })"
+        />
+        <p class="muted small">{{ pointsHint }}</p>
+        <SelectField
+          :model-value="multiDay.missingDay"
+          label="Drivers missing a day"
+          :options="MISSING_OPTIONS"
+          :disabled="busy"
+          @update:model-value="(v) => saveRules({ missingDay: v })"
+        />
+      </div>
     </template>
     <template v-else>
       <p class="muted">

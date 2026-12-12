@@ -151,6 +151,15 @@ test('multi-day: add the next day, see the days, link and unlink in setup', asyn
   // Only the last day adds another.
   await expect(page.getByRole('button', { name: 'Add next day' })).toHaveCount(0);
 
+  // Season points: once from the combined results by default, or each day on its own.
+  await page.goto(`/c/${CLUB.shortName}/events/${sunId}/setup`);
+  const rules = page.getByTestId('multi-day-rules');
+  await expect(rules).toContainText('one points event');
+  await rules.getByLabel('Season points').selectOption('each_day');
+  await expect(rules).toContainText('Every day is its own points event');
+  await rules.getByLabel('Season points').selectOption('combined');
+  await expect(rules).toContainText('one points event');
+
   // A day made on its own is linked in setup, then unlinked.
   const mon = (
     await (

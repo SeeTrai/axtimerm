@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import {
   COMBINED_CHANGED_CLASS,
   COMBINED_MISSING,
+  combinedPointsE3,
   combinedTopTimes,
   combineSegments,
 } from '../../../src/domain/scoring/combined.js';
@@ -242,4 +243,51 @@ test('combined top times: overall, PAX, men’s and ladies’ from placed driver
     womens: { participantId: 'b2', ms: 97_800 },
   });
   assert.deepEqual(combinedTopTimes([], []).overall, { participantId: null, ms: 0 });
+});
+
+test('combined points: tables by combined place, best-time % in class, 0 without a place', () => {
+  const lines = [
+    {
+      id: 'a',
+      className: 'SS',
+      paxClass: '',
+      combinedMs: 100_000,
+      combinedPaxMs: 80_000,
+      rankCombinedClass: 1,
+      rankCombinedPax: 2,
+    },
+    {
+      id: 'b',
+      className: 'SS',
+      paxClass: '',
+      combinedMs: 110_000,
+      combinedPaxMs: 79_000,
+      rankCombinedClass: 2,
+      rankCombinedPax: 1,
+    },
+    {
+      id: 'c',
+      className: 'SS',
+      paxClass: '',
+      combinedMs: 40_000,
+      combinedPaxMs: 32_000,
+      rankCombinedClass: 0,
+      rankCombinedPax: 0,
+    },
+  ];
+  const table = {
+    classPoints: [10, 9],
+    paxPoints: [20, 18],
+    classMethod: /** @type {const} */ ('table'),
+    minClassPoints: 1,
+    minPaxPoints: 2,
+  };
+  assert.deepEqual(Object.fromEntries(combinedPointsE3(lines, table)), {
+    a: { classPointsE3: 10_000, paxPointsE3: 18_000 },
+    b: { classPointsE3: 9_000, paxPointsE3: 20_000 },
+    c: { classPointsE3: 0, paxPointsE3: 0 },
+  });
+  const pct = combinedPointsE3(lines, { ...table, classMethod: 'besttimediffpct' });
+  assert.equal(pct.get('a')?.classPointsE3, 1_000_000);
+  assert.equal(pct.get('b')?.classPointsE3, Math.floor((100_000 * 1_000_000) / 110_000));
 });

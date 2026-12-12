@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { eventsRepo } from '../../src/db/repos/events.js';
 import { membersRepo } from '../../src/db/repos/members.js';
+import { multiDayRepo } from '../../src/db/repos/multiDay.js';
+import { participantsRepo } from '../../src/db/repos/participants.js';
 import { pointsTablesRepo } from '../../src/db/repos/pointsTables.js';
 import { seasonsRepo } from '../../src/db/repos/seasons.js';
 import { createHub } from '../../src/realtime/hub.js';
@@ -234,4 +236,65 @@ test('event ranks say per board whether the driver has qualified', (t) => {
   // Two events on PAX, but one in each class.
   const [rank] = points.eventRanks({ ...second, seasonId: season.id });
   assert.deepEqual([rank.classKey, rank.classQualified, rank.paxQualified], ['STR', false, true]);
+});
+
+test('multi-day: the weekend is one points event from combined places, or each day counts (P14.6)', (t) => {
+  const { db, club, season, points, anEventWith, timing } = setup(t);
+  const sat = anEventWith('2026-06-06', [50_000, 49_000]);
+  const sun = anEventWith('2026-06-07', [45_000, 47_000]);
+  const cy = aMember(db, club.id, { firstName: 'Cy', lastName: 'Park' });
+  aParticipant(db, sat.id, { carNumber: '3', memberId: cy.id, firstName: 'Cy', lastName: 'Park' });
+  assert.equal(
+    timing.apply(sat.id, 'queueAdd', { carNumber: '3', session: 1 }, { actor: 'k' }).ok,
+    true,
+  );
+  assert.equal(timing.apply(sat.id, 'finishNext', { rawMs: 40_000 }, { actor: 'k' }).ok, true);
+  const days = multiDayRepo(db);
+  const group = days.create({
+    eventId: sat.id,
+    clubId: club.id,
+    seasonId: season.id,
+    name: 'Twin',
+  });
+  days.appendDay(group.id, sun.id);
+  const repo = participantsRepo(db);
+  const byCar = (/** @type {number} */ eventId) =>
+    new Map(repo.listByEvent(eventId).map((p) => [p.carNumber, p.id]));
+  const day1 = byCar(sat.id);
+  for (const [car, id] of byCar(sun.id))
+    repo.setPreviousDay(id, /** @type {number} */ (day1.get(car)));
+  timing.recombine(group.id);
+
+  // Combined (the default): Ada 95, Bea 96; Cy has no day 2, so no place under "unranked".
+  assert.deepEqual(
+    points.events(season.id).map((e) => e.name),
+    ['Twin'],
+  );
+  assert.deepEqual(brief(/** @type {any} */ (points.standings(season.id)).class), [
+    ['Ada Lane', 10, 1],
+    ['Bea Moss', 9, 2],
+    ['Cy Park', 0, 3],
+  ]);
+  // "after": Cy is placed after everyone with both days and scores from that place.
+  days.update(group.id, { missingDay: 'after' });
+  assert.deepEqual(brief(/** @type {any} */ (points.standings(season.id)).pax), [
+    ['Ada Lane', 10, 1],
+    ['Bea Moss', 9, 2],
+    ['Cy Park', 8, 3],
+  ]);
+  // Each day on its own: two columns, each with its own points.
+  days.update(group.id, { pointsFrom: 'each_day', missingDay: 'unranked' });
+  assert.equal(points.events(season.id).length, 2);
+  // Day 1: Cy 10, Bea 9, Ada 8; day 2: Ada 10, Bea 9.
+  assert.deepEqual(
+    brief(/** @type {any} */ (points.standings(season.id)).class).map(([name, total]) => [
+      name,
+      total,
+    ]),
+    [
+      ['Ada Lane', 18],
+      ['Bea Moss', 18],
+      ['Cy Park', 10],
+    ],
+  );
 });

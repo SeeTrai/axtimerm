@@ -165,9 +165,12 @@ export function createCombiner({ db }) {
      * the earlier days who didn't come back, with public driver fields, combined results and each
      * day's best. Worked out fresh, so it equals what is stored for this day's entries. `null`
      * when the event isn't day 2 or later.
+     * With `withMembers`, each line also has `memberId` and `isRookie`, for season points; the
+     * public read leaves them out.
      * @param {{ multiDayId: number | null, dayNumber: number }} event
+     * @param {{ withMembers?: boolean }} [options]
      */
-    board(event) {
+    board(event, { withMembers = false } = {}) {
       if (event.multiDayId === null || event.dayNumber < 2) return null;
       const group = multiDay.getById(event.multiDayId);
       if (!group) return null;
@@ -213,6 +216,7 @@ export function createCombiner({ db }) {
             combinedFlags: r.combinedFlags,
             dayBestsMs: d.rows.map((x) => x?.bestMs ?? 0),
             dayBestsPaxMs: d.rows.map((x) => x?.bestPaxMs ?? 0),
+            ...(withMembers ? { memberId: p.memberId, isRookie: p.isRookie } : {}),
           },
         ];
       });
