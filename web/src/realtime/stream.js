@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { reportUnauthorized } from '../api/client.js';
 import { seqAction } from './seq.js';
 import { EVENTS, socket } from './socket.js';
 
@@ -60,6 +61,9 @@ export function joinStream(eventId, stream, initEvent, messageEvents, handlers) 
     if (closed?.eventId !== eventId || closed?.stream !== stream) return;
     seq = null;
     handlers.onError?.(closed.error ?? 'error');
+    // The session ended while the socket stayed open (a role sign-in reached its limit, a new
+    // PIN, a logout elsewhere): end it here too, as a 401 would, so the screen doesn't sit stale.
+    if (closed.error === 'unauthorized') reportUnauthorized();
   }
 
   socket.on(initEvent, onInit);

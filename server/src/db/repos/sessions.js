@@ -117,9 +117,22 @@ export function sessionsRepo(db) {
       return Number(db.prepare('DELETE FROM sessions WHERE club_id = ?').run(clubId).changes);
     },
 
-    /** @param {number} now @returns {number} Sessions removed. */
-    removeExpired(now) {
-      return Number(db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(now).changes);
+    /**
+     * Remove ended sessions, including worker sessions past their sign-in limit whose stored end
+     * is later (saved before the limit existed).
+     * @param {number} now
+     * @param {{ workerTtlMs: number, timeKeeperTtlMs: number }} limits
+     * @returns {number} Sessions removed.
+     */
+    removeExpired(now, { workerTtlMs, timeKeeperTtlMs }) {
+      return Number(
+        db
+          .prepare(
+            `DELETE FROM sessions WHERE expires_at <= ? OR (worker_pin_id IS NOT NULL AND
+               created_at + CASE role WHEN 'time_keeper' THEN ? ELSE ? END <= ?)`,
+          )
+          .run(now, timeKeeperTtlMs, workerTtlMs, now).changes,
+      );
     },
   };
 }

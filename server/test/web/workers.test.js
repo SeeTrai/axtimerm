@@ -6,6 +6,8 @@ import {
   readPinHash,
   removeWorker,
   removeWorkersOf,
+  signInWarning,
+  signInWarnMs,
   stationBoard,
   upsertWorker,
 } from '../../../web/src/workers.js';
@@ -82,4 +84,25 @@ test('PIN card links keep the PIN after #, and use a network address instead of 
     pin: '012345',
   });
   assert.deepEqual(readPinHash(''), { role: '', pin: '' });
+});
+
+const MIN = 60 * 1000;
+
+test('role sign-ins warn 30 minutes ahead, the Time Keeper 60', () => {
+  assert.equal(signInWarnMs('cone_counter'), 30 * MIN);
+  assert.equal(signInWarnMs('time_keeper'), 60 * MIN);
+  const end = 1_000_000_000;
+  for (const [role, left, want] of /** @type {const} */ ([
+    ['cone_counter', 31 * MIN, null],
+    ['cone_counter', 30 * MIN, 30],
+    ['cone_counter', 29 * MIN + 1, 30],
+    ['cone_counter', 10_000, 1],
+    ['cone_counter', 0, 1],
+    ['time_keeper', 61 * MIN, null],
+    ['time_keeper', 45 * MIN, 45],
+  ])) {
+    const got = signInWarning(end, role, end - left);
+    assert.deepEqual(got, want === null ? null : { minutesLeft: want }, `${role} ${left}`);
+  }
+  assert.equal(signInWarning(null, 'time_keeper', end), null, 'user logins never warn');
 });

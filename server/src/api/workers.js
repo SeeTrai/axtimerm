@@ -37,7 +37,8 @@ const localMidnight = (y, m, d) => new Date(y, m, d).getTime();
  *
  * PINs are 6 random digits, stored as scrypt hashes and shown only when made, so the cards are
  * printed then. Making a new PIN for a role, or removing it, logs out everyone who used the old
- * one. A PIN login is a session for that event only, ending when the PIN expires.
+ * one. A PIN login is a session for that event only, ending 12 hours after sign-in (Time Keeper
+ * 24, `workerSessionTtlMs`) or when the PIN expires, whichever comes first.
  *
  * @param {object} deps
  * @param {import('../db/sqlite.js').Db} deps.db
@@ -241,7 +242,9 @@ export function workersRouter({ db, hub, throttle, log, getLanUrls = () => [] })
         return created;
       });
       res.setHeader('Set-Cookie', sessionCookie(token, session.expiresAt - db.clock()));
-      res.json(meFor({ session, user: null, role, clubId: event.clubId, eventId: event.id }));
+      res.json(
+        meFor({ session, user: null, role, clubId: event.clubId, eventId: event.id }, db.clock()),
+      );
     } finally {
       throttle.release(key);
     }

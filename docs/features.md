@@ -462,7 +462,7 @@ RM 3 is a rebuild of RM on current technology. It aims to keep every feature abo
 
 - **Timing fixes.** Times are stored as exact milliseconds, so the same run always gives the same result. RM 2.3 could show a total a thousandth off, or a wrong total after a cone change in basic mode, until the event was recalculated.
 - **Going live is a switch.** You choose which event the timer feeds, instead of RM guessing from today's date (which failed with two clubs on one day).
-- **Role PINs.** Event-day roles log in with a PIN per role (stored securely, with an expiry, and printable as QR cards) instead of a stored password. Scanning a card logs the phone in. A new PIN logs out whoever used the old one.
+- **Role PINs.** Event-day roles log in with a PIN per role (stored securely, with an expiry, and printable as QR cards) instead of a stored password. Scanning a card logs the phone in. A new PIN logs out whoever used the old one. A PIN sign-in lasts 12 hours (Time Keeper 24) or until the PIN expires, whichever is sooner; the screen warns 30 minutes ahead (Time Keeper 60) with a **Sign in again** button.
 - **Worker stations per club.** The station list is set once in club settings instead of for each event, and the driver check-in sheet can put a driver on a station (shown as assigned until they report at worker check-in).
 - **Passwords are stored as one-way hashes.** After moving from RM 2.3, users set a new password.
 - **No automatic upgrades.** RM 3 tells you when a new version is out; you install it yourself.

@@ -78,3 +78,26 @@ export const ROLE_HOME = Object.freeze({
   tech_inspector: 'tech',
   worker_checkin: 'workers',
 });
+
+/**
+ * How long before a role sign-in ends its screen starts warning. The Time Keeper gets longer, so
+ * the warning comes between runs, not as the timing desk loses its login mid-run.
+ * @param {string} role
+ */
+export const signInWarnMs = (role) => (role === 'time_keeper' ? 60 : 30) * 60 * 1000;
+
+/**
+ * Whether to warn that a role (PIN) sign-in ends soon, and the minutes left (rounded up, at
+ * least 1).
+ * @param {number | null} endsAt When the sign-in ends, on this device's clock; null for logins
+ *   that don't end on their own (user accounts slide while used).
+ * @param {string} role
+ * @param {number} now
+ * @returns {{ minutesLeft: number } | null}
+ */
+export function signInWarning(endsAt, role, now) {
+  if (endsAt === null) return null;
+  const left = endsAt - now;
+  if (left > signInWarnMs(role)) return null;
+  return { minutesLeft: Math.max(1, Math.ceil(left / 60_000)) };
+}

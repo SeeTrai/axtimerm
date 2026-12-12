@@ -4,6 +4,22 @@ import { sessionsRepo } from '../db/repos/sessions.js';
 
 export const SESSION_COOKIE = 'axt_sid';
 export const USER_SESSION_TTL_MS = 14 * 24 * 60 * 60 * 1000;
+/**
+ * How long one event role (PIN) sign-in lasts, counted from sign-in, so a phone signed in as a
+ * role can't keep it for the whole event (Chris, 2026-12-12). The Time Keeper runs the timing desk
+ * all day, so gets longer. A sign-in also ends when its PIN does, if that's sooner.
+ */
+export const WORKER_SESSION_TTL_MS = 12 * 60 * 60 * 1000;
+export const TIME_KEEPER_SESSION_TTL_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * @param {string} role
+ * @returns {number}
+ */
+export function workerSessionTtlMs(role) {
+  return role === 'time_keeper' ? TIME_KEEPER_SESSION_TTL_MS : WORKER_SESSION_TTL_MS;
+}
+
 /** `last_seen_at` is written at most this often per session, to keep writes low. */
 export const TOUCH_INTERVAL_MS = 60 * 1000;
 
@@ -17,6 +33,8 @@ export const TOUCH_INTERVAL_MS = 60 * 1000;
  * @property {string} role
  * @property {number} expiresAt
  * @property {boolean} [renewed] Set by `load` when the expiry just slid forward.
+ * @property {boolean} [endsWithPin] Worker sessions: the PIN stops working before the sign-in
+ *   limit, so signing in again wouldn't help.
  */
 
 /**
@@ -43,7 +61,8 @@ export function sessionStore(db) {
      * @param {number | null} s.clubId
      * @param {number | null} [s.eventId]
      * @param {number | null} [s.workerPinId]
-     * @param {number} [s.expiresAt] Fixed end (event worker sessions); default sliding 14 days.
+     * @param {number} [s.expiresAt] Fixed end (event worker sessions: when the PIN ends); default
+     *   sliding 14 days. A worker session also ends `workerSessionTtlMs(role)` after it starts.
      * @param {string | null} [s.userAgent]
      * @returns {{ token: string, session: Session }}
      */
@@ -58,15 +77,24 @@ export function sessionStore(db) {
     }) {
       const token = randomBytes(32).toString('base64url');
       const id = tokenToId(token);
-      const end = expiresAt ?? db.clock() + USER_SESSION_TTL_MS;
+      const now = db.clock();
+      let end = expiresAt ?? now + USER_SESSION_TTL_MS;
+      /** @type {Session} */
+      const session = { id, userId, workerPinId, clubId, eventId, role, expiresAt: end };
+      if (workerPinId != null) {
+        const limit = now + workerSessionTtlMs(role);
+        end = Math.min(end, limit);
+        Object.assign(session, { expiresAt: end, endsWithPin: end < limit });
+      }
       repo.insert({ id, userId, workerPinId, clubId, eventId, role, expiresAt: end, userAgent });
-      return { token, session: { id, userId, workerPinId, clubId, eventId, role, expiresAt: end } };
+      return { token, session };
     },
 
     /**
-     * Look up a session by cookie token. Expired sessions are deleted and return null. User
-     * sessions slide: each use (at most once a minute) pushes the expiry out 14 days again.
-     * `touch: false` only checks (for socket broadcasts, which aren't the user doing anything and
+     * Look up a session by cookie token. Expired sessions are deleted and return null. Worker
+     * sessions end `workerSessionTtlMs(role)` after they started at the latest, which also caps
+     * ones saved before that limit existed. User sessions slide: each use (at most once a
+     * minute) pushes the expiry out 14 days again. `touch: false` only checks (for socket broadcasts, which aren't the user doing anything and
      * so must not keep an idle session alive).
      * @param {string | null | undefined} token
      * @param {{ touch?: boolean }} [options]
@@ -77,22 +105,32 @@ export function sessionStore(db) {
       const row = repo.get(tokenToId(token));
       if (!row) return null;
       const now = db.clock();
-      if (row.expiresAt <= now) {
+      let { expiresAt } = row;
+      let endsWithPin = false;
+      if (row.workerPinId != null) {
+        const limit = row.createdAt + workerSessionTtlMs(row.role);
+        endsWithPin = expiresAt < limit;
+        expiresAt = Math.min(expiresAt, limit);
+      }
+      if (expiresAt <= now) {
         repo.remove(row.id);
         return null;
       }
-      let { expiresAt } = row;
       let renewed = false;
       if (touch && now - row.lastSeenAt >= TOUCH_INTERVAL_MS) {
-        // Worker sessions end with the event day; only user sessions slide.
+        // Worker sessions keep their fixed end (PIN or sign-in limit); only user sessions slide.
         if (row.workerPinId == null) {
           expiresAt = now + USER_SESSION_TTL_MS;
           renewed = true;
         }
         repo.touch(row.id, now, expiresAt);
       }
-      const { lastSeenAt: _seen, createdAt: _created, ...session } = row;
-      return renewed ? { ...session, expiresAt, renewed } : { ...session, expiresAt };
+      const { lastSeenAt: _seen, createdAt: _created, ...rest } = row;
+      /** @type {Session} */
+      const session = { ...rest, expiresAt };
+      if (renewed) session.renewed = true;
+      if (row.workerPinId != null) session.endsWithPin = endsWithPin;
+      return session;
     },
 
     /** @param {string} id Session id (not the token). */
@@ -117,7 +155,10 @@ export function sessionStore(db) {
 
     /** @returns {number} Expired sessions removed. */
     purgeExpired() {
-      return repo.removeExpired(db.clock());
+      return repo.removeExpired(db.clock(), {
+        workerTtlMs: WORKER_SESSION_TTL_MS,
+        timeKeeperTtlMs: TIME_KEEPER_SESSION_TTL_MS,
+      });
     },
   };
 }

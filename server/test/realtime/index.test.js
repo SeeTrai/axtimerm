@@ -289,6 +289,53 @@ test('an import sends one fresh reg snapshot', async (t) => {
   assert.equal(message.items.length, 2);
 });
 
+test('a role sign-in past its 12 hours is cut off an open stream', async (t) => {
+  const { url, db, event, reg } = await regSetup(t);
+  const admin = apiClient(url);
+  const passwordHash = await hashPassword('a long test password', TEST_HASH_PARAMS);
+  aUser(db, { clubId: event.clubId, username: 'rt-pins', role: 'event_admin', passwordHash });
+  await admin.post('/auth/login', { username: 'rt-pins', password: 'a long test password' });
+  const made = await admin.post(`/events/${event.id}/worker-pins`, {
+    roles: ['registrar'],
+    expiresAt: Date.now() + 2 * 24 * 60 * 60 * 1000,
+  });
+  const phone = apiClient(url);
+  const login = await phone.post(`/events/${event.id}/worker-login`, {
+    role: 'registrar',
+    pin: made.body.items[0].pin,
+  });
+  assert.equal(login.status, 200);
+  const cookie = (login.headers.get('set-cookie') ?? '').split(';')[0];
+  const tablet = client(t, url, { extraHeaders: { cookie } });
+  await waitFor(tablet, 'connect');
+  const joined = await tablet.timeout(2000).emitWithAck(EVENTS.STREAM_JOIN, {
+    eventId: event.id,
+    stream: STREAMS.REG,
+  });
+  assert.equal(joined.ok, true);
+
+  // Signed in 12 hours ago (moving sign-in back stands in for waiting).
+  db.prepare('UPDATE sessions SET created_at = created_at - ? WHERE event_id = ?').run(
+    12 * 60 * 60 * 1000,
+    event.id,
+  );
+  const closed = waitFor(tablet, EVENTS.STREAM_CLOSED);
+  const created = await reg.post(`/events/${event.id}/participants`, {
+    firstName: 'Cy',
+    lastName: 'Tester',
+    carNumber: '9',
+    className: 'SS',
+  });
+  assert.equal(created.status, 201);
+  const [message] = await closed;
+  assert.deepEqual(message, { eventId: event.id, stream: STREAMS.REG, error: 'unauthorized' });
+  const rejoin = await tablet.timeout(2000).emitWithAck(EVENTS.STREAM_JOIN, {
+    eventId: event.id,
+    stream: STREAMS.REG,
+  });
+  assert.deepEqual(rejoin, { ok: false, error: 'unauthorized' });
+});
+
 test('inherited property names are unknown streams, not a crash', async (t) => {
   const { url, event } = await regSetup(t);
   const anonymous = client(t, url);

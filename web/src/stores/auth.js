@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { defineStore } from 'pinia';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { can as canDo } from '../../../server/src/auth/permissions.js';
 import * as authApi from '../api/auth.js';
 import * as workersApi from '../api/workers.js';
@@ -10,12 +10,24 @@ import { reconnectSocket } from '../realtime/socket.js';
 export const useAuthStore = defineStore('auth', () => {
   /** @type {import('vue').Ref<import('../api/auth.js').Me>} */
   const me = ref({ user: null });
+  /**
+   * When a role (PIN) sign-in ends, on this device's clock (the server sends the time left, so a
+   * phone whose clock is wrong still warns on time); null for user logins.
+   * @type {import('vue').Ref<number | null>}
+   */
+  const sessionEndsAt = ref(null);
+  watch(me, (current) => {
+    sessionEndsAt.value =
+      typeof current.sessionEndsInMs === 'number' ? Date.now() + current.sessionEndsInMs : null;
+  });
   const needsSetup = ref(false);
   const loaded = ref(false);
   /** @type {Promise<void> | null} */
   let loading = null;
 
   const loggedIn = computed(() => Boolean(me.value.role));
+  /** Logged in with an event role's PIN rather than a user account. */
+  const isWorker = computed(() => loggedIn.value && me.value.user === null);
 
   /**
    * Load setup status and the session once; later calls reuse the answer. A failed load isn't
@@ -95,6 +107,8 @@ export const useAuthStore = defineStore('auth', () => {
 
   return {
     me,
+    sessionEndsAt,
+    isWorker,
     needsSetup,
     loaded,
     loggedIn,

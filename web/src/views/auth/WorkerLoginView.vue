@@ -11,6 +11,7 @@ import AuthCard from '../../components/AuthCard.vue';
 import EmptyState from '../../components/EmptyState.vue';
 import FormField from '../../components/FormField.vue';
 import SelectField from '../../components/SelectField.vue';
+import { safeNext } from '../../router.js';
 import { useAuthStore } from '../../stores/auth.js';
 import { ROLE_HOME, readPinHash } from '../../workers.js';
 
@@ -44,8 +45,20 @@ async function submit() {
   fields.value = {};
   try {
     await auth.workerLogin(eventId, { role: form.role, pin: form.pin });
-    const home = ROLE_HOME[/** @type {keyof typeof ROLE_HOME} */ (form.role)];
     const base = `/c/${route.params.clubShort}/events/${eventId}`;
+    // Signing in again from the "sign-in ends soon" banner returns to the same screen. Only
+    // within this event: another event's screen would refuse this role.
+    // Only within this event, and only a screen the chosen role may open: someone else may pick
+    // the phone up with another role's PIN.
+    const next = safeNext(route.query.next);
+    if (next.startsWith(`${base}/`)) {
+      const permission = /** @type {any} */ (router.resolve(next).meta.permission);
+      if (!permission || auth.can(permission, { eventId })) {
+        router.replace(next);
+        return;
+      }
+    }
+    const home = ROLE_HOME[/** @type {keyof typeof ROLE_HOME} */ (form.role)];
     router.replace(home ? `${base}/${home}` : base);
   } catch (err) {
     if (err instanceof ApiError && err.fields) fields.value = err.fields;
@@ -68,6 +81,9 @@ onMounted(async () => {
     ]);
     event.value = found;
     roles.value = list.items;
+    // Signing in again after "your sign-in ends soon": the same role, if it still has a PIN.
+    const again = typeof route.query.role === 'string' ? route.query.role : '';
+    if (again && roles.value.some((r) => r.role === again)) form.role = again;
     if (fromCard.role) form.role = fromCard.role;
     if (fromCard.pin) form.pin = fromCard.pin;
   } catch (err) {
@@ -88,6 +104,9 @@ onMounted(async () => {
   </section>
   <AuthCard v-else title="Worker login" :subtitle="event.name">
     <p v-if="error" class="alert" role="alert">{{ error }}</p>
+    <p v-else-if="route.query.ended" class="alert" role="status" data-testid="sign-in-ended">
+      Your sign-in ended. Enter your role’s PIN to keep going.
+    </p>
     <p v-if="roles.length === 0" class="muted">No roles have a PIN for this event yet. Ask the event admin.</p>
     <form v-else class="form" novalidate @submit.prevent="submit">
       <SelectField v-model="form.role" label="Role" :options="roleOptions" :error="fields.role" />
