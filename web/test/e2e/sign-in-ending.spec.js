@@ -53,7 +53,7 @@ test('a role sign-in warns before it ends, signs in again in place, then ends on
   await tk.clock.fastForward('23:10:00');
   await expect(banner).toContainText('Your Time Keeper sign-in ends in 50 min');
   await banner.getByRole('link', { name: 'Sign in again' }).click();
-  await tk.getByLabel('Role').selectOption('time_keeper');
+  await expect(tk.getByLabel('Role')).toHaveValue('time_keeper');
   await tk.getByLabel('PIN').fill(pin);
   await tk.getByRole('button', { name: 'Log in' }).click();
   await expect(tk).toHaveURL(`${base}/raw-times`, { timeout: 10_000 });
@@ -66,6 +66,7 @@ test('a role sign-in warns before it ends, signs in again in place, then ends on
   await tk.clock.fastForward('24:01:00');
   await expect(tk).toHaveURL(new RegExp(`${base}/login\\?`));
   await expect(tk.getByTestId('sign-in-ended')).toBeVisible();
+  await expect(tk.getByLabel('Role')).toHaveValue('time_keeper');
 
   await keeperContext.close();
   expect(outsideRequests).toEqual([]);

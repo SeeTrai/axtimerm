@@ -23,6 +23,7 @@ setUnauthorizedHandler(() => {
   if (!auth.loggedIn) return;
   // A role sign-in that ended goes back to its event's PIN page, not the username login.
   const workerEventId = auth.isWorker ? auth.me.eventId : null;
+  const workerRole = auth.me.role ?? '';
   auth.sessionEnded();
   const route = router.currentRoute.value;
   if (route.meta.requiresAuth || route.meta.permission) {
@@ -32,7 +33,7 @@ setUnauthorizedHandler(() => {
         ? {
             name: 'event-login',
             params: { clubShort, id: String(workerEventId) },
-            query: { next: route.fullPath, ended: '1' },
+            query: { next: route.fullPath, role: workerRole, ended: '1' },
           }
         : { name: 'login', query: { next: route.fullPath } },
     );

@@ -48,10 +48,15 @@ async function submit() {
     const base = `/c/${route.params.clubShort}/events/${eventId}`;
     // Signing in again from the "sign-in ends soon" banner returns to the same screen. Only
     // within this event: another event's screen would refuse this role.
+    // Only within this event, and only a screen the chosen role may open: someone else may pick
+    // the phone up with another role's PIN.
     const next = safeNext(route.query.next);
     if (next.startsWith(`${base}/`)) {
-      router.replace(next);
-      return;
+      const permission = /** @type {any} */ (router.resolve(next).meta.permission);
+      if (!permission || auth.can(permission, { eventId })) {
+        router.replace(next);
+        return;
+      }
     }
     const home = ROLE_HOME[/** @type {keyof typeof ROLE_HOME} */ (form.role)];
     router.replace(home ? `${base}/${home}` : base);
@@ -76,6 +81,9 @@ onMounted(async () => {
     ]);
     event.value = found;
     roles.value = list.items;
+    // Signing in again after "your sign-in ends soon": the same role, if it still has a PIN.
+    const again = typeof route.query.role === 'string' ? route.query.role : '';
+    if (again && roles.value.some((r) => r.role === again)) form.role = again;
     if (fromCard.role) form.role = fromCard.role;
     if (fromCard.pin) form.pin = fromCard.pin;
   } catch (err) {

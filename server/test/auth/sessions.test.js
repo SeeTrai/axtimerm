@@ -141,6 +141,56 @@ test('a worker session saved before the limit existed is capped from its sign-in
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM sessions').get()?.n, 0, 'removed');
 });
 
+test('purgeExpired also removes old worker sessions past their sign-in limit', (t) => {
+  const { db, store, club, clock } = setup(t);
+  const start = clock.now;
+  const week = start + 7 * 24 * 60 * 60 * 1000;
+  for (const role of ['car_queuer', 'time_keeper']) {
+    const { session } = store.create({
+      userId: null,
+      workerPinId: 3,
+      role,
+      clubId: club.id,
+      eventId: 10,
+      expiresAt: week,
+    });
+    db.prepare('UPDATE sessions SET expires_at = ? WHERE id = ?').run(week, session.id);
+  }
+  const roles = () =>
+    db
+      .prepare('SELECT role FROM sessions ORDER BY role')
+      .all()
+      .map((r) => r.role);
+  clock.now = start + WORKER_SESSION_TTL_MS;
+  assert.equal(store.purgeExpired(), 1);
+  assert.deepEqual(roles(), ['time_keeper']);
+  clock.now = start + TIME_KEEPER_SESSION_TTL_MS;
+  assert.equal(store.purgeExpired(), 1);
+  assert.deepEqual(roles(), []);
+});
+
+test('a worker session says when the PIN, not the sign-in limit, ends it', (t) => {
+  const { store, club, clock } = setup(t);
+  /** @param {number} expiresAt */
+  const signIn = (expiresAt) =>
+    store.create({
+      userId: null,
+      workerPinId: 3,
+      role: 'registrar',
+      clubId: club.id,
+      eventId: 10,
+      expiresAt,
+    });
+  const byPin = signIn(clock.now + 60 * 60 * 1000);
+  const byLimit = signIn(clock.now + 7 * 24 * 60 * 60 * 1000);
+  assert.equal(byPin.session.endsWithPin, true);
+  assert.equal(byLimit.session.endsWithPin, false);
+  clock.now += 2 * TOUCH_INTERVAL_MS;
+  assert.equal(store.load(byPin.token)?.endsWithPin, true);
+  assert.equal(store.load(byLimit.token)?.endsWithPin, false);
+  assert.equal(store.load(byLimit.token)?.endsWithPin, false, 'after the capped end was saved');
+});
+
 test('destroy, destroyForUser and purgeExpired', (t) => {
   const { store, user, club, clock } = setup(t);
   const a = store.create({ userId: user.id, role: 'time_keeper', clubId: club.id });

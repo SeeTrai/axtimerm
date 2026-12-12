@@ -235,6 +235,7 @@ test('PIN logins end 12 hours after sign-in (Time Keeper 24), even with a week-l
   assert.ok(conesLogin.body.sessionEndsInMs > 12 * HOUR - 60_000);
   const tkMe = await tk.get('/auth/me');
   assert.ok(tkMe.body.sessionEndsInMs > 24 * HOUR - 60_000 - (Date.now() - before));
+  assert.equal(conesLogin.body.sessionEndsWithPin, false);
   assert.equal((await admin.get('/auth/me')).body.sessionEndsInMs, undefined, 'users slide');
 
   // 12 hours and a minute later (moving sign-in back stands in for waiting).

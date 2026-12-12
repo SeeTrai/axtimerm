@@ -36,39 +36,44 @@ const again = computed(() => {
   return {
     name: 'event-login',
     params: { clubShort, id: String(auth.me.eventId) },
-    query: { next: route.fullPath },
+    query: { next: route.fullPath, role: role.value },
   };
 });
 
 // At the end time, ask the server: signed in again in another tab means a new end time;
-// otherwise the sign-in is over, so leave the screen as a 401 would.
+// otherwise the sign-in is over, so leave the screen as a 401 would. Checked on every tick until
+// there's an answer, so a Wi-Fi dropout at the end time doesn't leave the screen up.
 let checking = false;
-watch(
-  () => auth.isWorker && auth.sessionEndsAt !== null && now.value >= auth.sessionEndsAt,
-  async (ended) => {
-    if (!ended || checking) return;
-    checking = true;
-    try {
-      const current = await authApi.fetchMe();
-      if (current.role) auth.me = current;
-      else reportUnauthorized();
-    } catch {
-      // Server out of reach: the next request that gets through will end it.
-    } finally {
-      checking = false;
-    }
-  },
-);
+watch(now, async () => {
+  if (!auth.isWorker || auth.sessionEndsAt === null || now.value < auth.sessionEndsAt) return;
+  if (checking) return;
+  checking = true;
+  try {
+    const current = await authApi.fetchMe();
+    if (current.role) auth.me = current;
+    else reportUnauthorized();
+  } catch {
+    // Server out of reach: try again on the next tick.
+  } finally {
+    checking = false;
+  }
+});
 </script>
 
 <template>
   <p v-if="warning" class="sign-in-bar" role="alert" data-testid="sign-in-ending">
     <Clock :size="16" aria-hidden="true" />
-    <span>
+    <span v-if="auth.me.sessionEndsWithPin">
+      The {{ roleName }} PIN stops working in {{ warning.minutesLeft }} min (at
+      {{ endsAtText }}). Ask the event admin for a new PIN to keep going.
+    </span>
+    <span v-else>
       Your {{ roleName }} sign-in ends in {{ warning.minutesLeft }} min (at {{ endsAtText }}).
       Sign in again with the PIN to keep going.
     </span>
-    <RouterLink v-if="again" :to="again" class="btn">Sign in again</RouterLink>
+    <RouterLink v-if="again && !auth.me.sessionEndsWithPin" :to="again" class="btn">
+      Sign in again
+    </RouterLink>
   </p>
 </template>
 

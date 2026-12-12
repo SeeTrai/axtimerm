@@ -10,6 +10,7 @@ import { get, post } from './client.js';
  * @property {string[]} [permissions]
  * @property {string} [csrfToken]
  * @property {number} [sessionEndsInMs] Event role (PIN) sign-ins only: time left before it ends.
+ * @property {boolean} [sessionEndsWithPin] The PIN stops working then (signing in again won't help).
  */
 
 /** @returns {Promise<{ needsSetup: boolean }>} */

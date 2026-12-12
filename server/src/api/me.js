@@ -12,6 +12,8 @@ import { csrfTokenFor } from '../auth/sessions.js';
  * @property {string} [csrfToken]
  * @property {number} [sessionEndsInMs] Event role (PIN) sign-ins only: time left before it ends,
  *   so the screen can warn first. Relative, so a phone whose clock is off still warns on time.
+ * @property {boolean} [sessionEndsWithPin] The PIN stops working then, so signing in again won't
+ *   help (a new PIN will).
  */
 
 /**
@@ -38,6 +40,9 @@ export function meFor(auth, now) {
     csrfToken: csrfTokenFor(auth.session.id),
     // User sessions slide while used, so only worker sessions have an end worth showing.
     ...(auth.session.workerPinId != null &&
-      now !== undefined && { sessionEndsInMs: Math.max(0, auth.session.expiresAt - now) }),
+      now !== undefined && {
+        sessionEndsInMs: Math.max(0, auth.session.expiresAt - now),
+        sessionEndsWithPin: auth.session.endsWithPin === true,
+      }),
   };
 }
