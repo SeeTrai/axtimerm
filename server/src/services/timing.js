@@ -938,7 +938,8 @@ export function createTimingService({ db, hub, clock = Date.now }) {
   };
 }
 
-const SETTLED =
+/** Why a change to an event with settled results is refused. */
+export const SETTLED =
   'The results of this event are settled, so nothing changes them. To correct them, reopen the results in Event setup first.';
 
 /** Carries a refusal out of the transaction so it rolls back. */

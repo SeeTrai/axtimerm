@@ -58,7 +58,8 @@ export function toEventForm(event, defaults = {}) {
     coneCounterMode: event?.coneCounterMode ?? 'advanced',
     uniqueNumberPerClass: event?.uniqueNumberPerClass ?? defaults.uniqueNumberPerClass ?? false,
     courseDesigner: event?.courseDesigner ?? '',
-    ...(event?.resultsSettled ? { resultsSettled: true } : {}),
+    // Present but undefined when not settled, so saving a reopened event hides the choice.
+    resultsSettled: event?.resultsSettled || undefined,
   };
 }
 

@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import { hashPassword } from '../../src/auth/password.js';
 import { clubsRepo } from '../../src/db/repos/clubs.js';
 import { eventsRepo } from '../../src/db/repos/events.js';
+import { participantsRepo } from '../../src/db/repos/participants.js';
 import { aClub, aUser, TEST_HASH_PARAMS } from '../builders.js';
 import { apiClient } from '../helpers/client.js';
 import { aSmallRmBackup, rmBackupZip } from '../helpers/rmBackup.js';
@@ -203,6 +204,16 @@ test('past seasons keep rm’s results: in the preview, the import, and until re
   assert.match(refused.body.error.message, /reopen the results in Event setup/);
 
   const at = `/events/${event.id}`;
+  const [entry] = participantsRepo(db).listByEvent(event.id);
+  const other = participantsRepo(db)
+    .listByEvent(event.id)
+    .find((p) => p.className !== entry.className);
+  const entryAt = `/participants/${entry.id}`;
+  assert.equal((await admin.patch(entryAt, { className: other?.className })).status, 409);
+  assert.equal((await admin.patch(entryAt, { notes: 'kept' })).status, 200);
+  assert.equal((await admin.del(`${entryAt}?force=1`)).status, 409);
+  assert.equal((await admin.post(`${at}/live`, {})).status, 409);
+  assert.equal(participantsRepo(db).getById(entry.id)?.className, entry.className);
   assert.equal((await apiClient(url).patch(at, { resultsSettled: false })).status, 401);
   assert.equal((await admin.patch(at, { resultsSettled: 'no' })).status, 400);
   assert.equal((await admin.patch(at, { resultsSettled: false })).body.event.resultsSettled, false);

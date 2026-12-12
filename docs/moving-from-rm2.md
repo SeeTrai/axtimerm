@@ -42,7 +42,8 @@ first import wrote instead of adding copies. Entries and runs added in RM 3 sinc
 
 ### Results of past seasons
 "Past" means a season before the year on the RM 3 computer's clock when you import. The results
-of those events are settled: changing a run or recalculating the event is refused, and
+of those events are settled: changing a run, changing a driver's class, removing a driver,
+making the event live or recalculating it is refused, and
 **Recalculate** on the season skips them. Season standings are added up from the points RM 2 stored
 on each event, with your season's rules for drops and minimums.
 

@@ -469,7 +469,8 @@ function importClub(db, model, rmClub, target, { warn, actor, conePenalty, settl
     const eventFields = {
       ...mapEvent(e),
       conePenaltyMs: penalty.usedMs,
-      ...(ownRuns ? {} : { resultsSettled: settle }),
+      // Set once rm's results are written (settleEvent), so a broken-off import locks nothing.
+      ...(ownRuns ? {} : { resultsSettled: false }),
     };
     if (eventId === undefined) {
       eventId = events.create({ clubId, seasonId, ...eventFields }, groupsWanted).id;
@@ -664,13 +665,14 @@ function settleEvent(db, eventId, stored) {
       deleted: [],
     });
     eventStatsRepo(db).save(eventId, stats);
+    eventsRepo(db).update(eventId, { resultsSettled: true });
   });
 }
 
 /**
  * Scores what an import wrote: rm's stored results on settled events, then a rescore of every
- * other event of every season it touched, then the season
- * standings and member totals (P9.2; the diff against rm's stored results is P9.3).
+ * other event of every season it touched, then member totals (P9.2; the diff against rm's stored
+ * results is P9.3).
  * @param {{ db: import('../db/sqlite.js').Db, timing: ReturnType<typeof import('./timing.js').createTimingService> }} deps
  * @param {ImportResult} result
  * @param {{ actor?: string | null }} [options]
@@ -680,6 +682,14 @@ export function rescoreImport({ db, timing }, result, { actor = null } = {}) {
   for (const club of result.clubs) {
     for (const e of club.events) if (e.settled) settleEvent(db, e.eventId, e.settled);
     for (const seasonId of club.seasonIds) points.recalcSeason(seasonId, { timing, actor });
+    // A settled day isn't rescored, so the combined results of its multi-day event are worked out
+    // here from the results it keeps.
+    const multiDays = new Set(
+      club.events
+        .filter((e) => e.settled)
+        .map((e) => eventsRepo(db).getById(e.eventId)?.multiDayId ?? null),
+    );
+    for (const id of multiDays) if (id !== null) timing.recombine(id);
     // Entries were written straight to the database (renamed, added or removed on a re-import),
     // which the rescore's incremental updates don't carry: open results pages get a fresh list.
     for (const e of club.events) timing.publishResults(e.eventId);
@@ -965,19 +975,26 @@ const currentYear = (clock) => new Date(clock()).getFullYear();
 export function previewRmImport(db, model, report, { clock = Date.now } = {}) {
   const settledBefore = currentYear(clock);
   const partsByEvent = groupBy(model.participants, (p) => p.eventId);
-  const known = legacyRepo(db).idMap('clubs');
+  const legacy = legacyRepo(db);
+  const known = legacy.idMap('clubs');
   const clubs = clubsRepo(db);
   const runsByEvent = groupBy(model.runs, (r) => r.eventId);
   /** @type {PreviewClub[]} */
   const list = model.clubs.map((c) => {
     const events = model.events.filter((e) => e.clubId === c.id);
+    const id = known.get(c.id);
+    const importedEvents = id === undefined ? new Map() : legacy.idMap('events', id);
+    // As importClub: an event with runs added in RM 3 since the last import isn't settled.
+    const ownRuns = (/** @type {string} */ rmId) =>
+      importedEvents.has(rmId) && legacy.countOwnRuns(importedEvents.get(rmId)) > 0;
     const settled = new Set(
-      events.filter((e) =>
-        keepsResults(e, partsByEvent.get(e.id) ?? [], runsByEvent.get(e.id) ?? [], settledBefore),
+      events.filter(
+        (e) =>
+          !ownRuns(e.id) &&
+          keepsResults(e, partsByEvent.get(e.id) ?? [], runsByEvent.get(e.id) ?? [], settledBefore),
       ),
     );
     const dates = events.map((e) => e.date).sort();
-    const id = known.get(c.id);
     const existing = id === undefined ? null : clubs.getById(id);
     return {
       rmId: c.id,

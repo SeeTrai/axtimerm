@@ -14,6 +14,7 @@ import { runGroupsRepo } from '../db/repos/runGroups.js';
 import { seasonsRepo } from '../db/repos/seasons.js';
 import { sessionsRepo } from '../db/repos/sessions.js';
 import { createCombiner } from '../services/combined.js';
+import { SETTLED } from '../services/timing.js';
 import { HttpError } from './errors.js';
 import {
   CreateEventSchema,
@@ -273,6 +274,8 @@ export function eventsRouter({ db, uploadsDir, timing }) {
     const { replace } = parseBody(GoLiveSchema, req.body);
     const event = db.transaction(() => {
       const current = eventOf(req);
+      // A timer's finishes would be refused, so it must not become the event they go to.
+      if (current.resultsSettled) throw new HttpError('conflict', SETTLED);
       const live = events.getLive();
       if (live && live.id !== current.id) {
         const auth = /** @type {import('../auth/middleware.js').Auth} */ (authOf(req));

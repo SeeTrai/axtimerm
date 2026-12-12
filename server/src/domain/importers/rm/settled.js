@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// Results of past seasons stay as rm stored them (Chris, 2026-12-12): they were published and
+// Results of past seasons stay as rm stored them (Chris, 2026-12-11): they were published and
 // settled years ago, so RM 3 doesn't score them again. rm's best times, places and points are
 // taken as they are; only what hangs on them (gaps, the TTOD block) is worked out from them, since
 // rm's own copies of those were floored in float seconds. Pure.

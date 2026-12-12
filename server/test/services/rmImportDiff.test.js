@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { eventsRepo } from '../../src/db/repos/events.js';
 import { legacyRepo } from '../../src/db/repos/legacy.js';
+import { multiDayRepo } from '../../src/db/repos/multiDay.js';
 import { participantsRepo } from '../../src/db/repos/participants.js';
 import { runsRepo } from '../../src/db/repos/runs.js';
 import { readRmBackup } from '../../src/domain/importers/rm/read.js';
@@ -16,6 +17,7 @@ import { createPointsService } from '../../src/services/points.js';
 import {
   buildDiffReport,
   importRmModel,
+  previewRmImport,
   rescoreImport,
   saveDiffReport,
 } from '../../src/services/rmImport.js';
@@ -313,6 +315,10 @@ test('reopened results are scored again, and importing again settles them', (t) 
   const run = runsRepo(db).listByEvent(eventId)[0];
   db.prepare('UPDATE runs SET legacy_id = NULL WHERE id = ?').run(run.id);
   assert.equal(legacyRepo(db).countOwnRuns(eventId), 1);
+  const year2016 = { clock: () => Date.UTC(2016, 6, 1) };
+  const read = readRmBackup(rmBackupFiles(b.docs));
+  assert.ok(read.ok);
+  assert.equal(previewRmImport(db, model, read.report, year2016).clubs[0].settledEvents, 0);
   assert.equal(again().clubs[0].events[0].settled, null);
   assert.equal(eventsRepo(db).getById(eventId)?.resultsSettled, false);
   assert.equal(resultsOf(db, eventId)[0].bestMs, 48900);
@@ -323,4 +329,54 @@ test('a past event rm never scored is scored by RM 3', (t) => {
   const [{ eventId, settled }] = result.clubs[0].events;
   assert.equal(settled, null);
   assert.equal(resultsOf(db, eventId)[0].bestMs, 48900);
+});
+
+test('an import that stops before the results are written leaves nothing settled', (t) => {
+  const db = testDb(t);
+  const b = aSmallRmBackup();
+  Object.assign(b.docs.participants[0], { bestTime: 47, rank: 1 });
+  const read = readRmBackup(rmBackupFiles(b.docs));
+  assert.ok(read.ok);
+  const [club] = importRmModel(db, read.model, { settleBefore: 2016 }).clubs;
+  assert.ok(club.events[0].settled);
+  assert.equal(eventsRepo(db).getById(club.events[0].eventId)?.resultsSettled, false);
+});
+
+test('settling a day again works out its multi-day event again', (t) => {
+  const b = aSmallRmBackup();
+  const [m1] = b.docs.members;
+  Object.assign(b.docs.participants[0], { bestTime: 47, bestPaxTime: 40, rank: 1 });
+  const day2 = b.event(b.docs.clubs[0], { date: '12/30/2015', dateInt: 20151230 });
+  b.run(b.participant(day2, m1, { bestTime: 46, bestPaxTime: 39, rank: 1, axClass: 'SS' }), {
+    rawTime: 46,
+  });
+  const { db, timing, model, result } = importAndDiff(t, b, 'scored', 2016);
+  const [club] = result.clubs;
+  const [first, second] = club.events.map((e) => e.eventId);
+  const group = multiDayRepo(db).create({
+    eventId: first,
+    clubId: club.clubId,
+    seasonId: club.seasonIds[0],
+    name: 'Two days',
+  });
+  multiDayRepo(db).appendDay(group.id, second);
+  const entries = participantsRepo(db);
+  const entryOn = (/** @type {number} */ id) =>
+    /** @type {number} */ (entries.listByEvent(id).find((p) => p.className === 'SS')?.id);
+  entries.setPreviousDay(entryOn(second), entryOn(first));
+  const combined = () => JSON.stringify([...entries.combinedByEvent(second)]);
+  timing.recombine(group.id);
+  const published = combined();
+  assert.match(published, /93000/);
+
+  eventsRepo(db).update(first, { resultsSettled: false });
+  timing.apply(first, 'recalc', {}, { actor: null });
+  timing.recombine(group.id);
+  assert.notEqual(combined(), published);
+  const r = importRmModel(db, model, {
+    targets: { [b.docs.clubs[0]._id]: club.clubId },
+    settleBefore: 2016,
+  });
+  rescoreImport({ db, timing }, r);
+  assert.equal(combined(), published);
 });

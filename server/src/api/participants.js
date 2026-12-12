@@ -19,6 +19,7 @@ import {
 import { EVENTS, STREAMS } from '../realtime/events.js';
 import { regSnapshotOf } from '../realtime/snapshots.js';
 import { carryOverService } from '../services/carryOver.js';
+import { SETTLED } from '../services/timing.js';
 import { HttpError } from './errors.js';
 import { ImportModeSchema, MemberSearchQuerySchema } from './schemas/members.js';
 import {
@@ -661,6 +662,9 @@ export function participantsRouter({ db, hub, timing }) {
         Object.assign(update, snapshot);
         className = snapshot.className;
       }
+      if (event.resultsSettled && className !== current.className) {
+        throw new HttpError('conflict', SETTLED);
+      }
       if (changes.carNumber !== undefined || className !== current.className) {
         assertNumberFree(event, changes.carNumber ?? current.carNumber, className, current.id);
       }
@@ -761,6 +765,7 @@ export function participantsRouter({ db, hub, timing }) {
     const { id, eventId, removedRunIds } = db.transaction(() => {
       const current = participantOf(req);
       const event = eventById(current.eventId);
+      if (event.resultsSettled) throw new HttpError('conflict', SETTLED);
       const finishedIds = runs.finishedIds(current.id);
       const finished = finishedIds.length;
       if (finished > 0) {
