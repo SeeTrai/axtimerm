@@ -29,6 +29,22 @@ With `penaltyColumn=separate`, each run has two columns: **Run N** (the raw time
 
 `board` sets the row order: `overall` (default) and `pax` list placed drivers by place, then the rest by car number; `class` goes class group by class group (a PAX class groups its classes), each by class place.
 
+### Combined boards (multi-day events)
+
+On day 2 or later of a multi-day event, `board=combined-overall|combined-pax|combined-class` exports the combined results of all the days so far (the **Combined results CSV** links in the exports card). Every driver of this day is listed, and the drivers of earlier days who didn't come back. `penaltyColumn` doesn't apply. On any other event these boards are refused (400).
+
+| Column | Contents |
+|---|---|
+| FirstName, LastName, CarNumber, Class | From the driver's latest entry |
+| Day 1 … Day N | That day's best total time; empty for a day without a time or not entered |
+| Combined | The sum of the days' best times (over the days with a time; see Days) |
+| Combined Indexed | The combined PAX time: the index applied once to the combined time when it was the same every day, else the sum of each day's PAX time; empty for FUN drivers |
+| Days | How many days have a time |
+| ClassRank, IndexRank, OverallRank | Combined places; empty when the driver has none (a missing day, or a changed class on the class board) |
+| Changed class | `yes` when the driver's class group changed between days |
+
+Placed drivers come first in place order, then the rest by days with a time, then combined time.
+
 **Differences from rm:** a missing value is an empty cell where rm wrote `-` (a cell starting with `-` would be defused as a formula); the file name is `<club>-<date>-<event>-<board>.csv`.
 
 ## All runs CSV

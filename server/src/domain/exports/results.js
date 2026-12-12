@@ -239,3 +239,79 @@ export function allRunsCsvRows({ entries, runs }) {
   });
   return [header, ...rows];
 }
+
+/** Combined boards of a multi-day event (phase-14 P14.5), on day 2 and later. */
+export const COMBINED_BOARDS = /** @type {const} */ ([
+  'combined-overall',
+  'combined-pax',
+  'combined-class',
+]);
+
+/**
+ * @typedef {{
+ *   id: number, firstName: string, lastName: string, carNumber: string, className: string,
+ *   paxClass: string, isFun: boolean, combinedMs: number, combinedPaxMs: number, combinedDays: number,
+ *   rankCombinedOverall: number, rankCombinedPax: number, rankCombinedClass: number,
+ *   combinedFlags: number, dayBestsMs: readonly number[],
+ * }} CombinedLine
+ */
+
+/**
+ * A combined board as CSV: one column per day's best, the combined time and PAX time, and the
+ * three combined places. Placed drivers first in board order, then the rest by days with a time,
+ * then combined time. A day with no time is empty.
+ * @param {{ lines: readonly CombinedLine[], days: readonly { name: string }[], board: typeof COMBINED_BOARDS[number] }} input
+ * @returns {string[][]}
+ */
+export function combinedCsvRows({ lines, days, board }) {
+  /** @param {CombinedLine} p */
+  const rankOf = (p) =>
+    board === 'combined-overall'
+      ? p.rankCombinedOverall
+      : board === 'combined-pax'
+        ? p.rankCombinedPax
+        : p.rankCombinedClass;
+  /** @param {CombinedLine} a @param {CombinedLine} b */
+  const order = (a, b) =>
+    (rankOf(a) || Number.POSITIVE_INFINITY) - (rankOf(b) || Number.POSITIVE_INFINITY) ||
+    b.combinedDays - a.combinedDays ||
+    a.combinedMs - b.combinedMs ||
+    collator.compare(a.carNumber, b.carNumber) ||
+    a.id - b.id;
+  const list = [...lines].sort((a, b) =>
+    board === 'combined-class'
+      ? collator.compare(classGroupOf(a), classGroupOf(b)) || order(a, b)
+      : order(a, b),
+  );
+  /** @param {number} rank */
+  const place = (rank) => (rank > 0 ? String(rank) : '');
+  const header = [
+    'FirstName',
+    'LastName',
+    'CarNumber',
+    'Class',
+    ...days.map((_, i) => `Day ${i + 1}`),
+    'Combined',
+    'Combined Indexed',
+    'Days',
+    'ClassRank',
+    'IndexRank',
+    'OverallRank',
+    'Changed class',
+  ];
+  const rows = list.map((p) => [
+    p.firstName,
+    p.lastName,
+    p.carNumber,
+    p.className,
+    ...days.map((_, i) => ((p.dayBestsMs[i] ?? 0) > 0 ? seconds(p.dayBestsMs[i]) : '')),
+    p.combinedMs > 0 ? seconds(p.combinedMs) : '',
+    p.combinedPaxMs > 0 && !p.isFun ? seconds(p.combinedPaxMs) : '',
+    String(p.combinedDays),
+    place(p.rankCombinedClass),
+    place(p.rankCombinedPax),
+    place(p.rankCombinedOverall),
+    p.combinedFlags & 1 ? 'yes' : '',
+  ]);
+  return [header, ...rows];
+}

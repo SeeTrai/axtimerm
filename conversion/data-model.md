@@ -375,5 +375,11 @@ Planned as a `season_points` table (one row per season, board, class, member and
 ## Migration 014 — multi-day events (Phase 14, P14.1)
 `multi_day_events` (club, season, `name`, `points_from` `'combined'`|`'each_day'`, `missing_day` `'unranked'`|`'after'`) links events as days of one competition. `events.multi_day_id` and `events.day_number` (1, 2, … within it, unique; 0 when not a day). `participants.previous_day_participant_id`: the same driver's entry on the day before (unique where set, so an entry is the previous day of at most one other). Unlinking or deleting a day bridges the chain: next-day entries that pointed at it point at its entries' previous day entries, or at nothing. See [phase-14-multi-day-events.md](phase-14-multi-day-events.md).
 
+## Migration 015 — combined results (Phase 14, P14.4)
+Cached combined results on `participants`, filled on day 2 and later of a multi-day event, 0 elsewhere: `combined_ms`, `combined_pax_ms`, `combined_days` (days with a time), `rank_combined_overall|pax|class` and their `diff_combined_*_ms` / `diff_prev_combined_*_ms` gaps, and `combined_flags` (1 changed class, 2 missing a day). The timing service writes them (`services/combined.js`); like the day's own cached results they don't raise the data counter. Live sync picks them up in P14.7.
+
+## Migration 016 — multi-day live sync (Phase 14, P14.7)
+Recreates `sync_participants_update` with the combined columns of migration 015, and adds triggers that queue a published day's `event` row when its multi-day link or day number changes, when the multi-day name or rules change, and when another day of it is published or paused (the row names every day's live id).
+
 ## Sizing
 A busy club season is about 15 events × 150 drivers × 8 runs, which is 18,000 runs a year. Ten years is under 200,000 rows in `runs`, a database of tens of MB. SQLite handles this trivially, and re-ranking one event (≤ 300 participants, ≤ 3,000 runs) takes single-digit milliseconds.

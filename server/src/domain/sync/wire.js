@@ -20,10 +20,20 @@ export const PROTOCOL = 1;
  */
 
 /**
- * @param {WireEventInput} event
- * @param {{ seasonName: string, runGroups: readonly { id: number, name: string, color: string, label: string }[] }} extra
+ * A day's multi-day event on the wire (phase-14 P14.7): the whole event's name and rules, this
+ * day's number and every day in order with its live id (null for a day not published).
+ * @typedef {{
+ *   name: string, dayNumber: number, pointsFrom: 'combined' | 'each_day',
+ *   missingDay: 'unranked' | 'after',
+ *   days: readonly { liveId: string | null, date: string, name: string }[],
+ * }} WireMultiDay
  */
-export function eventData(event, { seasonName, runGroups }) {
+
+/**
+ * @param {WireEventInput} event
+ * @param {{ seasonName: string, runGroups: readonly { id: number, name: string, color: string, label: string }[], multiDay?: WireMultiDay | null }} extra
+ */
+export function eventData(event, { seasonName, runGroups, multiDay = null }) {
   return {
     name: event.name,
     date: event.date,
@@ -35,8 +45,41 @@ export function eventData(event, { seasonName, runGroups }) {
     sessions: event.sessions,
     currentSession: event.currentSession,
     runGroups: runGroups.map((g) => ({ id: g.id, name: g.name, color: g.color, label: g.label })),
+    multiDay: multiDay && {
+      name: multiDay.name,
+      dayNumber: multiDay.dayNumber,
+      pointsFrom: multiDay.pointsFrom,
+      missingDay: multiDay.missingDay,
+      days: multiDay.days.map((d) => ({ liveId: d.liveId, date: d.date, name: d.name })),
+    },
   };
 }
+
+/**
+ * The combined result fields an entry of day 2 or later carries (participants repo
+ * COMBINED_COLUMNS, phase-14).
+ */
+export const COMBINED_FIELDS = /** @type {const} */ ([
+  'combinedMs',
+  'combinedPaxMs',
+  'combinedDays',
+  'rankCombinedOverall',
+  'diffCombinedOverallMs',
+  'diffPrevCombinedOverallMs',
+  'rankCombinedPax',
+  'diffCombinedPaxMs',
+  'diffPrevCombinedPaxMs',
+  'rankCombinedClass',
+  'diffCombinedClassMs',
+  'diffPrevCombinedClassMs',
+  'combinedFlags',
+]);
+
+/**
+ * @typedef {Partial<Record<(typeof COMBINED_FIELDS)[number], number>> & {
+ *   dayBestsMs?: readonly number[], dayBestsPaxMs?: readonly number[],
+ * }} WireCombinedInput
+ */
 
 /** The cached result fields an entry carries (participants repo RESULT_COLUMNS). */
 export const RESULT_FIELDS = /** @type {const} */ ([
@@ -81,8 +124,10 @@ export const RESULT_FIELDS = /** @type {const} */ ([
 /**
  * @param {WireParticipantInput} p
  * @param {Partial<Record<(typeof RESULT_FIELDS)[number], number>> | undefined} results
+ * @param {WireCombinedInput | null} [combined] On day 2 or later of a multi-day event only:
+ *   other entries carry no combined fields at all.
  */
-export function participantData(p, results) {
+export function participantData(p, results, combined = null) {
   /** @type {Record<string, unknown>} */
   const data = {
     firstName: p.firstName,
@@ -101,6 +146,11 @@ export function participantData(p, results) {
     runGroupId: p.runGroupId,
   };
   for (const f of RESULT_FIELDS) data[f] = results?.[f] ?? 0;
+  if (combined) {
+    for (const f of COMBINED_FIELDS) data[f] = combined[f] ?? 0;
+    data.dayBestMs = [...(combined.dayBestsMs ?? [])];
+    data.dayBestPaxMs = [...(combined.dayBestsPaxMs ?? [])];
+  }
   return data;
 }
 

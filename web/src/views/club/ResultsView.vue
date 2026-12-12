@@ -11,6 +11,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import * as eventsApi from '../../api/events.js';
 import ClassPicker from '../../components/ClassPicker.vue';
+import CombinedTable from '../../components/CombinedTable.vue';
 import EmptyState from '../../components/EmptyState.vue';
 import ResultsTable from '../../components/ResultsTable.vue';
 import SearchField from '../../components/SearchField.vue';
@@ -19,6 +20,12 @@ import { useAllRuns } from '../../composables/useAllRuns.js';
 import { useEventResults } from '../../composables/useEventResults.js';
 import { useInstallPrompt } from '../../composables/useInstallPrompt.js';
 import { useSeasonRanks } from '../../composables/useSeasonRanks.js';
+import {
+  COMBINED_TABS,
+  combinedClassGroups,
+  combinedOrder,
+  hasCombinedTimes,
+} from '../../multiDay.js';
 import { useConnectionStatus } from '../../realtime/socket.js';
 import {
   classGroups,
@@ -60,10 +67,37 @@ const { runs } = useAllRuns(eventId, { onError: showError });
 const { ranks: seasonRanks, refresh: refreshSeasonRanks } = useSeasonRanks(eventId);
 const { status } = useConnectionStatus();
 
+// Multi-day events (phase-14 P14.5): day 2 and later also have the combined boards, and open on
+// them once any day has a time; every day links to the last day's combined board.
+/** @type {import('vue').Ref<import('../../api/events.js').MultiDay | null>} */
+const multiDay = ref(null);
+/** @type {import('vue').Ref<import('../../api/events.js').CombinedBoard | null>} */
+const board = ref(null);
+const myDay = computed(
+  () => multiDay.value?.days.find((d) => d.eventId === event.value?.id)?.dayNumber ?? 0,
+);
+const combinedDay = computed(() => myDay.value > 1);
+const lastDay = computed(() => multiDay.value?.days.at(-1) ?? null);
+const COMBINED_KEYS = new Set(COMBINED_TABS.map((t) => t.key));
+const tabs = computed(() => (combinedDay.value ? [...COMBINED_TABS, ...RESULT_TABS] : RESULT_TABS));
+
 const tab = computed({
-  get: () => tabOf(route.query.tab),
-  set: (value) => router.replace({ query: { ...route.query, tab: value === 'class' ? undefined : value } }),
+  get: () => {
+    const asked = Array.isArray(route.query.tab) ? route.query.tab[0] : route.query.tab;
+    if (combinedDay.value && COMBINED_KEYS.has(String(asked))) return String(asked);
+    if (asked == null && combinedDay.value && hasCombinedTimes(board.value)) return 'combined';
+    return tabOf(asked);
+  },
+  set: (value) =>
+    router.replace({
+      query: { ...route.query, tab: value === 'class' && !combinedDay.value ? undefined : value },
+    }),
 });
+const combinedTab = computed(() => COMBINED_KEYS.has(tab.value));
+/** The single-day tab, for the parts of the page only those have (starred, run groups). */
+const dayTab = computed(() =>
+  /** @type {'class' | 'pax' | 'overall' | 'group'} */ (combinedTab.value ? 'overall' : tab.value),
+);
 const text = ref('');
 const pickedClass = ref('');
 const storage = typeof localStorage === 'undefined' ? null : localStorage;
@@ -87,7 +121,46 @@ const groups = computed(() => {
   }
 });
 const flat = computed(() => (tab.value === 'pax' ? paxOrder(found.value) : overallOrder(found.value)));
-const starredLists = computed(() => starredTables(items.value, starred.value, tab.value));
+const starredLists = computed(() =>
+  combinedTab.value ? [] : starredTables(items.value, starred.value, dayTab.value),
+);
+const combinedFound = computed(() =>
+  board.value
+    ? /** @type {import('../../api/events.js').CombinedLine[]} */ (
+        searchResults(/** @type {any} */ (board.value.lines), text.value)
+      )
+    : [],
+);
+const combinedFlat = computed(() =>
+  combinedOrder(combinedFound.value, tab.value === 'combined-pax' ? 'combined-pax' : 'combined'),
+);
+const combinedGroups = computed(() => combinedClassGroups(combinedFound.value));
+
+// Reads can overlap (the first load and a refresh after updates): only the newest may land.
+let boardRead = 0;
+async function loadBoard() {
+  const id = eventId.value;
+  const mine = ++boardRead;
+  if (id === null || !combinedDay.value) {
+    board.value = null;
+    return;
+  }
+  try {
+    const { board: got } = await eventsApi.getCombined(id);
+    if (mine === boardRead && eventId.value === id) board.value = got;
+  } catch {
+    // Keep the board we have; the next update tries again.
+  }
+}
+// The combined board moves with every result on this day or an earlier one; read it again a
+// moment after updates stop arriving, so a burst of finishes costs one read.
+/** @type {ReturnType<typeof setTimeout> | null} */
+let boardTimer = null;
+watch(updatedAt, () => {
+  if (!combinedDay.value) return;
+  if (boardTimer) clearTimeout(boardTimer);
+  boardTimer = setTimeout(loadBoard, 1500);
+});
 
 // "Updated 3 s ago", ticking.
 const now = ref(Date.now());
@@ -117,11 +190,15 @@ async function load() {
   loading.value = true;
   error.value = '';
   event.value = null;
+  multiDay.value = null;
+  board.value = null;
   try {
     await clubs.load();
-    const { event: got } = await eventsApi.getEvent(Number(route.params.id));
+    const { event: got, multiDay: days } = await eventsApi.getEvent(Number(route.params.id));
     if (mine !== loadCount || got.clubId !== club.value?.id) return;
     event.value = got;
+    multiDay.value = days ?? null;
+    loadBoard();
   } catch (err) {
     if (mine === loadCount) error.value = err instanceof Error ? err.message : String(err);
   } finally {
@@ -130,8 +207,8 @@ async function load() {
 }
 
 /**
- * Run groups come with the event, not the results stream, so fetch them again quietly whenever a
- * fresh results snapshot arrives (a reconnect, or a registration change that may have moved
+ * Run groups (and the multi-day chain) come with the event, not the results stream, so fetch them
+ * again quietly whenever a fresh results snapshot arrives (a reconnect, or a registration change that may have moved
  * drivers into a new group) and when a driver shows up in a group this page doesn't know.
  */
 async function refreshRunGroups() {
@@ -139,9 +216,15 @@ async function refreshRunGroups() {
   if (id === null) return;
   const mine = loadCount;
   try {
-    const { event: got } = await eventsApi.getEvent(id);
+    const { event: got, multiDay: days } = await eventsApi.getEvent(id);
     if (mine === loadCount && event.value?.id === got.id) {
       event.value = { ...event.value, runGroups: got.runGroups };
+      // Linking or unlinking a day also sends a fresh snapshot: pick up the new chain, so the
+      // combined tabs come or go, and read the board again (or drop it).
+      if (JSON.stringify(days ?? null) !== JSON.stringify(multiDay.value)) {
+        multiDay.value = days ?? null;
+        loadBoard();
+      }
     }
   } catch {
     // Keep the groups we have; the next snapshot tries again.
@@ -168,6 +251,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   loadCount++;
   if (ticker) clearInterval(ticker);
+  if (boardTimer) clearTimeout(boardTimer);
 });
 watch(() => route.params.id, load);
 </script>
@@ -193,6 +277,10 @@ watch(() => route.params.id, load);
         </div>
         <button v-if="canInstall" class="btn" type="button" @click="install"><Download :size="18" aria-hidden="true" /> Install app</button>
       </header>
+      <p v-if="multiDay && club" class="muted" data-testid="multi-day-banner">
+        Day {{ myDay }} of {{ multiDay.name }}<template v-if="lastDay && lastDay.eventId !== event.id"> ·
+          <RouterLink :to="`/c/${club.shortName}/events/${lastDay.eventId}/results?tab=combined`">Combined results on {{ lastDay.name }} →</RouterLink></template>
+      </p>
       <p v-if="status !== 'connected'" class="alert" role="status" data-testid="reconnecting">
         Reconnecting… the results below may be behind and will catch up by themselves.
       </p>
@@ -206,7 +294,7 @@ watch(() => route.params.id, load);
 
         <div class="res-main">
           <section v-if="starredLists.length > 0" class="card" aria-labelledby="starred-title" data-testid="starred">
-            <h2 id="starred-title" class="small-heading">Starred <span class="muted small">· {{ RESULT_TABS.find((t) => t.key === tab)?.label }} places</span></h2>
+            <h2 id="starred-title" class="small-heading">Starred <span class="muted small">· {{ tabs.find((t) => t.key === tab)?.label }} places</span></h2>
             <ResultsTable
               v-for="list in starredLists"
               :key="list.key"
@@ -229,7 +317,7 @@ watch(() => route.params.id, load);
           <div class="res-tools">
             <div class="tabs" role="tablist" aria-label="Results by">
               <button
-                v-for="t in RESULT_TABS"
+                v-for="t in tabs"
                 :id="`tab-${t.key}`"
                 :key="t.key"
                 type="button"
@@ -245,7 +333,26 @@ watch(() => route.params.id, load);
           </div>
 
           <div id="results-panel" role="tabpanel" :aria-labelledby="`tab-${tab}`">
-            <p v-if="!loaded" class="muted">Loading results…</p>
+            <template v-if="combinedTab">
+              <p v-if="!board" class="muted">Loading combined results…</p>
+              <p v-else-if="combinedFound.length === 0" class="muted">No driver matches “{{ text }}”.</p>
+              <template v-else-if="tab === 'combined-class'">
+                <section v-for="g in combinedGroups" :key="g.key" class="group" :aria-labelledby="`group-combined-${g.key}`">
+                  <h2 :id="`group-combined-${g.key}`" class="group-title">
+                    {{ g.key }} <span class="muted small">({{ g.lines.length }})<template v-if="g.usesPax"> · PAX times</template></span>
+                  </h2>
+                  <CombinedTable :lines="g.lines" :days="board.days" :kind="g.usesPax ? 'classPax' : 'class'" :label="`${g.key} combined results`" />
+                </section>
+              </template>
+              <CombinedTable
+                v-else
+                :lines="combinedFlat"
+                :days="board.days"
+                :kind="tab === 'combined-pax' ? 'pax' : 'overall'"
+                :label="tab === 'combined-pax' ? 'Combined PAX results' : 'Combined results'"
+              />
+            </template>
+            <p v-else-if="!loaded" class="muted">Loading results…</p>
             <EmptyState v-else-if="items.length === 0" title="No drivers yet" text="Results appear here as soon as drivers are registered." />
             <p v-else-if="found.length === 0" class="muted">No driver matches “{{ text }}”.</p>
 

@@ -229,7 +229,7 @@ export function createApp({
     api.use(standingsRouter({ db }));
     api.use(membersRouter({ db }));
     api.use(eventsRouter({ db, uploadsDir, timing }));
-    api.use(multiDayRouter({ db }));
+    api.use(multiDayRouter({ db, timing }));
     api.use(exportsRouter({ db, clock }));
     api.use(participantsRouter({ db, hub, timing }));
     api.use(classRunGroupsRouter({ db, hub, timing }));

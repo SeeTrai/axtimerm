@@ -3,6 +3,12 @@
 // The scoring engine (phase-04a): pure functions from runs to results.
 
 export {
+  COMBINED_CHANGED_CLASS,
+  COMBINED_MISSING,
+  combinedTopTimes,
+  combineSegments,
+} from './combined.js';
+export {
   diffResults,
   PARTICIPANT_RESULT_FIELDS,
   RUN_RESULT_FIELDS,

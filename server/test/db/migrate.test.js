@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import assert from 'node:assert/strict';
-import { writeFileSync } from 'node:fs';
+import { copyFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { listMigrations, MigrationError, migrate, schemaVersion } from '../../src/db/migrate.js';
+import { multiDayRepo } from '../../src/db/repos/multiDay.js';
+import { syncRepo } from '../../src/db/repos/sync.js';
+import { aClub, anEvent, aSeason } from '../builders.js';
 import { testDb } from '../helpers/db.js';
 import { tempDir } from '../helpers/tmp.js';
 
@@ -72,6 +75,33 @@ test('the real migrations apply to an empty database, once', (t) => {
   const second = migrate(db);
   assert.deepEqual(second.applied, []);
   assert.equal(second.version, first.version);
+});
+
+test('016: days published before the upgrade send their whole event next (P14.7)', (t) => {
+  const db = testDb(t, { migrated: false });
+  const before = tempDir(t);
+  for (const m of listMigrations().filter((x) => x.version <= 15)) {
+    copyFileSync(m.file, path.join(before, path.basename(m.file)));
+  }
+  migrate(db, { dir: before });
+  const club = aClub(db);
+  const scope = { clubId: club.id, seasonId: aSeason(db, club.id).id };
+  const sat = anEvent(db, scope, { date: '2026-05-02' });
+  const sun = anEvent(db, scope, { date: '2026-05-03' });
+  const lone = anEvent(db, scope, { date: '2026-06-06' });
+  const group = multiDayRepo(db).create({ eventId: sat.id, ...scope, name: 'Twin' });
+  multiDayRepo(db).appendDay(group.id, sun.id);
+  const sync = syncRepo(db);
+  for (const [i, e] of [sat, sun, lone].entries()) {
+    sync.publish({ eventId: e.id, clubId: club.id, liveId: `live-${i}` });
+    const gen = sync.state(e.id)?.fullGen ?? null;
+    sync.recordSend(`live-${i}`, { at: 1, fullGen: gen });
+    assert.equal(sync.state(e.id)?.needsFull, false);
+  }
+  migrate(db);
+  assert.equal(sync.state(sat.id)?.needsFull, true);
+  assert.equal(sync.state(sun.id)?.needsFull, true);
+  assert.equal(sync.state(lone.id)?.needsFull, false, 'an event that is not a day is left alone');
 });
 
 test('only unapplied migrations run, in number order', (t) => {

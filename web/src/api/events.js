@@ -57,6 +57,28 @@ export function listEvents(clubId, { seasonId } = {}) {
 /** @param {number} id @returns {Promise<{ event: Event, counts: EventCounts, multiDay: MultiDay | null }>} */
 export const getEvent = (id) => get(`/events/${id}`);
 
+/**
+ * One driver on a combined board (phase-14 P14.5): this day's entry, or an earlier day's entry
+ * for a driver who didn't come back (`dayNumber` says which day the entry is from).
+ * @typedef {{
+ *   id: number, dayNumber: number, carNumber: string, firstName: string, lastName: string,
+ *   className: string, paxClass: string, isLadies: boolean, isFun: boolean,
+ *   combinedMs: number, combinedPaxMs: number, combinedDays: number,
+ *   rankCombinedOverall: number, diffCombinedOverallMs: number, diffPrevCombinedOverallMs: number,
+ *   rankCombinedPax: number, diffCombinedPaxMs: number, diffPrevCombinedPaxMs: number,
+ *   rankCombinedClass: number, diffCombinedClassMs: number, diffPrevCombinedClassMs: number,
+ *   combinedFlags: number, dayBestsMs: number[], dayBestsPaxMs: number[],
+ * }} CombinedLine
+ * @typedef {{
+ *   name: string, missingDay: 'unranked' | 'after',
+ *   days: { eventId: number, dayNumber: number, name: string, date: string }[],
+ *   lines: CombinedLine[],
+ * }} CombinedBoard
+ */
+
+/** @param {number} id @returns {Promise<{ board: CombinedBoard | null }>} */
+export const getCombined = (id) => get(`/events/${id}/combined`);
+
 /** @param {number} clubId @param {object} body @returns {Promise<{ event: Event }>} */
 export const createEvent = (clubId, body) => post(`/clubs/${clubId}/events`, body);
 
@@ -156,7 +178,7 @@ export const applyClassRunGroups = (id, items) =>
  * @param {number} id
  */
 export const exportUrls = (id) => ({
-  /** @param {'overall' | 'pax' | 'class'} board @param {'combined' | 'separate'} penaltyColumn */
+  /** @param {'overall' | 'pax' | 'class' | 'combined-overall' | 'combined-pax' | 'combined-class'} board @param {'combined' | 'separate'} penaltyColumn */
   resultsCsv: (board, penaltyColumn) =>
     `/api/v1/events/${id}/export.csv?board=${board}&penaltyColumn=${penaltyColumn}`,
   runsCsv: `/api/v1/events/${id}/runs.csv`,

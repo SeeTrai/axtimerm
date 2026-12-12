@@ -137,6 +137,9 @@ export async function startServer({
   // One timing service per process: it keeps the cars on course in memory (rebuilt from the
   // database on first use), so the API and the streams must share it.
   const timing = createTimingService({ db: openDb, hub });
+  // Combined results of multi-day events (migration 015) are filled in for days stored before.
+  const recombined = timing.recombineAll();
+  if (recombined > 0) log.info(`Combined results updated for ${recombined} multi-day entries`);
   const demo = createDemoService({
     db: openDb,
     timing,
@@ -234,6 +237,7 @@ export async function startServer({
         // connections (not a server disconnect, which clients don't recover from): they
         // reconnect by themselves and get fresh snapshots.
         timing.forgetAll();
+        timing.recombineAll();
         // Change ids in the restored outbox may be lower than ones already sent.
         sync.afterRestore();
         hardware.forgetTimer();

@@ -7,6 +7,7 @@ import { eventsRepo } from '../db/repos/events.js';
 import { multiDayRepo } from '../db/repos/multiDay.js';
 import { runGroupsRepo } from '../db/repos/runGroups.js';
 import { carryOverService } from '../services/carryOver.js';
+import { createCombiner } from '../services/combined.js';
 import { HttpError } from './errors.js';
 import { LinkDaySchema, NextDaySchema, UpdateMultiDaySchema } from './schemas/multiDay.js';
 import { parseBody } from './validate.js';
@@ -24,15 +25,23 @@ export function nextDate(date) {
  *
  * @param {object} deps
  * @param {import('../db/sqlite.js').Db} deps.db
+ * @param {Pick<ReturnType<typeof import('../services/timing.js').createTimingService>, 'recombine' | 'publishResults'>} [deps.timing]
+ *   Combines the days again after a change (phase-14 P14.4).
  * @returns {import('express').Router}
  */
-export function multiDayRouter({ db }) {
+export function multiDayRouter({ db, timing }) {
   const router = Router();
   const events = eventsRepo(db);
   const multiDay = multiDayRepo(db);
   const runGroups = runGroupsRepo(db);
   const audit = auditRepo(db);
   const carry = carryOverService(db);
+  const combiner = createCombiner({ db });
+
+  /** After the commit: combine the days again and send them the new results. @param {number | null | undefined} multiDayId */
+  const recombine = (multiDayId) => {
+    if (multiDayId !== null && multiDayId !== undefined) timing?.recombine(multiDayId);
+  };
 
   /** @param {import('express').Request} req */
   const actorOf = (req) => {
@@ -62,6 +71,14 @@ export function multiDayRouter({ db }) {
 
   /** @param {import('../db/repos/events.js').Event} event */
   const withGroups = (event) => ({ ...event, runGroups: runGroups.list(event.id) });
+
+  // Public, like the results sheet: the combined board of day 2 or later (phase-14 P14.5), with
+  // the earlier days' drivers who didn't come back. `board` is null on day 1 and on other events.
+  router.get('/events/:id/combined', (req, res) => {
+    const event = events.getById(Number(req.params.id));
+    if (!event) throw new HttpError('not_found', 'Event not found');
+    res.json({ board: combiner.board(event) });
+  });
 
   // Add next day: a new event with this day's setup, as the day after the last day.
   router.post('/events/:id/next-day', manageEvent, (req, res) => {
@@ -136,6 +153,7 @@ export function multiDayRouter({ db }) {
       });
       return { event: withGroups(day), multiDay: group, carried };
     });
+    recombine(result.multiDay.id);
     res.status(201).json(result);
   });
 
@@ -183,6 +201,7 @@ export function multiDayRouter({ db }) {
       });
       return { multiDay: group };
     });
+    recombine(result.multiDay.id);
     res.json(result);
   });
 
@@ -202,6 +221,7 @@ export function multiDayRouter({ db }) {
       });
       return { multiDay: updated };
     });
+    recombine(result.multiDay?.id);
     res.json(result);
   });
 
@@ -212,7 +232,9 @@ export function multiDayRouter({ db }) {
       if (event.multiDayId === null) {
         throw new HttpError('not_found', 'This event is not a day of a multi-day event');
       }
+      const dayIds = multiDay.getById(event.multiDayId)?.days.map((d) => d.eventId) ?? [];
       const { multiDayId, linksChanged } = multiDay.leave(event.id);
+      const cleared = combiner.clearNonDays(dayIds);
       audit.record({
         actor: actorOf(req),
         clubId: event.clubId,
@@ -220,9 +242,17 @@ export function multiDayRouter({ db }) {
         action: 'event.multi_day.unlink',
         detail: { multiDayId: event.multiDayId, linksChanged },
       });
-      return { multiDay: multiDayId === null ? null : multiDay.getById(multiDayId), linksChanged };
+      return {
+        multiDay: multiDayId === null ? null : multiDay.getById(multiDayId),
+        linksChanged,
+        // The day that left always gets a fresh snapshot, so its open pages drop the combined tabs.
+        cleared: [...new Set([event.id, ...cleared])],
+      };
     });
-    res.json(result);
+    const { cleared, ...body } = result;
+    for (const id of cleared) timing?.publishResults(id);
+    recombine(body.multiDay?.id);
+    res.json(body);
   });
 
   return router;

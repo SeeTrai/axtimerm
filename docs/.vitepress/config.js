@@ -144,6 +144,7 @@ export default defineConfig({
         items: [
           { text: 'Features by screen', link: '/features' },
           { text: 'Results exports', link: '/exports' },
+          { text: 'Multi-day events', link: '/multi-day-events' },
           { text: 'Backup and restore', link: '/backup-restore' },
           { text: 'Troubleshooting', link: '/troubleshooting' },
         ],
